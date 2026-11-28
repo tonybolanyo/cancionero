@@ -37,6 +37,10 @@ import {
   SESSION_REMEMBER_TTL_MS,
   type ServerAuthConfig
 } from './src/lib/server/authSession';
+import {
+  fetchSpotifyAlbumDetails,
+  isValidSpotifyAlbumId
+} from './src/lib/server/spotifyAlbum';
 
 dotenv.config();
 
@@ -879,6 +883,85 @@ async function startServer() {
     }
   });
 
+  // Authenticated GitHub Proxy: Fetch albums.json / setlists.json using HttpOnly session PAT
+  apiRouter.get('/github/json-file', requireAuthorAuth, async (req, res) => {
+    const githubToken = (req as any).verifiedAuthorGithubToken as string | undefined;
+    if (!githubToken) {
+      return res.status(403).json({ success: false, error: 'Sesión de GitHub requerida.' });
+    }
+
+    const targetCheck = validateSafeRepoTarget(
+      req.query.owner,
+      req.query.repo,
+      req.query.branch,
+      serverAuthConfig.authorizedGithubUser
+    );
+    if (!targetCheck.valid) {
+      return res.status(400).json({ success: false, error: targetCheck.error });
+    }
+
+    const requestedPath = typeof req.query.path === 'string' ? req.query.path.trim() : '';
+    if (
+      !validateSafeGitHubRepoPath(requestedPath) ||
+      !['catalog.json', 'albums.json', 'setlists.json'].includes(requestedPath)
+    ) {
+      return res.status(400).json({ success: false, error: 'Ruta JSON no permitida.' });
+    }
+
+    try {
+      const ghRes = await fetch(
+        `https://api.github.com/repos/${targetCheck.owner}/${targetCheck.repo}/contents/${requestedPath}?ref=${encodeURIComponent(targetCheck.branch)}&_t=${Date.now()}`,
+        {
+          headers: {
+            Authorization: `Bearer ${githubToken}`,
+            Accept: 'application/vnd.github.v3+json',
+            'User-Agent': 'tony-cancionero-server'
+          },
+          cache: 'no-cache'
+        }
+      );
+      if (ghRes.status === 404) {
+        return res.status(404).json({ success: false, notFound: true });
+      }
+      if (!ghRes.ok) {
+        return res.status(ghRes.status).json({ success: false, error: `GitHub HTTP ${ghRes.status}` });
+      }
+      const data = await ghRes.json();
+      const contentStr = data?.content ? Buffer.from(String(data.content), 'base64').toString('utf8') : '[]';
+      const payload = JSON.parse(contentStr);
+      return res.json({
+        success: true,
+        sha: data?.sha || null,
+        data: Array.isArray(payload) ? payload : []
+      });
+    } catch (err: any) {
+      return res.status(502).json({ success: false, error: err?.message || 'Error leyendo archivo JSON remoto.' });
+    }
+  });
+
+  // Spotify Album Metadata Lookup (Client Credentials Flow + Embed/oEmbed fallback)
+  apiRouter.get('/spotify/album/:id', requireAuthorAuth, async (req, res) => {
+    const albumId = typeof req.params.id === 'string' ? req.params.id.trim() : '';
+    if (!isValidSpotifyAlbumId(albumId)) {
+      return res.status(400).json({
+        success: false,
+        fallbackToManual: true,
+        error: 'ID de álbum de Spotify inválido. Verifica el enlace e inténtalo de nuevo.'
+      });
+    }
+
+    const result = await fetchSpotifyAlbumDetails(albumId);
+    if (!result.success) {
+      return res.status(result.statusCode).json({
+        success: false,
+        fallbackToManual: true,
+        error: result.error
+      });
+    }
+
+    return res.json(result);
+  });
+
   // Authenticated GitHub Proxy: Delete file using HttpOnly session PAT
   apiRouter.post('/github/delete-file', requireAuthorAuth, async (req, res) => {
     const githubToken = (req as any).verifiedAuthorGithubToken as string | undefined;
@@ -1196,7 +1279,7 @@ Reglas:
     app.use(`${baseMount}/api`, apiRouter);
   }
 
-  // Direct endpoint to serve fresh catalog.json with no-cache headers
+  // Direct endpoints to serve fresh catalog.json, albums.json & setlists.json with no-cache headers
   const catalogRoutes = Array.from(
     new Set(['/catalog.json', `${basePath}catalog.json`, '/cancionero/catalog.json'])
   );
@@ -1208,6 +1291,23 @@ Reglas:
     res.setHeader('Content-Type', 'application/json');
     res.sendFile(catalogPath);
   });
+
+  for (const jsonFileName of ['albums.json', 'setlists.json'] as const) {
+    const jsonRoutes = Array.from(
+      new Set([`/${jsonFileName}`, `${basePath}${jsonFileName}`, `/cancionero/${jsonFileName}`])
+    );
+    app.get(jsonRoutes, (_req, res) => {
+      const filePath = path.resolve(__dirname, jsonFileName);
+      if (!fs.existsSync(filePath)) {
+        return res.status(404).json({ success: false, error: `${jsonFileName} not found` });
+      }
+      res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+      res.setHeader('Pragma', 'no-cache');
+      res.setHeader('Expires', '0');
+      res.setHeader('Content-Type', 'application/json');
+      return res.sendFile(filePath);
+    });
+  }
 
   // Serve Vite in dev mode or static files in production
   if (!isProd) {

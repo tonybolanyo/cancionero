@@ -2,16 +2,22 @@ import { useState, useCallback, useEffect } from 'react';
 import { Album } from '../types/album';
 import { Song } from '../types/song';
 import { StorageService } from '../services/storageService';
+import { GitHubSyncService } from '../services/githubSyncService';
+import { isServerCookieAuthActive } from '../utils/authConfig';
 import { ToastData } from '../components/GitNotificationToast';
 
 export interface UseAlbumsManagerOptions {
   isAuthor: boolean;
+  token?: string | null;
+  userLogin?: string;
   onOpenAuthModal?: () => void;
   onShowToast?: (toast: ToastData) => void;
 }
 
 export function useAlbumsManager({
   isAuthor,
+  token,
+  userLogin,
   onOpenAuthModal,
   onShowToast
 }: UseAlbumsManagerOptions) {
@@ -19,18 +25,32 @@ export function useAlbumsManager({
 
   useEffect(() => {
     let isMounted = true;
-    StorageService.init()
-      .then(() => {
-        if (isMounted) {
-          setAlbums(StorageService.getAlbums());
+    const initAndSyncAlbums = async () => {
+      try {
+        await StorageService.init();
+        if (!isMounted) return;
+        setAlbums(StorageService.getAlbums());
+
+        const remoteRes = await GitHubSyncService.syncAlbumsFromRemote(
+          token,
+          GitHubSyncService.getRemoteConfig(userLogin)
+        );
+        if (isMounted && remoteRes.success && remoteRes.hasChanges) {
+          setAlbums(remoteRes.albums);
         }
-      })
-      .catch(err => {
-        console.warn('Failed to hydrate albums from IndexedDB:', err);
-      });
+      } catch (err) {
+        console.warn('Failed to hydrate/sync albums:', err);
+      }
+    };
+    void initAndSyncAlbums();
+
     return () => {
       isMounted = false;
     };
+  }, [token, userLogin]);
+
+  const handleAlbumsUpdated = useCallback((updatedAlbums: Album[]) => {
+    setAlbums(updatedAlbums);
   }, []);
 
   const handleSaveAlbum = useCallback((
@@ -46,6 +66,8 @@ export function useAlbumsManager({
     setAlbums(updated);
 
     // Sync album title/id on matching songs
+    let updatedSongsList = songs;
+    const changedSongPaths: string[] = [];
     if (album.tracks && album.tracks.length > 0 && songs && onUpdateSongs) {
       let songsChanged = false;
       const currentSongs = [...songs];
@@ -60,11 +82,13 @@ export function useAlbumsManager({
               trackNumber: track.order
             };
             StorageService.upsertSong(currentSongs[songIndex]);
+            changedSongPaths.push(`songs/${currentSongs[songIndex].id}.md`);
             songsChanged = true;
           }
         }
       });
       if (songsChanged) {
+        updatedSongsList = currentSongs;
         onUpdateSongs(currentSongs);
       }
     }
@@ -75,7 +99,41 @@ export function useAlbumsManager({
       title: 'Álbum Guardado',
       message: `El álbum "${album.title}" ha sido guardado en la discografía.`
     });
-  }, [isAuthor, onOpenAuthModal, onShowToast]);
+
+    if (GitHubSyncService.isAutoCommitEnabled() && (token || isServerCookieAuthActive())) {
+      const remoteConfig = GitHubSyncService.getRemoteConfig(userLogin);
+      const pushPromise = changedSongPaths.length > 0 && updatedSongsList
+        ? GitHubSyncService.pushFullCatalog(
+            updatedSongsList,
+            `feat(album): guardar álbum "${album.title}"`,
+            token,
+            remoteConfig,
+            { albums: updated, changedFiles: changedSongPaths }
+          )
+        : GitHubSyncService.pushMetadataFiles(
+            `feat(album): actualizar álbum "${album.title}"`,
+            token,
+            remoteConfig,
+            { albums: updated }
+          );
+
+      void pushPromise.then(pushRes => {
+        if (pushRes.success) {
+          onShowToast?.({
+            id: `toast-album-push-${Date.now()}`,
+            type: 'success',
+            title: 'Álbum Sincronizado en GitHub',
+            message: pushRes.message,
+            commitHash: pushRes.commitSha,
+            commitUrl: pushRes.commitUrl,
+            targetRepo: pushRes.targetRepo
+          });
+        }
+      }).catch(err => {
+        console.warn('Auto-push album failed:', err);
+      });
+    }
+  }, [isAuthor, token, userLogin, onOpenAuthModal, onShowToast]);
 
   const [pendingDeleteAlbum, setPendingDeleteAlbum] = useState<{
     album: Album;
@@ -112,11 +170,24 @@ export function useAlbumsManager({
       title: 'Álbum Eliminado',
       message: `El álbum "${album.title}" ha sido eliminado de la discografía.`
     });
-  }, [pendingDeleteAlbum, onShowToast]);
+
+    if (GitHubSyncService.isAutoCommitEnabled() && (token || isServerCookieAuthActive())) {
+      const remoteConfig = GitHubSyncService.getRemoteConfig(userLogin);
+      void GitHubSyncService.pushMetadataFiles(
+        `delete(album): eliminar álbum "${album.title}"`,
+        token,
+        remoteConfig,
+        { albums: updated }
+      ).catch(err => {
+        console.warn('Auto-push delete album failed:', err);
+      });
+    }
+  }, [pendingDeleteAlbum, token, userLogin, onShowToast]);
 
   return {
     albums,
     setAlbums,
+    handleAlbumsUpdated,
     handleSaveAlbum,
     handleDeleteAlbum,
     pendingDeleteAlbum,

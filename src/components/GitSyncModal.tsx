@@ -11,6 +11,7 @@ import {
   ShieldCheck
 } from 'lucide-react';
 import { Song, GitCommit, GitStatusSummary } from '../types/song';
+import { Album } from '../types/album';
 import { StorageService, SongBackupPoint } from '../services/storageService';
 import { generateGitRepositoryZip } from '../utils/markdownParser';
 import { useAuth } from '../context/AuthContext';
@@ -26,6 +27,7 @@ import { ConfirmDialog, useConfirmDialog } from './modals/ConfirmDialog';
 export interface GitSyncWorkspaceProps {
   songs: Song[];
   onSongsUpdated: (songs: Song[]) => void;
+  onAlbumsUpdated?: (albums: Album[]) => void;
   onClose?: () => void;
   mode?: 'modal' | 'page';
 }
@@ -33,6 +35,7 @@ export interface GitSyncWorkspaceProps {
 export const GitSyncWorkspace: React.FC<GitSyncWorkspaceProps> = ({
   songs,
   onSongsUpdated,
+  onAlbumsUpdated,
   onClose,
   mode = 'page'
 }) => {
@@ -206,9 +209,16 @@ export const GitSyncWorkspace: React.FC<GitSyncWorkspaceProps> = ({
     setNotification(null);
 
     try {
-      const result = await GitHubSyncService.syncCatalogFromRemote(token, remoteConfig, { forceReload });
+      const [result, albumsRes] = await Promise.all([
+        GitHubSyncService.syncCatalogFromRemote(token, remoteConfig, { forceReload }),
+        GitHubSyncService.syncAlbumsFromRemote(token, remoteConfig),
+        GitHubSyncService.syncSetlistsFromRemote(token, remoteConfig)
+      ]);
       if (result.songs && !result.notModified) {
         onSongsUpdated(result.songs);
+      }
+      if (albumsRes.hasChanges) {
+        onAlbumsUpdated?.(albumsRes.albums);
       }
       setNotification({
         message: result.message,
@@ -243,7 +253,10 @@ export const GitSyncWorkspace: React.FC<GitSyncWorkspaceProps> = ({
 
   const handleDownloadZip = async () => {
     try {
-      const blob = await generateGitRepositoryZip(songs);
+      const blob = await generateGitRepositoryZip(songs, {
+        albums: StorageService.getAlbums(),
+        setlists: StorageService.getSetlists()
+      });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
@@ -254,7 +267,7 @@ export const GitSyncWorkspace: React.FC<GitSyncWorkspaceProps> = ({
       URL.revokeObjectURL(url);
 
       setNotification({
-        message: 'Repositorio Git descargado con éxito (.zip con todos los archivos Markdown y JSON).',
+        message: 'Repositorio Git descargado con éxito (.zip con canciones Markdown, catalog.json, albums.json y setlists.json).',
         type: 'success'
       });
       setTimeout(() => setNotification(null), 4000);
@@ -276,6 +289,19 @@ export const GitSyncWorkspace: React.FC<GitSyncWorkspaceProps> = ({
     URL.revokeObjectURL(url);
   };
 
+  const handleDownloadFullBackupJson = () => {
+    const jsonStr = StorageService.exportFullBackupJson();
+    const blob = new Blob([jsonStr], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `cancionero-backup-completo-${new Date().toISOString().slice(0, 10)}.json`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  };
+
   const handleJsonUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -287,9 +313,16 @@ export const GitSyncWorkspace: React.FC<GitSyncWorkspaceProps> = ({
       if (res.success) {
         const updated = StorageService.getSongs();
         onSongsUpdated(updated);
+        if ((res.albumsCount || 0) > 0) {
+          onAlbumsUpdated?.(StorageService.getAlbums());
+        }
         setBackupPoints(StorageService.getBackupPoints());
+        const extras: string[] = [];
+        if (res.albumsCount) extras.push(`${res.albumsCount} álbum(es)`);
+        if (res.setlistsCount) extras.push(`${res.setlistsCount} repertorio(s)`);
+        const extrasLabel = extras.length > 0 ? ` y ${extras.join(', ')}` : '';
         setNotification({
-          message: `Se importaron/actualizaron ${res.count} canciones desde el archivo JSON. Se guardó un punto de restauración automático.`,
+          message: `Se importaron/actualizaron ${res.count} canciones${extrasLabel} desde el archivo JSON. Se guardó un punto de restauración automático.`,
           type: 'success'
         });
       } else {
@@ -382,6 +415,9 @@ export const GitSyncWorkspace: React.FC<GitSyncWorkspaceProps> = ({
         const res = StorageService.restoreBackupPoint(point.id);
         if (res.success && res.songs) {
           onSongsUpdated(res.songs);
+          if (res.albums) {
+            onAlbumsUpdated?.(res.albums);
+          }
           setBackupPoints(StorageService.getBackupPoints());
           setNotification({
             message: `Cancionero revertido con éxito a "${point.name}" (${res.songs.length} temas). Se ha registrado el commit en Git.`,
@@ -399,7 +435,22 @@ export const GitSyncWorkspace: React.FC<GitSyncWorkspaceProps> = ({
   };
 
   const handleDownloadBackupJson = (point: SongBackupPoint) => {
-    const blob = new Blob([point.songsJson], { type: 'application/json' });
+    let payload: unknown;
+    try {
+      payload = {
+        version: 2,
+        backupId: point.id,
+        name: point.name,
+        timestamp: point.timestamp,
+        songs: JSON.parse(point.songsJson),
+        ...(point.albumsJson ? { albums: JSON.parse(point.albumsJson) } : {}),
+        ...(point.setlistsJson ? { setlists: JSON.parse(point.setlistsJson) } : {})
+      };
+    } catch {
+      payload = point.songsJson;
+    }
+    const serialized = typeof payload === 'string' ? payload : JSON.stringify(payload, null, 2);
+    const blob = new Blob([serialized], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
@@ -625,6 +676,7 @@ export const GitSyncWorkspace: React.FC<GitSyncWorkspaceProps> = ({
           <GitExportTab
             onDownloadZip={handleDownloadZip}
             onDownloadJson={handleDownloadJson}
+            onDownloadFullBackupJson={handleDownloadFullBackupJson}
             onResetCatalog={handleResetCatalog}
           />
         )}
@@ -692,13 +744,15 @@ interface GitSyncModalProps {
   onClose: () => void;
   songs: Song[];
   onSongsUpdated: (songs: Song[]) => void;
+  onAlbumsUpdated?: (albums: Album[]) => void;
 }
 
 export const GitSyncModal: React.FC<GitSyncModalProps> = ({
   isOpen,
   onClose,
   songs,
-  onSongsUpdated
+  onSongsUpdated,
+  onAlbumsUpdated
 }) => {
   return (
     <AccessibleModal
@@ -711,6 +765,7 @@ export const GitSyncModal: React.FC<GitSyncModalProps> = ({
       <GitSyncWorkspace
         songs={songs}
         onSongsUpdated={onSongsUpdated}
+        onAlbumsUpdated={onAlbumsUpdated}
         onClose={onClose}
         mode="modal"
       />

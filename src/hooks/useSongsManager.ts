@@ -216,8 +216,13 @@ export function useSongsManager({
       return;
     }
     setSongs(prev => {
-      const merged = [...prev, ...importedSongs];
-      return merged;
+      const mergedMap = new Map<string, Song>(prev.map(s => [s.id, s]));
+      importedSongs.forEach(song => {
+        if (song && song.id) {
+          mergedMap.set(song.id, song);
+        }
+      });
+      return Array.from(mergedMap.values());
     });
     checkGitStatus();
   }, [isAuthor, onOpenAuthModal, checkGitStatus]);

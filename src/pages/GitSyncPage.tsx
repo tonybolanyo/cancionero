@@ -5,16 +5,19 @@ import { useAppNavigation } from '../context/NavigationContext';
 import { useAuth } from '../context/AuthContext';
 import { AuthorAccessGuard } from '../components/AuthorAccessGuard';
 import { Song } from '../types/song';
+import { Album } from '../types/album';
 
 interface GitSyncPageProps {
   songs: Song[];
   onSongsUpdated: (songs: Song[]) => void;
+  onAlbumsUpdated?: (albums: Album[]) => void;
   onOpenAuthModal?: () => void;
 }
 
 export const GitSyncPage: React.FC<GitSyncPageProps> = ({
   songs,
   onSongsUpdated,
+  onAlbumsUpdated,
   onOpenAuthModal
 }) => {
   const { goBack } = useAppNavigation();
@@ -45,6 +48,7 @@ export const GitSyncPage: React.FC<GitSyncPageProps> = ({
       <GitSyncWorkspace
         songs={songs}
         onSongsUpdated={onSongsUpdated}
+        onAlbumsUpdated={onAlbumsUpdated}
         mode="page"
       />
     </div>

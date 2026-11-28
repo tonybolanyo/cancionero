@@ -1,4 +1,4 @@
-import { Song, GitCommit, GitStatusSummary } from '../types/song';
+import { Song, GitCommit, GitStatusSummary, SavedSetlist } from '../types/song';
 import { Album } from '../types/album';
 import { INITIAL_SONGS } from '../data/initialSongs';
 import { INITIAL_ALBUMS } from '../data/initialAlbums';
@@ -15,6 +15,7 @@ import {
 
 export const STORAGE_KEY_SONGS = 'tony_cancionero_songs_v1';
 export const STORAGE_KEY_ALBUMS = 'tony_cancionero_albums_v1';
+export const STORAGE_KEY_SETLISTS = 'cancionero_saved_setlists';
 export const STORAGE_KEY_COMMITS = 'tony_cancionero_git_commits_v1';
 export const STORAGE_KEY_LAST_COMMITTED_SNAPSHOT = 'tony_cancionero_git_snapshot_v1';
 export const STORAGE_KEY_BACKUPS = 'tony_cancionero_backup_points_v1';
@@ -22,6 +23,7 @@ export const STORAGE_KEY_BACKUPS = 'tony_cancionero_backup_points_v1';
 const LEGACY_DATA_KEYS = [
   STORAGE_KEY_SONGS,
   STORAGE_KEY_ALBUMS,
+  STORAGE_KEY_SETLISTS,
   STORAGE_KEY_COMMITS,
   STORAGE_KEY_LAST_COMMITTED_SNAPSHOT,
   STORAGE_KEY_BACKUPS
@@ -144,12 +146,14 @@ export class StorageService {
   private static cache: {
     songs: Song[] | null;
     albums: Album[] | null;
+    setlists: SavedSetlist[] | null;
     commits: GitCommit[] | null;
     snapshot: Record<string, string> | null;
     backups: SongBackupPoint[] | null;
   } = {
     songs: null,
     albums: null,
+    setlists: null,
     commits: null,
     snapshot: null,
     backups: null
@@ -207,6 +211,7 @@ export class StorageService {
     this.cache = {
       songs: null,
       albums: null,
+      setlists: null,
       commits: null,
       snapshot: null,
       backups: null
@@ -258,6 +263,7 @@ export class StorageService {
       migrationMeta,
       existingDbSongs,
       existingDbAlbums,
+      existingDbSetlists,
       existingDbCommits,
       existingDbSnapshot,
       existingDbBackups
@@ -265,6 +271,7 @@ export class StorageService {
       IndexedDbStore.getKV<{ completed: boolean; migratedAt: string; migratedKeys: string[] }>(KV_KEYS.MIGRATION_V1),
       IndexedDbStore.getAllSongs(),
       IndexedDbStore.getAllAlbums(),
+      IndexedDbStore.getKV<SavedSetlist[]>(KV_KEYS.SETLISTS),
       IndexedDbStore.getKV<GitCommit[]>(KV_KEYS.COMMITS),
       IndexedDbStore.getKV<Record<string, string>>(KV_KEYS.SNAPSHOT),
       IndexedDbStore.getKV<Array<StoredBackupEntry | SongBackupPoint>>(KV_KEYS.BACKUPS)
@@ -272,6 +279,7 @@ export class StorageService {
 
     let dbSongs = existingDbSongs;
     let dbAlbums = existingDbAlbums;
+    let dbSetlists = existingDbSetlists;
     let dbCommits = existingDbCommits;
     let dbSnapshot = existingDbSnapshot;
     let dbBackups = existingDbBackups;
@@ -279,6 +287,7 @@ export class StorageService {
     // 2. Transparent one-time migration from legacy localStorage keys
     const legacySongs = safeReadLocalStorageJson<Song[]>(STORAGE_KEY_SONGS);
     const legacyAlbums = safeReadLocalStorageJson<Album[]>(STORAGE_KEY_ALBUMS);
+    const legacySetlists = safeReadLocalStorageJson<SavedSetlist[]>(STORAGE_KEY_SETLISTS);
     const legacyCommits = safeReadLocalStorageJson<GitCommit[]>(STORAGE_KEY_COMMITS);
     const legacySnapshot = safeReadLocalStorageJson<Record<string, string>>(STORAGE_KEY_LAST_COMMITTED_SNAPSHOT);
     const legacyBackups = safeReadLocalStorageJson<Array<StoredBackupEntry | SongBackupPoint>>(STORAGE_KEY_BACKUPS);
@@ -286,6 +295,7 @@ export class StorageService {
     const hasLegacyKeys =
       legacySongs !== null ||
       legacyAlbums !== null ||
+      legacySetlists !== null ||
       legacyCommits !== null ||
       legacySnapshot !== null ||
       legacyBackups !== null;
@@ -305,6 +315,12 @@ export class StorageService {
         bundle.albums = legacyAlbums;
         dbAlbums = legacyAlbums;
         migratedKeys.push(STORAGE_KEY_ALBUMS);
+      }
+
+      if (Array.isArray(legacySetlists) && legacySetlists.length > 0 && (!dbSetlists || dbSetlists.length === 0)) {
+        bundle.setlists = legacySetlists;
+        dbSetlists = legacySetlists;
+        migratedKeys.push(STORAGE_KEY_SETLISTS);
       }
 
       if (Array.isArray(legacyCommits) && legacyCommits.length > 0 && !dbCommits) {
@@ -330,7 +346,7 @@ export class StorageService {
       bundle.migrationMeta = {
         completed: true,
         migratedAt: new Date().toISOString(),
-        migratedKeys
+        migratedKeys: Array.from(new Set([...(migrationMeta?.migratedKeys || []), ...migratedKeys]))
       };
 
       await IndexedDbStore.batchMigrate(bundle);
@@ -341,7 +357,7 @@ export class StorageService {
       }
     }
 
-    // 3. Hydrate in-memory cache (snapshot, commits, backups, albums BEFORE songs reconciliation)
+    // 3. Hydrate in-memory cache (snapshot, commits, backups, albums, setlists BEFORE songs reconciliation)
     this.cache.snapshot = dbSnapshot && typeof dbSnapshot === 'object' ? dbSnapshot : {};
 
     if (Array.isArray(dbCommits) && dbCommits.length > 0) {
@@ -365,6 +381,8 @@ export class StorageService {
       this.cache.albums = initialAlbums;
       await IndexedDbStore.replaceAllAlbums(initialAlbums);
     }
+
+    this.cache.setlists = Array.isArray(dbSetlists) ? dbSetlists : [];
 
     // 4. Hydrate songs and run reconcileWithCatalog() ONCE at startup
     if (Array.isArray(dbSongs) && dbSongs.length > 0) {
@@ -1079,40 +1097,142 @@ export class StorageService {
   }
 
   /**
-   * Import songs from JSON string
+   * Export complete catalog + albums + setlists as a portable JSON backup string
    */
-  static importFromJson(jsonString: string): { success: boolean; count: number; error?: string; backup?: SongBackupPoint } {
+  static exportFullBackupJson(): string {
+    return JSON.stringify(
+      {
+        version: 2,
+        exportedAt: new Date().toISOString(),
+        songs: this.getSongs(),
+        albums: this.getAlbums(),
+        setlists: this.getSetlists()
+      },
+      null,
+      2
+    );
+  }
+
+  /**
+   * Import songs (and optionally albums & setlists) from JSON string.
+   * Supports both legacy Song[] arrays and full backup objects { songs, albums, setlists }.
+   */
+  static importFromJson(jsonString: string): {
+    success: boolean;
+    count: number;
+    albumsCount?: number;
+    setlistsCount?: number;
+    error?: string;
+    backup?: SongBackupPoint;
+  } {
     this.assertAuthorAuthorized('importar canciones desde JSON');
     try {
-      const data = JSON.parse(jsonString);
-      if (!Array.isArray(data)) {
+      const parsed = JSON.parse(jsonString);
+
+      let incomingSongs: any[] = [];
+      let incomingAlbums: Album[] | null = null;
+      let incomingSetlists: SavedSetlist[] | null = null;
+
+      if (Array.isArray(parsed)) {
+        incomingSongs = parsed;
+      } else if (parsed && typeof parsed === 'object') {
+        if (Array.isArray(parsed.songs)) {
+          incomingSongs = parsed.songs;
+        } else if (typeof parsed.songsJson === 'string') {
+          const innerSongs = JSON.parse(parsed.songsJson);
+          if (Array.isArray(innerSongs)) incomingSongs = innerSongs;
+        }
+
+        if (Array.isArray(parsed.albums)) {
+          incomingAlbums = parsed.albums;
+        } else if (typeof parsed.albumsJson === 'string') {
+          const innerAlbums = JSON.parse(parsed.albumsJson);
+          if (Array.isArray(innerAlbums)) incomingAlbums = innerAlbums;
+        }
+
+        if (Array.isArray(parsed.setlists)) {
+          incomingSetlists = parsed.setlists;
+        } else if (typeof parsed.setlistsJson === 'string') {
+          const innerSetlists = JSON.parse(parsed.setlistsJson);
+          if (Array.isArray(innerSetlists)) incomingSetlists = innerSetlists;
+        }
+
+        if (!Array.isArray(parsed.songs) && typeof parsed.songsJson !== 'string' && !incomingAlbums && !incomingSetlists) {
+          throw new Error('El archivo JSON debe contener un arreglo de canciones o un paquete de respaldo válido.');
+        }
+      } else {
         throw new Error('El archivo JSON debe contener un arreglo de canciones.');
       }
 
       const backup = this.createBackupPoint(
-        `Backup automático previo a importar archivo JSON (${data.length} temas)`,
+        `Backup automático previo a importar archivo JSON (${incomingSongs.length} temas)`,
         'pre_import_json'
       );
 
-      const existing = this.getSongs();
-      const existingMap = new Map(existing.map(s => [s.id, s]));
-
       let addedOrUpdated = 0;
-      data.forEach(item => {
-        if (item.id && item.title) {
-          existingMap.set(item.id, {
-            ...item,
-            status: item.status || 'draft',
-            lyrics: item.lyrics || '',
-            updatedAt: new Date().toISOString()
-          });
-          addedOrUpdated++;
-        }
-      });
+      if (incomingSongs.length > 0) {
+        const existing = this.getSongs();
+        const existingMap = new Map(existing.map(s => [s.id, s]));
 
-      const merged = Array.from(existingMap.values());
-      this.saveSongs(merged);
-      return { success: true, count: addedOrUpdated, backup };
+        incomingSongs.forEach(item => {
+          if (item && item.id && item.title) {
+            existingMap.set(item.id, {
+              ...item,
+              status: item.status || 'draft',
+              lyrics: item.lyrics || '',
+              updatedAt: item.updatedAt || new Date().toISOString()
+            });
+            addedOrUpdated++;
+          }
+        });
+
+        const merged = Array.from(existingMap.values());
+        this.saveSongs(merged);
+      }
+
+      let albumsCount = 0;
+      if (incomingAlbums && incomingAlbums.length > 0) {
+        const validAlbums = incomingAlbums.filter(a => a && a.id && a.title);
+        if (validAlbums.length > 0) {
+          const existingAlbums = this.getAlbums();
+          const albumMap = new Map(existingAlbums.map(a => [a.id, a]));
+          validAlbums.forEach(album => {
+            albumMap.set(album.id, {
+              ...album,
+              tracks: Array.isArray(album.tracks) ? album.tracks : [],
+              updatedAt: album.updatedAt || new Date().toISOString()
+            });
+            albumsCount++;
+          });
+          this.saveAlbums(Array.from(albumMap.values()));
+        }
+      }
+
+      let setlistsCount = 0;
+      if (incomingSetlists && incomingSetlists.length > 0) {
+        const validSetlists = incomingSetlists.filter(s => s && s.id && s.name && Array.isArray(s.songIds));
+        if (validSetlists.length > 0) {
+          const existingSetlists = this.getSetlists();
+          const setlistMap = new Map(existingSetlists.map(s => [s.id, s]));
+          validSetlists.forEach(sl => {
+            setlistMap.set(sl.id, {
+              ...sl,
+              cues: sl.cues || {},
+              updatedAt: sl.updatedAt || new Date().toISOString()
+            });
+            setlistsCount++;
+          });
+          this.saveSetlists(Array.from(setlistMap.values()));
+        }
+      }
+
+      return {
+        success: true,
+        count: addedOrUpdated,
+        albumsCount,
+        setlistsCount,
+        backup
+      };
     } catch (e: any) {
       return { success: false, count: 0, error: e.message || 'Error al procesar JSON' };
     }
@@ -1164,7 +1284,7 @@ export class StorageService {
   }
 
   /**
-   * Create an automatic or manual restore point of the entire songs catalog
+   * Create an automatic or manual restore point of the entire songs, albums, and setlists catalog
    */
   static createBackupPoint(
     name: string,
@@ -1174,6 +1294,8 @@ export class StorageService {
     const currentSongs = songsToBackup ?? this.getSongs();
     const safeSongs = sanitizeSongsList(currentSongs || []);
     const songsJson = JSON.stringify(safeSongs);
+    const currentAlbums = this.getAlbums();
+    const currentSetlists = this.getSetlists();
 
     const backupPoint: SongBackupPoint = {
       id: `backup-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
@@ -1182,6 +1304,10 @@ export class StorageService {
       reason,
       songCount: safeSongs.length,
       songsJson,
+      albumCount: currentAlbums.length,
+      albumsJson: JSON.stringify(currentAlbums),
+      setlistCount: currentSetlists.length,
+      setlistsJson: JSON.stringify(currentSetlists),
       songsSummary: safeSongs.map(s => ({
         id: s.id,
         title: s.title,
@@ -1198,11 +1324,13 @@ export class StorageService {
   }
 
   /**
-   * Revert the entire songs catalog to a previously saved backup point
+   * Revert the entire songs, albums, and setlists catalog to a previously saved backup point
    */
   static restoreBackupPoint(backupId: string): {
     success: boolean;
     songs?: Song[];
+    albums?: Album[];
+    setlists?: SavedSetlist[];
     backup?: SongBackupPoint;
     error?: string;
   } {
@@ -1229,6 +1357,32 @@ export class StorageService {
       this.saveSongs(parsedSongs);
       this.saveSnapshot(parsedSongs);
 
+      let restoredAlbums: Album[] | undefined;
+      if (target.albumsJson) {
+        try {
+          const parsedAlbums = JSON.parse(target.albumsJson);
+          if (Array.isArray(parsedAlbums)) {
+            this.saveAlbums(parsedAlbums);
+            restoredAlbums = parsedAlbums;
+          }
+        } catch {
+          // ignore malformed optional albumsJson
+        }
+      }
+
+      let restoredSetlists: SavedSetlist[] | undefined;
+      if (target.setlistsJson) {
+        try {
+          const parsedSetlists = JSON.parse(target.setlistsJson);
+          if (Array.isArray(parsedSetlists)) {
+            this.saveSetlists(parsedSetlists);
+            restoredSetlists = parsedSetlists;
+          }
+        } catch {
+          // ignore malformed optional setlistsJson
+        }
+      }
+
       this.createGitCommit(
         `revert: revertir cancionero completo al punto de restauración '${target.name}' (${parsedSongs.length} temas)`
       );
@@ -1236,6 +1390,8 @@ export class StorageService {
       return {
         success: true,
         songs: parsedSongs,
+        ...(restoredAlbums ? { albums: restoredAlbums } : {}),
+        ...(restoredSetlists ? { setlists: restoredSetlists } : {}),
         backup: target
       };
     } catch (err: any) {
@@ -1358,5 +1514,145 @@ export class StorageService {
       safeWriteLocalStorageJson(STORAGE_KEY_ALBUMS, filtered);
     }
     return filtered;
+  }
+
+  /**
+   * Reconcile local albums with remote albums.json by ID & updatedAt without dropping local-only albums
+   */
+  static reconcileAlbums(
+    localAlbums: Album[],
+    incomingAlbums: Album[]
+  ): { albums: Album[]; hasChanges: boolean } {
+    if (!Array.isArray(incomingAlbums) || incomingAlbums.length === 0) {
+      return { albums: localAlbums, hasChanges: false };
+    }
+
+    const albumMap = new Map<string, Album>();
+    (localAlbums || []).forEach(a => albumMap.set(a.id, a));
+
+    let hasChanges = false;
+    for (const incoming of incomingAlbums) {
+      if (!incoming || !incoming.id || !incoming.title) continue;
+      const existing = albumMap.get(incoming.id);
+      if (!existing) {
+        albumMap.set(incoming.id, incoming);
+        hasChanges = true;
+        continue;
+      }
+
+      const localTs = Date.parse(existing.updatedAt || '0');
+      const incomingTs = Date.parse(incoming.updatedAt || '0');
+      const differs = JSON.stringify(existing) !== JSON.stringify(incoming);
+      if (differs && (!Number.isFinite(localTs) || (Number.isFinite(incomingTs) && incomingTs >= localTs))) {
+        albumMap.set(incoming.id, incoming);
+        hasChanges = true;
+      }
+    }
+
+    const merged = Array.from(albumMap.values());
+    if (hasChanges) {
+      this.saveAlbums(merged);
+    }
+    return { albums: merged, hasChanges };
+  }
+
+  /**
+   * Get all saved Songbook setlists from IndexedDB cache or fallback localStorage
+   */
+  static getSetlists(): SavedSetlist[] {
+    if (IndexedDbStore.isAvailable()) {
+      return this.cache.setlists ?? [];
+    }
+
+    const stored = safeReadLocalStorageJson<SavedSetlist[]>(STORAGE_KEY_SETLISTS);
+    if (Array.isArray(stored)) {
+      return stored;
+    }
+    return [];
+  }
+
+  /**
+   * Save full saved setlists collection to cache + IndexedDB (or fallback localStorage)
+   */
+  static saveSetlists(setlists: SavedSetlist[]): void {
+    const safeList = Array.isArray(setlists) ? setlists : [];
+    this.cache.setlists = safeList;
+    if (IndexedDbStore.isAvailable()) {
+      this.enqueueDbWrite(() => IndexedDbStore.setKV(KV_KEYS.SETLISTS, safeList));
+    } else {
+      safeWriteLocalStorageJson(STORAGE_KEY_SETLISTS, safeList);
+    }
+  }
+
+  /**
+   * Insert or update a saved setlist
+   */
+  static upsertSetlist(setlist: SavedSetlist): SavedSetlist[] {
+    const current = this.getSetlists();
+    const updatedEntry: SavedSetlist = {
+      ...setlist,
+      cues: setlist.cues || {},
+      updatedAt: setlist.updatedAt || new Date().toISOString()
+    };
+    const existingIdx = current.findIndex(item => item.id === updatedEntry.id);
+    let updatedList: SavedSetlist[];
+    if (existingIdx >= 0) {
+      updatedList = [...current];
+      updatedList[existingIdx] = updatedEntry;
+    } else {
+      updatedList = [updatedEntry, ...current];
+    }
+    this.saveSetlists(updatedList);
+    return updatedList;
+  }
+
+  /**
+   * Delete a saved setlist by ID
+   */
+  static deleteSetlist(id: string): SavedSetlist[] {
+    const current = this.getSetlists();
+    const filtered = current.filter(item => item.id !== id);
+    this.saveSetlists(filtered);
+    return filtered;
+  }
+
+  /**
+   * Reconcile local setlists with remote setlists.json by ID & updatedAt
+   */
+  static reconcileSetlists(
+    localSetlists: SavedSetlist[],
+    incomingSetlists: SavedSetlist[]
+  ): { setlists: SavedSetlist[]; hasChanges: boolean } {
+    if (!Array.isArray(incomingSetlists) || incomingSetlists.length === 0) {
+      return { setlists: localSetlists, hasChanges: false };
+    }
+
+    const setlistMap = new Map<string, SavedSetlist>();
+    (localSetlists || []).forEach(s => setlistMap.set(s.id, s));
+
+    let hasChanges = false;
+    for (const incoming of incomingSetlists) {
+      if (!incoming || !incoming.id || !incoming.name || !Array.isArray(incoming.songIds)) continue;
+      const existing = setlistMap.get(incoming.id);
+      if (!existing) {
+        setlistMap.set(incoming.id, incoming);
+        hasChanges = true;
+        continue;
+      }
+
+      const localTs = Date.parse(existing.updatedAt || '0');
+      const incomingTs = Date.parse(incoming.updatedAt || '0');
+      const differs = JSON.stringify(existing) !== JSON.stringify(incoming);
+      if (differs && (!Number.isFinite(localTs) || (Number.isFinite(incomingTs) && incomingTs >= localTs))) {
+        setlistMap.set(incoming.id, incoming);
+        hasChanges = true;
+      }
+    }
+
+    const merged = Array.from(setlistMap.values());
+    if (hasChanges) {
+      this.saveSetlists(merged);
+    }
+    return { setlists: merged, hasChanges };
   }
 }

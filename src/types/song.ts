@@ -85,3 +85,12 @@ export interface GitStatusSummary {
   deleted: string[];
   isClean: boolean;
 }
+
+export interface SavedSetlist {
+  id: string;
+  name: string;
+  songIds: string[];
+  cues: Record<string, string>;
+  updatedAt: string;
+}
+

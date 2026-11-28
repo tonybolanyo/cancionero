@@ -1,4 +1,4 @@
-import { Song } from '../types/song';
+import { Song, SavedSetlist } from '../types/song';
 import { Album } from '../types/album';
 import { StorageService } from './storageService';
 import { songToMarkdown } from '../utils/markdownParser';
@@ -745,6 +745,173 @@ export class GitHubSyncService {
     };
   }
 
+  private static async fetchRemoteJsonArray<T>(
+    fileName: 'albums.json' | 'setlists.json',
+    token?: string | null,
+    customConfig?: RemoteConfig
+  ): Promise<{ items: T[] | null; sourceLabel?: string }> {
+    const config = customConfig || this.getRemoteConfig();
+    const cleanToken = token?.trim();
+    const targetRepo = `${config.owner}/${config.repo}`;
+    const noCacheHeaders: Record<string, string> = {
+      'Cache-Control': 'no-cache, no-store, max-age=0, must-revalidate',
+      Pragma: 'no-cache',
+      Expires: '0'
+    };
+
+    // 1. Authenticated GitHub API or Server Cookie proxy
+    if (cleanToken) {
+      try {
+        const res = await fetch(
+          `https://api.github.com/repos/${config.owner}/${config.repo}/contents/${fileName}?ref=${encodeURIComponent(config.branch)}&_t=${Date.now()}`,
+          {
+            headers: {
+              Accept: 'application/vnd.github.v3+json',
+              Authorization: `Bearer ${cleanToken}`,
+              ...noCacheHeaders
+            },
+            cache: 'no-cache'
+          }
+        );
+        if (res.ok) {
+          const data = await res.json();
+          if (data?.content) {
+            const parsed = JSON.parse(base64ToUtf8(data.content));
+            if (Array.isArray(parsed)) {
+              return { items: parsed as T[], sourceLabel: `GitHub API (${targetRepo})` };
+            }
+          }
+        }
+      } catch {
+        // continue to fallbacks
+      }
+    } else if (isServerCookieAuthActive()) {
+      try {
+        const query = new URLSearchParams({
+          owner: config.owner,
+          repo: config.repo,
+          branch: config.branch,
+          path: fileName
+        });
+        const res = await fetch(resolveAppUrl(`api/github/json-file?${query.toString()}`), {
+          credentials: 'include',
+          headers: {
+            Accept: 'application/json',
+            'X-Requested-With': 'cancionero-client'
+          },
+          cache: 'no-cache'
+        });
+        if (res.ok) {
+          const proxyData = await res.json();
+          if (Array.isArray(proxyData?.data)) {
+            return { items: proxyData.data as T[], sourceLabel: `GitHub API vía servidor (${targetRepo})` };
+          }
+        }
+      } catch {
+        // continue to fallbacks
+      }
+    }
+
+    // 2. GitHub Raw CDN
+    try {
+      const rawUrl = `https://raw.githubusercontent.com/${config.owner}/${config.repo}/${config.branch}/${fileName}?_t=${Date.now()}`;
+      const rawRes = await fetch(rawUrl, {
+        cache: 'no-cache',
+        headers: { Accept: 'application/json', ...noCacheHeaders }
+      });
+      if (rawRes.ok) {
+        const parsed = await rawRes.json();
+        if (Array.isArray(parsed)) {
+          return { items: parsed as T[], sourceLabel: `GitHub CDN (${targetRepo}@${config.branch})` };
+        }
+      }
+    } catch {
+      // continue to static fallback
+    }
+
+    // 3. Static deployment URLs
+    const cacheBust = Date.now();
+    const candidateUrls = Array.from(
+      new Set([resolveAppUrl(`${fileName}?_t=${cacheBust}`), `/${fileName}?_t=${cacheBust}`])
+    );
+    for (const url of candidateUrls) {
+      try {
+        const staticRes = await fetch(url, {
+          cache: 'no-cache',
+          headers: { Accept: 'application/json', ...noCacheHeaders }
+        });
+        if (staticRes.ok) {
+          const parsed = await staticRes.json();
+          if (Array.isArray(parsed)) {
+            return { items: parsed as T[], sourceLabel: `Catálogo estático (${url})` };
+          }
+        }
+      } catch {
+        // continue
+      }
+    }
+
+    // 4. Unauthenticated GitHub API contents endpoint
+    if (!cleanToken) {
+      try {
+        const unauthRes = await fetch(
+          `https://api.github.com/repos/${config.owner}/${config.repo}/contents/${fileName}?ref=${encodeURIComponent(config.branch)}&_t=${Date.now()}`,
+          {
+            headers: { Accept: 'application/vnd.github.v3+json', ...noCacheHeaders },
+            cache: 'no-cache'
+          }
+        );
+        if (unauthRes.ok) {
+          const data = await unauthRes.json();
+          if (data?.content) {
+            const parsed = JSON.parse(base64ToUtf8(data.content));
+            if (Array.isArray(parsed)) {
+              return { items: parsed as T[], sourceLabel: `GitHub API pública (${targetRepo})` };
+            }
+          }
+        }
+      } catch {
+        // ignore
+      }
+    }
+
+    return { items: null };
+  }
+
+  /**
+   * Pull remote albums.json and reconcile with local IndexedDB albums
+   */
+  static async syncAlbumsFromRemote(
+    token?: string | null,
+    customConfig?: RemoteConfig
+  ): Promise<{ success: boolean; albums: Album[]; hasChanges: boolean; source: 'remote' | 'local'; sourceLabel?: string }> {
+    await StorageService.init();
+    const { items, sourceLabel } = await this.fetchRemoteJsonArray<Album>('albums.json', token, customConfig);
+    const localAlbums = StorageService.getAlbums();
+    if (!items) {
+      return { success: true, albums: localAlbums, hasChanges: false, source: 'local' };
+    }
+    const { albums, hasChanges } = StorageService.reconcileAlbums(localAlbums, items);
+    return { success: true, albums, hasChanges, source: 'remote', sourceLabel };
+  }
+
+  /**
+   * Pull remote setlists.json and reconcile with local IndexedDB setlists
+   */
+  static async syncSetlistsFromRemote(
+    token?: string | null,
+    customConfig?: RemoteConfig
+  ): Promise<{ success: boolean; setlists: SavedSetlist[]; hasChanges: boolean; source: 'remote' | 'local'; sourceLabel?: string }> {
+    await StorageService.init();
+    const { items, sourceLabel } = await this.fetchRemoteJsonArray<SavedSetlist>('setlists.json', token, customConfig);
+    const localSetlists = StorageService.getSetlists();
+    if (!items) {
+      return { success: true, setlists: localSetlists, hasChanges: false, source: 'local' };
+    }
+    const { setlists, hasChanges } = StorageService.reconcileSetlists(localSetlists, items);
+    return { success: true, setlists, hasChanges, source: 'remote', sourceLabel };
+  }
+
   /**
    * Fetch SHA of an existing file in GitHub repository
    */
@@ -1225,6 +1392,7 @@ export class GitHubSyncService {
     options?: {
       songs?: Song[];
       albums?: Album[];
+      setlists?: SavedSetlist[];
       deletePaths?: string[];
     }
   ): Promise<PushResult> {
@@ -1250,6 +1418,8 @@ export class GitHubSyncService {
     }
 
     const albums = options?.albums || StorageService.getAlbums();
+    const setlists = options?.setlists !== undefined ? options.setlists : StorageService.getSetlists();
+    const includeSetlists = options?.setlists !== undefined || setlists.length > 0;
     const files: AtomicCommitFile[] = [];
     const includedPaths = new Set<string>();
 
@@ -1289,7 +1459,7 @@ export class GitHubSyncService {
       includedPaths.add(delPath);
     }
 
-    // 3. Always include catalog.json & albums.json in the same atomic commit
+    // 3. Always include catalog.json & albums.json (and setlists.json when present) in the same atomic commit
     files.push({
       path: 'catalog.json',
       content: `${JSON.stringify(updatedCatalogSongs, null, 2)}\n`
@@ -1298,6 +1468,12 @@ export class GitHubSyncService {
       path: 'albums.json',
       content: `${JSON.stringify(albums, null, 2)}\n`
     });
+    if (includeSetlists) {
+      files.push({
+        path: 'setlists.json',
+        content: `${JSON.stringify(setlists, null, 2)}\n`
+      });
+    }
 
     return this.pushAtomicCommit({
       files,
@@ -1308,7 +1484,7 @@ export class GitHubSyncService {
   }
 
   /**
-   * Push modified/created/deleted songs/*.md + catalog.json + albums.json in ONE atomic commit.
+   * Push modified/created/deleted songs/*.md + catalog.json + albums.json + setlists.json in ONE atomic commit.
    */
   static async pushFullCatalog(
     songs: Song[],
@@ -1317,12 +1493,14 @@ export class GitHubSyncService {
     customConfig?: RemoteConfig,
     options?: {
       albums?: Album[];
+      setlists?: SavedSetlist[];
       changedFiles?: string[];
       deletedPaths?: string[];
       includeAllSongs?: boolean;
     }
   ): Promise<PushResult> {
     const albums = options?.albums || StorageService.getAlbums();
+    const setlists = options?.setlists ?? StorageService.getSetlists();
     const songMap = new Map((songs || []).map(s => [s.id, s]));
     const gitStatus = StorageService.getGitStatus();
     const snapshot = StorageService.getSnapshot();
@@ -1385,7 +1563,7 @@ export class GitHubSyncService {
       handledPaths.add(relPath);
     }
 
-    // Always include catalog.json and albums.json atomically
+    // Always include catalog.json, albums.json, and setlists.json atomically
     files.push({
       path: 'catalog.json',
       content: `${JSON.stringify(songs, null, 2)}\n`
@@ -1394,10 +1572,53 @@ export class GitHubSyncService {
       path: 'albums.json',
       content: `${JSON.stringify(albums, null, 2)}\n`
     });
+    files.push({
+      path: 'setlists.json',
+      content: `${JSON.stringify(setlists, null, 2)}\n`
+    });
 
     return this.pushAtomicCommit({
       files,
       commitMessage: commitMessage || `sync(catalog): actualización atómica del catálogo (${songs.length} temas)`,
+      token,
+      customConfig
+    });
+  }
+
+  /**
+   * Push albums.json and/or setlists.json in one atomic commit without rewriting untouched songs
+   */
+  static async pushMetadataFiles(
+    commitMessage: string,
+    token?: string | null,
+    customConfig?: RemoteConfig,
+    options?: {
+      albums?: Album[];
+      setlists?: SavedSetlist[];
+    }
+  ): Promise<PushResult> {
+    const files: AtomicCommitFile[] = [];
+    const includeBoth = options?.albums === undefined && options?.setlists === undefined;
+
+    if (includeBoth || options?.albums !== undefined) {
+      const albums = options?.albums ?? StorageService.getAlbums();
+      files.push({
+        path: 'albums.json',
+        content: `${JSON.stringify(albums, null, 2)}\n`
+      });
+    }
+
+    if (includeBoth || options?.setlists !== undefined) {
+      const setlists = options?.setlists ?? StorageService.getSetlists();
+      files.push({
+        path: 'setlists.json',
+        content: `${JSON.stringify(setlists, null, 2)}\n`
+      });
+    }
+
+    return this.pushAtomicCommit({
+      files,
+      commitMessage: commitMessage || 'sync(metadata): actualizar álbumes y repertorios',
       token,
       customConfig
     });

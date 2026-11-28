@@ -82,8 +82,9 @@ export interface AppRouterProps {
     chords?: ChordSegment[];
     audioAnalysis?: SavedAudioAnalysis;
   }) => void;
-  onImportSongs: (importedSongs: Song[]) => void;
+  onImportSongs: (importedSongs: Song[], importedAlbum?: Album) => void;
   onSongsUpdated: (songs: Song[]) => void;
+  onAlbumsUpdated?: (albums: Album[]) => void;
   onOpenEditSong: (song: Song) => void;
   onOpenHistory: (song: Song) => void;
   onOpenRename: (song: Song) => void;
@@ -108,6 +109,7 @@ export const AppRouter: React.FC<AppRouterProps> = ({
   onCreateSongFromAudio,
   onImportSongs,
   onSongsUpdated,
+  onAlbumsUpdated,
   onOpenEditSong,
   onOpenHistory,
   onOpenRename,
@@ -283,6 +285,7 @@ export const AppRouter: React.FC<AppRouterProps> = ({
           <GitSyncPage
             songs={songs}
             onSongsUpdated={onSongsUpdated}
+            onAlbumsUpdated={onAlbumsUpdated}
             onOpenAuthModal={onOpenAuthModal}
           />
         ) : (

@@ -21,6 +21,10 @@ export interface SongBackupPoint {
   reason: 'pre_import_json' | 'pre_import_md' | 'pre_sync' | 'pre_reset' | 'manual';
   songCount: number;
   songsJson: string;
+  albumsJson?: string;
+  setlistsJson?: string;
+  albumCount?: number;
+  setlistCount?: number;
   songsSummary: SongBackupSummaryItem[];
 }
 
@@ -39,6 +43,10 @@ export interface StoredBackupEntry {
   songsSummary: SongBackupSummaryItem[];
   mode: 'full' | 'diff';
   payload: string;
+  albumsPayload?: string;
+  setlistsPayload?: string;
+  albumCount?: number;
+  setlistCount?: number;
 }
 
 /**
@@ -180,6 +188,15 @@ export function encodeBackupArchive(backups: SongBackupPoint[]): StoredBackupEnt
       currentSerializedMap.set(s.id, JSON.stringify(s));
     }
 
+    const albumsPayload = bp.albumsJson ? compressUtf8String(bp.albumsJson) : undefined;
+    const setlistsPayload = bp.setlistsJson ? compressUtf8String(bp.setlistsJson) : undefined;
+    const extraMeta = {
+      ...(albumsPayload ? { albumsPayload } : {}),
+      ...(setlistsPayload ? { setlistsPayload } : {}),
+      ...(bp.albumCount !== undefined ? { albumCount: bp.albumCount } : {}),
+      ...(bp.setlistCount !== undefined ? { setlistCount: bp.setlistCount } : {})
+    };
+
     if (i === 0) {
       entries.push({
         id: bp.id,
@@ -189,7 +206,8 @@ export function encodeBackupArchive(backups: SongBackupPoint[]): StoredBackupEnt
         songCount: bp.songCount,
         songsSummary: bp.songsSummary,
         mode: 'full',
-        payload: compressedFull
+        payload: compressedFull,
+        ...extraMeta
       });
     } else {
       const changedSongs: Song[] = [];
@@ -225,7 +243,8 @@ export function encodeBackupArchive(backups: SongBackupPoint[]): StoredBackupEnt
           songCount: bp.songCount,
           songsSummary: bp.songsSummary,
           mode: 'diff',
-          payload: compressedDiff
+          payload: compressedDiff,
+          ...extraMeta
         });
       } else {
         entries.push({
@@ -236,7 +255,8 @@ export function encodeBackupArchive(backups: SongBackupPoint[]): StoredBackupEnt
           songCount: bp.songCount,
           songsSummary: bp.songsSummary,
           mode: 'full',
-          payload: compressedFull
+          payload: compressedFull,
+          ...extraMeta
         });
       }
     }
@@ -289,6 +309,9 @@ export function decodeBackupArchive(entries: Array<StoredBackupEntry | SongBacku
         songs = Array.isArray(parsed) ? parsed : [];
       }
 
+      const albumsJson = entry.albumsPayload ? decompressUtf8String(entry.albumsPayload) : undefined;
+      const setlistsJson = entry.setlistsPayload ? decompressUtf8String(entry.setlistsPayload) : undefined;
+
       prevMap = new Map(songs.map(s => [s.id, s]));
       result.push({
         id: entry.id,
@@ -297,6 +320,10 @@ export function decodeBackupArchive(entries: Array<StoredBackupEntry | SongBacku
         reason: entry.reason,
         songCount: entry.songCount ?? songs.length,
         songsJson: JSON.stringify(songs),
+        ...(albumsJson !== undefined ? { albumsJson } : {}),
+        ...(setlistsJson !== undefined ? { setlistsJson } : {}),
+        ...(entry.albumCount !== undefined ? { albumCount: entry.albumCount } : {}),
+        ...(entry.setlistCount !== undefined ? { setlistCount: entry.setlistCount } : {}),
         songsSummary: entry.songsSummary || songs.map(s => ({
           id: s.id,
           title: s.title,

@@ -1,4 +1,4 @@
-import { Song, GitCommit } from '../types/song';
+import { Song, GitCommit, SavedSetlist } from '../types/song';
 import { Album } from '../types/album';
 import { StoredBackupEntry } from '../utils/backupCompression';
 
@@ -15,6 +15,7 @@ export const KV_KEYS = {
   COMMITS: 'commits',
   SNAPSHOT: 'snapshot',
   BACKUPS: 'backups',
+  SETLISTS: 'setlists',
   MIGRATION_V1: 'migration_v1'
 } as const;
 
@@ -26,6 +27,7 @@ interface KVRecord<T = unknown> {
 export interface MigrationBundle {
   songs?: Song[];
   albums?: Album[];
+  setlists?: SavedSetlist[];
   commits?: GitCommit[];
   snapshot?: Record<string, string>;
   backups?: StoredBackupEntry[];
@@ -303,6 +305,10 @@ export class IndexedDbStore {
 
     if (bundle.backups !== undefined) {
       kvStore.put({ key: KV_KEYS.BACKUPS, value: bundle.backups });
+    }
+
+    if (bundle.setlists !== undefined) {
+      kvStore.put({ key: KV_KEYS.SETLISTS, value: bundle.setlists });
     }
 
     if (bundle.migrationMeta !== undefined) {

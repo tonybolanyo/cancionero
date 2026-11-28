@@ -115,10 +115,12 @@ export async function exportDatabaseWithAudioZip(
   // 2. Mirror as catalog.json for backwards compatibility
   zip.file('catalog.json', songsJsonString);
 
-  // 2b. Export albums.json & IndexedDB metadata if available
+  // 2b. Export albums.json, setlists.json & IndexedDB metadata if available
   try {
     const albums = StorageService.getAlbums();
+    const setlists = StorageService.getSetlists();
     zip.file('albums.json', JSON.stringify(albums, null, 2));
+    zip.file('setlists.json', JSON.stringify(setlists, null, 2));
     zip.file(
       'db-metadata.json',
       JSON.stringify(
@@ -127,6 +129,7 @@ export async function exportDatabaseWithAudioZip(
           exportedAt: new Date().toISOString(),
           totalSongs: songs.length,
           totalAlbums: albums.length,
+          totalSetlists: setlists.length,
           backupPointsCount: StorageService.getBackupPoints().length
         },
         null,
@@ -134,7 +137,7 @@ export async function exportDatabaseWithAudioZip(
       )
     );
   } catch (err) {
-    console.warn('Could not include albums/metadata in ZIP export:', err);
+    console.warn('Could not include albums/setlists/metadata in ZIP export:', err);
   }
 
   // 3. songs/ folder with individual .md files
@@ -259,8 +262,9 @@ ESTRUCTURA DEL ARCHIVO COMPRIMIDO (.ZIP):
    Directorio con cada canción en formato Markdown individual (.md) con cabecera
    YAML estándar y acordes incrustados con formato [Acorde].
 
-5. catalog.json
-   Copia idéntica a songs.json para compatibilidad con sistemas externos y Git.
+5. catalog.json / albums.json / setlists.json
+   Copia completa del catálogo de canciones, discografía y repertorios guardados
+   para compatibilidad con sistemas externos y Git.
 
 CÓMO RESTAURAR O IMPORTAR ESTA COPIA:
 --------------------------------------------------------------------------------

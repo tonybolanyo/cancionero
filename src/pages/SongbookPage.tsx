@@ -13,7 +13,7 @@ import {
   Clock,
   ListMusic
 } from 'lucide-react';
-import { Song } from '../types/song';
+import { Song, SavedSetlist } from '../types/song';
 import { AccidentalPreference } from '../utils/markdownParser';
 import {
   exportSongbookToAtrilPrint,
@@ -21,22 +21,16 @@ import {
 } from '../utils/songbookPdf';
 import { siteMetadata } from '../utils/siteConfig';
 import { useAppNavigation } from '../context/NavigationContext';
+import { useAuth } from '../context/AuthContext';
+import { StorageService } from '../services/storageService';
+import { GitHubSyncService } from '../services/githubSyncService';
+import { isServerCookieAuthActive } from '../utils/authConfig';
 import { StageModeOverlay } from '../components/StageModeOverlay';
 
 interface SongbookPageProps {
   songs: Song[];
   isAuthor?: boolean;
 }
-
-interface SavedSetlist {
-  id: string;
-  name: string;
-  songIds: string[];
-  cues: Record<string, string>;
-  updatedAt: string;
-}
-
-const SETLISTS_STORAGE_KEY = 'cancionero_saved_setlists';
 
 function parseDurationSeconds(durationStr?: string): number {
   if (!durationStr) return 210; // 3:30 fallback
@@ -58,9 +52,12 @@ function formatTotalDuration(totalSeconds: number): string {
 }
 
 export const SongbookPage: React.FC<SongbookPageProps> = ({
-  songs
+  songs,
+  isAuthor: isAuthorProp
 }) => {
   const { goBack } = useAppNavigation();
+  const { token, user, isAuthor: isAuthContextAuthor } = useAuth();
+  const isAuthor = isAuthorProp ?? isAuthContextAuthor;
 
   // Ordered selection state (preserves setlist sequence)
   const [orderedIds, setOrderedIds] = useState<string[]>(() => {
@@ -71,19 +68,10 @@ export const SongbookPage: React.FC<SongbookPageProps> = ({
   // Per-song stage cues (e.g. "Subir cejilla traste 2", "Cambiar a Drop D")
   const [cuesBySongId, setCuesBySongId] = useState<Record<string, string>>({});
 
-  // Saved named setlists in localStorage
-  const [savedSetlists, setSavedSetlists] = useState<SavedSetlist[]>(() => {
-    try {
-      const raw = localStorage.getItem(SETLISTS_STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed)) return parsed;
-      }
-    } catch {
-      // ignore storage errors
-    }
-    return [];
-  });
+  // Saved named setlists persisted in IndexedDB & synced with GitHub setlists.json
+  const [savedSetlists, setSavedSetlists] = useState<SavedSetlist[]>(() =>
+    StorageService.getSetlists()
+  );
   const [setlistNameInput, setSetlistNameInput] = useState<string>('');
   const [activeSetlistId, setActiveSetlistId] = useState<string | null>(null);
 
@@ -104,12 +92,30 @@ export const SongbookPage: React.FC<SongbookPageProps> = ({
   const [feedbackMessage, setFeedbackMessage] = useState<string | null>(null);
 
   useEffect(() => {
-    try {
-      localStorage.setItem(SETLISTS_STORAGE_KEY, JSON.stringify(savedSetlists));
-    } catch {
-      // ignore storage errors
-    }
-  }, [savedSetlists]);
+    let isMounted = true;
+    const hydrateAndSyncSetlists = async () => {
+      try {
+        await StorageService.init();
+        if (!isMounted) return;
+        setSavedSetlists(StorageService.getSetlists());
+
+        const remoteRes = await GitHubSyncService.syncSetlistsFromRemote(
+          token,
+          GitHubSyncService.getRemoteConfig(user?.login)
+        );
+        if (isMounted && remoteRes.success && remoteRes.hasChanges) {
+          setSavedSetlists(remoteRes.setlists);
+        }
+      } catch (err) {
+        console.warn('Failed to hydrate/sync setlists:', err);
+      }
+    };
+    void hydrateAndSyncSetlists();
+
+    return () => {
+      isMounted = false;
+    };
+  }, [token, user?.login]);
 
   const songById = useMemo(() => {
     const map = new Map<string, Song>();
@@ -174,19 +180,26 @@ export const SongbookPage: React.FC<SongbookPageProps> = ({
       updatedAt: new Date().toISOString()
     };
 
-    setSavedSetlists(prev => {
-      const existsIdx = prev.findIndex(item => item.id === newEntry.id);
-      if (existsIdx >= 0) {
-        const updated = [...prev];
-        updated[existsIdx] = newEntry;
-        return updated;
-      }
-      return [newEntry, ...prev];
-    });
+    const updatedList = StorageService.upsertSetlist(newEntry);
+    setSavedSetlists(updatedList);
     setActiveSetlistId(newEntry.id);
     setSetlistNameInput(trimmedName);
-    setFeedbackMessage(`Repertorio "${trimmedName}" guardado en este navegador.`);
+    setFeedbackMessage(`Repertorio "${trimmedName}" guardado.`);
     setTimeout(() => setFeedbackMessage(null), 2600);
+
+    if (isAuthor && GitHubSyncService.isAutoCommitEnabled() && (token || isServerCookieAuthActive())) {
+      void GitHubSyncService.pushMetadataFiles(
+        `feat(setlists): guardar repertorio "${trimmedName}"`,
+        token,
+        GitHubSyncService.getRemoteConfig(user?.login),
+        { setlists: updatedList }
+      ).then(res => {
+        if (res.success) {
+          setFeedbackMessage(`Repertorio "${trimmedName}" guardado y sincronizado en GitHub.`);
+          setTimeout(() => setFeedbackMessage(null), 2800);
+        }
+      }).catch(() => {});
+    }
   };
 
   const handleLoadSetlist = (setlist: SavedSetlist) => {
@@ -200,9 +213,19 @@ export const SongbookPage: React.FC<SongbookPageProps> = ({
   };
 
   const handleDeleteSetlist = (id: string) => {
-    setSavedSetlists(prev => prev.filter(item => item.id !== id));
+    const target = savedSetlists.find(s => s.id === id);
+    const updatedList = StorageService.deleteSetlist(id);
+    setSavedSetlists(updatedList);
     if (activeSetlistId === id) {
       setActiveSetlistId(null);
+    }
+    if (isAuthor && GitHubSyncService.isAutoCommitEnabled() && (token || isServerCookieAuthActive())) {
+      void GitHubSyncService.pushMetadataFiles(
+        `delete(setlists): eliminar repertorio "${target?.name || id}"`,
+        token,
+        GitHubSyncService.getRemoteConfig(user?.login),
+        { setlists: updatedList }
+      ).catch(() => {});
     }
   };
 

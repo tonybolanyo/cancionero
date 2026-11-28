@@ -1,4 +1,6 @@
-import { Song, SongStatus, SavedAudioAnalysis } from '../types/song';
+import { Song, SongStatus, SavedAudioAnalysis, SavedSetlist } from '../types/song';
+import { Album } from '../types/album';
+import { INITIAL_ALBUMS } from '../data/initialAlbums';
 import * as yaml from 'js-yaml';
 
 // Musical notes scale for chord transposition
@@ -459,7 +461,10 @@ export function getSpotifyEmbedUrl(url?: string): string | null {
 /**
  * Generate a complete ZIP archive for Git repository download
  */
-export async function generateGitRepositoryZip(songs: Song[]): Promise<Blob> {
+export async function generateGitRepositoryZip(
+  songs: Song[],
+  options?: { albums?: Album[]; setlists?: SavedSetlist[] }
+): Promise<Blob> {
   const { default: JSZip } = await import('jszip');
   const zip = new JSZip();
 
@@ -468,6 +473,8 @@ export async function generateGitRepositoryZip(songs: Song[]): Promise<Blob> {
   //   cancion-1.md
   //   cancion-2.md
   // /catalog.json
+  // /albums.json
+  // /setlists.json
   // /README.md
   // /.gitignore
 
@@ -478,8 +485,12 @@ export async function generateGitRepositoryZip(songs: Song[]): Promise<Blob> {
     songsFolder?.file(`${song.id}.md`, markdown);
   });
 
-  // catalog.json
+  // catalog.json, albums.json & setlists.json
   zip.file('catalog.json', JSON.stringify(songs, null, 2));
+  const albumsToExport = options?.albums ?? [...INITIAL_ALBUMS];
+  const setlistsToExport = options?.setlists ?? [];
+  zip.file('albums.json', JSON.stringify(albumsToExport, null, 2));
+  zip.file('setlists.json', JSON.stringify(setlistsToExport, null, 2));
 
   // README.md
   const readmeContent = `# Archivo de Canciones de Autor
@@ -490,15 +501,17 @@ Cada tema se almacena de forma independiente como archivo Markdown (.md) con cab
 ## Estructura del Repositorio
 - \`/songs/\`: Archivos individuales en Markdown para cada tema (publicados, borradores y privados).
 - \`catalog.json\`: Catálogo serializado completo con metadatos musicales (tonalidad, tempo, compás, afinación y enlaces a Spotify, YouTube y SoundCloud).
+- \`albums.json\`: Discografía y álbumes vinculados a las canciones del catálogo.
+- \`setlists.json\`: Repertorios y listas de directo guardadas para el Modo Atril y Escenario.
 
 ## Sincronización con Git
 Para versionar los cambios con Git local o GitHub:
 \`\`\`bash
 # 1. Añadir cambios
-git add songs/*.md catalog.json
+git add songs/*.md catalog.json albums.json setlists.json
 
 # 2. Registrar commit
-git commit -m "feat: actualización de letras y nuevas canciones"
+git commit -m "feat: actualización de letras, álbumes y repertorios"
 
 # 3. Subir a repositorio remoto
 git push origin main

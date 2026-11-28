@@ -48,6 +48,8 @@ function CancioneroApp() {
   // Albums data management
   const albumsManager = useAlbumsManager({
     isAuthor,
+    token,
+    userLogin: user?.login,
     onOpenAuthModal: modals.openAuthModal,
     onShowToast: modals.setGitToast
   });
@@ -300,6 +302,13 @@ function CancioneroApp() {
     modals.openHistory(song);
   }, [songsManager, modals]);
 
+  const handleImportSongsWithAlbum = useCallback((importedSongs: Song[], importedAlbum?: Album) => {
+    songsManager.handleImportSongs(importedSongs);
+    if (importedAlbum) {
+      albumsManager.handleAlbumsUpdated(StorageService.getAlbums());
+    }
+  }, [songsManager, albumsManager]);
+
   // Active song for SEO meta tags
   const activeDetailSong =
     currentRoute.name === 'song-detail'
@@ -380,8 +389,9 @@ function CancioneroApp() {
             albumsManager.handleDeleteAlbum(album, () => navigate({ name: 'albums' }))
           }
           onCreateSongFromAudio={handleCreateSongFromAudio}
-          onImportSongs={songsManager.handleImportSongs}
+          onImportSongs={handleImportSongsWithAlbum}
           onSongsUpdated={songsManager.handleSongsUpdated}
+          onAlbumsUpdated={albumsManager.handleAlbumsUpdated}
           onOpenEditSong={(song) => {
             if (!isAuthor) modals.openAuthModal();
             else navigate({ name: 'song-edit', songId: song.id });

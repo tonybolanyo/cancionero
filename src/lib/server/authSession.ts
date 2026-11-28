@@ -294,7 +294,7 @@ export function validateSafeGitHubRepoPath(filePath: unknown): filePath is strin
   if (!trimmed || trimmed.startsWith('/') || trimmed.includes('..') || trimmed.includes('\\')) {
     return false;
   }
-  if (trimmed === 'catalog.json' || trimmed === 'albums.json') {
+  if (trimmed === 'catalog.json' || trimmed === 'albums.json' || trimmed === 'setlists.json') {
     return true;
   }
   return ALLOWED_SONG_MD_PATH_REGEX.test(trimmed);

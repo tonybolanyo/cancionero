@@ -171,6 +171,8 @@ export const GitBackupsTab: React.FC<GitBackupsTabProps> = ({
                         </span>
                         <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-secondary)]">
                           {point.songCount} {point.songCount === 1 ? 'canción' : 'canciones'}
+                          {typeof point.albumCount === 'number' ? ` · ${point.albumCount} álb.` : ''}
+                          {typeof point.setlistCount === 'number' && point.setlistCount > 0 ? ` · ${point.setlistCount} rep.` : ''}
                         </span>
                       </div>
 

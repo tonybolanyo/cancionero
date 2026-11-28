@@ -5,10 +5,11 @@ import { useAppNavigation } from '../context/NavigationContext';
 import { useAuth } from '../context/AuthContext';
 import { AuthorAccessGuard } from '../components/AuthorAccessGuard';
 import { Song } from '../types/song';
+import { Album } from '../types/album';
 
 interface SpotifyImportPageProps {
   songs: Song[];
-  onImport: (songs: Song[]) => void;
+  onImport: (songs: Song[], album?: Album) => void;
   onOpenAuthModal?: () => void;
 }
 

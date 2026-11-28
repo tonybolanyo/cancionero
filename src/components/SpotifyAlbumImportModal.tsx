@@ -1,13 +1,16 @@
-import React, { useState, useEffect } from 'react';
-import { X, Music, Download, AlertCircle, Check, Loader } from 'lucide-react';
+import React, { useState } from 'react';
+import { X, Music, Download, AlertCircle, Check, Loader, Disc3 } from 'lucide-react';
 import { Song, SongStatus } from '../types/song';
+import { Album, AlbumTrack } from '../types/album';
 import { StorageService } from '../services/storageService';
 import { GitHubSyncService } from '../services/githubSyncService';
 import { useAuth } from '../context/AuthContext';
+import { isServerCookieAuthActive } from '../utils/authConfig';
+import { resolveAppUrl } from '../utils/appUrl';
 import { AccessibleModal } from './modals/AccessibleModal';
 
 export interface SpotifyAlbumImportWorkspaceProps {
-  onImport: (songs: Song[]) => void;
+  onImport: (songs: Song[], album?: Album) => void;
   existingSongs: Song[];
   onClose?: () => void;
   onComplete?: () => void;
@@ -17,7 +20,7 @@ export interface SpotifyAlbumImportWorkspaceProps {
 interface SpotifyAlbumImportModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onImport: (songs: Song[]) => void;
+  onImport: (songs: Song[], album?: Album) => void;
   existingSongs: Song[];
 }
 
@@ -26,6 +29,7 @@ interface AlbumData {
   title: string;
   artist: string;
   year: number;
+  coverImage?: string;
   spotifyUrl: string;
   songs: AlbumSong[];
 }
@@ -34,6 +38,7 @@ interface AlbumSong {
   title: string;
   artist?: string;
   duration?: string;
+  spotifyTrackUrl?: string;
 }
 
 function slugify(text: string): string {
@@ -52,39 +57,165 @@ export const SpotifyAlbumImportWorkspace: React.FC<SpotifyAlbumImportWorkspacePr
   onComplete,
   mode = 'page'
 }) => {
-  const { token, isAuthenticated, isAuthor } = useAuth();
+  const { token, authorToken, user, isAuthenticated, isAuthor } = useAuth();
   const [spotifyUrl, setSpotifyUrl] = useState('');
   const [manualMode, setManualMode] = useState(false);
   const [albumTitle, setAlbumTitle] = useState('');
   const [artistName, setArtistName] = useState('');
   const [albumYear, setAlbumYear] = useState(new Date().getFullYear());
+  const [coverImage, setCoverImage] = useState('');
   const [songsList, setSongsList] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [infoNotice, setInfoNotice] = useState<string | null>(null);
   const [selectedSongs, setSelectedSongs] = useState<Set<string>>(new Set());
   const [albumData, setAlbumData] = useState<AlbumData | null>(null);
   const [importStatus, setImportStatus] = useState<'idle' | 'processing' | 'done'>('idle');
 
-  const existingSongIds = new Set(existingSongs.map(s => slugify(s.title)));
+  const existingById = new Map<string, Song>(existingSongs.map(s => [s.id, s]));
+  const existingBySlug = new Map<string, Song>(existingSongs.map(s => [slugify(s.title), s]));
+
+  const findExistingSong = (title: string): Song | undefined => {
+    const slug = slugify(title);
+    return existingById.get(slug) || existingBySlug.get(slug);
+  };
+
+  const applyExtractedAlbum = (
+    albumId: string,
+    payload: {
+      title: string;
+      artist: string;
+      year: number;
+      coverImage?: string;
+      spotifyUrl: string;
+      tracks: AlbumSong[];
+    },
+    warning?: string
+  ) => {
+    setAlbumTitle(payload.title || '');
+    setArtistName(payload.artist || '');
+    setAlbumYear(payload.year || new Date().getFullYear());
+    setCoverImage(payload.coverImage || '');
+    if (payload.spotifyUrl) {
+      setSpotifyUrl(payload.spotifyUrl);
+    }
+
+    if (payload.tracks.length > 0) {
+      setSongsList(payload.tracks.map(t => t.title).join('\n'));
+      const resolvedAlbum: AlbumData = {
+        id: slugify(payload.title) || `album-${albumId.toLowerCase()}`,
+        title: payload.title,
+        artist: payload.artist || 'Tony',
+        year: payload.year || new Date().getFullYear(),
+        coverImage: payload.coverImage,
+        spotifyUrl: payload.spotifyUrl || spotifyUrl,
+        songs: payload.tracks
+      };
+      setAlbumData(resolvedAlbum);
+      const initialSelected = new Set<string>();
+      payload.tracks.forEach((track, idx) => {
+        if (!findExistingSong(track.title)) {
+          initialSelected.add(idx.toString());
+        }
+      });
+      setSelectedSongs(initialSelected);
+      setInfoNotice(
+        warning ||
+          `Metadatos cargados desde Spotify (${payload.tracks.length} pistas detectadas). Revisa las canciones y confirma la importación.`
+      );
+    } else {
+      setManualMode(true);
+      setInfoNotice(
+        warning ||
+          'Se obtuvieron datos parciales de Spotify. Completa la lista de canciones manualmente.'
+      );
+    }
+  };
 
   const handleExtractSpotifyData = async () => {
     setError(null);
+    setInfoNotice(null);
     setIsLoading(true);
 
     try {
-      // Extract album ID from Spotify URL
-      const urlMatch = spotifyUrl.match(/album\/([a-zA-Z0-9]+)/);
+      const urlMatch =
+        spotifyUrl.match(/album\/([a-zA-Z0-9]{10,40})/) ||
+        spotifyUrl.match(/spotify:album:([a-zA-Z0-9]{10,40})/);
       if (!urlMatch) {
         throw new Error('URL de Spotify inválida. Por favor, usa un enlace de disco válido.');
       }
 
       const albumId = urlMatch[1];
 
-      // Call the Spotify API wrapper endpoint (you would need to implement this in your backend)
-      // For now, we'll provide a manual entry mode
+      const headers: Record<string, string> = {
+        Accept: 'application/json',
+        'X-Requested-With': 'cancionero-client'
+      };
+      if (authorToken) {
+        headers.Authorization = `Bearer ${authorToken}`;
+      }
+
+      const response = await fetch(
+        resolveAppUrl(`api/spotify/album/${encodeURIComponent(albumId)}`),
+        {
+          method: 'GET',
+          credentials: 'include',
+          headers,
+          cache: 'no-cache'
+        }
+      );
+
+      const contentType = response.headers.get('content-type') || '';
+      if (contentType.includes('application/json')) {
+        const data = await response.json();
+        if (response.ok && data?.success && data?.album) {
+          applyExtractedAlbum(
+            albumId,
+            {
+              title: data.album.title || '',
+              artist: data.album.artist || '',
+              year: Number(data.album.year) || new Date().getFullYear(),
+              coverImage: data.album.coverImage || undefined,
+              spotifyUrl: data.album.spotifyUrl || spotifyUrl,
+              tracks: Array.isArray(data.album.tracks) ? data.album.tracks : []
+            },
+            data.warning
+          );
+          return;
+        }
+      }
+
+      // Fallback for static deployments without Express API: try Spotify public oEmbed directly
+      try {
+        const oembedRes = await fetch(
+          `https://open.spotify.com/oembed?url=${encodeURIComponent(`https://open.spotify.com/album/${albumId}`)}`
+        );
+        if (oembedRes.ok) {
+          const oembedData = await oembedRes.json();
+          if (oembedData?.title) {
+            applyExtractedAlbum(
+              albumId,
+              {
+                title: String(oembedData.title),
+                artist: String(oembedData.author_name || ''),
+                year: new Date().getFullYear(),
+                coverImage: oembedData.thumbnail_url || undefined,
+                spotifyUrl: `https://open.spotify.com/album/${albumId}`,
+                tracks: []
+              },
+              'Se cargaron título y portada desde Spotify oEmbed. Añade la lista de canciones manualmente.'
+            );
+            return;
+          }
+        }
+      } catch {
+        // ignore oEmbed fallback error
+      }
+
       setManualMode(true);
-      setError('Por favor, completa los detalles del disco manualmente.');
+      setError('No se pudo consultar automáticamente Spotify. Completa los detalles del disco manualmente.');
     } catch (err) {
+      setManualMode(true);
       setError(err instanceof Error ? err.message : 'Error al procesar la URL de Spotify');
     } finally {
       setIsLoading(false);
@@ -93,6 +224,7 @@ export const SpotifyAlbumImportWorkspace: React.FC<SpotifyAlbumImportWorkspacePr
 
   const handleParseSongs = () => {
     setError(null);
+    setInfoNotice(null);
     const lines = songsList
       .split('\n')
       .map(line => line.trim())
@@ -103,22 +235,29 @@ export const SpotifyAlbumImportWorkspace: React.FC<SpotifyAlbumImportWorkspacePr
       return;
     }
 
-    const songs: AlbumSong[] = lines.map((title, index) => ({
+    const songs: AlbumSong[] = lines.map(title => ({
       title,
       artist: artistName || undefined
     }));
 
     const newAlbum: AlbumData = {
-      id: slugify(albumTitle),
-      title: albumTitle,
-      artist: artistName,
+      id: slugify(albumTitle) || `album-${Date.now()}`,
+      title: albumTitle.trim(),
+      artist: artistName.trim(),
       year: albumYear,
-      spotifyUrl,
+      coverImage: coverImage.trim() || undefined,
+      spotifyUrl: spotifyUrl.trim(),
       songs
     };
 
     setAlbumData(newAlbum);
-    setSelectedSongs(new Set(songs.map((_, i) => i.toString())));
+    const initialSelected = new Set<string>();
+    songs.forEach((song, i) => {
+      if (!findExistingSong(song.title)) {
+        initialSelected.add(i.toString());
+      }
+    });
+    setSelectedSongs(initialSelected);
   };
 
   const handleToggleSong = (index: string) => {
@@ -138,18 +277,61 @@ export const SpotifyAlbumImportWorkspace: React.FC<SpotifyAlbumImportWorkspacePr
     setError(null);
 
     try {
-      const newSongs: Song[] = [];
       const now = new Date().toISOString();
+      const existingAlbums = StorageService.getAlbums();
+      const albumSlug = slugify(albumData.title) || albumData.id || `album-${Date.now()}`;
+      const existingAlbum = existingAlbums.find(
+        a =>
+          a.id === albumSlug ||
+          a.id === albumData.id ||
+          (albumData.spotifyUrl && a.spotifyUrl === albumData.spotifyUrl)
+      );
+      const targetAlbumId = existingAlbum?.id || albumSlug;
 
-      for (const index of selectedSongs) {
-        const idx = parseInt(index);
-        const albumSong = albumData.songs[idx];
-        const songSlug = slugify(albumSong.title);
+      const songsToUpsert: Song[] = [];
+      const seenSongIds = new Set<string>();
+      const albumTracks: AlbumTrack[] = [];
 
-        // Check if song already exists
-        if (existingSongIds.has(songSlug)) {
-          console.log(`Skipping existing song: ${albumSong.title}`);
-          continue;
+      albumData.songs.forEach((albumSong, idx) => {
+        const songSlug = slugify(albumSong.title) || `track-${idx + 1}-${Date.now()}`;
+        const existingSong = findExistingSong(albumSong.title);
+        const isSelected = selectedSongs.has(idx.toString());
+
+        if (existingSong) {
+          const linkedSong: Song = {
+            ...existingSong,
+            albumId: targetAlbumId,
+            albumTitle: albumData.title,
+            trackNumber: idx + 1,
+            duration: existingSong.duration || albumSong.duration,
+            coverImage: existingSong.coverImage || albumData.coverImage,
+            spotifyUrl: existingSong.spotifyUrl || albumSong.spotifyTrackUrl || albumData.spotifyUrl || undefined,
+            updatedAt: now
+          };
+
+          if (!seenSongIds.has(linkedSong.id)) {
+            seenSongIds.add(linkedSong.id);
+            songsToUpsert.push(linkedSong);
+          }
+
+          albumTracks.push({
+            id: `track-${targetAlbumId}-${idx + 1}`,
+            songId: linkedSong.id,
+            title: linkedSong.title,
+            order: idx + 1,
+            duration: linkedSong.duration
+          });
+          return;
+        }
+
+        if (!isSelected) {
+          albumTracks.push({
+            id: `track-${targetAlbumId}-${idx + 1}`,
+            title: albumSong.title,
+            order: idx + 1,
+            duration: albumSong.duration
+          });
+          return;
         }
 
         const newSong: Song = {
@@ -159,37 +341,75 @@ export const SpotifyAlbumImportWorkspace: React.FC<SpotifyAlbumImportWorkspacePr
           year: albumData.year,
           genre: 'Canción de Autor',
           key: '',
+          duration: albumSong.duration,
+          albumId: targetAlbumId,
+          albumTitle: albumData.title,
+          trackNumber: idx + 1,
+          coverImage: albumData.coverImage || undefined,
           lyrics: `## Estrofa 1\n\n## Estribillo\n`,
-          spotifyUrl: albumData.spotifyUrl,
-          notes: `Del disco '${albumData.title}' de ${albumData.artist}`,
-          tags: [slugify(albumData.title), 'acústico'],
+          spotifyUrl: albumSong.spotifyTrackUrl || albumData.spotifyUrl || undefined,
+          notes: `Del disco '${albumData.title}'${albumData.artist ? ` de ${albumData.artist}` : ''}`,
+          tags: [albumSlug, 'acústico'].filter(Boolean),
           createdAt: now,
           updatedAt: now
         };
 
-        newSongs.push(newSong);
-      }
+        if (!seenSongIds.has(newSong.id)) {
+          seenSongIds.add(newSong.id);
+          songsToUpsert.push(newSong);
+        }
 
-      if (newSongs.length === 0) {
-        setError('No hay nuevas canciones para importar. Todas ya existen en la base de datos.');
+        albumTracks.push({
+          id: `track-${targetAlbumId}-${idx + 1}`,
+          songId: newSong.id,
+          title: newSong.title,
+          order: idx + 1,
+          duration: newSong.duration
+        });
+      });
+
+      if (songsToUpsert.length === 0 && albumTracks.length === 0) {
+        setError('No hay canciones válidas para importar o vincular al álbum.');
         setImportStatus('idle');
         return;
       }
 
-      // Save songs to localStorage
-      for (const song of newSongs) {
+      // Persist all new/linked songs locally
+      for (const song of songsToUpsert) {
         StorageService.upsertSong(song);
       }
 
-      // Optionally push to GitHub atomically if authenticated
-      if ((isAuthenticated || token) && isAuthor) {
+      // Create or update Album record linked to those song IDs
+      const albumRecord: Album = {
+        id: targetAlbumId,
+        title: albumData.title,
+        artist: albumData.artist || existingAlbum?.artist,
+        year: albumData.year,
+        notes:
+          existingAlbum?.notes ||
+          (albumData.artist ? `Álbum de ${albumData.artist}` : `Álbum "${albumData.title}"`),
+        coverImage: albumData.coverImage || existingAlbum?.coverImage,
+        spotifyUrl: albumData.spotifyUrl || existingAlbum?.spotifyUrl,
+        tracks: albumTracks,
+        createdAt: existingAlbum?.createdAt || now,
+        updatedAt: now
+      };
+
+      const updatedAlbums = StorageService.upsertAlbum(albumRecord);
+      const updatedSongsCatalog = StorageService.getSongs();
+
+      // Execute ONE atomic commit (songs/*.md + catalog.json + albums.json + setlists.json)
+      if ((isAuthenticated || token || isServerCookieAuthActive()) && isAuthor) {
         try {
           await GitHubSyncService.pushFullCatalog(
-            StorageService.getSongs(),
-            `feat(songs): import ${newSongs.length} song(s) from album "${albumData.title}"`,
+            updatedSongsCatalog,
+            `feat(spotify): importar álbum "${albumData.title}" (${songsToUpsert.length} temas vinculados)`,
             token,
-            undefined,
-            { changedFiles: newSongs.map(s => `songs/${s.id}.md`) }
+            GitHubSyncService.getRemoteConfig(user?.login),
+            {
+              albums: updatedAlbums,
+              changedFiles: songsToUpsert.map(s => `songs/${s.id}.md`)
+            }
           );
         } catch (gitErr) {
           console.warn('Could not push to GitHub:', gitErr);
@@ -197,7 +417,7 @@ export const SpotifyAlbumImportWorkspace: React.FC<SpotifyAlbumImportWorkspacePr
       }
 
       setImportStatus('done');
-      onImport(newSongs);
+      onImport(songsToUpsert, albumRecord);
 
       // Reset form after successful import
       setTimeout(() => {
@@ -205,9 +425,11 @@ export const SpotifyAlbumImportWorkspace: React.FC<SpotifyAlbumImportWorkspacePr
         setManualMode(false);
         setAlbumTitle('');
         setArtistName('');
+        setCoverImage('');
         setSongsList('');
         setAlbumData(null);
         setSelectedSongs(new Set());
+        setInfoNotice(null);
         setImportStatus('idle');
         (onComplete ?? onClose)?.();
       }, 1500);
@@ -261,194 +483,228 @@ export const SpotifyAlbumImportWorkspace: React.FC<SpotifyAlbumImportWorkspacePr
 
       {/* Content */}
       <div className={isModal ? 'p-6 max-h-[70vh] overflow-y-auto bg-[var(--bg-surface)]' : 'p-6'}>
-          {error && (
-            <div className="mb-4 p-4 bg-[var(--state-error-bg)] border border-[var(--state-error-border)] text-[var(--state-error-text)] rounded-xl">
-              <div className="flex items-start gap-3">
-                <AlertCircle className="shrink-0 mt-0.5" size={20} />
-                <p className="text-sm">{error}</p>
-              </div>
+        {error && (
+          <div className="mb-4 p-4 bg-[var(--state-error-bg)] border border-[var(--state-error-border)] text-[var(--state-error-text)] rounded-xl">
+            <div className="flex items-start gap-3">
+              <AlertCircle className="shrink-0 mt-0.5" size={20} />
+              <p className="text-sm">{error}</p>
             </div>
-          )}
+          </div>
+        )}
 
-          {importStatus === 'done' && (
-            <div className="mb-4 p-4 bg-[var(--state-success-bg)] border border-[var(--state-success-border)] text-[var(--state-success-text)] rounded-xl">
-              <div className="flex items-start gap-3">
-                <Check className="shrink-0 mt-0.5" size={20} />
-                <p className="text-sm font-medium">
-                  ¡Canciones importadas exitosamente!
-                </p>
-              </div>
+        {infoNotice && !error && (
+          <div className="mb-4 p-4 bg-[var(--state-info-bg)] border border-[var(--state-info-border)] text-[var(--state-info-text)] rounded-xl">
+            <div className="flex items-start gap-3">
+              <Disc3 className="shrink-0 mt-0.5" size={20} />
+              <p className="text-sm">{infoNotice}</p>
             </div>
-          )}
+          </div>
+        )}
 
-          {!albumData ? (
-            <>
-              {/* Spotify URL Input */}
-              <div className="mb-6">
+        {importStatus === 'done' && (
+          <div className="mb-4 p-4 bg-[var(--state-success-bg)] border border-[var(--state-success-border)] text-[var(--state-success-text)] rounded-xl">
+            <div className="flex items-start gap-3">
+              <Check className="shrink-0 mt-0.5" size={20} />
+              <p className="text-sm font-medium">
+                ¡Álbum y canciones importados y vinculados exitosamente!
+              </p>
+            </div>
+          </div>
+        )}
+
+        {!albumData ? (
+          <>
+            {/* Spotify URL Input */}
+            <div className="mb-6">
+              <label className="block text-sm font-medium text-[var(--text-secondary)] mb-2">
+                URL de Spotify del Disco
+              </label>
+              <input
+                type="url"
+                value={spotifyUrl}
+                onChange={(e) => {
+                  setSpotifyUrl(e.target.value);
+                  if (manualMode) setManualMode(false);
+                }}
+                placeholder="https://open.spotify.com/album/..."
+                className="w-full px-4 py-2 border border-[var(--input-border)] rounded-lg bg-[var(--input-bg)] text-[var(--input-text)] placeholder:text-[var(--input-placeholder)] focus:outline-none focus:border-[var(--input-border-focus)]"
+                disabled={isLoading}
+              />
+              <p className="text-xs text-[var(--text-muted)] mt-1">
+                Pega el enlace del álbum de Spotify para cargar título, portada, año y tracklist automáticamente.
+              </p>
+            </div>
+
+            {spotifyUrl && !manualMode && (
+              <button
+                type="button"
+                onClick={handleExtractSpotifyData}
+                disabled={isLoading}
+                className="w-full mb-6 px-4 py-2.5 bg-[var(--button-primary-bg)] hover:bg-[var(--button-primary-hover-bg)] disabled:bg-[var(--button-primary-disabled-bg)] disabled:text-[var(--button-primary-disabled-text)] text-[var(--button-primary-text)] font-semibold rounded-lg transition flex items-center justify-center gap-2 cursor-pointer"
+              >
+                {isLoading ? (
+                  <>
+                    <Loader size={18} className="animate-spin" />
+                    Cargando datos de Spotify...
+                  </>
+                ) : (
+                  <>
+                    <Download size={18} />
+                    Cargar Datos desde Spotify
+                  </>
+                )}
+              </button>
+            )}
+
+            {/* Manual Entry */}
+            <div className="space-y-4">
+              <div>
                 <label className="block text-sm font-medium text-[var(--text-secondary)] mb-2">
-                  URL de Spotify del Disco
+                  Nombre del Disco
                 </label>
                 <input
-                  type="url"
-                  value={spotifyUrl}
-                  onChange={(e) => setSpotifyUrl(e.target.value)}
-                  placeholder="https://open.spotify.com/album/..."
+                  type="text"
+                  value={albumTitle}
+                  onChange={(e) => setAlbumTitle(e.target.value)}
+                  placeholder="ej: Cartas sin sello"
                   className="w-full px-4 py-2 border border-[var(--input-border)] rounded-lg bg-[var(--input-bg)] text-[var(--input-text)] placeholder:text-[var(--input-placeholder)] focus:outline-none focus:border-[var(--input-border-focus)]"
-                  disabled={isLoading}
                 />
-                <p className="text-xs text-[var(--text-muted)] mt-1">
-                  Puedes extraer la URL directamente del navegador de Spotify
-                </p>
               </div>
 
-              {spotifyUrl && !manualMode && (
-                <button
-                  type="button"
-                  onClick={handleExtractSpotifyData}
-                  disabled={isLoading}
-                  className="w-full mb-6 px-4 py-2.5 bg-[var(--button-primary-bg)] hover:bg-[var(--button-primary-hover-bg)] disabled:bg-[var(--button-primary-disabled-bg)] disabled:text-[var(--button-primary-disabled-text)] text-[var(--button-primary-text)] font-semibold rounded-lg transition flex items-center justify-center gap-2 cursor-pointer"
-                >
-                  {isLoading ? (
-                    <>
-                      <Loader size={18} className="animate-spin" />
-                      Procesando...
-                    </>
-                  ) : (
-                    <>
-                      <Download size={18} />
-                      Procesar URL
-                    </>
-                  )}
-                </button>
-              )}
-
-              {/* Manual Entry */}
-              <div className="space-y-4">
+              <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="block text-sm font-medium text-[var(--text-secondary)] mb-2">
-                    Nombre del Disco
+                    Artista
                   </label>
                   <input
                     type="text"
-                    value={albumTitle}
-                    onChange={(e) => setAlbumTitle(e.target.value)}
-                    placeholder="ej: Cartas sin sello"
+                    value={artistName}
+                    onChange={(e) => setArtistName(e.target.value)}
+                    placeholder="ej: Tony Bolaño"
                     className="w-full px-4 py-2 border border-[var(--input-border)] rounded-lg bg-[var(--input-bg)] text-[var(--input-text)] placeholder:text-[var(--input-placeholder)] focus:outline-none focus:border-[var(--input-border-focus)]"
                   />
                 </div>
-
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-sm font-medium text-[var(--text-secondary)] mb-2">
-                      Artista
-                    </label>
-                    <input
-                      type="text"
-                      value={artistName}
-                      onChange={(e) => setArtistName(e.target.value)}
-                      placeholder="ej: Tony Bolaño"
-                      className="w-full px-4 py-2 border border-[var(--input-border)] rounded-lg bg-[var(--input-bg)] text-[var(--input-text)] placeholder:text-[var(--input-placeholder)] focus:outline-none focus:border-[var(--input-border-focus)]"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-sm font-medium text-[var(--text-secondary)] mb-2">
-                      Año
-                    </label>
-                    <input
-                      type="number"
-                      value={albumYear}
-                      onChange={(e) => setAlbumYear(parseInt(e.target.value))}
-                      className="w-full px-4 py-2 border border-[var(--input-border)] rounded-lg bg-[var(--input-bg)] text-[var(--input-text)] font-mono focus:outline-none focus:border-[var(--input-border-focus)]"
-                    />
-                  </div>
-                </div>
-
                 <div>
                   <label className="block text-sm font-medium text-[var(--text-secondary)] mb-2">
-                    Canciones (una por línea)
+                    Año
                   </label>
-                  <textarea
-                    value={songsList}
-                    onChange={(e) => setSongsList(e.target.value)}
-                    placeholder="Me quedo&#10;Cinco años y un faro&#10;Boleros y verdades&#10;..."
-                    className="w-full px-4 py-2 border border-[var(--input-border)] rounded-lg bg-[var(--input-bg)] text-[var(--input-text)] placeholder:text-[var(--input-placeholder)] focus:outline-none focus:border-[var(--input-border-focus)] font-mono text-sm"
-                    rows={8}
+                  <input
+                    type="number"
+                    value={albumYear}
+                    onChange={(e) => setAlbumYear(parseInt(e.target.value, 10) || new Date().getFullYear())}
+                    className="w-full px-4 py-2 border border-[var(--input-border)] rounded-lg bg-[var(--input-bg)] text-[var(--input-text)] font-mono focus:outline-none focus:border-[var(--input-border-focus)]"
                   />
-                  <p className="text-xs text-[var(--text-muted)] mt-1">
-                    Puedes pegar la lista de Spotify o escribir los nombres manualmente
-                  </p>
                 </div>
-
-                <button
-                  type="button"
-                  onClick={handleParseSongs}
-                  disabled={!albumTitle || !artistName || !songsList}
-                  className="w-full px-4 py-2.5 bg-[var(--button-primary-bg)] hover:bg-[var(--button-primary-hover-bg)] disabled:bg-[var(--button-primary-disabled-bg)] disabled:text-[var(--button-primary-disabled-text)] text-[var(--button-primary-text)] font-semibold rounded-lg transition flex items-center justify-center gap-2 cursor-pointer disabled:cursor-not-allowed"
-                >
-                  <Music size={18} />
-                  Revisar Canciones
-                </button>
               </div>
-            </>
-          ) : (
-            <>
-              {/* Album Info */}
-              <div className="mb-6 p-4 bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)] rounded-xl">
-                <h3 className="font-serif font-semibold text-[var(--text-primary)] mb-1">
+
+              <div>
+                <label className="block text-sm font-medium text-[var(--text-secondary)] mb-2">
+                  URL de Portada (opcional)
+                </label>
+                <input
+                  type="url"
+                  value={coverImage}
+                  onChange={(e) => setCoverImage(e.target.value)}
+                  placeholder="https://i.scdn.co/image/..."
+                  className="w-full px-4 py-2 border border-[var(--input-border)] rounded-lg bg-[var(--input-bg)] text-[var(--input-text)] placeholder:text-[var(--input-placeholder)] focus:outline-none focus:border-[var(--input-border-focus)]"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-[var(--text-secondary)] mb-2">
+                  Canciones (una por línea)
+                </label>
+                <textarea
+                  value={songsList}
+                  onChange={(e) => setSongsList(e.target.value)}
+                  placeholder="Me quedo&#10;Cinco años y un faro&#10;Boleros y verdades&#10;..."
+                  className="w-full px-4 py-2 border border-[var(--input-border)] rounded-lg bg-[var(--input-bg)] text-[var(--input-text)] placeholder:text-[var(--input-placeholder)] focus:outline-none focus:border-[var(--input-border-focus)] font-mono text-sm"
+                  rows={8}
+                />
+                <p className="text-xs text-[var(--text-muted)] mt-1">
+                  Puedes pegar la lista de Spotify o escribir los nombres manualmente
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={handleParseSongs}
+                disabled={!albumTitle || !artistName || !songsList}
+                className="w-full px-4 py-2.5 bg-[var(--button-primary-bg)] hover:bg-[var(--button-primary-hover-bg)] disabled:bg-[var(--button-primary-disabled-bg)] disabled:text-[var(--button-primary-disabled-text)] text-[var(--button-primary-text)] font-semibold rounded-lg transition flex items-center justify-center gap-2 cursor-pointer disabled:cursor-not-allowed"
+              >
+                <Music size={18} />
+                Revisar Canciones
+              </button>
+            </div>
+          </>
+        ) : (
+          <>
+            {/* Album Info */}
+            <div className="mb-6 p-4 bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)] rounded-xl flex items-center gap-4">
+              {albumData.coverImage && (
+                <img
+                  src={albumData.coverImage}
+                  alt={albumData.title}
+                  className="w-16 h-16 rounded-lg object-cover border border-[var(--border-subtle)] shrink-0"
+                />
+              )}
+              <div className="min-w-0">
+                <h3 className="font-serif font-semibold text-[var(--text-primary)] mb-1 truncate">
                   {albumData.title}
                 </h3>
                 <p className="text-sm text-[var(--text-secondary)]">
                   {albumData.artist} ({albumData.year})
                 </p>
-                <p className="text-xs text-[var(--text-muted)] mt-2 font-mono">
-                  {albumData.songs.length} canciones disponibles
+                <p className="text-xs text-[var(--text-muted)] mt-1 font-mono">
+                  {albumData.songs.length} pistas · se creará/actualizará el registro del álbum
                 </p>
               </div>
+            </div>
 
-              {/* Songs List */}
-              <div className="space-y-2">
-                <h4 className="text-sm font-medium text-[var(--text-secondary)] mb-3">
-                  Selecciona las canciones a importar:
-                </h4>
-                {albumData.songs.map((song, index) => {
-                  const songSlug = slugify(song.title);
-                  const alreadyExists = existingSongIds.has(songSlug);
+            {/* Songs List */}
+            <div className="space-y-2">
+              <h4 className="text-sm font-medium text-[var(--text-secondary)] mb-3">
+                Selecciona las canciones nuevas a importar (las existentes se vincularán al álbum):
+              </h4>
+              {albumData.songs.map((song, index) => {
+                const alreadyExists = Boolean(findExistingSong(song.title));
 
-                  return (
-                    <div
-                      key={index}
-                      className={`flex items-center gap-3 p-3 rounded-lg border transition ${
-                        alreadyExists
-                          ? 'bg-[var(--bg-surface-subtle)]/50 border-[var(--border-subtle)] opacity-60'
-                          : 'bg-[var(--bg-surface-subtle)] border-[var(--border-subtle)] hover:border-[var(--accent-primary)]'
-                      }`}
+                return (
+                  <div
+                    key={index}
+                    className={`flex items-center gap-3 p-3 rounded-lg border transition ${
+                      alreadyExists
+                        ? 'bg-[var(--bg-surface-subtle)]/50 border-[var(--border-subtle)] opacity-75'
+                        : 'bg-[var(--bg-surface-subtle)] border-[var(--border-subtle)] hover:border-[var(--accent-primary)]'
+                    }`}
+                  >
+                    <input
+                      type="checkbox"
+                      id={`song-${index}`}
+                      checked={alreadyExists ? true : selectedSongs.has(index.toString())}
+                      onChange={() => handleToggleSong(index.toString())}
+                      disabled={alreadyExists || importStatus === 'processing'}
+                      className="w-4 h-4 accent-[var(--accent-primary)] rounded cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                    />
+                    <label
+                      htmlFor={`song-${index}`}
+                      className="flex-1 cursor-pointer text-[var(--text-primary)] select-none flex items-center justify-between gap-2"
                     >
-                      <input
-                        type="checkbox"
-                        id={`song-${index}`}
-                        checked={selectedSongs.has(index.toString())}
-                        onChange={() => handleToggleSong(index.toString())}
-                        disabled={alreadyExists || importStatus === 'processing'}
-                        className="w-4 h-4 accent-[var(--accent-primary)] rounded cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-                      />
-                      <label
-                        htmlFor={`song-${index}`}
-                        className="flex-1 cursor-pointer text-[var(--text-primary)] select-none"
-                      >
-                        <span className="text-sm font-medium">{song.title}</span>
-                        {alreadyExists && (
-                          <span className="ml-2 text-xs text-[var(--text-muted)]">
-                            (ya existe)
-                          </span>
-                        )}
-                      </label>
-                    </div>
-                  );
-                })}
-              </div>
-            </>
-          )}
-        </div>
+                      <span className="text-sm font-medium">
+                        {index + 1}. {song.title}
+                      </span>
+                      <span className="text-xs text-[var(--text-muted)] font-mono shrink-0">
+                        {song.duration ? `${song.duration} ` : ''}
+                        {alreadyExists ? '(ya existe · se vinculará)' : ''}
+                      </span>
+                    </label>
+                  </div>
+                );
+              })}
+            </div>
+          </>
+        )}
+      </div>
 
       {/* Footer */}
       {(albumData || (isModal && onClose)) && (
@@ -479,19 +735,20 @@ export const SpotifyAlbumImportWorkspace: React.FC<SpotifyAlbumImportWorkspacePr
             <button
               type="button"
               onClick={handleImportSongs}
-              disabled={selectedSongs.size === 0 || importStatus === 'processing'}
+              disabled={albumData.songs.length === 0 || importStatus === 'processing'}
               className="flex-1 px-4 py-2 bg-[var(--button-primary-bg)] hover:bg-[var(--button-primary-hover-bg)] disabled:bg-[var(--button-primary-disabled-bg)] disabled:text-[var(--button-primary-disabled-text)] text-[var(--button-primary-text)] rounded-lg transition font-semibold flex items-center justify-center gap-2 cursor-pointer"
             >
               {importStatus === 'processing' ? (
                 <>
                   <Loader size={18} className="animate-spin" />
-                  Importando...
+                  Importando y sincronizando...
                 </>
               ) : (
                 <>
                   <Download size={18} />
-                  Importar {selectedSongs.size} canción
-                  {selectedSongs.size !== 1 ? 'es' : ''}
+                  {selectedSongs.size > 0
+                    ? `Importar ${selectedSongs.size} canción${selectedSongs.size !== 1 ? 'es' : ''} y guardar álbum`
+                    : 'Guardar Álbum y Vincular Canciones'}
                 </>
               )}
             </button>

@@ -4,12 +4,14 @@ import { Download, FileText, FolderArchive, ShieldCheck, Upload } from 'lucide-r
 export interface GitExportTabProps {
   onDownloadZip: () => void;
   onDownloadJson: () => void;
+  onDownloadFullBackupJson?: () => void;
   onResetCatalog: () => void;
 }
 
 export const GitExportTab: React.FC<GitExportTabProps> = ({
   onDownloadZip,
   onDownloadJson,
+  onDownloadFullBackupJson,
   onResetCatalog
 }) => {
   return (
@@ -27,6 +29,8 @@ export const GitExportTab: React.FC<GitExportTabProps> = ({
               Descarga un archivo ZIP listo para descomprimir e iniciar un repositorio Git en tu ordenador.
               Incluye la carpeta <code className="text-[var(--accent-primary)] font-semibold">songs/*.md</code>,{' '}
               <code className="text-[var(--accent-primary)] font-semibold">catalog.json</code>,{' '}
+              <code className="text-[var(--accent-primary)] font-semibold">albums.json</code>,{' '}
+              <code className="text-[var(--accent-primary)] font-semibold">setlists.json</code>,{' '}
               <code className="text-[var(--accent-primary)] font-semibold">README.md</code> y{' '}
               <code className="text-[var(--accent-primary)] font-semibold">.gitignore</code>.
             </p>
@@ -46,19 +50,30 @@ export const GitExportTab: React.FC<GitExportTabProps> = ({
               <FileText className="w-5 h-5" />
             </div>
             <h4 className="font-serif text-lg font-bold text-[var(--text-primary)] mb-1">
-              Catálogo Completo (catalog.json)
+              Catálogo y Backup Completo (.json)
             </h4>
             <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
-              Exporta la base de datos completa en formato JSON estructurado con metadatos de acordes, tonalidades, BPM y enlaces a Spotify, YouTube y SoundCloud.
+              Exporta solamente <code className="text-[var(--accent-primary)] font-semibold">catalog.json</code> o un respaldo completo con canciones, álbumes y repertorios guardados.
             </p>
           </div>
-          <button
-            onClick={onDownloadJson}
-            className="w-full py-2.5 px-4 text-xs font-medium text-[var(--text-primary)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)] rounded-lg transition-colors flex items-center justify-center gap-2 cursor-pointer shadow-sm"
-          >
-            <Download className="w-4 h-4" />
-            <span>Exportar catalog.json</span>
-          </button>
+          <div className="flex flex-col gap-2">
+            {onDownloadFullBackupJson && (
+              <button
+                onClick={onDownloadFullBackupJson}
+                className="w-full py-2.5 px-4 text-xs font-semibold text-[var(--accent-text)] bg-[var(--accent-primary)] hover:bg-[var(--accent-hover)] rounded-lg transition-colors flex items-center justify-center gap-2 cursor-pointer shadow-sm"
+              >
+                <Download className="w-4 h-4" />
+                <span>Exportar Backup Completo (.json)</span>
+              </button>
+            )}
+            <button
+              onClick={onDownloadJson}
+              className="w-full py-2.5 px-4 text-xs font-medium text-[var(--text-primary)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)] rounded-lg transition-colors flex items-center justify-center gap-2 cursor-pointer shadow-sm"
+            >
+              <Download className="w-4 h-4" />
+              <span>Exportar solo catalog.json</span>
+            </button>
+          </div>
         </div>
       </div>
 
@@ -158,7 +173,7 @@ export const GitImportTab: React.FC<GitImportTabProps> = ({
               Importar Catálogo JSON
             </h4>
             <p className="text-xs text-[var(--text-muted)]">
-              Sube un archivo <code className="text-[var(--accent-primary)] font-semibold">catalog.json</code> o copia de seguridad previa para fusionar canciones.
+              Sube un archivo <code className="text-[var(--accent-primary)] font-semibold">catalog.json</code> o una copia de seguridad completa (incluyendo álbumes y repertorios) para fusionar datos.
             </p>
           </div>
           <input
