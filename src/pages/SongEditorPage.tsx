@@ -36,8 +36,24 @@ import {
   copyLyricsToLrcFormat,
   copyLrcToLyricsFormat
 } from '../lib/lyrics/parseLrc';
-import { LyricsTranscriptionService } from '../services/lyricsTranscriptionService';
-import { LyricsTranscriptionResult } from '../types/transcription';
+import {
+  LyricsTranscriptionService,
+  isTranscriptionCancelledError
+} from '../services/lyricsTranscriptionService';
+import {
+  LyricsTranscriptionResult,
+  TranscriptionProgressInfo,
+  WhisperModelProfileId
+} from '../types/transcription';
+import {
+  applyTapChordAssignmentsToLyrics,
+  buildLrcFromVerseTimestamps,
+  EditorVerseLine,
+  getSuggestedChordsForTime,
+  parseEditorVerseLines,
+  placeChordInLyricLine,
+  updateLyricLineAtRawIndex
+} from '../lib/lyrics/tapToSync';
 import { useAppNavigation } from '../context/NavigationContext';
 import {
   extractMp3Metadata,
@@ -178,16 +194,26 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
   const [audioAnalysisNotice, setAudioAnalysisNotice] = useState<string | null>(null);
   const [isTranscribing, setIsTranscribing] = useState<boolean>(false);
   const [transcriptionEngine, setTranscriptionEngine] = useState<'backend_gemini' | 'local_whisper'>('local_whisper');
+  const [whisperProfile, setWhisperProfile] = useState<WhisperModelProfileId>('base');
   const [transcriptionLanguage, setTranscriptionLanguage] = useState<'spanish' | 'english' | 'auto'>('spanish');
   const [hasServerApiKey, setHasServerApiKey] = useState<boolean | null>(null);
   const [backendConsent, setBackendConsent] = useState<boolean>(true);
   const [transcriptionProgress, setTranscriptionProgress] = useState<string | null>(null);
+  const [transcriptionProgressInfo, setTranscriptionProgressInfo] = useState<TranscriptionProgressInfo | null>(null);
   const [transcriptionError, setTranscriptionError] = useState<string | null>(null);
   const [lastTranscriptionResult, setLastTranscriptionResult] = useState<LyricsTranscriptionResult | null>(null);
   const [audioStudioMode, setAudioStudioMode] = useState<'analyzer' | 'transcription'>('analyzer');
+  const transcriptionAbortRef = useRef<AbortController | null>(null);
 
-  // Split view live music stand preview & feedback
+  // Split view live music stand preview, Tap-to-Sync & feedback
   const [showStandPreview, setShowStandPreview] = useState<boolean>(true);
+  const [isTapSyncMode, setIsTapSyncMode] = useState<boolean>(false);
+  const [tapSyncAutoChord, setTapSyncAutoChord] = useState<boolean>(true);
+  const [activeTapVerseIndex, setActiveTapVerseIndex] = useState<number>(0);
+  const [tapSyncUndoStack, setTapSyncUndoStack] = useState<
+    Array<{ lyrics: string; lrc: string; verseIndex: number }>
+  >([]);
+  const tapSyncPanelRef = useRef<HTMLDivElement | null>(null);
   const [accidentalPreference, setAccidentalPreference] = useState<AccidentalPreference>('sharps');
   const [feedbackToast, setFeedbackToast] = useState<string | null>(null);
 
@@ -407,7 +433,7 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  // Stop progression preview playback and timers on unmount
+  // Stop progression preview playback, abort pending transcription, and clear timers on unmount
   useEffect(() => {
     return () => {
       progressionHandleRef.current?.stop();
@@ -415,6 +441,10 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
       if (feedbackTimeoutRef.current !== null) {
         window.clearTimeout(feedbackTimeoutRef.current);
         feedbackTimeoutRef.current = null;
+      }
+      if (transcriptionAbortRef.current) {
+        transcriptionAbortRef.current.abort();
+        transcriptionAbortRef.current = null;
       }
       if (!LyricsTranscriptionService.hasPendingRequests()) {
         LyricsTranscriptionService.dispose();
@@ -670,6 +700,41 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
   const contextualNextChords = useMemo(
     () => suggestNextChords(lastChordBeforeCursor, key, musicalMode === 'auto' ? undefined : musicalMode),
     [lastChordBeforeCursor, key, musicalMode]
+  );
+
+  const tapSyncVerses = useMemo<EditorVerseLine[]>(
+    () => parseEditorVerseLines(lyrics, lrc),
+    [lyrics, lrc]
+  );
+
+  useEffect(() => {
+    setActiveTapVerseIndex((prev) => {
+      if (tapSyncVerses.length === 0) return 0;
+      return Math.max(0, Math.min(prev, tapSyncVerses.length - 1));
+    });
+  }, [tapSyncVerses.length]);
+
+  const activeTapVerse = tapSyncVerses[activeTapVerseIndex] || null;
+
+  const suggestedChordsAtPlayhead = useMemo(
+    () =>
+      getSuggestedChordsForTime({
+        timeSeconds: audioCurrentTime,
+        detectedChords: savedAudioAnalysis?.chords || detectedChords,
+        keySignature: key,
+        musicalMode: musicalMode === 'auto' ? undefined : musicalMode,
+        lastChord: activeTapVerse?.chords[activeTapVerse.chords.length - 1] || lastChordBeforeCursor,
+        maxOptions: 6
+      }),
+    [
+      audioCurrentTime,
+      savedAudioAnalysis?.chords,
+      detectedChords,
+      key,
+      musicalMode,
+      activeTapVerse,
+      lastChordBeforeCursor
+    ]
   );
 
   const completeness = useMemo(
@@ -1100,14 +1165,30 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
     }
   };
 
+  const handleCancelTranscription = useCallback(() => {
+    transcriptionAbortRef.current?.abort();
+    transcriptionAbortRef.current = null;
+    LyricsTranscriptionService.cancelTranscription('Transcripción cancelada por el usuario.');
+    setIsTranscribing(false);
+    setTranscriptionProgress(null);
+    setTranscriptionProgressInfo(null);
+    setTranscriptionError(null);
+    showFeedback('Transcripción cancelada');
+  }, [showFeedback]);
+
   const handleRunTranscription = async () => {
     if (!activeAudioFile) {
       setTranscriptionError('Selecciona o arrastra primero un archivo de audio para transcribir.');
       return;
     }
 
+    transcriptionAbortRef.current?.abort();
+    const controller = new AbortController();
+    transcriptionAbortRef.current = controller;
+
     setIsTranscribing(true);
     setTranscriptionError(null);
+    setTranscriptionProgressInfo(null);
 
     try {
       let result: LyricsTranscriptionResult;
@@ -1116,32 +1197,64 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
         if (!backendConsent) {
           throw new Error('Debes autorizar el procesamiento de audio para transcribir con Gemini AI.');
         }
-        setTranscriptionProgress('Analizando voz cantada con Gemini AI en el servidor...');
-        result = await LyricsTranscriptionService.transcribeWithBackendFromFile(activeAudioFile, backendConsent);
+        const initialMsg = 'Analizando voz cantada con Gemini AI en el servidor...';
+        setTranscriptionProgress(initialMsg);
+        setTranscriptionProgressInfo({
+          phase: 'processing-audio',
+          message: initialMsg
+        });
+        result = await LyricsTranscriptionService.transcribeWithBackendFromFile(
+          activeAudioFile,
+          backendConsent,
+          undefined,
+          controller.signal
+        );
       } else {
-        setTranscriptionProgress('Iniciando modelo Whisper local en el navegador...');
+        const initialMsg = 'Iniciando modelo Whisper local en el navegador...';
+        setTranscriptionProgress(initialMsg);
+        setTranscriptionProgressInfo({
+          phase: 'loading-model',
+          message: initialMsg
+        });
         const lang = transcriptionLanguage === 'auto' ? undefined : transcriptionLanguage;
         result = await LyricsTranscriptionService.transcribeLocalFromFile(
           activeAudioFile,
           {
             allowWasmFallback: true,
-            language: lang
+            language: lang,
+            profile: whisperProfile,
+            signal: controller.signal
           },
-          (message, statusMsg) => {
+          (message, statusMsg, details) => {
             setTranscriptionProgress(`[${statusMsg}] ${message}`);
+            setTranscriptionProgressInfo(
+              details ?? {
+                phase: 'loading-model',
+                message
+              }
+            );
           }
         );
       }
+
+      if (controller.signal.aborted) return;
 
       setLastTranscriptionResult(result);
       const engineLabel = result.engine === 'local_whisper' ? 'Whisper Local' : 'Gemini AI';
       showFeedback(`Transcripción (${engineLabel}) completada: ${result.lines.length} versos detectados`);
     } catch (err) {
+      if (controller.signal.aborted || isTranscriptionCancelledError(err)) {
+        return;
+      }
       const message = err instanceof Error ? err.message : 'Error al procesar la transcripción de voz.';
       setTranscriptionError(message);
     } finally {
+      if (transcriptionAbortRef.current === controller) {
+        transcriptionAbortRef.current = null;
+      }
       setIsTranscribing(false);
       setTranscriptionProgress(null);
+      setTranscriptionProgressInfo(null);
     }
   };
 
@@ -1211,7 +1324,7 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
     applyCleanLyrics();
   };
 
-  const toggleLocalAudio = () => {
+  const toggleLocalAudio = useCallback(() => {
     if (!localAudioRef.current) return;
     if (isPlayingLocalAudio) {
       localAudioRef.current.pause();
@@ -1220,14 +1333,227 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
       void localAudioRef.current.play();
       setIsPlayingLocalAudio(true);
     }
-  };
+  }, [isPlayingLocalAudio]);
 
-  const handleSeekAudio = (time: number) => {
+  const handleSeekAudio = useCallback((time: number) => {
     setAudioCurrentTime(time);
     if (localAudioRef.current) {
       localAudioRef.current.currentTime = time;
     }
-  };
+  }, []);
+
+  const handleToggleTapSyncMode = useCallback(() => {
+    setIsTapSyncMode((prev) => {
+      const next = !prev;
+      if (next) {
+        setShowStandPreview(true);
+        const firstUnstamped = tapSyncVerses.findIndex((v) => v.timestamp === null);
+        if (firstUnstamped >= 0) {
+          setActiveTapVerseIndex(firstUnstamped);
+        }
+        window.setTimeout(() => {
+          tapSyncPanelRef.current?.focus();
+        }, 0);
+        showFeedback('Modo Tap-to-Sync activado: pulsa Espacio para marcar tiempo o 1–6 para acordes');
+      } else {
+        showFeedback('Modo Tap-to-Sync desactivado');
+      }
+      return next;
+    });
+  }, [showFeedback, tapSyncVerses]);
+
+  const handleTapSyncStampLine = useCallback(
+    (withSuggestedChord: boolean = false) => {
+      const targetVerse = tapSyncVerses[activeTapVerseIndex];
+      if (!targetVerse) return;
+
+      const stampedTime = Math.max(0, Math.round(audioCurrentTime * 100) / 100);
+      const topChord = suggestedChordsAtPlayhead[0]?.chord;
+
+      setTapSyncUndoStack((prev) => [
+        ...prev.slice(-49),
+        { lyrics, lrc, verseIndex: activeTapVerseIndex }
+      ]);
+      setLyricsUndoHistory(lyrics);
+
+      const updatedVerses = tapSyncVerses.map((v, idx) =>
+        idx === activeTapVerseIndex ? { ...v, timestamp: stampedTime } : v
+      );
+      const nextLrc = buildLrcFromVerseTimestamps(updatedVerses, lrc, {
+        title: title || 'Sin título',
+        artist: user?.name || user?.login || 'Autor'
+      });
+      setLrc(nextLrc);
+
+      if (withSuggestedChord && topChord) {
+        const nextLine = placeChordInLyricLine(targetVerse.rawText, topChord);
+        setLyrics((prev) => updateLyricLineAtRawIndex(prev, targetVerse.rawLineIndex, nextLine));
+      }
+
+      const nextIndex = Math.min(activeTapVerseIndex + 1, Math.max(0, tapSyncVerses.length - 1));
+      setActiveTapVerseIndex(nextIndex);
+      showFeedback(
+        withSuggestedChord && topChord
+          ? `Verso ${activeTapVerseIndex + 1}: [${topChord}] y marca LRC guardadas`
+          : `Marca LRC asignada al verso ${activeTapVerseIndex + 1}`
+      );
+    },
+    [
+      activeTapVerseIndex,
+      audioCurrentTime,
+      lrc,
+      lyrics,
+      showFeedback,
+      suggestedChordsAtPlayhead,
+      tapSyncVerses,
+      title,
+      user?.login,
+      user?.name
+    ]
+  );
+
+  const handleTapSyncPlaceChord = useCallback(
+    (chordName: string, advance: boolean = false) => {
+      const targetVerse = tapSyncVerses[activeTapVerseIndex];
+      const cleanChord = chordName.trim();
+      if (!targetVerse || !cleanChord) return;
+
+      setTapSyncUndoStack((prev) => [
+        ...prev.slice(-49),
+        { lyrics, lrc, verseIndex: activeTapVerseIndex }
+      ]);
+      setLyricsUndoHistory(lyrics);
+
+      const nextLine = placeChordInLyricLine(targetVerse.rawText, cleanChord);
+      setLyrics((prev) => updateLyricLineAtRawIndex(prev, targetVerse.rawLineIndex, nextLine));
+
+      if (targetVerse.timestamp === null) {
+        const stampedTime = Math.max(0, Math.round(audioCurrentTime * 100) / 100);
+        const updatedVerses = tapSyncVerses.map((v, idx) =>
+          idx === activeTapVerseIndex ? { ...v, timestamp: stampedTime } : v
+        );
+        const nextLrc = buildLrcFromVerseTimestamps(updatedVerses, lrc, {
+          title: title || 'Sin título',
+          artist: user?.name || user?.login || 'Autor'
+        });
+        setLrc(nextLrc);
+      }
+
+      if (advance) {
+        setActiveTapVerseIndex((prev) => Math.min(prev + 1, Math.max(0, tapSyncVerses.length - 1)));
+      }
+
+      showFeedback(`[${cleanChord}] colocado en verso ${activeTapVerseIndex + 1}`);
+    },
+    [
+      activeTapVerseIndex,
+      audioCurrentTime,
+      lrc,
+      lyrics,
+      showFeedback,
+      tapSyncVerses,
+      title,
+      user?.login,
+      user?.name
+    ]
+  );
+
+  const handleTapSyncUndo = useCallback(() => {
+    if (tapSyncUndoStack.length === 0) return;
+    const last = tapSyncUndoStack[tapSyncUndoStack.length - 1];
+    setTapSyncUndoStack((prev) => prev.slice(0, -1));
+    setLyrics(last.lyrics);
+    setLrc(last.lrc);
+    setActiveTapVerseIndex(last.verseIndex);
+    showFeedback(`Deshecho cambio en verso ${last.verseIndex + 1}`);
+  }, [showFeedback, tapSyncUndoStack]);
+
+  // Tap-to-Sync keyboard shortcuts while editor Tap-to-Sync console is active
+  useEffect(() => {
+    if (
+      !isAuthor ||
+      !isTapSyncMode ||
+      editorMode !== 'studio' ||
+      activeTab !== 'lyrics.md' ||
+      isSyncAssistantOpen ||
+      isShortcutsModalOpen ||
+      isMp3MetadataModalOpen ||
+      isTunerOpen
+    ) {
+      return;
+    }
+
+    const handleTapSyncKeyDown = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || hasActiveModalDialog()) return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+
+      const target = e.target as HTMLElement | null;
+      const isEditable =
+        target !== null &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable);
+
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        if (isEditable && target) {
+          target.blur();
+          tapSyncPanelRef.current?.focus();
+        } else {
+          setIsTapSyncMode(false);
+        }
+        return;
+      }
+
+      if (isEditable) return;
+
+      if (e.code === 'Space' || e.key === 'Enter') {
+        e.preventDefault();
+        handleTapSyncStampLine(tapSyncAutoChord);
+      } else if (e.key.toLowerCase() === 'a' || e.key.toLowerCase() === 'c') {
+        e.preventDefault();
+        handleTapSyncStampLine(true);
+      } else if (/^[1-6]$/.test(e.key)) {
+        const option = suggestedChordsAtPlayhead[Number(e.key) - 1];
+        if (option) {
+          e.preventDefault();
+          handleTapSyncPlaceChord(option.chord, false);
+        }
+      } else if (e.code === 'Backspace') {
+        e.preventDefault();
+        handleTapSyncUndo();
+      } else if (e.key.toLowerCase() === 'p') {
+        e.preventDefault();
+        toggleLocalAudio();
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        setActiveTapVerseIndex((prev) => Math.max(0, prev - 1));
+      } else if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        setActiveTapVerseIndex((prev) => Math.min(Math.max(0, tapSyncVerses.length - 1), prev + 1));
+      }
+    };
+
+    window.addEventListener('keydown', handleTapSyncKeyDown);
+    return () => window.removeEventListener('keydown', handleTapSyncKeyDown);
+  }, [
+    isAuthor,
+    isTapSyncMode,
+    editorMode,
+    activeTab,
+    isSyncAssistantOpen,
+    isShortcutsModalOpen,
+    isMp3MetadataModalOpen,
+    isTunerOpen,
+    tapSyncAutoChord,
+    suggestedChordsAtPlayhead,
+    tapSyncVerses.length,
+    handleTapSyncStampLine,
+    handleTapSyncPlaceChord,
+    handleTapSyncUndo,
+    toggleLocalAudio
+  ]);
 
   const handleOpenMp3Comparison = async () => {
     if (!pendingMp3Metadata && activeAudioFile) {
@@ -1551,6 +1877,26 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
                 activeProgressionStep={activeProgressionStep}
                 onToggleProgression={handleToggleProgression}
                 onExportCurrentMidi={handleExportCurrentMidi}
+                isTapSyncMode={isTapSyncMode}
+                onToggleTapSyncMode={handleToggleTapSyncMode}
+                tapSyncAutoChord={tapSyncAutoChord}
+                onTapSyncAutoChordChange={setTapSyncAutoChord}
+                tapSyncVerses={tapSyncVerses}
+                activeTapVerseIndex={activeTapVerseIndex}
+                onSelectTapVerse={setActiveTapVerseIndex}
+                onTapSyncStampLine={handleTapSyncStampLine}
+                onTapSyncPlaceChord={handleTapSyncPlaceChord}
+                onTapSyncUndo={handleTapSyncUndo}
+                canTapSyncUndo={tapSyncUndoStack.length > 0}
+                suggestedChordsAtPlayhead={suggestedChordsAtPlayhead}
+                audioUrl={audioUrl}
+                isPlayingLocalAudio={isPlayingLocalAudio}
+                audioCurrentTime={audioCurrentTime}
+                audioDuration={audioDuration}
+                onToggleLocalAudio={toggleLocalAudio}
+                onSeekAudio={handleSeekAudio}
+                onRequestAudioUpload={() => audioFileInputRef.current?.click()}
+                tapSyncPanelRef={tapSyncPanelRef}
               />
             )}
 
@@ -1581,16 +1927,20 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
                 tempo={tempo}
                 transcriptionEngine={transcriptionEngine}
                 onTranscriptionEngineChange={setTranscriptionEngine}
+                whisperProfile={whisperProfile}
+                onWhisperProfileChange={setWhisperProfile}
                 transcriptionLanguage={transcriptionLanguage}
                 onTranscriptionLanguageChange={setTranscriptionLanguage}
                 hasServerApiKey={hasServerApiKey}
                 backendConsent={backendConsent}
                 onBackendConsentChange={setBackendConsent}
                 transcriptionProgress={transcriptionProgress}
+                transcriptionProgressInfo={transcriptionProgressInfo}
                 transcriptionError={transcriptionError}
                 lastTranscriptionResult={lastTranscriptionResult}
                 isTranscribing={isTranscribing}
                 onRunTranscription={() => void handleRunTranscription()}
+                onCancelTranscription={handleCancelTranscription}
                 onApplyTranscribedLyrics={handleApplyTranscribedLyrics}
                 lrc={lrc}
                 onLrcChange={setLrc}
@@ -1740,9 +2090,26 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
             onSeek={handleSeekAudio}
             onTogglePlay={toggleLocalAudio}
             songTitle={title || 'Sin título'}
-            onSaveSyncedLyrics={(lines, rawLrc) => {
-              setLrc(rawLrc);
-              showFeedback(`Letra sincronizada guardada (${lines.length} versos marcados)`);
+            detectedChords={savedAudioAnalysis?.chords || detectedChords}
+            keySignature={key}
+            onSaveSyncedLyrics={(lines, rawLrc, assignedChords) => {
+              if (rawLrc) {
+                setLrc(rawLrc);
+              }
+              if (assignedChords && assignedChords.length > 0) {
+                setLyricsUndoHistory(lyrics);
+                setLyrics((prev) =>
+                  applyTapChordAssignmentsToLyrics(
+                    prev,
+                    assignedChords.map((c) => ({ verseIndex: c.index, chords: c.chords }))
+                  )
+                );
+                showFeedback(
+                  `Sincronización guardada (${lines.length} versos · ${assignedChords.length} líneas con acordes)`
+                );
+              } else {
+                showFeedback(`Letra sincronizada guardada (${lines.length} versos marcados)`);
+              }
               setIsSyncAssistantOpen(false);
             }}
           />

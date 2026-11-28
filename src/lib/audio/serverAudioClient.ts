@@ -55,7 +55,8 @@ export async function requestServerAudioAnalysis(
 export async function requestServerLyricsTranscription(
   file: File,
   mimeType: string,
-  token?: string | null
+  token?: string | null,
+  signal?: AbortSignal
 ): Promise<{
   ok: boolean;
   status: number;
@@ -68,7 +69,8 @@ export async function requestServerLyricsTranscription(
     method: 'POST',
     credentials: 'include',
     headers,
-    body: formData
+    body: formData,
+    signal
   });
 
   const data = response.ok ? await response.json() : null;

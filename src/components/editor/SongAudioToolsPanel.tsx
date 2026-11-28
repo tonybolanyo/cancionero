@@ -13,6 +13,7 @@ import {
   ShieldCheck,
   SlidersHorizontal,
   Sparkles,
+  Square,
   UploadCloud,
   Wand2
 } from 'lucide-react';
@@ -20,7 +21,12 @@ import { SavedAudioAnalysis } from '../../types/song';
 import { ChordSegment } from '../../lib/audio/chords';
 import type { MusicalSection } from '../../lib/audio/structure';
 import { ExtractedMp3Metadata } from '../../lib/audio/mp3Metadata';
-import { LyricsTranscriptionResult } from '../../types/transcription';
+import {
+  LyricsTranscriptionResult,
+  TranscriptionProgressInfo,
+  WHISPER_MODEL_PROFILES,
+  WhisperModelProfileId
+} from '../../types/transcription';
 
 const AudioAnalyzerSection = lazy(() =>
   import('../AudioAnalyzerSection').then((m) => ({ default: m.AudioAnalyzerSection }))
@@ -63,16 +69,20 @@ export interface SongAudioToolsPanelProps {
   tempo: string;
   transcriptionEngine: 'backend_gemini' | 'local_whisper';
   onTranscriptionEngineChange: (engine: 'backend_gemini' | 'local_whisper') => void;
+  whisperProfile: WhisperModelProfileId;
+  onWhisperProfileChange: (profile: WhisperModelProfileId) => void;
   transcriptionLanguage: 'spanish' | 'english' | 'auto';
   onTranscriptionLanguageChange: (lang: 'spanish' | 'english' | 'auto') => void;
   hasServerApiKey: boolean | null;
   backendConsent: boolean;
   onBackendConsentChange: (val: boolean) => void;
   transcriptionProgress: string | null;
+  transcriptionProgressInfo: TranscriptionProgressInfo | null;
   transcriptionError: string | null;
   lastTranscriptionResult: LyricsTranscriptionResult | null;
   isTranscribing: boolean;
   onRunTranscription: () => void;
+  onCancelTranscription: () => void;
   onApplyTranscribedLyrics: (replace: boolean) => void;
   lrc: string;
   onLrcChange: (val: string) => void;
@@ -107,16 +117,20 @@ export const SongAudioToolsPanel: React.FC<SongAudioToolsPanelProps> = ({
   tempo,
   transcriptionEngine,
   onTranscriptionEngineChange,
+  whisperProfile,
+  onWhisperProfileChange,
   transcriptionLanguage,
   onTranscriptionLanguageChange,
   hasServerApiKey,
   backendConsent,
   onBackendConsentChange,
   transcriptionProgress,
+  transcriptionProgressInfo,
   transcriptionError,
   lastTranscriptionResult,
   isTranscribing,
   onRunTranscription,
+  onCancelTranscription,
   onApplyTranscribedLyrics,
   lrc,
   onLrcChange,
@@ -495,13 +509,66 @@ export const SongAudioToolsPanel: React.FC<SongAudioToolsPanelProps> = ({
               </div>
 
               {transcriptionEngine === 'local_whisper' ? (
-                <div className="p-3 rounded-lg bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)] space-y-2.5 text-xs">
-                  <div className="flex items-center justify-between">
+                <div className="p-3 rounded-lg bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)] space-y-3 text-xs">
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-semibold text-[var(--text-primary)]">
+                        Calidad del modelo Whisper:
+                      </span>
+                      <span className="font-mono text-[10px] text-[var(--text-muted)] tabular-nums">
+                        {WHISPER_MODEL_PROFILES[whisperProfile].modelId}
+                      </span>
+                    </div>
+                    <div
+                      role="radiogroup"
+                      aria-label="Perfil de calidad Whisper"
+                      className="grid grid-cols-3 gap-1.5"
+                    >
+                      {(['tiny', 'base', 'small'] as WhisperModelProfileId[]).map((profileId) => {
+                        const profile = WHISPER_MODEL_PROFILES[profileId];
+                        const isSelected = whisperProfile === profileId;
+                        return (
+                          <button
+                            key={profileId}
+                            type="button"
+                            role="radio"
+                            aria-checked={isSelected}
+                            disabled={isTranscribing}
+                            onClick={() => onWhisperProfileChange(profileId)}
+                            className={`flex flex-col items-start px-2.5 py-2 rounded-lg border text-left transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed ${
+                              isSelected
+                                ? 'bg-[var(--bg-surface)] border-[var(--accent-primary)] text-[var(--text-primary)] shadow-2xs'
+                                : 'bg-[var(--bg-surface)]/40 border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-medium)]'
+                            }`}
+                          >
+                            <div className="w-full flex items-center justify-between gap-1">
+                              <span className="font-semibold text-[11px] whitespace-nowrap">
+                                {profile.label}
+                              </span>
+                              <span className="font-mono text-[10px] text-[var(--accent-primary)]">
+                                {profile.modelTag}
+                              </span>
+                            </div>
+                            <span className="text-[10px] font-mono tabular-nums text-[var(--text-muted)] mt-0.5">
+                              {profile.approxSize}
+                              {profile.recommended ? ' · Rec.' : ''}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <p className="text-[11px] text-[var(--text-muted)] leading-relaxed">
+                      {WHISPER_MODEL_PROFILES[whisperProfile].description}
+                    </p>
+                  </div>
+
+                  <div className="flex items-center justify-between pt-1 border-t border-[var(--border-subtle)]">
                     <span className="text-[11px] font-semibold text-[var(--text-primary)]">Idioma esperado:</span>
                     <select
                       value={transcriptionLanguage}
+                      disabled={isTranscribing}
                       onChange={(e) => onTranscriptionLanguageChange(e.target.value as 'spanish' | 'english' | 'auto')}
-                      className="text-xs bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded px-2 py-1 text-[var(--text-primary)] focus:outline-none cursor-pointer"
+                      className="text-xs bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded px-2 py-1 text-[var(--text-primary)] focus:outline-none cursor-pointer disabled:opacity-60"
                     >
                       <option value="spanish">Español (Recomendado)</option>
                       <option value="english">Inglés</option>
@@ -509,8 +576,8 @@ export const SongAudioToolsPanel: React.FC<SongAudioToolsPanelProps> = ({
                     </select>
                   </div>
                   <p className="text-[11px] text-[var(--text-muted)] leading-relaxed">
-                    Ejecuta el modelo <strong>Whisper Tiny</strong> directamente en tu navegador usando WebAssembly / WebGPU. El audio de tu maqueta{' '}
-                    <strong>nunca sale de tu dispositivo</strong>, no consume cuotas y funciona sin necesidad de secretos ni claves de API.
+                    Ejecuta <strong>{WHISPER_MODEL_PROFILES[whisperProfile].modelId}</strong> directamente en tu navegador (WebGPU / WASM). El audio{' '}
+                    <strong>nunca sale de tu dispositivo</strong> y queda en caché tras la primera descarga.
                   </p>
                 </div>
               ) : (
@@ -547,10 +614,79 @@ export const SongAudioToolsPanel: React.FC<SongAudioToolsPanelProps> = ({
                 </div>
               )}
 
-              {transcriptionProgress && (
-                <div className="p-2.5 rounded bg-[var(--accent-subtle)] text-[var(--accent-primary)] text-xs flex items-center gap-2 animate-pulse">
-                  <div className="w-2 h-2 rounded-full bg-[var(--accent-primary)] animate-ping shrink-0" />
-                  <span className="font-mono text-[11px] break-all">{transcriptionProgress}</span>
+              {(isTranscribing || transcriptionProgress) && (
+                <div className="p-3 rounded-lg bg-[var(--bg-surface-subtle)] border border-[var(--accent-border)] space-y-2 text-xs">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2 font-semibold text-[var(--text-primary)] text-[11px]">
+                        <span>
+                          {transcriptionProgressInfo?.phase === 'downloading-model'
+                            ? 'Descargando pesos del modelo'
+                            : transcriptionProgressInfo?.phase === 'processing-audio'
+                            ? 'Transcribiendo voz cantada'
+                            : transcriptionProgressInfo?.phase === 'extracting-timestamps'
+                            ? 'Extrayendo marcas de tiempo'
+                            : 'Preparando transcripción'}
+                        </span>
+                        {typeof transcriptionProgressInfo?.progress === 'number' && (
+                          <span className="font-mono tabular-nums text-[var(--accent-primary)]">
+                            {transcriptionProgressInfo.progress}%
+                          </span>
+                        )}
+                      </div>
+                      <p className="font-mono text-[11px] text-[var(--text-muted)] truncate">
+                        {transcriptionProgress || 'Iniciando...'}
+                      </p>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={onCancelTranscription}
+                      className="px-2.5 py-1.5 rounded-md bg-[var(--bg-surface)] border border-[var(--border-subtle)] hover:border-rose-500/40 text-rose-600 dark:text-rose-400 text-[11px] font-semibold flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0"
+                      title="Cancelar descarga o inferencia en curso"
+                    >
+                      <Square className="w-3 h-3 fill-current" />
+                      <span>Cancelar</span>
+                    </button>
+                  </div>
+
+                  <div className="w-full h-2 rounded-full bg-[var(--bg-surface)] border border-[var(--border-subtle)] overflow-hidden">
+                    {typeof transcriptionProgressInfo?.progress === 'number' ? (
+                      <div
+                        className="h-full bg-[var(--accent-primary)] transition-all duration-150"
+                        style={{ width: `${Math.max(2, Math.min(100, transcriptionProgressInfo.progress))}%` }}
+                      />
+                    ) : (
+                      <div className="h-full w-1/3 bg-[var(--accent-primary)]/80 animate-pulse" />
+                    )}
+                  </div>
+
+                  {(transcriptionProgressInfo?.totalBytes ||
+                    transcriptionProgressInfo?.totalChunks ||
+                    transcriptionProgressInfo?.partialText) && (
+                    <div className="space-y-1 text-[10px] font-mono tabular-nums text-[var(--text-muted)]">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        {transcriptionProgressInfo.totalBytes ? (
+                          <span>
+                            {(transcriptionProgressInfo.loadedBytes ? transcriptionProgressInfo.loadedBytes / (1024 * 1024) : 0).toFixed(1)} /{' '}
+                            {(transcriptionProgressInfo.totalBytes / (1024 * 1024)).toFixed(1)} MB
+                            {transcriptionProgressInfo.file ? ` · ${transcriptionProgressInfo.file}` : ''}
+                          </span>
+                        ) : transcriptionProgressInfo.totalChunks ? (
+                          <span>
+                            Bloques: {transcriptionProgressInfo.chunksCompleted ?? 0} / {transcriptionProgressInfo.totalChunks}
+                          </span>
+                        ) : (
+                          <span />
+                        )}
+                      </div>
+                      {transcriptionProgressInfo.partialText && (
+                        <p className="font-sans text-[11px] text-[var(--text-secondary)] bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded px-2 py-1 truncate">
+                          “{transcriptionProgressInfo.partialText}”
+                        </p>
+                      )}
+                    </div>
+                  )}
                 </div>
               )}
 
@@ -567,7 +703,9 @@ export const SongAudioToolsPanel: React.FC<SongAudioToolsPanelProps> = ({
                       Resultado ({lastTranscriptionResult.lines.length} versos):
                     </span>
                     <span className="text-[var(--accent-primary)] uppercase text-[10px] font-bold">
-                      {lastTranscriptionResult.engine === 'local_whisper' ? 'Whisper Local' : 'Gemini AI'}
+                      {lastTranscriptionResult.engine === 'local_whisper'
+                        ? `Whisper · ${lastTranscriptionResult.model?.split('/').pop() || 'local'}`
+                        : 'Gemini AI'}
                     </span>
                   </div>
                   <div className="p-2 rounded bg-[var(--bg-surface)] text-xs font-mono max-h-28 overflow-y-auto whitespace-pre-wrap">
@@ -593,25 +731,37 @@ export const SongAudioToolsPanel: React.FC<SongAudioToolsPanelProps> = ({
               )}
             </div>
 
-            <button
-              type="button"
-              onClick={onRunTranscription}
-              disabled={isTranscribing || !activeAudioFile || (transcriptionEngine === 'backend_gemini' && !backendConsent)}
-              className="w-full py-2 px-3 text-xs font-semibold rounded-md bg-[var(--accent-primary)] text-[var(--accent-text)] hover:bg-[var(--accent-hover)] transition-colors cursor-pointer shadow-xs disabled:opacity-50 flex items-center justify-center gap-1.5"
-            >
-              {transcriptionEngine === 'local_whisper' ? (
-                <Cpu className="w-3.5 h-3.5" />
-              ) : (
-                <Mic className="w-3.5 h-3.5" />
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={onRunTranscription}
+                disabled={isTranscribing || !activeAudioFile || (transcriptionEngine === 'backend_gemini' && !backendConsent)}
+                className="flex-1 py-2 px-3 text-xs font-semibold rounded-md bg-[var(--accent-primary)] text-[var(--accent-text)] hover:bg-[var(--accent-hover)] transition-colors cursor-pointer shadow-xs disabled:opacity-50 flex items-center justify-center gap-1.5"
+              >
+                {transcriptionEngine === 'local_whisper' ? (
+                  <Cpu className="w-3.5 h-3.5" />
+                ) : (
+                  <Mic className="w-3.5 h-3.5" />
+                )}
+                <span>
+                  {isTranscribing
+                    ? 'Procesando transcripción...'
+                    : transcriptionEngine === 'local_whisper'
+                    ? `Transcribir (${WHISPER_MODEL_PROFILES[whisperProfile].label}: ${WHISPER_MODEL_PROFILES[whisperProfile].modelTag})`
+                    : 'Transcribir con Gemini AI'}
+                </span>
+              </button>
+
+              {isTranscribing && (
+                <button
+                  type="button"
+                  onClick={onCancelTranscription}
+                  className="py-2 px-3 text-xs font-semibold rounded-md bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)] text-rose-600 dark:text-rose-400 hover:border-rose-500/40 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                >
+                  Cancelar
+                </button>
               )}
-              <span>
-                {isTranscribing
-                  ? 'Procesando transcripción...'
-                  : transcriptionEngine === 'local_whisper'
-                  ? 'Transcribir con Whisper Local'
-                  : 'Transcribir con Gemini AI'}
-              </span>
-            </button>
+            </div>
           </div>
         )}
       </div>

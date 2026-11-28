@@ -6,7 +6,10 @@ import {
   LocalTranscriptionOptions,
   LocalTranscriptionSupport,
   LyricsTranscriptionResult,
-  TranscriptionSegment
+  TranscriptionProgressInfo,
+  TranscriptionSegment,
+  WHISPER_MODEL_PROFILES,
+  resolveWhisperModelId
 } from '../types/transcription';
 import { decodeAudioBuffer } from '../lib/audio/tempo';
 import { extractMonoChannelData } from '../lib/audio/bufferUtils';
@@ -14,11 +17,30 @@ import { segmentsToSyncedLyricLines } from '../lib/lyrics/transcription';
 import { requestServerLyricsTranscription } from '../lib/audio/serverAudioClient';
 import { getStoredAuthorToken, isRuntimeAuthorVerified, isServerCookieAuthActive } from '../utils/authConfig';
 
-const DEFAULT_LOCAL_MODEL = 'Xenova/whisper-tiny';
 const TARGET_SAMPLE_RATE = 16000;
 const DEFAULT_IDLE_TIMEOUT_MS = 60_000;
 
-export type TranscriptionProgressCallback = (message: string, status: string) => void;
+export { WHISPER_MODEL_PROFILES, resolveWhisperModelId };
+
+export class TranscriptionCancelledError extends Error {
+  constructor(message: string = 'Transcripción cancelada por el usuario.') {
+    super(message);
+    this.name = 'AbortError';
+  }
+}
+
+export function isTranscriptionCancelledError(error: unknown): boolean {
+  return (
+    error instanceof TranscriptionCancelledError ||
+    (error instanceof Error && (error.name === 'AbortError' || /cancelad/i.test(error.message)))
+  );
+}
+
+export type TranscriptionProgressCallback = (
+  message: string,
+  status: string,
+  details?: TranscriptionProgressInfo
+) => void;
 export type TranscriptionWorkerFactory = () => Worker;
 
 interface PendingRequest {
@@ -100,21 +122,17 @@ export class LyricsTranscriptionService {
     }
   }
 
-  /**
-   * Terminates the Whisper Web Worker immediately and releases WASM/WebGPU model memory.
-   */
-  static dispose(): void {
+  private static teardownWorker(rejectionError: Error): void {
     this.clearIdleTimer();
     this.workerEpoch += 1;
     this.workerCreationPromise = null;
 
     if (this.pending.size > 0) {
-      const disposeError = new Error('El worker de transcripción fue cerrado antes de finalizar.');
       for (const pending of this.pending.values()) {
         if (pending.timeoutId) {
           clearTimeout(pending.timeoutId);
         }
-        pending.reject(disposeError);
+        pending.reject(rejectionError);
       }
       this.pending.clear();
     }
@@ -137,6 +155,22 @@ export class LyricsTranscriptionService {
     }
   }
 
+  /**
+   * Cancels any active local transcription immediately and terminates the worker.
+   */
+  static cancelTranscription(message?: string): boolean {
+    const hadActive = this.hasPendingRequests() || this.isWorkerActive() || this.workerCreationPromise !== null;
+    this.teardownWorker(new TranscriptionCancelledError(message));
+    return hadActive;
+  }
+
+  /**
+   * Terminates the Whisper Web Worker immediately and releases WASM/WebGPU model memory.
+   */
+  static dispose(): void {
+    this.teardownWorker(new Error('El worker de transcripción fue cerrado antes de finalizar.'));
+  }
+
   private static attachWorkerListeners(worker: Worker): void {
     this.messageListener = (event: MessageEvent<LyricsTranscriptionWorkerResponse>) => {
       const data = event.data;
@@ -144,7 +178,17 @@ export class LyricsTranscriptionService {
       if (data.type === 'progress') {
         const pending = this.pending.get(data.id);
         if (pending?.onProgress) {
-          pending.onProgress(data.message, data.status);
+          pending.onProgress(data.message, data.status, {
+            phase: data.status,
+            message: data.message,
+            progress: data.progress,
+            loadedBytes: data.loadedBytes,
+            totalBytes: data.totalBytes,
+            file: data.file,
+            chunksCompleted: data.chunksCompleted,
+            totalChunks: data.totalChunks,
+            partialText: data.partialText
+          });
         }
         return;
       }
@@ -218,13 +262,47 @@ export class LyricsTranscriptionService {
   private static async postWorkerRequest(
     request: LyricsTranscriptionWorkerRequest,
     onProgress?: TranscriptionProgressCallback,
-    timeoutMs: number = 600000
+    timeoutMs: number = 600000,
+    signal?: AbortSignal
   ): Promise<LyricsTranscriptionWorkerResponse> {
+    if (signal?.aborted) {
+      throw new TranscriptionCancelledError();
+    }
+
     this.clearIdleTimer();
     const worker = await this.ensureWorker();
 
+    if (signal?.aborted) {
+      throw new TranscriptionCancelledError();
+    }
+
     return new Promise((resolve, reject) => {
+      let settled = false;
+
+      const cleanupSignal = () => {
+        if (signal) {
+          signal.removeEventListener('abort', handleAbort);
+        }
+      };
+
+      const handleAbort = () => {
+        if (settled) return;
+        this.cancelTranscription();
+        if (!settled) {
+          settled = true;
+          cleanupSignal();
+          reject(new TranscriptionCancelledError());
+        }
+      };
+
+      if (signal) {
+        signal.addEventListener('abort', handleAbort, { once: true });
+      }
+
       const timeoutId = setTimeout(() => {
+        if (settled) return;
+        settled = true;
+        cleanupSignal();
         this.pending.delete(request.id);
         if (this.pending.size === 0) {
           this.scheduleIdleDispose();
@@ -232,7 +310,22 @@ export class LyricsTranscriptionService {
         reject(new Error('La transcripción tardó demasiado (>10 minutos). Verifica tu archivo de audio y conexión.'));
       }, timeoutMs);
 
-      this.pending.set(request.id, { resolve, reject, timeoutId, onProgress });
+      this.pending.set(request.id, {
+        resolve: (value) => {
+          if (settled) return;
+          settled = true;
+          cleanupSignal();
+          resolve(value);
+        },
+        reject: (reason) => {
+          if (settled) return;
+          settled = true;
+          cleanupSignal();
+          reject(reason);
+        },
+        timeoutId,
+        onProgress
+      });
 
       try {
         if (request.type === 'transcribe') {
@@ -242,11 +335,15 @@ export class LyricsTranscriptionService {
         }
       } catch (err) {
         clearTimeout(timeoutId);
+        cleanupSignal();
         this.pending.delete(request.id);
         if (this.pending.size === 0) {
           this.scheduleIdleDispose();
         }
-        reject(err instanceof Error ? err : new Error(String(err)));
+        if (!settled) {
+          settled = true;
+          reject(err instanceof Error ? err : new Error(String(err)));
+        }
       }
     });
   }
@@ -319,26 +416,40 @@ export class LyricsTranscriptionService {
     options?: LocalTranscriptionOptions,
     onProgress?: TranscriptionProgressCallback
   ): Promise<LyricsTranscriptionResult> {
+    if (options?.signal?.aborted) {
+      throw new TranscriptionCancelledError();
+    }
+
     const { audioBuffer, audioContext } = await decodeAudioBuffer(file);
 
     try {
+      if (options?.signal?.aborted) {
+        throw new TranscriptionCancelledError();
+      }
+
       const mono = extractMonoChannelData(audioBuffer);
       const sampled = resampleMonoAudio(mono, audioBuffer.sampleRate, TARGET_SAMPLE_RATE);
       const requestId = `asr-local-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+      const modelId = resolveWhisperModelId(options);
 
-      const response = await this.postWorkerRequest({
-        id: requestId,
-        type: 'transcribe',
-        payload: {
-          audioData: sampled,
-          sampleRate: TARGET_SAMPLE_RATE,
-          model: options?.model || DEFAULT_LOCAL_MODEL,
-          language: options?.language,
-          chunkLengthSeconds: options?.chunkLengthSeconds ?? 28,
-          strideLengthSeconds: options?.strideLengthSeconds ?? 4,
-          allowWasmFallback: options?.allowWasmFallback ?? true
-        }
-      }, onProgress);
+      const response = await this.postWorkerRequest(
+        {
+          id: requestId,
+          type: 'transcribe',
+          payload: {
+            audioData: sampled,
+            sampleRate: TARGET_SAMPLE_RATE,
+            model: modelId,
+            language: options?.language,
+            chunkLengthSeconds: options?.chunkLengthSeconds ?? 28,
+            strideLengthSeconds: options?.strideLengthSeconds ?? 4,
+            allowWasmFallback: options?.allowWasmFallback ?? true
+          }
+        },
+        onProgress,
+        600000,
+        options?.signal
+      );
 
       if (response.type === 'error') {
         throw new Error(response.error || 'Error en el worker de transcripción local.');
@@ -377,10 +488,15 @@ export class LyricsTranscriptionService {
   static async transcribeWithBackendFromFile(
     file: File,
     consentGranted: boolean,
-    authToken?: string
+    authToken?: string,
+    signal?: AbortSignal
   ): Promise<LyricsTranscriptionResult> {
     if (!consentGranted) {
       throw new Error('Debes aceptar explícitamente el envío de audio al backend antes de transcribir.');
+    }
+
+    if (signal?.aborted) {
+      throw new TranscriptionCancelledError();
     }
 
     const token = authToken || getStoredAuthorToken();
@@ -396,7 +512,8 @@ export class LyricsTranscriptionService {
     const { ok, status, data } = await requestServerLyricsTranscription(
       file,
       mimeType,
-      token || undefined
+      token || undefined,
+      signal
     );
 
     if (!ok || !data) {

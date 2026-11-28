@@ -1,16 +1,24 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   BookOpen,
+  ChevronDown,
+  ChevronUp,
+  Clock,
   Download,
   Eraser,
   Feather,
   Music,
+  Pause,
+  Play,
+  RotateCcw,
   Sparkles,
   Square,
   Undo2,
+  UploadCloud,
   Volume2
 } from 'lucide-react';
 import { SavedAudioAnalysis } from '../../types/song';
+import { formatLrcTimestamp } from '../../types/lyrics';
 import { parseLyricLine } from '../../utils/markdownParser';
 import { SONGWRITING_TEMPLATES } from '../../utils/songwriterHelper';
 import {
@@ -22,6 +30,11 @@ import {
 import { playChordPreview } from '../../lib/audio/chordSynth';
 import { SectionProgression } from '../../lib/music/midiExporter';
 import { PoeticAnalysisSummary } from '../../lib/lyrics/poeticAnalysis';
+import {
+  EditorVerseLine,
+  SuggestedChordOption,
+  formatVerseStampLabel
+} from '../../lib/lyrics/tapToSync';
 
 export interface LyricsChordEditorProps {
   keySignature: string;
@@ -62,6 +75,27 @@ export interface LyricsChordEditorProps {
   activeProgressionStep: { id: string; index: number } | null;
   onToggleProgression: (progId: string, chords: string[]) => void;
   onExportCurrentMidi: () => void;
+  // Tap-to-Sync live assistant props
+  isTapSyncMode: boolean;
+  onToggleTapSyncMode: () => void;
+  tapSyncAutoChord: boolean;
+  onTapSyncAutoChordChange: (enabled: boolean) => void;
+  tapSyncVerses: EditorVerseLine[];
+  activeTapVerseIndex: number;
+  onSelectTapVerse: (index: number) => void;
+  onTapSyncStampLine: (withSuggestedChord?: boolean) => void;
+  onTapSyncPlaceChord: (chordName: string, advance?: boolean) => void;
+  onTapSyncUndo: () => void;
+  canTapSyncUndo: boolean;
+  suggestedChordsAtPlayhead: SuggestedChordOption[];
+  audioUrl: string;
+  isPlayingLocalAudio: boolean;
+  audioCurrentTime: number;
+  audioDuration: number;
+  onToggleLocalAudio: () => void;
+  onSeekAudio: (seconds: number) => void;
+  onRequestAudioUpload: () => void;
+  tapSyncPanelRef?: React.RefObject<HTMLDivElement | null>;
 }
 
 export const LyricsChordEditor: React.FC<LyricsChordEditorProps> = ({
@@ -102,8 +136,33 @@ export const LyricsChordEditor: React.FC<LyricsChordEditorProps> = ({
   playingProgressionId,
   activeProgressionStep,
   onToggleProgression,
-  onExportCurrentMidi
+  onExportCurrentMidi,
+  isTapSyncMode,
+  onToggleTapSyncMode,
+  tapSyncAutoChord,
+  onTapSyncAutoChordChange,
+  tapSyncVerses,
+  activeTapVerseIndex,
+  onSelectTapVerse,
+  onTapSyncStampLine,
+  onTapSyncPlaceChord,
+  onTapSyncUndo,
+  canTapSyncUndo,
+  suggestedChordsAtPlayhead,
+  audioUrl,
+  isPlayingLocalAudio,
+  audioCurrentTime,
+  audioDuration,
+  onToggleLocalAudio,
+  onSeekAudio,
+  onRequestAudioUpload,
+  tapSyncPanelRef
 }) => {
+  const [rightPaneTab, setRightPaneTab] = useState<'stand' | 'tap-sync'>('tap-sync');
+
+  const activeTapVerse = tapSyncVerses[activeTapVerseIndex] || null;
+  const stampedVersesCount = tapSyncVerses.filter((v) => v.timestamp !== null).length;
+
   const renderLyricsStandPreview = () => {
     const lines = lyrics.split('\n');
     let currentSecId = 'section-0';
@@ -246,6 +305,81 @@ export const LyricsChordEditor: React.FC<LyricsChordEditorProps> = ({
         </div>
       );
     });
+  };
+
+  const renderTapSyncTimelineList = () => {
+    if (tapSyncVerses.length === 0) {
+      return (
+        <div className="p-6 text-center text-xs text-[var(--text-muted)]">
+          Escribe versos en el editor para comenzar a marcar tiempos LRC y acordes en vivo.
+        </div>
+      );
+    }
+
+    return (
+      <div className="space-y-1.5">
+        {tapSyncVerses.map((verse, idx) => {
+          const isCurrent = idx === activeTapVerseIndex;
+          const isStamped = verse.timestamp !== null;
+
+          return (
+            <div
+              key={`${verse.rawLineIndex}-${idx}`}
+              onClick={() => {
+                onSelectTapVerse(idx);
+                if (verse.timestamp !== null) {
+                  onSeekAudio(verse.timestamp);
+                }
+              }}
+              className={`flex items-center justify-between gap-2.5 p-2 rounded-lg border transition-colors cursor-pointer ${
+                isCurrent
+                  ? 'bg-[var(--accent-subtle)] border-[var(--accent-border)]'
+                  : isStamped
+                  ? 'bg-[var(--bg-surface)] border-[var(--border-subtle)] hover:border-[var(--accent-border)]'
+                  : 'bg-[var(--bg-surface)]/60 border-[var(--border-subtle)]/60 opacity-80 hover:opacity-100'
+              }`}
+            >
+              <div className="flex items-center gap-2 min-w-0 flex-1">
+                <span className="text-[11px] font-mono text-[var(--text-muted)] w-5 text-right shrink-0 tabular-nums">
+                  {idx + 1}.
+                </span>
+                <span
+                  className={`px-1.5 py-0.5 rounded font-mono text-[11px] tabular-nums shrink-0 border ${
+                    isStamped
+                      ? 'bg-[var(--bg-surface-subtle)] border-[var(--accent-border)] text-[var(--accent-primary)] font-semibold'
+                      : 'bg-[var(--bg-surface-subtle)] border-[var(--border-subtle)] text-[var(--text-muted)]'
+                  }`}
+                >
+                  {formatVerseStampLabel(verse.timestamp)}
+                </span>
+                <div className="min-w-0 flex-1">
+                  {verse.sectionTitle && (
+                    <span className="mr-1.5 text-[10px] font-mono uppercase text-[var(--text-muted)]">
+                      {verse.sectionTitle} ·
+                    </span>
+                  )}
+                  <span
+                    className={`font-serif text-xs sm:text-sm truncate inline-block max-w-full align-bottom ${
+                      isCurrent ? 'font-bold text-[var(--text-primary)]' : 'text-[var(--text-primary)]'
+                    }`}
+                  >
+                    {verse.cleanText}
+                  </span>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-1 shrink-0">
+                {verse.chords.length > 0 && (
+                  <span className="px-1.5 py-0.5 rounded bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)] text-[10px] font-mono font-bold text-[var(--accent-primary)]">
+                    {verse.chords.map((c) => `[${c}]`).join(' ')}
+                  </span>
+                )}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    );
   };
 
   return (
@@ -444,7 +578,225 @@ export const LyricsChordEditor: React.FC<LyricsChordEditorProps> = ({
         </div>
       </div>
 
-      {/* Editor Workbench: Left Code/Lyrics + Right Live Atril Preview */}
+      {/* Inline Tap-to-Sync Live Console (above the workbench when active) */}
+      {isTapSyncMode && (
+        <div
+          ref={tapSyncPanelRef}
+          tabIndex={-1}
+          aria-label="Consola Tap-to-Sync de tiempos LRC y acordes"
+          className="bg-[var(--bg-surface-subtle)] border-b border-[var(--accent-border)] px-4 py-3 space-y-2.5 focus:outline-none"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <span className="inline-flex items-center gap-1.5 px-2 py-1 rounded-md bg-[var(--accent-primary)] text-[var(--accent-text)] text-xs font-bold whitespace-nowrap">
+                <Clock className="w-3.5 h-3.5" />
+                <span>Tap-to-Sync en Vivo</span>
+              </span>
+
+              {audioUrl ? (
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={onToggleLocalAudio}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[var(--bg-surface)] border border-[var(--border-subtle)] hover:border-[var(--accent-primary)] text-xs font-semibold text-[var(--text-primary)] cursor-pointer whitespace-nowrap"
+                    title="Reproducir o pausar maqueta (Tecla P)"
+                  >
+                    {isPlayingLocalAudio ? (
+                      <Pause className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
+                    ) : (
+                      <Play className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
+                    )}
+                    <span>{isPlayingLocalAudio ? 'Pausar [P]' : 'Reproducir [P]'}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => onSeekAudio(Math.max(0, audioCurrentTime - 3))}
+                    className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[11px] font-mono text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+                    title="Retroceder 3 segundos"
+                  >
+                    <RotateCcw className="w-3 h-3" />
+                    <span>-3s</span>
+                  </button>
+
+                  <span className="font-mono text-xs font-bold text-[var(--text-primary)] tabular-nums">
+                    {formatLrcTimestamp(audioCurrentTime)}
+                    {audioDuration > 0 && (
+                      <span className="text-[var(--text-muted)] font-normal">
+                        {' '}
+                        / {formatLrcTimestamp(audioDuration)}
+                      </span>
+                    )}
+                  </span>
+
+                  {audioDuration > 0 && (
+                    <input
+                      type="range"
+                      min={0}
+                      max={audioDuration}
+                      step={0.05}
+                      value={Math.min(audioCurrentTime, audioDuration)}
+                      onChange={(e) => onSeekAudio(parseFloat(e.target.value))}
+                      aria-label="Posición de la maqueta"
+                      className="w-28 sm:w-40 accent-[var(--accent-primary)] cursor-pointer"
+                    />
+                  )}
+                </div>
+              ) : (
+                <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--text-secondary)]">
+                  <span>Carga una maqueta de audio para sincronizar al vuelo.</span>
+                  <button
+                    type="button"
+                    onClick={onRequestAudioUpload}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[var(--accent-primary)] text-[var(--accent-text)] text-xs font-semibold cursor-pointer whitespace-nowrap"
+                  >
+                    <UploadCloud className="w-3.5 h-3.5" />
+                    <span>Subir Audio</span>
+                  </button>
+                </div>
+              )}
+            </div>
+
+            <div className="flex items-center gap-2 text-xs">
+              <span className="font-mono text-[11px] tabular-nums text-[var(--text-secondary)]">
+                {stampedVersesCount}/{tapSyncVerses.length} versos con LRC
+              </span>
+              <button
+                type="button"
+                onClick={onToggleTapSyncMode}
+                className="px-2.5 py-1 rounded-md bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[11px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+              >
+                Cerrar Tap-to-Sync [Esc]
+              </button>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-3 p-2.5 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-subtle)]">
+            <div className="flex items-center gap-2 min-w-0 flex-1">
+              <div className="flex flex-col gap-0.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => onSelectTapVerse(Math.max(0, activeTapVerseIndex - 1))}
+                  disabled={activeTapVerseIndex <= 0}
+                  className="p-0.5 rounded border border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-primary)] disabled:opacity-30 cursor-pointer"
+                  title="Verso anterior (Flecha arriba)"
+                >
+                  <ChevronUp className="w-3 h-3" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    onSelectTapVerse(Math.min(Math.max(0, tapSyncVerses.length - 1), activeTapVerseIndex + 1))
+                  }
+                  disabled={activeTapVerseIndex >= tapSyncVerses.length - 1}
+                  className="p-0.5 rounded border border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-primary)] disabled:opacity-30 cursor-pointer"
+                  title="Verso siguiente (Flecha abajo)"
+                >
+                  <ChevronDown className="w-3 h-3" />
+                </button>
+              </div>
+
+              {activeTapVerse ? (
+                <div className="min-w-0 flex-1 space-y-0.5">
+                  <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono">
+                    <span className="font-bold text-[var(--accent-primary)] tabular-nums">
+                      Verso {activeTapVerseIndex + 1}/{tapSyncVerses.length}
+                    </span>
+                    <span className="px-1.5 py-0.5 rounded bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)] text-[var(--text-secondary)] tabular-nums">
+                      {formatVerseStampLabel(activeTapVerse.timestamp)}
+                    </span>
+                    {activeTapVerse.chords.length > 0 && (
+                      <span className="px-1.5 py-0.5 rounded bg-[var(--accent-subtle)] border border-[var(--accent-border)] text-[var(--accent-primary)] font-bold">
+                        {activeTapVerse.chords.map((c) => `[${c}]`).join(' ')}
+                      </span>
+                    )}
+                  </div>
+                  <p className="font-serif text-sm font-semibold text-[var(--text-primary)] truncate">
+                    {activeTapVerse.cleanText}
+                  </p>
+                </div>
+              ) : (
+                <p className="text-xs text-[var(--text-muted)]">No hay versos disponibles en el editor.</p>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <label className="inline-flex items-center gap-1.5 text-[11px] text-[var(--text-secondary)] cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={tapSyncAutoChord}
+                  onChange={(e) => onTapSyncAutoChordChange(e.target.checked)}
+                  className="accent-[var(--accent-primary)] cursor-pointer"
+                />
+                <span>Auto-acorde</span>
+              </label>
+
+              <button
+                type="button"
+                onClick={() => onTapSyncStampLine(tapSyncAutoChord)}
+                disabled={!activeTapVerse}
+                className="px-3 py-1.5 rounded-lg bg-[var(--accent-primary)] hover:bg-[var(--accent-hover)] text-[var(--accent-text)] text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-40 whitespace-nowrap"
+                title="Asignar [mm:ss.xx] al verso activo y avanzar (Barra Espaciadora)"
+              >
+                <Clock className="w-3.5 h-3.5" />
+                <span>Marcar Tiempo [Espacio]</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => onTapSyncStampLine(true)}
+                disabled={!activeTapVerse || suggestedChordsAtPlayhead.length === 0}
+                className="px-2.5 py-1.5 rounded-lg bg-[var(--accent-subtle)] border border-[var(--accent-border)] text-[var(--accent-primary)] hover:bg-[var(--accent-primary)] hover:text-[var(--accent-text)] text-xs font-bold flex items-center gap-1 cursor-pointer disabled:opacity-40 whitespace-nowrap"
+                title={`Asignar [mm:ss.xx] e insertar [${suggestedChordsAtPlayhead[0]?.chord || ''}] (Tecla A)`}
+              >
+                <Music className="w-3.5 h-3.5" />
+                <span>Tiempo + [{suggestedChordsAtPlayhead[0]?.chord || 'Acorde'}] [A]</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={onTapSyncUndo}
+                disabled={!canTapSyncUndo}
+                className="px-2.5 py-1.5 rounded-lg bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)] text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] disabled:opacity-35 cursor-pointer flex items-center gap-1 whitespace-nowrap"
+                title="Deshacer último marcaje (Tecla Backspace)"
+              >
+                <Undo2 className="w-3.5 h-3.5" />
+                <span>Deshacer [⌫]</span>
+              </button>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5 text-xs">
+            <span className="text-[11px] text-[var(--text-muted)] font-medium mr-1">
+              Insertar acorde en verso activo (teclas 1–6):
+            </span>
+            {suggestedChordsAtPlayhead.map((opt, idx) => (
+              <button
+                key={`tap-sug-${opt.chord}-${opt.source}`}
+                type="button"
+                onClick={() => onTapSyncPlaceChord(opt.chord, false)}
+                disabled={!activeTapVerse}
+                title={`${opt.chord}${opt.reason ? ` (${opt.reason})` : ''} — Atajo tecla ${idx + 1}`}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border font-mono text-xs transition-colors cursor-pointer whitespace-nowrap disabled:opacity-40 ${
+                  opt.isCurrentAtPlayhead
+                    ? 'bg-[var(--accent-primary)] text-[var(--accent-text)] border-[var(--accent-primary)] font-bold'
+                    : opt.source === 'detected'
+                    ? 'bg-[var(--accent-subtle)] text-[var(--accent-primary)] border-[var(--accent-border)] font-semibold hover:bg-[var(--accent-primary)] hover:text-[var(--accent-text)]'
+                    : 'bg-[var(--bg-surface)] text-[var(--text-primary)] border-[var(--border-subtle)] hover:border-[var(--accent-border)] hover:text-[var(--accent-primary)]'
+                }`}
+              >
+                <span className="text-[10px] opacity-75">{idx + 1}</span>
+                <span>[{opt.chord}]</span>
+                {opt.isCurrentAtPlayhead && (
+                  <span className="text-[9px] uppercase tracking-wider opacity-90">En maqueta</span>
+                )}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Editor Workbench: Left Code/Lyrics + Right Live Atril / Tap-to-Sync Map */}
       <div
         className={`flex-1 grid ${
           showStandPreview ? 'grid-cols-1 lg:grid-cols-2' : 'grid-cols-1'
@@ -462,7 +814,21 @@ export const LyricsChordEditor: React.FC<LyricsChordEditorProps> = ({
                 </span>
               )}
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={onToggleTapSyncMode}
+                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded border text-[11px] transition-colors cursor-pointer whitespace-nowrap ${
+                  isTapSyncMode
+                    ? 'bg-[var(--accent-primary)] text-[var(--accent-text)] border-[var(--accent-primary)] font-semibold'
+                    : 'bg-[var(--bg-surface)] text-[var(--text-secondary)] border-[var(--border-subtle)] hover:text-[var(--text-primary)]'
+                }`}
+                title="Sincronizar marcas LRC y acordes sugeridos pulsando teclas mientras suena el audio"
+              >
+                <Clock className="w-3 h-3" />
+                <span>Tap-to-Sync</span>
+              </button>
+
               <button
                 type="button"
                 onClick={() => {
@@ -472,7 +838,7 @@ export const LyricsChordEditor: React.FC<LyricsChordEditorProps> = ({
                     onShowStandPreviewChange(true);
                   }
                 }}
-                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded border text-[11px] transition-colors cursor-pointer ${
+                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded border text-[11px] transition-colors cursor-pointer whitespace-nowrap ${
                   showPoeticAnalysis
                     ? 'bg-[var(--accent-subtle)] text-[var(--accent-primary)] border-[var(--accent-border)] font-semibold'
                     : 'bg-[var(--bg-surface)] text-[var(--text-secondary)] border-[var(--border-subtle)] hover:text-[var(--text-primary)]'
@@ -482,7 +848,7 @@ export const LyricsChordEditor: React.FC<LyricsChordEditorProps> = ({
                 <Feather className="w-3 h-3" />
                 <span>Métrica y Rima</span>
               </button>
-              <span className="hidden sm:inline">
+              <span className="hidden xl:inline">
                 Inserta <code>[Acorde]</code> justo antes de la sílaba acentuada
               </span>
             </div>
@@ -512,14 +878,43 @@ export const LyricsChordEditor: React.FC<LyricsChordEditorProps> = ({
           </div>
         </div>
 
-        {/* Right: Live Stand Preview */}
+        {/* Right: Live Stand Preview / Tap-to-Sync Guide */}
         {showStandPreview && (
           <div className="flex flex-col bg-[var(--bg-surface-subtle)]/30">
             <div className="px-4 py-2 bg-[var(--bg-surface-subtle)]/70 border-b border-[var(--border-subtle)] text-[11px] text-[var(--text-muted)] font-mono flex flex-wrap items-center justify-between gap-2">
-              <span className="flex items-center gap-1.5 font-bold text-[var(--text-primary)]">
-                <BookOpen className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
-                <span>Atril en Vivo</span>
-              </span>
+              <div className="flex items-center gap-2">
+                {isTapSyncMode ? (
+                  <div className="flex items-center bg-[var(--bg-surface)] p-0.5 rounded border border-[var(--border-subtle)]">
+                    <button
+                      type="button"
+                      onClick={() => setRightPaneTab('tap-sync')}
+                      className={`px-2 py-0.5 rounded text-[11px] cursor-pointer whitespace-nowrap ${
+                        rightPaneTab === 'tap-sync'
+                          ? 'bg-[var(--accent-subtle)] text-[var(--accent-primary)] font-bold'
+                          : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                      }`}
+                    >
+                      Guía Tap-to-Sync
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setRightPaneTab('stand')}
+                      className={`px-2 py-0.5 rounded text-[11px] cursor-pointer whitespace-nowrap ${
+                        rightPaneTab === 'stand'
+                          ? 'bg-[var(--accent-subtle)] text-[var(--accent-primary)] font-bold'
+                          : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                      }`}
+                    >
+                      Atril en Vivo
+                    </button>
+                  </div>
+                ) : (
+                  <span className="flex items-center gap-1.5 font-bold text-[var(--text-primary)]">
+                    <BookOpen className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
+                    <span>Atril en Vivo</span>
+                  </span>
+                )}
+              </div>
               <div className="flex items-center gap-2">
                 {sectionProgressions.length > 0 && (
                   <>
@@ -588,7 +983,9 @@ export const LyricsChordEditor: React.FC<LyricsChordEditorProps> = ({
             )}
 
             <div className="flex-1 p-5 overflow-y-auto max-h-[580px] space-y-1">
-              {renderLyricsStandPreview()}
+              {isTapSyncMode && rightPaneTab === 'tap-sync'
+                ? renderTapSyncTimelineList()
+                : renderLyricsStandPreview()}
             </div>
           </div>
         )}
@@ -596,3 +993,4 @@ export const LyricsChordEditor: React.FC<LyricsChordEditorProps> = ({
     </div>
   );
 };
+
