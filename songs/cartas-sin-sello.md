@@ -1,7 +1,7 @@
 ---
 id: "cartas-sin-sello"
 title: "Cartas sin sello"
-status: "draft"
+status: "published"
 year: 2025
 genre: "Cantautor"
 key: "E"
@@ -17,7 +17,7 @@ notes: "Del disco 'Cartas sin sello' de Tony Bolaño\nÁlbum original: Cartas si
 lrc: "[00:14.09]Escribo cartas que nadie leerá,\n[00:20.05]palabras que pesan como el mar.\n[00:27.57]Me dieron un pacto sin sello ni final,\n[00:35.08]un fuego que quema sin poder apagar.\n\n[00:41.31]En la tinta se esconde un secreto sin voz,\n[00:45.10]un eco que grita sin saber por qué.\n[00:48.22]¿Quién calla? ¿quién habla?\n[00:49.91]¿Quién pesa el adiós sin voz?\n[00:54.54]¿Quién recoge cartas sin destinatario?\n[00:58.25]Si preguntan por el alma,\n[01:00.68]¿qué puedo contestar?\n[01:03.14]Sólo sé que en los espejos,\n[01:05.01]a veces, me pierdo al mirar.\n\n[01:09.56]Hay un pacto invisible entre sombra y luz,\n[01:16.40]se cruzan las miradas que no saben dónde van.\n[01:23.38]Me piden escribir el final de un cuento sin sol,\n[01:29.52]pero las palabras pesan más que la verdad.\n\n[01:36.88]En la tinta se esconde un secreto sin voz,\n[01:40.71]un eco que grita sin saber por qué.\n[01:43.83]¿Quién calla? ¿quién habla?\n[01:45.71]¿Quién pesa el adiós sin voz?\n[01:50.62]¿Quién recoge cartas sin destinatario?\n[01:54.36]Si preguntan por el alma,\n[01:56.94]¿qué puedo contestar?\n[01:59.03]Sólo sé que en los espejos,\n[02:00.82]a veces, me pierdo al mirar.\n\n[02:04.93]Hay un reloj detenido que no quiere avanzar,\n[02:08.75]y en cada tic se esconde un nombre que olvidar.\n[02:12.19]Me entregan el silencio que no puedo quebrar,\n[02:15.37]cada carta un adiós que no puedo evitar.\n\n[02:19.05]¿Quién calla? ¿quién habla?\n[02:20.65]¿Quién pesa el adiós sin voz?\n[02:25.77]Yo camino entre sombras y luz,\n[02:29.25]con la culpa vestida de azul.\n\n[02:32.77]En la tinta se esconde un secreto sin voz,\n[02:36.41]un eco que grita sin saber por qué.\n[02:39.86]¿Quién calla? ¿quién habla?\n[02:41.58]¿Quién pesa el adiós sin voz?\n[02:46.03]¿Quién recoge cartas sin destinatario?\n[02:50.26]Si preguntan por el alma,\n[02:53.09]¿qué puedo contestar?\n[02:55.08]Sólo sé que en los espejos,\n[02:57.02]a veces, me pierdo al mirar.\n\n[03:02.75]Me dieron cartas sin sello ni final,\n[03:09.73]¿quién escribe el pacto que no puedo cerrar?\n[03:16.85]Si el pacto es un susurro que no puedo quebrar,\n[03:24.99]prefiero ser el silencio que no sabe juzgar."
 tags: ["cartas-sin-sello", "acústico"]
 createdAt: "2026-11-01T00:17:35.091Z"
-updatedAt: "2026-11-22T16:56:00.109Z"
+updatedAt: "2026-11-22T16:56:03.274Z"
 ---
 ## Intro
 [G/E]  [G/A]  [G/B]  [G/C#]  [G/B]  [A/B]  [F#m/A]  [E/G#]  [C#m]  [G#m/B]  [A]  [G/E]

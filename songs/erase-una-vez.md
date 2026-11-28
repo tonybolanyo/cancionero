@@ -1,7 +1,7 @@
 ---
 id: "erase-una-vez"
 title: "Érase una vez"
-status: "draft"
+status: "published"
 year: 2025
 genre: "Cantautor"
 key: "G"
@@ -17,7 +17,7 @@ notes: "Del disco 'Cartas sin sello' de Tony Bolaño\nÁlbum original: Cartas si
 lrc: "[00:13.22]Érase una vez un niño\n[00:16.21]que soñaba con dragones,\n[00:19.63]con castillos de papel\n[00:22.51]y princesas sin tacones.\n[00:26.14]Saltaba charcos de luna,\n[00:29.35]cabalgaba en su colchón,\n[00:32.25]y en la torre de una escoba\n[00:35.44]rescataba al corazón.\n\n[00:39.79]Me gusta la fantasía,\n[00:42.92]la vida en color de cuento,\n[00:46.16]donde el ogro se hace amigo\n[00:49.18]y el lobo es solo el viento.\n[00:51.89]A veces, la realidad\n[00:55.77]se disfraza de gigante,\n[00:58.82]pero yo le pongo un chiste\n[01:01.76]y la enfrento hacia adelante.\n\n[01:10.70]Caperucita en la esquina\n[01:13.62]me regala su merienda,\n[01:16.81]y el soldadito de plomo\n[01:19.11]baila un son con la sirena.\n[01:23.62]La bruja barre su cuarto\n[01:26.51]y me invita a merendar,\n[01:30.00]el reloj nunca da miedo\n[01:32.22]si lo invitas a soñar.\n\n[01:36.80]Me gusta la fantasía,\n[01:40.42]la vida en color de cuento,\n[01:43.60]donde el ogro se hace amigo\n[01:46.09]y el lobo es solo el viento.\n[01:49.27]A veces, la realidad\n[01:52.52]se disfraza de gigante,\n[01:56.06]pero yo le pongo un chiste\n[01:59.08]y la enfrento hacia adelante.\n\n[02:10.05]La vida es bella, te lo juro,\n[02:13.94]aunque a veces duela un poco,\n[02:17.31]si la miras con locura\n[02:20.43]y la abrazas con los ojos.\n[02:23.96]Vale la pena vivirla\n[02:26.98]con humor y con ternura,\n[02:30.50]que hasta el dragón más furioso\n[02:33.06]se derrite con dulzura.\n\n[02:40.98]Érase una vez mi historia,\n[02:44.16]y también puede ser tuya,\n[02:47.40]si te animas a reír\n[02:50.19]y a soñar con la penumbra.\n[02:53.97]Que la vida es un cuento\n[02:57.16]y yo elijo ser el mago,\n[03:00.32]que convierte en carcajada\n[03:03.25]todo miedo, todo llanto."
 tags: ["cartas-sin-sello", "acústico"]
 createdAt: "2026-11-01T00:17:35.091Z"
-updatedAt: "2026-11-22T17:01:26.795Z"
+updatedAt: "2026-11-22T17:01:30.179Z"
 ---
 ## Intro
 [G]  [F/D]  [G/E]  [G]  [Am/B]  [D/B]  [F/C]  [G/C]  [C/D]

@@ -17,7 +17,7 @@ notes: "Del disco 'Cartas sin sello' de Tony Bolaño\nÁlbum original: Cartas si
 lrc: "[00:11.75]Te confieso, en un susurro, que anoche\n[00:17.01]dejé tu nombre fuera de mis sueños,\n[00:23.56]y no dolió tanto como temía,\n[00:29.00]fue solo un suspiro, pequeño y sincero.\n\n[00:36.19]Guardé tus cartas en un cajón tranquilo,\n[00:42.01]ya no las leo buscando respuestas,\n[00:48.21]descubrí que el eco de tu ausencia\n[00:53.65]suena menos fuerte cuando cierro la puerta.\n\n[01:00.45]No es pena, ni es olvido,\n[01:03.25]es solo que aprendí a soltar tu sombra.\n[01:06.91]Hoy me abrazo a la luz de mi ventana\n[01:12.50]y te dejo ir, despacito, como quien se perdona.\n\n[01:26.16]A veces me encuentro tu risa en la calle,\n[01:31.46]y sonrío, sin querer, al recuerdo.\n[01:37.51]Pero ya no aguardo tu regreso, amor,\n[01:43.48]lo digo en voz baja, por si acaso me oyes de lejos.\n\n[01:50.14]No es pena, ni es olvido,\n[01:53.32]es solo que aprendí a soltar tu sombra.\n[01:56.78]Hoy me abrazo a la luz de mi ventana\n[02:02.09]y te dejo ir, despacito, como quien se perdona.\n\n[02:17.42]Si alguna vez vuelves,\n[02:20.88]será distinto, lo sé.\n[02:26.83]Pero por ahora,\n[02:29.76]déjame contarte este secreto:\n[02:38.00]ya no aguardo tu regreso,\n[02:44.98]y está bien."
 tags: ["cartas-sin-sello", "acústico"]
 createdAt: "2026-11-01T00:17:35.091Z"
-updatedAt: "2026-11-22T17:07:45.100Z"
+updatedAt: "2026-11-22T17:07:46.617Z"
 ---
 ## Intro
 [D/E]  [C#m/E]  [F#m/E]  [E]  [A/B]  [A/E]  [D/E]  [E]  [A/D#]

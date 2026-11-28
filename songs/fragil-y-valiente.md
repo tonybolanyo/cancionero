@@ -1,7 +1,7 @@
 ---
 id: "fragil-y-valiente"
 title: "Frágil y valiente"
-status: "draft"
+status: "published"
 year: 2025
 genre: "Cantautor"
 key: "G"
@@ -17,7 +17,7 @@ notes: "Del disco 'Cartas sin sello' de Tony Bolaño\nÁlbum original: Cartas si
 lrc: "[00:06.25]Hoy amaneció cansado tu reflejo,\n[00:11.84]con el peso de un mundo que no avisa,\n[00:19.48]pero en tu memoria vive el viejo\n[00:25.48]milagro de cruzar cada cornisa.\n[00:32.00]No temas, que la noche es sólo un puente\n[00:38.41]y el sol se asoma siempre en la pendiente.\n\n[00:43.75]No te preocupes, amor,\n[00:46.25]que todo río tiene orilla,\n[00:49.70]y aunque el agua hoy se agita\n[00:52.58]ya cruzaste tempestades.\n[00:55.97]Recuerda que en tus manos\n[00:59.31]brotaron mil ciudades,\n[01:02.50]y este dolor es pasajero,\n[01:05.56]como todos los de antes.\n\n[01:14.19]He visto en tus pupilas la batalla\n[01:20.29]de quien se sabe frágil y valiente,\n[01:26.81]y sé que cada herida que no calla\n[01:33.14]es huella de un camino diferente.\n[01:39.90]No olvides que el final es sólo un giro,\n[01:46.38]y siempre hay otro sueño en el suspiro.\n\n[01:51.25]No te preocupes, amor,\n[01:54.29]que todo río tiene orilla,\n[01:57.59]y aunque el agua hoy se agita\n[02:00.74]ya cruzaste tempestades.\n[02:04.09]Recuerda que en tus manos\n[02:07.15]brotaron mil ciudades,\n[02:10.39]y este dolor es pasajero,\n[02:13.77]como todos los de antes.\n\n[02:18.82]Si detienes la mirada\n[02:21.79]en los días que has cruzado,\n[02:25.11]verás que en cada herida\n[02:27.86]un jardín ha germinado.\n[02:31.47]Tus dudas son semillas\n[02:34.34]de un futuro inesperado,\n[02:37.67]y el amor que te sostiene\n[02:40.68]es un faro a tu costado.\n\n[02:45.59]Así que sueña sin miedo,\n[02:49.30]que el dolor se va despacio,\n[02:52.50]y mañana, en tu ventana,\n[02:55.49]florecerá un abrazo.\n[02:59.04]Confía en tu camino,\n[03:02.04]que yo siempre te acompaño,\n[03:05.29]y en la música del tiempo\n[03:08.38]serás luz, serás verano.\n\n[03:11.50]Así que sueña sin miedo,\n[03:14.94]que yo siempre te acompaño,\n[03:18.04]en la música del tiempo\n[03:21.00]serás luz, serás verano."
 tags: ["cartas-sin-sello", "acústico"]
 createdAt: "2026-11-01T00:17:35.091Z"
-updatedAt: "2026-11-22T17:08:36.042Z"
+updatedAt: "2026-11-22T17:08:40.036Z"
 ---
 ## Intro
 [G]  [C/G]  [G]  [G/D]  [G]

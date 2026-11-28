@@ -1,7 +1,7 @@
 ---
 id: "emilio-y-dolores-version-acustica"
 title: "Emilio y Dolores"
-status: "draft"
+status: "published"
 year: 2025
 genre: "Cantautor"
 key: "Gm"
@@ -17,7 +17,7 @@ notes: "Del disco 'Cartas sin sello' de Tony Bolaño\nÁlbum original: Cartas si
 lrc: "[00:13.80]En su cocina, magia destila,\n[00:17.29]cada receta, un sueño que brilla.\n[00:20.35]En páginas de libros Dolores se pierde,\n[00:23.30]su pasión por las letras no se disuelve.\n[00:32.46]Las palabras, especias en su vida intensa,\n[00:36.06]los libros, banquetes de su alma inmensa.\n\n[00:39.62]Emilio sueña entre luces y sombras,\n[00:42.44]el cine lo lleva donde el alma se asombra.\n[00:45.69]Sus listas son mapas de mundos sin fin,\n[00:48.42]cada canción le dibuja un nuevo confín.\n[00:52.12]La música es su brújula en mares profundos,\n[00:55.06]y el cine, refugio, su portal a otros mundos.\n\n[00:58.69]Emilio y Dolores, juntos en el camino,\n[01:01.84]tejen sus días como un fino destino.\n[01:04.53]Dos almas unidas por tiempo y pasión,\n[01:07.70]viviendo la vida con el corazón.\n[01:11.20]\n[01:23.53]Dolores crea mundos entre ollas y libros,\n[01:26.46]sus manos son arte entre versos antiguos.\n[01:29.74]Cada receta es poesía en acción,\n[01:32.58]cada página despierta su corazón.\n[01:35.91]Los libros son puertas hacia la luna,\n[01:38.69]Su cocina, teatro donde el alma actúa,\n\n[01:42.57]Emilio navega entre notas y escenas,\n[01:45.37]el cine lo lleva donde el alma resuena.\n[01:48.49]Sus listas son puentes hacia lo infinito,\n[01:51.80]cada canción guarda un sueño bendito.\n[01:54.87]La música es su viento en mares callados,\n[01:57.87]el cine su faro en días nublados.\n\n[02:01.42]Emilio y Dolores, dos almas en vuelo,\n[02:04.62]caminan la vida bajo el mismo cielo.\n[02:07.74]Un amor que no teme al paso del tiempo,\n[02:11.38]juntos construyen su eterno momento.\n[02:15.25]\n[02:19.95]Han sido maestros de vivir y pensar,\n[02:22.94]sus palabras sembraron sueños sin par.\n[02:26.19]Ahora descansan tras años de entrega,\n[02:29.08]pero su pasión infinita no se doblega.\n[02:32.73]Como dos árboles crecen junto al río,\n[02:35.52]sus raíces se abrazan en eterno desafío.\n\n[02:38.84]El pasado les canta canciones doradas,\n[02:41.93]el futuro les promete mañanas soñadas.\n[02:44.79]Cada risa, un eco de años vividos,\n[02:48.10]cada mirada, un pacto nunca perdido.\n\n[02:54.81]Emilio y Dolores, dos almas en vuelo,\n[02:57.86]caminan la vida bajo el mismo cielo.\n[03:00.99]Un amor que no teme al paso del tiempo,\n[03:04.80]juntos construyen su eterno momento.\n[03:07.97]\n[03:13.10]Que vengan más días de luz compartida,\n[03:16.17]que juntos conquisten cada nueva vida.\n[03:19.38]Que vengan más años de risas y abrazos,\n[03:22.42]que el tiempo sea amigo en todos sus pasos.\n[03:25.55]Dolores y Emilio, historia sin fin,\n[03:30.01]amor que florece como jazmín.\n\n[03:39.10]Su unión es un canto que nunca termina,\n[03:50.60]una melodía eterna bajo la luna divina."
 tags: ["cartas-sin-sello", "acústico"]
 createdAt: "2026-11-01T00:17:35.091Z"
-updatedAt: "2026-11-22T16:59:25.404Z"
+updatedAt: "2026-11-22T16:59:28.714Z"
 ---
 ## Intro
 [Gm]  [D#/C]  [F/A]  [F/D]  [Gm]  [F/A]  [D/A]  [D]  [C/D]

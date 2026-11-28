@@ -1,7 +1,7 @@
 ---
 id: "boleros-y-verdades"
 title: "Boleros y verdades"
-status: "draft"
+status: "published"
 year: 2025
 genre: "Cantautor"
 key: "E"
@@ -17,7 +17,7 @@ notes: "Del disco 'Cartas sin sello' de Tony Bolaño\nÁlbum original: Cartas si
 lrc: "[00:10.53]Yo canté boleros en la esquina,\n[00:15.49]con la voz temblando de pasión,\n[00:20.64]prometí la luna en cada rima,\n[00:23.83]y juré que el mundo cabía en una canción.\n[00:28.34]Las madrugadas olían a menta,\n[00:32.95]y el amor era un juego de azar,\n[00:38.28]pero el tiempo me fue abriendo puertas\n[00:43.59]que no se cierran con solo cantar.\n\n[00:51.00]Hoy miro atrás y me duelen los versos\n[00:56.14]que usé como trampas de miel,\n[01:01.29]palabras que fueron espejos\n[01:04.70]donde nunca se vio una mujer.\n[01:08.98]Boleros, mentiras tan dulces,\n[01:14.10]chantajes envueltos en sol,\n[01:19.33]despechos que nunca escucharon\n[01:24.00]la voz verdadera del corazón.\n\n[01:29.08]Ahora canto a la calle y sus penas,\n[01:34.71]a la madre que lucha y no cena,\n[01:39.84]al obrero que sueña despierto\n[01:43.43]y al niño que aprende a perder.\n[01:48.97]Dejé el bolero en la puerta\n[01:53.84]de un mundo que pide verdad,\n[01:58.85]y aunque a veces me asalta la duda,\n[02:03.86]prefiero cantar lo que duele de más.\n\n[02:11.32]No reniego de aquellas canciones,\n[02:16.52]fueron parte de mi despertar,\n[02:21.53]pero el amor no es solo promesas\n[02:24.85]ni el dolor se cura al callar.\n[02:29.10]Hoy mi guitarra se afina en la plaza,\n[02:34.00]y mi voz se levanta a gritar:\n[02:39.09]que no hay mayor acto de amor\n[02:42.33]que aprender a cambiar.\n\n[02:46.48]Ahora canto a la calle y sus penas,\n[02:51.03]a la madre que lucha y no cena,\n[02:56.29]al obrero que sueña despierto\n[03:00.12]y al niño que aprende a perder.\n[03:05.49]Dejé el bolero en la puerta\n[03:10.45]de un mundo que pide verdad,\n[03:15.46]y aunque a veces me asalta la duda,\n[03:20.44]prefiero cantar lo que duele de más.\n\n[03:23.79]Boleros, mentiras hermosas,\n[03:28.34]me despido sin odio ni rencor,\n[03:33.31]pero el mundo reclama otras cosas,\n[03:38.21]y mi canto ahora es clamor."
 tags: ["cartas-sin-sello", "acústico"]
 createdAt: "2026-11-01T00:17:35.091Z"
-updatedAt: "2026-11-22T16:56:57.918Z"
+updatedAt: "2026-11-22T16:57:01.252Z"
 ---
 ## Intro
 [G/E]  [G/A]  [E]  [E/A]  [G/A]  [E]  [E/A]

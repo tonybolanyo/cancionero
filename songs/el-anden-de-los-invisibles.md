@@ -1,7 +1,7 @@
 ---
 id: "el-anden-de-los-invisibles"
 title: "El andén de los invisibles"
-status: "draft"
+status: "published"
 year: 2025
 genre: "Cantautor"
 key: "G"
@@ -17,7 +17,7 @@ notes: "Del disco 'Cartas sin sello' de Tony Bolaño\nÁlbum original: Cartas si
 lrc: "[00:15.86]En el andén de los invisibles\n[00:18.59]esperamos el tren de la gloria,\n[00:22.55]cada uno con su equipaje\n[00:25.13]y su cuota de memoria.\n[00:28.25]Nos dijeron que sin nosotros\n[00:30.45]no se mueve la estación,\n[00:33.76]y olvidamos los abrazos\n[00:36.79]por llegar a la función.\n\n[00:40.78]¿Quién dibuja los horarios\n[00:44.77]del reloj que nos devora?\n[00:47.83]¿Quién decide los salarios\n[00:50.77]del amor que se demora?\n[00:53.84]Si el andén queda vacío\n[00:56.44]cuando pasa la tormenta,\n[00:59.73]¿quién recoge el desafío\n[01:02.76]de la vida que nos cuenta?\n\n[01:10.58]Vi a mi madre en el andén\n[01:13.27]con los ojos en la vía,\n[01:16.29]y a mi hermano en el vaivén\n[01:19.25]de una eterna melodía.\n[01:22.12]Vi a mi sombra preguntando\n[01:24.53]si era cierto lo aprendido,\n[01:28.04]y a mi alma contestando\n[01:31.07]que el amor no está perdido.\n\n[01:33.93]Vi a la niña de los lunes\n[01:36.78]dibujando en el andén,\n[01:39.68]sus colores eran nubes\n[01:42.32]que escapaban del vaivén.\n[01:45.85]Vi al anciano en su banco\n[01:48.20]soñando trenes perdidos,\n[01:51.79]y entendí que en cada arranque\n[01:54.30]se nos quedan los latidos.\n\n[01:58.15]¿Quién dibuja los horarios\n[02:02.04]del reloj que nos devora?\n[02:05.01]¿Quién decide los salarios\n[02:07.99]del amor que se demora?\n[02:11.01]Si el andén queda vacío\n[02:13.55]cuando pasa la tormenta,\n[02:16.92]¿quién recoge el desafío\n[02:19.67]de la vida que nos cuenta?\n\n[02:25.99]Hoy prefiero ser ausente\n[02:28.99]si me salva la ternura,\n[02:31.84]y bajarme del presente\n[02:34.55]que me exige la estructura.\n[02:37.66]Que la vida es más sencilla\n[02:40.21]sin el peso de ser uno,\n[02:43.64]y el amor es la semilla\n[02:46.81]que florece en el ninguno."
 tags: ["cartas-sin-sello", "acústico"]
 createdAt: "2026-11-01T00:17:35.091Z"
-updatedAt: "2026-11-22T16:58:36.112Z"
+updatedAt: "2026-11-22T16:58:39.565Z"
 ---
 ## Intro
 [G]  [Am/E]  [G/E]  [Bb]  [C]  [D/C]  [G]  [D/F#]  [C/F#]
