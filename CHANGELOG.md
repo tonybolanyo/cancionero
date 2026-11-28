@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.73.0] - 2026-11-28
+
+### 🔄 Other Changes
+
+- feat ([3be851d](../../commit/3be851d)) - sync): [95f87cb] feat: new songs (Tony G. Bolaño
+- feat ([ce29a5f](../../commit/ce29a5f)) - sync): add Tap-to-Sync lyrics and chord tool (Tony G. Bolaño
+
+---
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
 ## [0.72.0] - 2026-11-28
 
 ### 🎉 Features
