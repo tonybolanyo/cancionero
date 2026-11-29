@@ -6,6 +6,9 @@ year: 2026
 genre: "Canción de Autor"
 key: "F#"
 tempo: 82
+albumId: "el-lugar-al-que-volver"
+albumTitle: "El lugar al que volver"
+trackNumber: 7
 timeSignature: "4/4"
 tuning: "Estándar (EADGBE)"
 notes: "Progresión armónica: F# - B - C# - D#m"

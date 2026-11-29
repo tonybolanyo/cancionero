@@ -6,15 +6,57 @@
     "year": 2026,
     "tracks": [
       {
+        "id": "track-1795912118889",
+        "songId": "manual-de-lo-que-no-soy",
+        "title": "Manual de lo que no soy",
+        "order": 1,
+        "duration": ""
+      },
+      {
+        "id": "track-1795912152736",
+        "songId": "no-se-que-es",
+        "title": "No sé qué es",
+        "order": 2,
+        "duration": ""
+      },
+      {
+        "id": "track-1795912175963",
+        "songId": "reina-del-desorden",
+        "title": "Reina del desorden",
+        "order": 3,
+        "duration": ""
+      },
+      {
         "id": "track-1795368004391",
         "songId": "cancion-1795367898820",
         "title": "Derrotado",
-        "order": 1,
+        "order": 4,
+        "duration": ""
+      },
+      {
+        "id": "track-1795912161213",
+        "songId": "imagina",
+        "title": "Imagina",
+        "order": 5,
+        "duration": ""
+      },
+      {
+        "id": "track-1795912226669",
+        "songId": "solo-escucha",
+        "title": "Solo escucha",
+        "order": 6,
+        "duration": ""
+      },
+      {
+        "id": "track-1795912310237",
+        "songId": "veintitres-y-treinta-y-dos",
+        "title": "Veintitrés y treinta y dos",
+        "order": 7,
         "duration": ""
       }
     ],
     "createdAt": "2026-11-22T17:20:12.628Z",
-    "updatedAt": "2026-11-22T17:20:12.629Z"
+    "updatedAt": "2026-11-29T00:32:49.141Z"
   },
   {
     "id": "cartas-sin-sello",

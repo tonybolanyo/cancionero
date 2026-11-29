@@ -6,6 +6,9 @@ year: 2026
 genre: "Canción de Autor"
 key: "Am"
 tempo: 96
+albumId: "el-lugar-al-que-volver"
+albumTitle: "El lugar al que volver"
+trackNumber: 3
 timeSignature: "4/4"
 tuning: "Estándar (EADGBE)"
 tags: ["acústico", "guitarra", "inédita"]

@@ -6,6 +6,9 @@ year: 2026
 genre: "Cantautor"
 key: "G"
 tempo: 71
+albumId: "el-lugar-al-que-volver"
+albumTitle: "El lugar al que volver"
+trackNumber: 5
 timeSignature: "4/4"
 tuning: "Estándar"
 tags: ["acústico", "maqueta", "guitarra", "inédita"]

@@ -6,6 +6,9 @@ year: 2026
 genre: "Cantautor"
 key: "D"
 tempo: 179
+albumId: "el-lugar-al-que-volver"
+albumTitle: "El lugar al que volver"
+trackNumber: 1
 timeSignature: "4/4"
 tuning: "Estándar (EADGBE)"
 tags: ["íntima", "acústico", "inédita"]
