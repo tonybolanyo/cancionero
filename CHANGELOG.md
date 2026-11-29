@@ -5,6 +5,21 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.0] - 2026-11-29
+
+### ⚠️ Breaking Changes
+
+- build!: enhance SPA routing and SEO capabilities ([b81da7a](../../commit/b81da7a)) - Tony G. Bolaño
+
+### 🔄 Other Changes
+
+- feat ([258e2b7](../../commit/258e2b7)) - album): guardar álbum "El lugar al que volver" (Tony G. Bolaño
+
+---
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
 ## [0.76.0] - 2026-11-29
 
 ### 🔄 Other Changes
