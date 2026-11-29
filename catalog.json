@@ -2,7 +2,7 @@
   {
     "id": "cancion-1795912449983",
     "title": "Que no deja de cantar",
-    "status": "draft",
+    "status": "published",
     "albumId": "el-lugar-al-que-volver",
     "albumTitle": "El lugar al que volver",
     "year": 2025,
@@ -11,7 +11,6 @@
     "tempo": 86,
     "timeSignature": "2/4",
     "tuning": "Estándar (EADGBE)",
-    "audioUrl": "blob:https://tonygb.com/c436c6a7-98e3-4a9c-b25b-85467b0dc53b",
     "isPrivateDemo": true,
     "notes": "Progresión armónica detectada: B/F# - B/D# - B/F# - E/F# - E/C# - E/F# - C#m/F# - B/G#",
     "tags": [
@@ -850,7 +849,7 @@
       "musicalNotes": "Tonalidad B analizada con Essentia WASM."
     },
     "createdAt": "2026-11-29T00:36:11.783Z",
-    "updatedAt": "2026-11-29T00:36:11.783Z"
+    "updatedAt": "2026-11-29T00:36:22.581Z"
   },
   {
     "id": "solo-escucha",
