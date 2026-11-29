@@ -3,7 +3,25 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    
+
+    <!-- GitHub Pages SPA Clean URL Restore (from 404.html fallback) -->
+    <script>
+      (function(l) {
+        if (l.search && l.search.indexOf('?__route=') === 0) {
+          var decoded = decodeURIComponent(l.search.slice('?__route='.length));
+          var parts = decoded.split('&__q=');
+          var routePath = parts[0] || '/';
+          var query = parts[1] ? '?' + parts[1] : '';
+          window.history.replaceState(null, null, routePath + query + l.hash);
+        } else if (l.search && l.search[1] === '/') {
+          var decodedPath = l.search.slice(1).split('&').map(function(s) {
+            return s.replace(/~and~/g, '&');
+          }).join('?');
+          window.history.replaceState(null, null, l.pathname.slice(0, -1) + decodedPath + l.hash);
+        }
+      })(window.location);
+    </script>
+
     <!-- Basic Meta Tags -->
     <title>Cancionero de versos perdidos - Canciones de autor, poesía acústica</title>
     <meta name="description" content="Versos que se perdieron un día y regresaron convertidos en canciones. Canciones propias, letras íntimas y pequeñas verdades hechas de guitarra, memoria y poesía." />
@@ -12,10 +30,10 @@
     <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
     <meta name="language" content="Spanish" />
     <meta name="revisit-after" content="7 days" />
-    
+
     <!-- Canonical URL -->
     <link rel="canonical" href="https://tonygb.com/cancionero/" />
-    
+
     <!-- Open Graph Meta Tags -->
     <meta property="og:title" content="Cancionero de versos perdidos - Canciones de autor" />
     <meta property="og:description" content="Versos que se perdieron un día y regresaron convertidos en canciones. Canciones propias, letras íntimas y pequeñas verdades hechas de guitarra, memoria y poesía." />
@@ -23,23 +41,29 @@
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Cancionero de versos perdidos" />
     <meta property="og:locale" content="es_ES" />
-    
+
     <!-- Twitter Card Meta Tags -->
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="Cancionero de versos perdidos" />
     <meta name="twitter:description" content="Canciones de autor, poesía acústica y letras íntimas hechas de guitarra, memoria y verdad." />
     <meta name="twitter:creator" content="@tonygb" />
-    
-    <!-- Additional SEO Meta Tags -->
-    <meta name="theme-color" content="#000000" />
-    <link rel="icon" type="image/svg+xml" href="/vite.svg" />
+
+    <!-- PWA & Mobile Meta Tags -->
+    <meta name="theme-color" content="#0f0e0d" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Cancionero" />
+    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/pwa-192x192.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
     <link rel="alternate" hreflang="es" href="https://tonygb.com/cancionero/" />
-    
+
     <!-- Preconnect for performance -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400..700;1,9..144,400..600&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
-    
+
     <!-- JSON-LD Structured Data (Website) -->
     <script type="application/ld+json">
     {
@@ -59,7 +83,7 @@
       }
     }
     </script>
-    
+
     <!-- JSON-LD Structured Data (MusicGroup/Artist) -->
     <script type="application/ld+json">
     {
@@ -82,4 +106,3 @@
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
-

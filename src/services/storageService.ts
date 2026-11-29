@@ -135,8 +135,29 @@ function safeRemoveLocalStorage(key: string): void {
 
 function sanitizeSongsList(songs: Song[]): Song[] {
   return (songs || []).map(s => {
-    if (s.audioUrl && (s.audioUrl.startsWith('blob:') || !isValidPlayableAudioUrl(s.audioUrl))) {
-      return { ...s, audioUrl: undefined };
+    const cleanAudioUrl =
+      s.audioUrl && (s.audioUrl.startsWith('blob:') || !isValidPlayableAudioUrl(s.audioUrl))
+        ? undefined
+        : s.audioUrl;
+
+    const cleanAudioTakes = Array.isArray(s.audioTakes)
+      ? s.audioTakes.map(take => {
+          if (
+            take.audioUrl &&
+            (take.audioUrl.startsWith('blob:') || !isValidPlayableAudioUrl(take.audioUrl))
+          ) {
+            return { ...take, audioUrl: undefined };
+          }
+          return take;
+        })
+      : s.audioTakes;
+
+    if (cleanAudioUrl !== s.audioUrl || cleanAudioTakes !== s.audioTakes) {
+      return {
+        ...s,
+        audioUrl: cleanAudioUrl,
+        ...(cleanAudioTakes ? { audioTakes: cleanAudioTakes } : {})
+      };
     }
     return s;
   });
@@ -847,7 +868,10 @@ export class StorageService {
     } catch {
       lastPushed = null;
     }
-    if (!lastPushed) return commits.length;
+    const seedHashes = new Set(['a108f92', 'b319e41', 'c4e819b', 'e1d93aa', 'init123']);
+    if (!lastPushed) {
+      return commits.filter(c => !seedHashes.has(c.hash)).length;
+    }
     const lastPushedTime = new Date(lastPushed).getTime();
     return commits.filter(c => new Date(c.timestamp).getTime() > lastPushedTime).length;
   }

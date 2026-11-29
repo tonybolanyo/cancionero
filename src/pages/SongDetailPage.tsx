@@ -18,10 +18,12 @@ import {
 import { Song } from '../types/song';
 import { Album } from '../types/album';
 import { GoogleDriveService } from '../services/googleDriveService';
+import { IndexedDbStore } from '../services/indexedDbStore';
 import {
   songToMarkdown,
   transposeLyrics,
   transposeChord,
+  getSongAudioTakes,
   AccidentalPreference
 } from '../utils/markdownParser';
 import { isSafeExternalUrl } from '../utils/authConfig';
@@ -186,9 +188,32 @@ export const SongDetailPage: React.FC<SongDetailPageProps> = ({
   const [loopEnd, setLoopEnd] = useState<number | null>(null);
   const [syncAudioPitch, setSyncAudioPitch] = useState<boolean>(true);
 
+  const audioTakes = useMemo(() => getSongAudioTakes(song), [song]);
+  const [selectedTakeId, setSelectedTakeId] = useState<string | null>(
+    () => song.primaryAudioTakeId || getSongAudioTakes(song)[0]?.id || null
+  );
+  const activeTake = useMemo(
+    () => audioTakes.find((t) => t.id === selectedTakeId) || audioTakes[0] || null,
+    [audioTakes, selectedTakeId]
+  );
+
   const [resolvedAudioUrl, setResolvedAudioUrl] = useState<string>('');
   const [isLoadingDriveAudio, setIsLoadingDriveAudio] = useState<boolean>(false);
   const [driveAudioError, setDriveAudioError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setSelectedTakeId(song.primaryAudioTakeId || getSongAudioTakes(song)[0]?.id || null);
+  }, [song.id, song.primaryAudioTakeId]);
+
+  const handleSelectTake = useCallback((takeId: string) => {
+    dspPlayerRef.current?.pause();
+    if (audioRef.current) {
+      audioRef.current.pause();
+    }
+    setIsPlayingAudio(false);
+    setCurrentTime(0);
+    setSelectedTakeId(takeId);
+  }, []);
 
   useEffect(() => {
     return () => {
@@ -204,31 +229,74 @@ export const SongDetailPage: React.FC<SongDetailPageProps> = ({
     let objectUrlToRevoke: string | null = null;
 
     const resolveAudio = async () => {
-      const fileId = song.driveFileId || (song.audioUrl?.startsWith('gdrive://') ? song.audioUrl.replace('gdrive://', '') : null);
+      const takeAudioUrl = activeTake?.audioUrl ?? song.audioUrl;
+      const fileId =
+        activeTake?.driveFileId ||
+        (!activeTake ? song.driveFileId : undefined) ||
+        (takeAudioUrl?.startsWith('gdrive://') ? takeAudioUrl.replace('gdrive://', '') : null);
+      const localBlobKey = activeTake?.localBlobKey;
+      const isPrivate = activeTake?.isPrivateDemo ?? song.isPrivateDemo;
 
-      if ((fileId || song.isPrivateDemo) && !isAuthor) {
+      if ((fileId || isPrivate || localBlobKey) && !isAuthor) {
         setResolvedAudioUrl('');
         return;
       }
 
+      setDriveAudioError(null);
+
+      // 1. Offline-first check: IndexedDB local blob when offline or no Drive ID yet
+      if (localBlobKey && isAuthor && (!fileId || (typeof navigator !== 'undefined' && !navigator.onLine) || !isGoogleDriveConnected)) {
+        try {
+          const stored = await IndexedDbStore.getAudioBlob(localBlobKey);
+          if (active && stored?.blob) {
+            const url = URL.createObjectURL(stored.blob);
+            objectUrlToRevoke = url;
+            setResolvedAudioUrl(url);
+            return;
+          }
+        } catch (err) {
+          console.warn('Error leyendo toma desde IndexedDB:', err);
+        }
+      }
+
+      // 2. Google Drive fetch when connected & online
       if (fileId && isAuthor) {
         setIsLoadingDriveAudio(true);
-        setDriveAudioError(null);
         try {
           const url = await GoogleDriveService.createAudioObjectUrl(fileId);
           if (active) {
             objectUrlToRevoke = url;
             setResolvedAudioUrl(url);
           }
+          return;
         } catch (err: any) {
+          // Fallback to IndexedDB blob if available
+          if (localBlobKey) {
+            try {
+              const stored = await IndexedDbStore.getAudioBlob(localBlobKey);
+              if (active && stored?.blob) {
+                const url = URL.createObjectURL(stored.blob);
+                objectUrlToRevoke = url;
+                setResolvedAudioUrl(url);
+                return;
+              }
+            } catch {
+              // continue to error message
+            }
+          }
           if (active) {
-            setDriveAudioError(err.message || 'Inicia sesión con Google Drive para escuchar esta maqueta.');
+            setResolvedAudioUrl('');
+            setDriveAudioError(err?.message || 'Inicia sesión con Google Drive para escuchar esta maqueta.');
           }
         } finally {
           if (active) setIsLoadingDriveAudio(false);
         }
-      } else if (song.audioUrl && !song.audioUrl.startsWith('gdrive://') && !song.audioUrl.startsWith('blob:')) {
-        setResolvedAudioUrl(song.audioUrl);
+        return;
+      }
+
+      // 3. Direct URL fallback
+      if (takeAudioUrl && !takeAudioUrl.startsWith('gdrive://') && !takeAudioUrl.startsWith('blob:')) {
+        setResolvedAudioUrl(takeAudioUrl);
       } else {
         setResolvedAudioUrl('');
       }
@@ -242,7 +310,15 @@ export const SongDetailPage: React.FC<SongDetailPageProps> = ({
         URL.revokeObjectURL(objectUrlToRevoke);
       }
     };
-  }, [song.driveFileId, song.audioUrl, song.isPrivateDemo, isAuthor, isGoogleDriveConnected, driveTokenStatus]);
+  }, [
+    activeTake,
+    song.driveFileId,
+    song.audioUrl,
+    song.isPrivateDemo,
+    isAuthor,
+    isGoogleDriveConnected,
+    driveTokenStatus
+  ]);
 
   useEffect(() => {
     setSemitones(0);
@@ -913,6 +989,9 @@ export const SongDetailPage: React.FC<SongDetailPageProps> = ({
         song={song}
         isAuthor={isAuthor}
         resolvedAudioUrl={resolvedAudioUrl}
+        audioTakes={audioTakes}
+        selectedTakeId={activeTake?.id || selectedTakeId}
+        onSelectTake={handleSelectTake}
         useDspPlayer={useDspPlayer}
         semitones={semitones}
         syncAudioPitch={syncAudioPitch}

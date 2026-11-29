@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
+import { getAppBaseUrl } from '../utils/appUrl';
 
 export type AppRoute =
   | { name: 'catalog'; section?: 'catalog' | 'dashboard' }
@@ -27,19 +28,19 @@ interface NavigationContextType {
 
 const NavigationContext = createContext<NavigationContextType | undefined>(undefined);
 
-export function parseHashToRoute(rawHash: string): AppRoute {
-  // Strip leading '#' and trim slashes
-  let hash = rawHash.replace(/^#\/?/, '').trim();
-  // Remove trailing slashes and query strings for route matching
-  const [routePart, queryPart] = hash.split('?');
-  const path = routePart.replace(/\/+$/, '');
+function matchRelativeRoute(relativePath: string, queryPart?: string): AppRoute {
+  const path = relativePath.replace(/^\/+|\/+$/g, '');
 
-  if (!path || path === 'catalogo' || path === 'canciones') {
+  if (!path || path === 'index.html' || path === 'catalogo' || path === 'canciones') {
     if (queryPart) {
       const params = new URLSearchParams(queryPart);
       const section = params.get('section');
       if (section === 'dashboard' || section === 'catalog') {
         return { name: 'catalog', section };
+      }
+      const legacySong = params.get('song');
+      if (legacySong) {
+        return { name: 'song-detail', songId: decodeURIComponent(legacySong) };
       }
     }
     return { name: 'catalog' };
@@ -74,7 +75,7 @@ export function parseHashToRoute(rawHash: string): AppRoute {
     return { name: 'song-edit', songId: decodeURIComponent(songEditMatch[1]) };
   }
 
-  const songDetailMatch = path.match(/^cancion\/([^/]+)$/);
+  const songDetailMatch = path.match(/^(?:cancion|song)\/([^/]+)$/);
   if (songDetailMatch) {
     return { name: 'song-detail', songId: decodeURIComponent(songDetailMatch[1]) };
   }
@@ -113,92 +114,188 @@ export function parseHashToRoute(rawHash: string): AppRoute {
     return { name: 'chord-dictionary' };
   }
 
-  // Fallback to catalog
   return { name: 'catalog' };
 }
 
-export function routeToHash(route: AppRoute): string {
+export function parseHashToRoute(rawHash: string): AppRoute {
+  const hash = rawHash.replace(/^#\/?/, '').trim();
+  const [routePart, queryPart] = hash.split('?');
+  return matchRelativeRoute(routePart, queryPart);
+}
+
+export function parsePathToRoute(rawPathOrUrl: string, baseUrl?: string): AppRoute {
+  const trimmed = (rawPathOrUrl || '').trim();
+  if (!trimmed) {
+    return { name: 'catalog' };
+  }
+
+  if (trimmed.startsWith('#')) {
+    return parseHashToRoute(trimmed);
+  }
+
+  let pathWithQuery = trimmed;
+  if (/^https?:\/\//i.test(trimmed)) {
+    try {
+      const parsed = new URL(trimmed);
+      if (parsed.hash && parsed.hash.startsWith('#/')) {
+        return parseHashToRoute(parsed.hash);
+      }
+      pathWithQuery = `${parsed.pathname}${parsed.search}`;
+    } catch {
+      // fall through
+    }
+  }
+
+  const hashIdx = pathWithQuery.indexOf('#/');
+  if (hashIdx >= 0) {
+    return parseHashToRoute(pathWithQuery.slice(hashIdx));
+  }
+
+  const [rawPathname, queryPart] = pathWithQuery.split('?');
+  const normalizedBase = getAppBaseUrl(baseUrl);
+  const baseWithoutTrailing = normalizedBase.replace(/\/+$/, '');
+
+  let relPath = rawPathname;
+  if (baseWithoutTrailing && baseWithoutTrailing !== '/') {
+    if (relPath === baseWithoutTrailing || relPath === `${baseWithoutTrailing}/`) {
+      relPath = '';
+    } else if (relPath.startsWith(`${baseWithoutTrailing}/`)) {
+      relPath = relPath.slice(baseWithoutTrailing.length + 1);
+    }
+  }
+
+  return matchRelativeRoute(relPath, queryPart);
+}
+
+export function routeToRelativePath(route: AppRoute): string {
   switch (route.name) {
     case 'catalog':
-      if (route.section === 'dashboard') return '#/?section=dashboard';
-      if (route.section === 'catalog') return '#/?section=catalog';
-      return '#/';
+      if (route.section === 'dashboard') return '?section=dashboard';
+      if (route.section === 'catalog') return '?section=catalog';
+      return '';
     case 'albums':
-      return '#/albumes';
+      return 'albumes';
     case 'album-detail':
-      return `#/album/${encodeURIComponent(route.albumId)}`;
+      return `album/${encodeURIComponent(route.albumId)}`;
     case 'album-new':
-      return '#/album/nuevo';
+      return 'album/nuevo';
     case 'album-edit':
-      return `#/album/editar/${encodeURIComponent(route.albumId)}`;
+      return `album/editar/${encodeURIComponent(route.albumId)}`;
     case 'song-detail':
-      return `#/cancion/${encodeURIComponent(route.songId)}`;
+      return `cancion/${encodeURIComponent(route.songId)}`;
     case 'song-new':
-      return route.initialAlbumId ? `#/cancion/nueva?albumId=${encodeURIComponent(route.initialAlbumId)}` : '#/cancion/nueva';
+      return route.initialAlbumId
+        ? `cancion/nueva?albumId=${encodeURIComponent(route.initialAlbumId)}`
+        : 'cancion/nueva';
     case 'song-edit':
-      return `#/cancion/editar/${encodeURIComponent(route.songId)}`;
+      return `cancion/editar/${encodeURIComponent(route.songId)}`;
     case 'songbook':
-      return '#/cancionero-atril';
+      return 'cancionero-atril';
     case 'audio-analyzer':
-      return '#/analizador-audio';
+      return 'analizador-audio';
     case 'about':
-      return '#/acerca-de';
+      return 'acerca-de';
     case 'git-sync':
-      return '#/git-sync';
+      return 'git-sync';
     case 'spotify-import':
-      return '#/importar-spotify';
+      return 'importar-spotify';
     case 'video-visualizer':
-      return route.songId ? `#/visualizador?song=${encodeURIComponent(route.songId)}` : '#/visualizador';
+      return route.songId
+        ? `visualizador?song=${encodeURIComponent(route.songId)}`
+        : 'visualizador';
     case 'scale-dictionary':
-      return '#/diccionario-escalas';
+      return 'diccionario-escalas';
     case 'chord-dictionary':
-      return '#/diccionario-acordes';
+      return 'diccionario-acordes';
   }
 }
 
-export const NavigationProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [currentRoute, setCurrentRoute] = useState<AppRoute>(() => {
-    if (typeof window !== 'undefined') {
-      return parseHashToRoute(window.location.hash);
-    }
-    return { name: 'catalog' };
-  });
+export function routeToPath(route: AppRoute, baseUrl?: string): string {
+  const base = getAppBaseUrl(baseUrl);
+  const rel = routeToRelativePath(route);
+  if (!rel) return base;
+  return `${base}${rel}`;
+}
 
+export function routeToHash(route: AppRoute): string {
+  const rel = routeToRelativePath(route);
+  return rel ? `#/${rel}` : '#/';
+}
+
+function readWindowRoute(): AppRoute {
+  if (typeof window === 'undefined') {
+    return { name: 'catalog' };
+  }
+  if (window.location.hash && window.location.hash.startsWith('#/')) {
+    return parseHashToRoute(window.location.hash);
+  }
+  return parsePathToRoute(`${window.location.pathname}${window.location.search}`);
+}
+
+export const NavigationProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const [currentRoute, setCurrentRoute] = useState<AppRoute>(() => readWindowRoute());
   const [navigationHistoryCount, setNavigationHistoryCount] = useState<number>(0);
 
+  // Upgrade legacy hash URLs (#/cancion/...) silently to clean History API URLs on load
   useEffect(() => {
-    const handleHashChange = () => {
-      const nextRoute = parseHashToRoute(window.location.hash);
+    if (typeof window === 'undefined') return;
+    if (window.location.hash && window.location.hash.startsWith('#/')) {
+      const route = parseHashToRoute(window.location.hash);
+      const cleanPath = routeToPath(route);
+      window.history.replaceState(null, '', cleanPath);
+      setCurrentRoute(route);
+    }
+  }, []);
+
+  useEffect(() => {
+    const syncFromLocation = () => {
+      if (window.location.hash && window.location.hash.startsWith('#/')) {
+        const legacyRoute = parseHashToRoute(window.location.hash);
+        const cleanPath = routeToPath(legacyRoute);
+        window.history.replaceState(null, '', cleanPath);
+        setCurrentRoute(legacyRoute);
+        setNavigationHistoryCount((prev) => prev + 1);
+        if (!(legacyRoute.name === 'catalog' && legacyRoute.section)) {
+          window.scrollTo({ top: 0, behavior: 'instant' });
+        }
+        return;
+      }
+
+      const nextRoute = parsePathToRoute(`${window.location.pathname}${window.location.search}`);
       setCurrentRoute(nextRoute);
-      setNavigationHistoryCount(prev => prev + 1);
-      // Scroll to top on page navigation unless targeting a specific catalog section
+      setNavigationHistoryCount((prev) => prev + 1);
       if (!(nextRoute.name === 'catalog' && nextRoute.section)) {
         window.scrollTo({ top: 0, behavior: 'instant' });
       }
     };
 
-    window.addEventListener('hashchange', handleHashChange);
-    window.addEventListener('popstate', handleHashChange);
+    window.addEventListener('popstate', syncFromLocation);
+    window.addEventListener('hashchange', syncFromLocation);
 
     return () => {
-      window.removeEventListener('hashchange', handleHashChange);
-      window.removeEventListener('popstate', handleHashChange);
+      window.removeEventListener('popstate', syncFromLocation);
+      window.removeEventListener('hashchange', syncFromLocation);
     };
   }, []);
 
   const navigate = useCallback((routeOrPath: AppRoute | string) => {
-    let targetHash = '';
-    if (typeof routeOrPath === 'string') {
-      targetHash = routeOrPath.startsWith('#') ? routeOrPath : `#/${routeOrPath.replace(/^\/+/, '')}`;
+    const nextRoute =
+      typeof routeOrPath === 'string'
+        ? parsePathToRoute(routeOrPath)
+        : routeOrPath;
+    const targetPath = routeToPath(nextRoute);
+    const currentPath = `${window.location.pathname}${window.location.search}`;
+
+    if (currentPath === targetPath && !window.location.hash) {
+      setCurrentRoute(nextRoute);
     } else {
-      targetHash = routeToHash(routeOrPath);
+      window.history.pushState(null, '', targetPath);
+      setCurrentRoute(nextRoute);
+      setNavigationHistoryCount((prev) => prev + 1);
     }
 
-    if (window.location.hash === targetHash) {
-      // Re-trigger parse if already on hash
-      setCurrentRoute(parseHashToRoute(targetHash));
-    } else {
-      window.location.hash = targetHash;
+    if (!(nextRoute.name === 'catalog' && nextRoute.section)) {
+      window.scrollTo({ top: 0, behavior: 'instant' });
     }
   }, []);
 

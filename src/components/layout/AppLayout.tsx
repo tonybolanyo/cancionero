@@ -3,9 +3,12 @@ import { Header } from '../Header';
 import { Footer } from '../Footer';
 import { SkipLink } from '../SkipLink';
 import { SeoHelper } from '../SeoHelper';
+import { OfflineStatusBanner } from '../OfflineStatusBanner';
 import { Song } from '../../types/song';
 import { NavTab } from '../../hooks/useSongCatalog';
 import { AppRoute } from '../../context/NavigationContext';
+import { useOnlineStatus } from '../../hooks/useOnlineStatus';
+import { PendingPushQueueSummary } from '../../utils/offlineQueue';
 
 export interface AppLayoutProps {
   children: React.ReactNode;
@@ -14,6 +17,7 @@ export interface AppLayoutProps {
   isAlbumsActive: boolean;
   activeRouteName?: AppRoute['name'];
   hasUncommittedChanges: boolean;
+  pendingPushQueue?: PendingPushQueueSummary;
   isAuthor: boolean;
   onOpenNewSong: () => void;
   onOpenNewAlbum: () => void;
@@ -30,6 +34,13 @@ export interface AppLayoutProps {
   onOpenScaleDictionary?: () => void;
 }
 
+const EMPTY_QUEUE: PendingPushQueueSummary = {
+  uncommittedFilesCount: 0,
+  unpushedCommitsCount: 0,
+  totalPendingCount: 0,
+  hasPendingPush: false
+};
+
 export const AppLayout: React.FC<AppLayoutProps> = ({
   children,
   activeSong,
@@ -37,6 +48,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
   isAlbumsActive,
   activeRouteName,
   hasUncommittedChanges,
+  pendingPushQueue = EMPTY_QUEUE,
   isAuthor,
   onOpenNewSong,
   onOpenNewAlbum,
@@ -52,6 +64,8 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
   onOpenChordDictionary,
   onOpenScaleDictionary
 }) => {
+  const { isOnline, isOfflineReady, reconnectedRecently, dismissReconnected } = useOnlineStatus();
+
   return (
     <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)] flex flex-col font-sans transition-colors duration-200">
       {/* Accessibility Skip Link */}
@@ -63,6 +77,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
         description="Versos que se perdieron un día y regresaron convertidos en canciones. Canciones propias, letras íntimas y pequeñas verdades hechas de guitarra, memoria y poesía."
         keywords={['canciones', 'poesía', 'acústico', 'cantautor', 'álbumes', 'discografía', 'singer-songwriter']}
         song={activeSong || undefined}
+        routeName={activeRouteName}
       />
 
       {/* 3-Zone Top Bar Navigation */}
@@ -84,6 +99,17 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
         onOpenVideoVisualizer={onOpenVideoVisualizer}
         onOpenChordDictionary={onOpenChordDictionary}
         onOpenScaleDictionary={onOpenScaleDictionary}
+      />
+
+      {/* Discreet Offline & Pending GitHub Push Queue Indicator */}
+      <OfflineStatusBanner
+        isOnline={isOnline}
+        isOfflineReady={isOfflineReady}
+        reconnectedRecently={reconnectedRecently}
+        onDismissReconnected={dismissReconnected}
+        isAuthor={isAuthor}
+        pendingQueue={pendingPushQueue}
+        onOpenGitSync={onOpenGitModal}
       />
 
       {/* Main Page Content Router */}

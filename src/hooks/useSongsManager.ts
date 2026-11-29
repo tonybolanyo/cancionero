@@ -5,6 +5,7 @@ import { StorageService } from '../services/storageService';
 import { GitHubSyncService, PushResult } from '../services/githubSyncService';
 import { songToMarkdown } from '../utils/markdownParser';
 import { ToastData } from '../components/GitNotificationToast';
+import { computePendingPushQueue, PendingPushQueueSummary } from '../utils/offlineQueue';
 
 const VISIBILITY_SYNC_COOLDOWN_MS = 5000;
 
@@ -24,13 +25,22 @@ export function useSongsManager({
   const [songs, setSongs] = useState<Song[]>(() => StorageService.getSongs());
   const [isStorageReady, setIsStorageReady] = useState<boolean>(() => StorageService.isReady());
   const [hasUncommittedChanges, setHasUncommittedChanges] = useState<boolean>(false);
+  const [pendingPushQueue, setPendingPushQueue] = useState<PendingPushQueueSummary>(() => ({
+    uncommittedFilesCount: 0,
+    unpushedCommitsCount: 0,
+    totalPendingCount: 0,
+    hasPendingPush: false
+  }));
   const [gitToast, setGitToast] = useState<ToastData | null>(null);
   const syncInFlightRef = useRef<boolean>(false);
   const lastVisibilitySyncAtRef = useRef<number>(0);
 
   const checkGitStatus = useCallback(() => {
     const status = StorageService.getGitStatus();
+    const unpushedCount = StorageService.getUnpushedCommitsCount();
+    const queue = computePendingPushQueue(status, unpushedCount);
     setHasUncommittedChanges(!status.isClean);
+    setPendingPushQueue(queue);
   }, []);
 
   useEffect(() => {
@@ -239,6 +249,7 @@ export function useSongsManager({
     setSongs,
     isStorageReady,
     hasUncommittedChanges,
+    pendingPushQueue,
     checkGitStatus,
     gitToast,
     setGitToast,

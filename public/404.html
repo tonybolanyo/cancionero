@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <title>Redirigiendo al Cancionero...</title>
+    <script>
+      (function () {
+        var l = window.location;
+        var pathname = l.pathname || '/';
+        var baseSegment = pathname.indexOf('/cancionero/') === 0 || pathname === '/cancionero'
+          ? '/cancionero/'
+          : '/';
+        var query = l.search ? l.search.slice(1) : '';
+        var encodedRoute = encodeURIComponent(pathname) + (query ? '&__q=' + encodeURIComponent(query) : '');
+        l.replace(
+          l.protocol +
+            '//' +
+            l.hostname +
+            (l.port ? ':' + l.port : '') +
+            baseSegment +
+            '?__route=' +
+            encodedRoute +
+            l.hash
+        );
+      })();
+    </script>
+  </head>
+  <body></body>
+</html>

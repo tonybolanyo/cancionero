@@ -328,6 +328,7 @@ function CancioneroApp() {
           currentRoute.name === 'album-edit'
         }
         hasUncommittedChanges={songsManager.hasUncommittedChanges}
+        pendingPushQueue={songsManager.pendingPushQueue}
         isAuthor={isAuthor}
         onOpenNewSong={() => {
           if (isAuthor) modals.openQuickStart();

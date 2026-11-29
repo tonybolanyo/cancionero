@@ -1,4 +1,4 @@
-import { Song, SongStatus, SavedAudioAnalysis, SavedSetlist } from '../types/song';
+import { Song, SongStatus, SavedAudioAnalysis, SavedSetlist, AudioTake } from '../types/song';
 import { Album } from '../types/album';
 import { INITIAL_ALBUMS } from '../data/initialAlbums';
 import * as yaml from 'js-yaml';
@@ -248,6 +248,104 @@ const parseOptionalInt = (value: unknown): number | undefined => {
   return undefined;
 };
 
+function sanitizeSerializableAudioTake(take: AudioTake): AudioTake {
+  const safeAudioUrl =
+    take.audioUrl && isValidPlayableAudioUrl(take.audioUrl) && !take.audioUrl.startsWith('blob:')
+      ? take.audioUrl
+      : undefined;
+
+  return {
+    id: take.id,
+    label: take.label || 'Toma de audio',
+    ...(take.category ? { category: take.category } : {}),
+    ...(safeAudioUrl ? { audioUrl: safeAudioUrl } : {}),
+    ...(take.localBlobKey ? { localBlobKey: take.localBlobKey } : {}),
+    ...(take.driveFileId ? { driveFileId: take.driveFileId } : {}),
+    ...(take.driveFileName ? { driveFileName: take.driveFileName } : {}),
+    ...(typeof take.isPrivateDemo === 'boolean' ? { isPrivateDemo: take.isPrivateDemo } : {}),
+    ...(take.mimeType ? { mimeType: take.mimeType } : {}),
+    ...(typeof take.durationSeconds === 'number' && Number.isFinite(take.durationSeconds)
+      ? { durationSeconds: Math.round(take.durationSeconds * 100) / 100 }
+      : {}),
+    ...(take.notes ? { notes: take.notes } : {}),
+    createdAt: take.createdAt || new Date().toISOString()
+  };
+}
+
+/**
+ * Returns the song's audio takes list, synthesizing a primary take from legacy
+ * audioUrl/driveFileId fields when audioTakes is not populated yet.
+ */
+export function getSongAudioTakes(song: Partial<Song> | null | undefined): AudioTake[] {
+  if (!song) return [];
+
+  if (Array.isArray(song.audioTakes) && song.audioTakes.length > 0) {
+    return song.audioTakes.filter(
+      (t): t is AudioTake => Boolean(t && typeof t === 'object' && t.id && t.label)
+    );
+  }
+
+  const hasLegacyAudio = Boolean(song.driveFileId || song.audioUrl);
+  if (!hasLegacyAudio) return [];
+
+  const derivedLabel = song.driveFileName
+    ? song.driveFileName.replace(/\.[^/.]+$/, '').replace(/[_-]+/g, ' ')
+    : song.isPrivateDemo
+      ? 'Maqueta principal'
+      : 'Pista de audio';
+
+  return [
+    {
+      id: song.primaryAudioTakeId || 'take-primary',
+      label: derivedLabel,
+      category: song.isPrivateDemo ? 'Demo' : 'Otra',
+      audioUrl: song.audioUrl,
+      driveFileId: song.driveFileId,
+      driveFileName: song.driveFileName,
+      isPrivateDemo: song.isPrivateDemo ?? Boolean(song.driveFileId),
+      createdAt: song.updatedAt || song.createdAt || new Date().toISOString()
+    }
+  ];
+}
+
+/**
+ * Synchronizes top-level legacy audio fields with the active/primary AudioTake.
+ */
+export function syncSongPrimaryAudioFields(
+  takes: AudioTake[],
+  preferredPrimaryId?: string
+): {
+  audioTakes?: AudioTake[];
+  primaryAudioTakeId?: string;
+  audioUrl?: string;
+  driveFileId?: string;
+  driveFileName?: string;
+  isPrivateDemo?: boolean;
+} {
+  if (!takes || takes.length === 0) {
+    return {
+      audioTakes: undefined,
+      primaryAudioTakeId: undefined,
+      audioUrl: undefined,
+      driveFileId: undefined,
+      driveFileName: undefined,
+      isPrivateDemo: undefined
+    };
+  }
+
+  const primary =
+    (preferredPrimaryId ? takes.find((t) => t.id === preferredPrimaryId) : undefined) || takes[0];
+
+  return {
+    audioTakes: takes,
+    primaryAudioTakeId: primary.id,
+    audioUrl: primary.audioUrl || undefined,
+    driveFileId: primary.driveFileId || undefined,
+    driveFileName: primary.driveFileName || undefined,
+    isPrivateDemo: primary.isPrivateDemo ?? Boolean(primary.driveFileId || primary.localBlobKey)
+  };
+}
+
 /**
  * Serialize a Song object to Markdown with YAML frontmatter
  */
@@ -287,6 +385,10 @@ export function songToMarkdown(song: Song): string {
     song?.driveFileId ? `driveFileId: ${quoteYamlString(song.driveFileId)}` : null,
     song?.driveFileName ? `driveFileName: ${quoteYamlString(song.driveFileName)}` : null,
     typeof song?.isPrivateDemo === 'boolean' ? `isPrivateDemo: ${song.isPrivateDemo}` : null,
+    song?.primaryAudioTakeId ? `primaryAudioTakeId: ${quoteYamlString(song.primaryAudioTakeId)}` : null,
+    song?.audioTakes && song.audioTakes.length > 0
+      ? `audioTakes: ${quoteYamlString(JSON.stringify(song.audioTakes.map(sanitizeSerializableAudioTake)))}`
+      : null,
     song?.coverImage ? `coverImage: ${quoteYamlString(song.coverImage)}` : null,
     song?.notes ? `notes: ${quoteYamlString(song.notes)}` : null,
     song?.lrc ? `lrc: ${quoteYamlString(song.lrc)}` : null,
@@ -386,6 +488,30 @@ export function markdownToSong(markdown: string, fallbackId?: string): Song {
     }
   }
 
+  let parsedAudioTakes: AudioTake[] | undefined = undefined;
+  if (Array.isArray(meta.audioTakes)) {
+    parsedAudioTakes = (meta.audioTakes as AudioTake[])
+      .filter((t) => Boolean(t && typeof t === 'object' && t.id && t.label))
+      .map((t) => ({
+        ...t,
+        audioUrl: isValidPlayableAudioUrl(t.audioUrl) ? t.audioUrl : undefined
+      }));
+  } else if (typeof meta.audioTakes === 'string' && meta.audioTakes.trim()) {
+    try {
+      const loadedTakes = JSON.parse(meta.audioTakes);
+      if (Array.isArray(loadedTakes)) {
+        parsedAudioTakes = (loadedTakes as AudioTake[])
+          .filter((t) => Boolean(t && typeof t === 'object' && t.id && t.label))
+          .map((t) => ({
+            ...t,
+            audioUrl: isValidPlayableAudioUrl(t.audioUrl) ? t.audioUrl : undefined
+          }));
+      }
+    } catch (e) {
+      console.warn('Failed to parse audioTakes from markdown frontmatter', e);
+    }
+  }
+
   const rawAudioUrl = asOptionalString(meta.audioUrl);
   const rawDriveFileId = asOptionalString(meta.driveFileId);
   const parsedIsPrivateDemo =
@@ -419,6 +545,8 @@ export function markdownToSong(markdown: string, fallbackId?: string): Song {
     driveFileId: rawDriveFileId || undefined,
     driveFileName: asOptionalString(meta.driveFileName) || undefined,
     isPrivateDemo: parsedIsPrivateDemo,
+    audioTakes: parsedAudioTakes && parsedAudioTakes.length > 0 ? parsedAudioTakes : undefined,
+    primaryAudioTakeId: asOptionalString(meta.primaryAudioTakeId) || undefined,
     coverImage: asOptionalString(meta.coverImage) || undefined,
     notes: asOptionalString(meta.notes) || undefined,
     lrc: asOptionalString(meta.lrc) || undefined,

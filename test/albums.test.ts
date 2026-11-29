@@ -2,7 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Album } from '../src/types/album';
 import { INITIAL_ALBUMS } from '../src/data/initialAlbums';
-import { parseHashToRoute, routeToHash } from '../src/context/NavigationContext';
+import {
+  parseHashToRoute,
+  routeToHash,
+  parsePathToRoute,
+  routeToPath
+} from '../src/context/NavigationContext';
 
 test('Album requires only title, and all other fields are optional', () => {
   const minimalAlbum: Album = {
@@ -42,7 +47,7 @@ test('Album includes full streaming links, publication notes, and ordered tracks
   });
 });
 
-test('NavigationContext parseHashToRoute correctly parses independent pages for browser history', () => {
+test('NavigationContext parseHashToRoute & parsePathToRoute correctly parse pages for browser history', () => {
   assert.deepStrictEqual(parseHashToRoute(''), { name: 'catalog' });
   assert.deepStrictEqual(parseHashToRoute('#/'), { name: 'catalog' });
   assert.deepStrictEqual(parseHashToRoute('#/albumes'), { name: 'albums' });
@@ -77,12 +82,40 @@ test('NavigationContext parseHashToRoute correctly parses independent pages for 
   assert.deepStrictEqual(parseHashToRoute('#/acerca-de'), { name: 'about' });
   assert.deepStrictEqual(parseHashToRoute('#/git-sync'), { name: 'git-sync' });
   assert.deepStrictEqual(parseHashToRoute('#/importar-spotify'), { name: 'spotify-import' });
+
+  // Clean History API URLs under /cancionero/ base
+  assert.deepStrictEqual(parsePathToRoute('/cancionero/', '/cancionero/'), { name: 'catalog' });
+  assert.deepStrictEqual(parsePathToRoute('/cancionero/albumes/', '/cancionero/'), { name: 'albums' });
+  assert.deepStrictEqual(parsePathToRoute('/cancionero/album/cartas-sin-sello', '/cancionero/'), {
+    name: 'album-detail',
+    albumId: 'cartas-sin-sello'
+  });
+  assert.deepStrictEqual(
+    parsePathToRoute('/cancionero/cancion/agua-que-no-se-puede-evitar/', '/cancionero/'),
+    { name: 'song-detail', songId: 'agua-que-no-se-puede-evitar' }
+  );
+  assert.deepStrictEqual(
+    parsePathToRoute('/cancionero/cancion/nueva?albumId=cartas-sin-sello', '/cancionero/'),
+    { name: 'song-new', initialAlbumId: 'cartas-sin-sello' }
+  );
 });
 
-test('NavigationContext routeToHash converts routes to corresponding browser hash', () => {
+test('NavigationContext routeToPath & routeToHash convert routes cleanly', () => {
   assert.strictEqual(routeToHash({ name: 'catalog' }), '#/');
   assert.strictEqual(routeToHash({ name: 'albums' }), '#/albumes');
   assert.strictEqual(routeToHash({ name: 'album-detail', albumId: 'cartas-sin-sello' }), '#/album/cartas-sin-sello');
   assert.strictEqual(routeToHash({ name: 'song-detail', songId: 'agua-que-no-se-puede-evitar' }), '#/cancion/agua-que-no-se-puede-evitar');
   assert.strictEqual(routeToHash({ name: 'songbook' }), '#/cancionero-atril');
+
+  assert.strictEqual(routeToPath({ name: 'catalog' }, '/cancionero/'), '/cancionero/');
+  assert.strictEqual(routeToPath({ name: 'albums' }, '/cancionero/'), '/cancionero/albumes');
+  assert.strictEqual(
+    routeToPath({ name: 'album-detail', albumId: 'cartas-sin-sello' }, '/cancionero/'),
+    '/cancionero/album/cartas-sin-sello'
+  );
+  assert.strictEqual(
+    routeToPath({ name: 'song-detail', songId: 'agua-que-no-se-puede-evitar' }, '/cancionero/'),
+    '/cancionero/cancion/agua-que-no-se-puede-evitar'
+  );
+  assert.strictEqual(routeToPath({ name: 'songbook' }, '/'), '/cancionero-atril');
 });

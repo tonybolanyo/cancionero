@@ -95,6 +95,18 @@ function generateMainSitemap() {
       priority: 0.95,
       changefreq: 'daily',
       description: 'Cancionero'
+    },
+    {
+      url: `https://${domain}/cancionero/albumes`,
+      priority: 0.85,
+      changefreq: 'weekly',
+      description: 'Álbumes'
+    },
+    {
+      url: `https://${domain}/cancionero/acerca-de`,
+      priority: 0.7,
+      changefreq: 'monthly',
+      description: 'Acerca de'
     }
   ];
 

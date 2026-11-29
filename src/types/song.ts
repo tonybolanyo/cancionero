@@ -37,6 +37,30 @@ export interface SavedAudioAnalysis {
   musicalNotes?: string;
 }
 
+export type AudioTakeCategory =
+  | 'Acústica'
+  | 'Voz y guitarra'
+  | 'Demo'
+  | 'Banda'
+  | 'Directo'
+  | 'Ensayo'
+  | 'Otra';
+
+export interface AudioTake {
+  id: string;
+  label: string;
+  category?: AudioTakeCategory | string;
+  audioUrl?: string;
+  localBlobKey?: string;
+  driveFileId?: string;
+  driveFileName?: string;
+  isPrivateDemo?: boolean;
+  mimeType?: string;
+  durationSeconds?: number;
+  notes?: string;
+  createdAt: string;
+}
+
 export interface Song {
   id: string; // unique slug e.g. 'noches-de-cristal'
   title: string;
@@ -59,6 +83,8 @@ export interface Song {
   driveFileId?: string; // Google Drive file ID for private maqueta
   driveFileName?: string; // Original filename in Google Drive
   isPrivateDemo?: boolean; // True if audio is a private author demo
+  audioTakes?: AudioTake[]; // Multiple labeled audio takes / demos
+  primaryAudioTakeId?: string; // Selected primary take ID
   coverImage?: string;
   notes?: string; // Songwriting notes, history, instrumentation
   tags?: string[]; // Thematic tags e.g. 'acústico', 'en vivo', 'colaboración', 'maqueta'

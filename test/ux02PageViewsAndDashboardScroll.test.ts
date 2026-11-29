@@ -2,17 +2,24 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { parseHashToRoute, routeToHash } from '../src/context/NavigationContext';
+import {
+  parseHashToRoute,
+  routeToHash,
+  parsePathToRoute,
+  routeToPath
+} from '../src/context/NavigationContext';
 
 const readSrc = (relPath: string) =>
   fs.readFileSync(path.resolve(process.cwd(), relPath), 'utf-8');
 
 describe('UX-02: Real page views without modal-in-page antipattern & cross-route Dashboard scroll', () => {
   describe('NavigationContext catalog section query parsing and serialization', () => {
-    it('parses default catalog hashes without adding an empty section field', () => {
+    it('parses default catalog hashes and clean paths without adding an empty section field', () => {
       assert.deepEqual(parseHashToRoute(''), { name: 'catalog' });
       assert.deepEqual(parseHashToRoute('#/'), { name: 'catalog' });
       assert.deepEqual(parseHashToRoute('#/catalogo'), { name: 'catalog' });
+      assert.deepEqual(parsePathToRoute('/cancionero/', '/cancionero/'), { name: 'catalog' });
+      assert.deepEqual(parsePathToRoute('/cancionero/catalogo', '/cancionero/'), { name: 'catalog' });
     });
 
     it('parses ?section=dashboard and ?section=catalog on catalog routes', () => {
@@ -29,12 +36,31 @@ describe('UX-02: Real page views without modal-in-page antipattern & cross-route
         section: 'catalog'
       });
       assert.deepEqual(parseHashToRoute('#/?section=unknown'), { name: 'catalog' });
+
+      assert.deepEqual(parsePathToRoute('/cancionero/?section=dashboard', '/cancionero/'), {
+        name: 'catalog',
+        section: 'dashboard'
+      });
+      assert.deepEqual(parsePathToRoute('/cancionero/?section=catalog', '/cancionero/'), {
+        name: 'catalog',
+        section: 'catalog'
+      });
     });
 
     it('serializes catalog routes with and without section query params', () => {
       assert.equal(routeToHash({ name: 'catalog' }), '#/');
       assert.equal(routeToHash({ name: 'catalog', section: 'dashboard' }), '#/?section=dashboard');
       assert.equal(routeToHash({ name: 'catalog', section: 'catalog' }), '#/?section=catalog');
+
+      assert.equal(routeToPath({ name: 'catalog' }, '/cancionero/'), '/cancionero/');
+      assert.equal(
+        routeToPath({ name: 'catalog', section: 'dashboard' }, '/cancionero/'),
+        '/cancionero/?section=dashboard'
+      );
+      assert.equal(
+        routeToPath({ name: 'catalog', section: 'catalog' }, '/cancionero/'),
+        '/cancionero/?section=catalog'
+      );
     });
   });
 

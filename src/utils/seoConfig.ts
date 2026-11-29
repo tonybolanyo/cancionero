@@ -58,7 +58,7 @@ export const SEO_CONFIG = {
   // Configuración de breadcrumbs
   breadcrumbs: {
     home: { name: 'Inicio', url: '/' },
-    songs: { name: 'Canciones', url: '/?tab=all' },
+    songs: { name: 'Canciones', url: '/albumes' },
   },
 };
 
@@ -84,8 +84,12 @@ export function getKeywordsFor(context: 'song' | 'search' | 'artist') {
  * Función para generar URL segura
  */
 export function getSiteUrl(path: string = '') {
-  const base = SEO_CONFIG.site.url;
-  return path ? `${base}${path.startsWith('/') ? '' : '/'}${path}` : base;
+  const base = (SEO_CONFIG.site.url || '').replace(/\/+$/, '');
+  if (!path || path === '/') {
+    return `${base}/`;
+  }
+  const cleanPath = path.startsWith('/') ? path : `/${path}`;
+  return `${base}${cleanPath}`;
 }
 
 /**

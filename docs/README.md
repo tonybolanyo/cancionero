@@ -169,3 +169,10 @@ Si encuentras enlaces rotos o información desactualizada, por favor reporta un 
 * **Cómo desplegar** → [Deployment](deployment/)
 * **Mejorar estilos** → [Styling](styling/)
 * **Hacer código accesible** → [Accessibility](accessibility/)
+
+---
+
+## Archivo Histórico (`docs/archive/`)
+
+Los documentos históricos de entregas e implementaciones pasadas que residían en la raíz del repositorio se han consolidado en [`docs/archive/`](archive/) para mantener limpia la raíz del proyecto (`README.md` y `CHANGELOG.md`).
+

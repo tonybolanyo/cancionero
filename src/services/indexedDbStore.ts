@@ -3,11 +3,20 @@ import { Album } from '../types/album';
 import { StoredBackupEntry } from '../utils/backupCompression';
 
 const DB_NAME = 'tony_cancionero_db';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 
 export const STORE_SONGS = 'songs';
 export const STORE_ALBUMS = 'albums';
 export const STORE_KV = 'kv';
+export const STORE_AUDIO_BLOBS = 'audio_blobs';
+
+export interface StoredAudioBlobRecord {
+  id: string;
+  blob: Blob;
+  mimeType: string;
+  fileName: string;
+  createdAt: string;
+}
 
 export const KV_KEYS = {
   SONG_ORDER: 'song_order',
@@ -82,6 +91,9 @@ export class IndexedDbStore {
         }
         if (!db.objectStoreNames.contains(STORE_KV)) {
           db.createObjectStore(STORE_KV, { keyPath: 'key' });
+        }
+        if (!db.objectStoreNames.contains(STORE_AUDIO_BLOBS)) {
+          db.createObjectStore(STORE_AUDIO_BLOBS, { keyPath: 'id' });
         }
       };
 
@@ -318,14 +330,62 @@ export class IndexedDbStore {
     await txDone;
   }
 
+  static async putAudioBlob(
+    id: string,
+    blob: Blob,
+    meta?: { mimeType?: string; fileName?: string }
+  ): Promise<void> {
+    if (!this.isAvailable()) return;
+    const db = await this.open();
+    const tx = db.transaction(STORE_AUDIO_BLOBS, 'readwrite');
+    const txDone = transactionToPromise(tx);
+    const record: StoredAudioBlobRecord = {
+      id,
+      blob,
+      mimeType: meta?.mimeType || blob.type || 'audio/webm',
+      fileName: meta?.fileName || `${id}.webm`,
+      createdAt: new Date().toISOString()
+    };
+    tx.objectStore(STORE_AUDIO_BLOBS).put(record);
+    await txDone;
+  }
+
+  static async getAudioBlob(id: string): Promise<StoredAudioBlobRecord | undefined> {
+    if (!this.isAvailable()) return undefined;
+    const db = await this.open();
+    const tx = db.transaction(STORE_AUDIO_BLOBS, 'readonly');
+    const txDone = transactionToPromise(tx);
+    const record = await requestToPromise<StoredAudioBlobRecord | undefined>(
+      tx.objectStore(STORE_AUDIO_BLOBS).get(id)
+    );
+    await txDone;
+    return record;
+  }
+
+  static async deleteAudioBlob(id: string): Promise<void> {
+    if (!this.isAvailable()) return;
+    const db = await this.open();
+    const tx = db.transaction(STORE_AUDIO_BLOBS, 'readwrite');
+    const txDone = transactionToPromise(tx);
+    tx.objectStore(STORE_AUDIO_BLOBS).delete(id);
+    await txDone;
+  }
+
   static async clearAll(): Promise<void> {
     if (!this.isAvailable()) return;
     const db = await this.open();
-    const tx = db.transaction([STORE_SONGS, STORE_ALBUMS, STORE_KV], 'readwrite');
+    const stores = [STORE_SONGS, STORE_ALBUMS, STORE_KV];
+    if (db.objectStoreNames.contains(STORE_AUDIO_BLOBS)) {
+      stores.push(STORE_AUDIO_BLOBS);
+    }
+    const tx = db.transaction(stores, 'readwrite');
     const txDone = transactionToPromise(tx);
     tx.objectStore(STORE_SONGS).clear();
     tx.objectStore(STORE_ALBUMS).clear();
     tx.objectStore(STORE_KV).clear();
+    if (db.objectStoreNames.contains(STORE_AUDIO_BLOBS)) {
+      tx.objectStore(STORE_AUDIO_BLOBS).clear();
+    }
     await txDone;
   }
 }

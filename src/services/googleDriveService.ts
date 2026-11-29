@@ -496,12 +496,20 @@ export class GoogleDriveService {
   static async uploadAudioFile(
     file: File,
     customName?: string,
-    options?: { songId?: string; title?: string }
+    options?: { songId?: string; title?: string; takeLabel?: string; description?: string }
   ): Promise<{ id: string; name: string; fileId: string; fileName: string; mimeType: string; size: number }> {
     const fileToUpload = customName && customName !== file.name
       ? new File([file], customName, { type: file.type || 'audio/mpeg' })
       : file;
-    return await this.uploadAudio(fileToUpload, { songTitle: options?.title });
+    const description =
+      options?.description ||
+      (options?.takeLabel
+        ? `Toma "${options.takeLabel}" para "${options?.title || 'cancionero'}"`
+        : undefined);
+    return await this.uploadAudio(fileToUpload, {
+      songTitle: options?.title,
+      description
+    });
   }
 
   /**

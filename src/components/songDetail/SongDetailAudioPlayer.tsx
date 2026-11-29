@@ -1,12 +1,15 @@
 import React from 'react';
-import { Cloud, Lock, Pause, Play, Repeat, Sparkles } from 'lucide-react';
-import { Song } from '../../types/song';
+import { Cloud, HardDrive, Layers, Lock, Pause, Play, Repeat, Sparkles } from 'lucide-react';
+import { AudioTake, Song } from '../../types/song';
 import { AudioEqMode } from '../../lib/audio/pitchShiftPlayer';
 
 export interface SongDetailAudioPlayerProps {
   song: Song;
   isAuthor: boolean;
   resolvedAudioUrl: string;
+  audioTakes?: AudioTake[];
+  selectedTakeId?: string | null;
+  onSelectTake?: (takeId: string) => void;
   useDspPlayer: boolean;
   semitones: number;
   syncAudioPitch: boolean;
@@ -48,6 +51,9 @@ export const SongDetailAudioPlayer: React.FC<SongDetailAudioPlayerProps> = ({
   song,
   isAuthor,
   resolvedAudioUrl,
+  audioTakes = [],
+  selectedTakeId = null,
+  onSelectTake,
   useDspPlayer,
   semitones,
   syncAudioPitch,
@@ -77,13 +83,14 @@ export const SongDetailAudioPlayer: React.FC<SongDetailAudioPlayerProps> = ({
   driveTokenStatus,
   onLoginWithGoogle
 }) => {
-  const isProtectedPrivateMaqueta =
-    !isAuthor &&
-    Boolean(
-      song.driveFileId ||
-        song.isPrivateDemo ||
-        (song.audioUrl && (song.audioUrl.startsWith('gdrive://') || song.audioUrl.startsWith('blob:')))
-    );
+  const activeTake = audioTakes.find((t) => t.id === selectedTakeId) || audioTakes[0] || null;
+  const hasAnyPrivateAudio = Boolean(
+    song.driveFileId ||
+      song.isPrivateDemo ||
+      (song.audioUrl && (song.audioUrl.startsWith('gdrive://') || song.audioUrl.startsWith('blob:'))) ||
+      audioTakes.some((t) => t.driveFileId || t.isPrivateDemo || t.localBlobKey)
+  );
+  const isProtectedPrivateMaqueta = !isAuthor && hasAnyPrivateAudio;
 
   return (
     <>
@@ -108,14 +115,23 @@ export const SongDetailAudioPlayer: React.FC<SongDetailAudioPlayerProps> = ({
         </div>
       )}
 
-      {isAuthor && resolvedAudioUrl && (
+      {isAuthor && (resolvedAudioUrl || audioTakes.length > 0) && (
         <div className="mb-6 p-4 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] shadow-sm space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs pb-2 border-b border-[var(--border-subtle)]">
             <div className="flex items-center gap-2 min-w-0">
-              <Cloud className="w-4 h-4 text-[var(--accent-primary)] shrink-0" />
+              {activeTake?.localBlobKey && !activeTake?.driveFileId ? (
+                <HardDrive className="w-4 h-4 text-blue-500 shrink-0" />
+              ) : (
+                <Cloud className="w-4 h-4 text-[var(--accent-primary)] shrink-0" />
+              )}
               <span className="font-semibold text-[var(--text-primary)] truncate">
-                {song.driveFileName || 'Pista de Ensayo'}
+                {activeTake?.label || song.driveFileName || 'Pista de Ensayo'}
               </span>
+              {activeTake?.category && (
+                <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[var(--accent-subtle)] text-[var(--accent-primary)] border border-[var(--accent-border)]">
+                  {activeTake.category}
+                </span>
+              )}
               {useDspPlayer && (
                 <span className="text-[11px] font-mono text-[var(--text-muted)]">
                   · DSP Web Audio{' '}
@@ -133,6 +149,36 @@ export const SongDetailAudioPlayer: React.FC<SongDetailAudioPlayerProps> = ({
               <span>Reanalizar en Taller</span>
             </button>
           </div>
+
+          {audioTakes.length > 1 && onSelectTake && (
+            <div className="flex flex-wrap items-center gap-1.5 pb-1">
+              <span className="inline-flex items-center gap-1 text-[11px] font-mono text-[var(--text-muted)] mr-1">
+                <Layers className="w-3 h-3 text-[var(--accent-primary)]" />
+                <span>Tomas ({audioTakes.length}):</span>
+              </span>
+              {audioTakes.map((take) => {
+                const isSelected = take.id === (activeTake?.id || selectedTakeId);
+                return (
+                  <button
+                    key={take.id}
+                    type="button"
+                    onClick={() => onSelectTake(take.id)}
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-medium border transition-colors cursor-pointer ${
+                      isSelected
+                        ? 'bg-[var(--accent-primary)] text-[var(--accent-text)] border-[var(--accent-primary)] font-semibold shadow-2xs'
+                        : 'bg-[var(--bg-surface-subtle)] text-[var(--text-secondary)] border-[var(--border-subtle)] hover:text-[var(--text-primary)] hover:border-[var(--border-medium)]'
+                    }`}
+                    title={`Escuchar toma: ${take.label}`}
+                  >
+                    <span>{take.label}</span>
+                    {take.category && (
+                      <span className="opacity-75 font-mono text-[10px]">({take.category})</span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          )}
 
           <audio
             ref={audioRef}

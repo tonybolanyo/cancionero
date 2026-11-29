@@ -31,6 +31,7 @@ import {
   getAuthorStudioItems,
   getResourceItems
 } from './layout/navigationModel';
+import { PWAInstallButton } from './PWAInstallButton';
 
 export interface HeaderProps {
   onOpenNewSong: () => void;
@@ -607,6 +608,9 @@ export const Header: React.FC<HeaderProps> = ({
                 )}
               </div>
             )}
+
+            {/* PWA Install trigger when available */}
+            <PWAInstallButton variant="header" />
 
             {/* Theme toggle */}
             <button

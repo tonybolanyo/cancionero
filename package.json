@@ -15,7 +15,8 @@
     "generate-robots": "node scripts/generate-seo-files.js",
     "copy-chord-dictionary": "node scripts/copy-chord-dictionary.mjs",
     "copy-dictionaries": "node scripts/copy-chord-dictionary.mjs",
-    "build": "npm run generate-version && npm run generate-catalog && npm run copy-dictionaries && vite build && npm run generate-robots && npm run generate-sitemap && npm run generate-sitemap-index",
+    "prerender-seo": "node scripts/prerender-seo.mjs",
+    "build": "npm run generate-version && npm run generate-catalog && npm run copy-dictionaries && vite build && npm run prerender-seo && npm run generate-robots && npm run generate-sitemap && npm run generate-sitemap-index",
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit"
@@ -53,6 +54,7 @@
     "esbuild": "^0.28.0",
     "tailwindcss": "^4.3.3",
     "tsx": "^4.21.0",
-    "typescript": "^7.0.2"
+    "typescript": "^7.0.2",
+    "vite-plugin-pwa": "^2.0.0"
   }
 }

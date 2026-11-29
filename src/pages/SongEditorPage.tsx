@@ -11,7 +11,7 @@ import {
   FolderGit2,
   Sparkles
 } from 'lucide-react';
-import { Song, SongStatus, SavedAudioAnalysis } from '../types/song';
+import { AudioTake, AudioTakeCategory, Song, SongStatus, SavedAudioAnalysis } from '../types/song';
 import { Album } from '../types/album';
 import {
   songToMarkdown,
@@ -21,12 +21,15 @@ import {
   respellChord,
   respellLyrics,
   isValidPlayableAudioUrl,
+  getSongAudioTakes,
+  syncSongPrimaryAudioFields,
   AccidentalPreference
 } from '../utils/markdownParser';
 import { GitHubSyncService, PushResult } from '../services/githubSyncService';
 import { useAuth } from '../context/AuthContext';
 import { AuthorAccessGuard } from '../components/AuthorAccessGuard';
 import { GoogleDriveService } from '../services/googleDriveService';
+import { IndexedDbStore } from '../services/indexedDbStore';
 import { ChordSegment } from '../lib/audio/chords';
 import type { MusicalSection } from '../lib/audio/structure';
 import { insertChordsIntoSyllables } from '../lib/lyrics/lyricsChordIntegration';
@@ -99,6 +102,7 @@ import {
 } from '../components/editor/SongExportActions';
 import { LyricsChordEditor } from '../components/editor/LyricsChordEditor';
 import { SongAudioToolsPanel } from '../components/editor/SongAudioToolsPanel';
+import { QuickAudioRecorderMeta } from '../components/editor/QuickAudioRecorder';
 import { SongMetadataForm } from '../components/editor/SongMetadataForm';
 
 const LrcSyncAssistant = lazy(() =>
@@ -172,13 +176,21 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
   const [tagInput, setTagInput] = useState<string>('');
   const [customChordInput, setCustomChordInput] = useState<string>('');
 
-  // Audio & Google Drive States
+  // Audio & Google Drive States (Multi-take aware)
+  const [audioTakes, setAudioTakes] = useState<AudioTake[]>(() => getSongAudioTakes(song));
+  const [primaryAudioTakeId, setPrimaryAudioTakeId] = useState<string | undefined>(
+    () => song?.primaryAudioTakeId || getSongAudioTakes(song)[0]?.id
+  );
+  const [activeTakeId, setActiveTakeId] = useState<string | null>(
+    () => song?.primaryAudioTakeId || getSongAudioTakes(song)[0]?.id || null
+  );
   const [driveFileId, setDriveFileId] = useState<string>(song?.driveFileId || '');
   const [driveFileName, setDriveFileName] = useState<string>(song?.driveFileName || '');
   const [isPrivateDemo, setIsPrivateDemo] = useState<boolean>(song?.isPrivateDemo ?? true);
   const [activeAudioFile, setActiveAudioFile] = useState<File | null>(initialAudioFile || null);
-  const [, setIsUploadingToDrive] = useState<boolean>(false);
-  const [, setDriveFeedback] = useState<{ type: 'success' | 'error' | 'info'; message: string } | null>(null);
+  const [uploadingTakeId, setUploadingTakeId] = useState<string | null>(null);
+  const [driveFeedback, setDriveFeedback] = useState<{ type: 'success' | 'error' | 'info'; message: string } | null>(null);
+  const takeMediaCacheRef = useRef<Map<string, { file?: File; objectUrl?: string }>>(new Map());
 
   // Audio Playback
   const [isPlayingLocalAudio, setIsPlayingLocalAudio] = useState<boolean>(false);
@@ -271,6 +283,11 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
       setAppleMusicUrl(song.appleMusicUrl || '');
       setYoutubeUrl(song.youtubeUrl || '');
       setSoundcloudUrl(song.soundcloudUrl || '');
+      const initialTakes = getSongAudioTakes(song);
+      const initialPrimaryId = song.primaryAudioTakeId || initialTakes[0]?.id;
+      setAudioTakes(initialTakes);
+      setPrimaryAudioTakeId(initialPrimaryId);
+      setActiveTakeId(initialPrimaryId || null);
       setAudioUrl(song.audioUrl || '');
       setDriveFileId(song.driveFileId || '');
       setDriveFileName(song.driveFileName || '');
@@ -304,6 +321,9 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
       setAppleMusicUrl('');
       setYoutubeUrl('');
       setSoundcloudUrl('');
+      setAudioTakes([]);
+      setPrimaryAudioTakeId(undefined);
+      setActiveTakeId(null);
       setAudioUrl('');
       setDriveFileId('');
       setDriveFileName('');
@@ -342,75 +362,361 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
     };
   }, []);
 
-  // Audio Upload & Google Drive Handler
-  const handleAudioFileChosen = useCallback(
-    async (file: File) => {
-      setActiveAudioFile(file);
-      const localUrl = URL.createObjectURL(file);
-      setAudioUrl(localUrl);
+  // Resolve active take playback source (Memory cache -> IndexedDB -> Drive -> Direct URL)
+  useEffect(() => {
+    let cancelled = false;
+    if (!activeTakeId) {
+      return;
+    }
 
-      try {
-        const extracted = await extractMp3Metadata(file);
-        if (extracted.hasAnyMetadata && extracted.detectedFieldsCount > 0) {
-          setPendingMp3Metadata(extracted);
-          setMp3MetadataFileName(file.name);
-          setIsMp3MetadataModalOpen(true);
-        } else if (!title.trim()) {
-          const cleanName = file.name.replace(/\.[^/.]+$/, '').replace(/[-_]/g, ' ');
-          setTitle(cleanName);
-        }
-      } catch (metaErr) {
-        console.warn('Error al leer metadatos MP3:', metaErr);
-        if (!title.trim()) {
-          const cleanName = file.name.replace(/\.[^/.]+$/, '').replace(/[-_]/g, ' ');
-          setTitle(cleanName);
+    const activeTake = audioTakes.find((t) => t.id === activeTakeId);
+    if (!activeTake) {
+      return;
+    }
+
+    setDriveFileId(activeTake.driveFileId || '');
+    setDriveFileName(activeTake.driveFileName || '');
+    setIsPrivateDemo(activeTake.isPrivateDemo ?? true);
+
+    const cached = takeMediaCacheRef.current.get(activeTake.id);
+    if (cached?.objectUrl) {
+      setAudioUrl(cached.objectUrl);
+      if (cached.file) setActiveAudioFile(cached.file);
+      return;
+    }
+
+    const resolveTakeSource = async () => {
+      // 1. Offline IndexedDB blob
+      if (activeTake.localBlobKey) {
+        try {
+          const stored = await IndexedDbStore.getAudioBlob(activeTake.localBlobKey);
+          if (!cancelled && stored?.blob) {
+            const file = new File([stored.blob], stored.fileName || `${activeTake.label}.webm`, {
+              type: stored.mimeType || stored.blob.type || 'audio/webm'
+            });
+            const url = URL.createObjectURL(stored.blob);
+            takeMediaCacheRef.current.set(activeTake.id, { file, objectUrl: url });
+            setActiveAudioFile(file);
+            setAudioUrl(url);
+            return;
+          }
+        } catch (err) {
+          console.warn('Error leyendo toma desde IndexedDB:', err);
         }
       }
 
-      if (isGoogleDriveConnected) {
-        setIsUploadingToDrive(true);
+      // 2. Google Drive fallback (when connected & online)
+      if (activeTake.driveFileId && isGoogleDriveConnected && (typeof navigator === 'undefined' || navigator.onLine)) {
+        try {
+          const blob = await GoogleDriveService.fetchAudioBlob(activeTake.driveFileId);
+          if (!cancelled) {
+            const file = new File([blob], activeTake.driveFileName || `${activeTake.label}.mp3`, {
+              type: blob.type || activeTake.mimeType || 'audio/mpeg'
+            });
+            const url = URL.createObjectURL(blob);
+            takeMediaCacheRef.current.set(activeTake.id, { file, objectUrl: url });
+            setActiveAudioFile(file);
+            setAudioUrl(url);
+            return;
+          }
+        } catch (err) {
+          console.warn('No se pudo descargar la toma desde Drive:', err);
+        }
+      }
+
+      // 3. Direct URL fallback
+      if (!cancelled) {
+        setActiveAudioFile(null);
+        setAudioUrl(
+          activeTake.audioUrl && isValidPlayableAudioUrl(activeTake.audioUrl) ? activeTake.audioUrl : ''
+        );
+      }
+    };
+
+    void resolveTakeSource();
+    return () => {
+      cancelled = true;
+    };
+  }, [activeTakeId, audioTakes, isGoogleDriveConnected]);
+
+  // Upload a specific take to Google Drive
+  const uploadTakeToDrive = useCallback(
+    async (takeId: string, fileOverride?: File, takeLabelOverride?: string) => {
+      if (!isGoogleDriveConnected) {
+        setDriveFeedback({
+          type: 'error',
+          message: 'Conecta tu cuenta de Google Drive en "Autor" para subir la toma.'
+        });
+        return;
+      }
+      if (typeof navigator !== 'undefined' && !navigator.onLine) {
         setDriveFeedback({
           type: 'info',
-          message: `Guardando "${file.name}" en tu Google Drive seguro...`
+          message: 'Estás sin conexión: la toma queda guardada localmente en IndexedDB y podrás subirla a Drive al volver a tener red.'
+        });
+        return;
+      }
+
+      const targetTake = audioTakes.find((t) => t.id === takeId);
+      let fileToUpload = fileOverride || takeMediaCacheRef.current.get(takeId)?.file;
+
+      if (!fileToUpload && targetTake?.localBlobKey) {
+        const stored = await IndexedDbStore.getAudioBlob(targetTake.localBlobKey);
+        if (stored?.blob) {
+          fileToUpload = new File([stored.blob], stored.fileName || `${targetTake.label}.webm`, {
+            type: stored.mimeType || stored.blob.type || 'audio/webm'
+          });
+        }
+      }
+
+      if (!fileToUpload) {
+        setDriveFeedback({
+          type: 'error',
+          message: 'No se encontró el archivo local de esta toma para subirlo a Drive.'
+        });
+        return;
+      }
+
+      setUploadingTakeId(takeId);
+      setDriveFeedback({
+        type: 'info',
+        message: `Guardando "${fileToUpload.name}" en tu Google Drive seguro...`
+      });
+
+      try {
+        const songId = song?.id || id || `cancion-${Date.now()}`;
+        const cleanTitle = (title || fileToUpload.name.replace(/\.[^/.]+$/, '')).trim();
+        const takeLabel = takeLabelOverride || targetTake?.label || 'Maqueta';
+        const driveName = `Maqueta_${cleanTitle}_${takeLabel}_${fileToUpload.name}`;
+        const uploaded = await GoogleDriveService.uploadAudioFile(fileToUpload, driveName, {
+          songId,
+          title: cleanTitle,
+          takeLabel
         });
 
-        try {
-          const songId = song?.id || id || `cancion-${Date.now()}`;
-          const cleanTitle = (title || file.name.replace(/\.[^/.]+$/, '')).trim();
-          const driveName = `Maqueta_${cleanTitle}_${file.name}`;
-          const uploaded = await GoogleDriveService.uploadAudioFile(file, driveName, {
-            songId,
-            title: cleanTitle
-          });
+        setAudioTakes((prev) => {
+          const next = prev.map((t) =>
+            t.id === takeId
+              ? {
+                  ...t,
+                  driveFileId: uploaded.id,
+                  driveFileName: uploaded.name,
+                  isPrivateDemo: true
+                }
+              : t
+          );
+          const synced = syncSongPrimaryAudioFields(next, primaryAudioTakeId);
+          setDriveFileId(synced.driveFileId || uploaded.id);
+          setDriveFileName(synced.driveFileName || uploaded.name);
+          return next;
+        });
 
-          setDriveFileId(uploaded.id);
-          setDriveFileName(uploaded.name);
-          setDriveFeedback({
-            type: 'success',
-            message: `Maqueta almacenada con éxito en Google Drive (${uploaded.name}).`
-          });
-        } catch (err) {
-          const message = err instanceof Error ? err.message : 'Comprueba tu conexión.';
-          setDriveFeedback({
-            type: 'error',
-            message: `Error al subir a Google Drive: ${message}`
-          });
-        } finally {
-          setIsUploadingToDrive(false);
+        setDriveFeedback({
+          type: 'success',
+          message: `Toma "${takeLabel}" almacenada en Google Drive (${uploaded.name}).`
+        });
+      } catch (err) {
+        const message = err instanceof Error ? err.message : 'Comprueba tu conexión.';
+        setDriveFeedback({
+          type: 'error',
+          message: `Error al subir a Google Drive: ${message}`
+        });
+      } finally {
+        setUploadingTakeId(null);
+      }
+    },
+    [audioTakes, id, isGoogleDriveConnected, primaryAudioTakeId, song?.id, title]
+  );
+
+  const attachAudioFileAsTake = useCallback(
+    async (
+      file: File,
+      options?: {
+        label?: string;
+        category?: AudioTakeCategory | string;
+        durationSeconds?: number;
+        skipMp3Inspection?: boolean;
+      }
+    ) => {
+      const songId = song?.id || id || `cancion-${Date.now()}`;
+      const takeId = `take-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+      const localBlobKey = `take_${songId}_${takeId}`;
+      const cleanName = file.name.replace(/\.[^/.]+$/, '').replace(/[-_]+/g, ' ').trim();
+      const takeLabel = options?.label?.trim() || cleanName || `Toma ${audioTakes.length + 1}`;
+      const takeCategory = options?.category || (audioTakes.length === 0 ? 'Demo' : 'Otra');
+
+      const localUrl = URL.createObjectURL(file);
+      takeMediaCacheRef.current.set(takeId, { file, objectUrl: localUrl });
+
+      try {
+        await IndexedDbStore.putAudioBlob(localBlobKey, file, {
+          mimeType: file.type || 'audio/mpeg',
+          fileName: file.name
+        });
+      } catch (dbErr) {
+        console.warn('No se pudo persistir el audio en IndexedDB:', dbErr);
+      }
+
+      const newTake: AudioTake = {
+        id: takeId,
+        label: takeLabel,
+        category: takeCategory,
+        localBlobKey,
+        isPrivateDemo: true,
+        mimeType: file.type || undefined,
+        durationSeconds: options?.durationSeconds,
+        createdAt: new Date().toISOString()
+      };
+
+      const nextPrimaryId = primaryAudioTakeId || takeId;
+      setAudioTakes((prev) => [...prev, newTake]);
+      setPrimaryAudioTakeId(nextPrimaryId);
+      setActiveTakeId(takeId);
+      setActiveAudioFile(file);
+      setAudioUrl(localUrl);
+      setIsPlayingLocalAudio(false);
+      setAudioCurrentTime(0);
+
+      if (!options?.skipMp3Inspection) {
+        try {
+          const extracted = await extractMp3Metadata(file);
+          if (extracted.hasAnyMetadata && extracted.detectedFieldsCount > 0) {
+            setPendingMp3Metadata(extracted);
+            setMp3MetadataFileName(file.name);
+            setIsMp3MetadataModalOpen(true);
+          } else if (!title.trim() && cleanName) {
+            setTitle(cleanName);
+          }
+        } catch (metaErr) {
+          console.warn('Error al leer metadatos MP3:', metaErr);
+          if (!title.trim() && cleanName) {
+            setTitle(cleanName);
+          }
         }
+      }
+
+      if (isGoogleDriveConnected && (typeof navigator === 'undefined' || navigator.onLine)) {
+        void uploadTakeToDrive(takeId, file, takeLabel);
       } else if (driveTokenStatus === 'expired') {
         setDriveFeedback({
           type: 'error',
-          message: 'Tu acceso a Google Drive ha caducado. Renueva la sesión en "Autor" para subir la maqueta.'
+          message: 'Toma guardada offline en navegador. Tu acceso a Google Drive ha caducado; renuévalo para respaldarla en la nube.'
         });
       } else {
         setDriveFeedback({
           type: 'info',
-          message: 'Audio cargado en memoria listo para reproducir y detectar tono y tempo.'
+          message: `Toma "${takeLabel}" guardada localmente (IndexedDB) y lista para reproducir y analizar.`
         });
       }
     },
-    [driveTokenStatus, id, isGoogleDriveConnected, song?.id, title]
+    [
+      audioTakes.length,
+      driveTokenStatus,
+      id,
+      isGoogleDriveConnected,
+      primaryAudioTakeId,
+      song?.id,
+      title,
+      uploadTakeToDrive
+    ]
+  );
+
+  // Audio Upload Handler
+  const handleAudioFileChosen = useCallback(
+    async (file: File) => {
+      await attachAudioFileAsTake(file);
+    },
+    [attachAudioFileAsTake]
+  );
+
+  // Quick Microphone Recorded Take Handler
+  const handleRecordedTake = useCallback(
+    (file: File, meta: QuickAudioRecorderMeta) => {
+      void attachAudioFileAsTake(file, {
+        label: meta.label,
+        category: meta.category,
+        durationSeconds: meta.durationSeconds,
+        skipMp3Inspection: true
+      });
+    },
+    [attachAudioFileAsTake]
+  );
+
+  const handleSelectTake = useCallback((takeId: string) => {
+    if (localAudioRef.current) {
+      localAudioRef.current.pause();
+    }
+    setIsPlayingLocalAudio(false);
+    setAudioCurrentTime(0);
+    setActiveTakeId(takeId);
+  }, []);
+
+  const handleSetPrimaryTake = useCallback((takeId: string) => {
+    setPrimaryAudioTakeId(takeId);
+    const chosen = audioTakes.find((t) => t.id === takeId);
+    if (chosen) {
+      setDriveFileId(chosen.driveFileId || '');
+      setDriveFileName(chosen.driveFileName || '');
+      setIsPrivateDemo(chosen.isPrivateDemo ?? true);
+    }
+  }, [audioTakes]);
+
+  const handleUpdateTakeMeta = useCallback(
+    (takeId: string, patch: { label?: string; category?: AudioTakeCategory | string }) => {
+      setAudioTakes((prev) =>
+        prev.map((t) => (t.id === takeId ? { ...t, ...patch } : t))
+      );
+    },
+    []
+  );
+
+  const handleDeleteTake = useCallback(
+    (takeId: string) => {
+      const target = audioTakes.find((t) => t.id === takeId);
+      if (!target) return;
+
+      requestConfirm({
+        title: 'Eliminar toma de audio',
+        message: `¿Seguro que quieres quitar "${target.label}" de esta canción?`,
+        confirmLabel: 'Eliminar toma',
+        cancelLabel: 'Cancelar',
+        variant: 'danger',
+        onConfirm: () => {
+          const cached = takeMediaCacheRef.current.get(takeId);
+          if (cached?.objectUrl) {
+            URL.revokeObjectURL(cached.objectUrl);
+          }
+          takeMediaCacheRef.current.delete(takeId);
+
+          if (target.localBlobKey) {
+            void IndexedDbStore.deleteAudioBlob(target.localBlobKey).catch(() => {});
+          }
+
+          const remaining = audioTakes.filter((t) => t.id !== takeId);
+          const nextPrimary =
+            primaryAudioTakeId === takeId ? remaining[0]?.id : primaryAudioTakeId;
+          setAudioTakes(remaining);
+          setPrimaryAudioTakeId(nextPrimary);
+
+          if (activeTakeId === takeId) {
+            if (localAudioRef.current) {
+              localAudioRef.current.pause();
+            }
+            setIsPlayingLocalAudio(false);
+            setAudioCurrentTime(0);
+            const nextActive = remaining[0]?.id || null;
+            setActiveTakeId(nextActive);
+            if (!nextActive) {
+              setActiveAudioFile(null);
+              setAudioUrl('');
+              setDriveFileId('');
+              setDriveFileName('');
+            }
+          }
+        }
+      });
+    },
+    [activeTakeId, audioTakes, primaryAudioTakeId, requestConfirm]
   );
 
   // Handle initialAudioFile if passed
@@ -433,9 +739,20 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  // Stop progression preview playback, abort pending transcription, and clear timers on unmount
+  // Stop progression preview playback, abort pending transcription, revoke cached object URLs on unmount
   useEffect(() => {
+    const cache = takeMediaCacheRef.current;
     return () => {
+      cache.forEach((entry) => {
+        if (entry.objectUrl) {
+          try {
+            URL.revokeObjectURL(entry.objectUrl);
+          } catch {
+            // ignore
+          }
+        }
+      });
+      cache.clear();
       progressionHandleRef.current?.stop();
       progressionHandleRef.current = null;
       if (feedbackTimeoutRef.current !== null) {
@@ -485,13 +802,17 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
             setValidationError('La canción debe tener un título válido en el frontmatter.');
             return;
           }
+          const syncedAudio = syncSongPrimaryAudioFields(audioTakes, primaryAudioTakeId);
           songToSave = {
             ...parsed,
             albumId: selectedAlbumId || undefined,
             trackNumber: typeof trackNumber === 'number' ? trackNumber : undefined,
-            driveFileId: driveFileId || parsed.driveFileId || undefined,
-            driveFileName: driveFileName || parsed.driveFileName || undefined,
-            isPrivateDemo: isPrivateDemo ?? parsed.isPrivateDemo ?? true,
+            audioUrl: syncedAudio.audioUrl || parsed.audioUrl || undefined,
+            driveFileId: syncedAudio.driveFileId || driveFileId || parsed.driveFileId || undefined,
+            driveFileName: syncedAudio.driveFileName || driveFileName || parsed.driveFileName || undefined,
+            isPrivateDemo: syncedAudio.isPrivateDemo ?? isPrivateDemo ?? parsed.isPrivateDemo ?? true,
+            audioTakes: syncedAudio.audioTakes || parsed.audioTakes,
+            primaryAudioTakeId: syncedAudio.primaryAudioTakeId || parsed.primaryAudioTakeId,
             audioAnalysis: parsed.audioAnalysis || savedAudioAnalysis || undefined,
             updatedAt: new Date().toISOString()
           };
@@ -509,6 +830,10 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
 
         const songId = song?.id || id || `cancion-${Date.now()}`;
         const chosenAlbum = albums.find((a) => a.id === selectedAlbumId);
+        const syncedAudio = syncSongPrimaryAudioFields(audioTakes, primaryAudioTakeId);
+        const rawFallbackAudioUrl = audioUrl.trim();
+        const safeFallbackAudioUrl =
+          rawFallbackAudioUrl && !rawFallbackAudioUrl.startsWith('blob:') ? rawFallbackAudioUrl : undefined;
 
         songToSave = {
           id: songId,
@@ -528,10 +853,12 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
           appleMusicUrl: appleMusicUrl.trim() || undefined,
           youtubeUrl: youtubeUrl.trim() || undefined,
           soundcloudUrl: soundcloudUrl.trim() || undefined,
-          audioUrl: audioUrl.trim() || undefined,
-          driveFileId: driveFileId.trim() || undefined,
-          driveFileName: driveFileName.trim() || undefined,
-          isPrivateDemo,
+          audioUrl: syncedAudio.audioUrl || safeFallbackAudioUrl,
+          driveFileId: syncedAudio.driveFileId || driveFileId.trim() || undefined,
+          driveFileName: syncedAudio.driveFileName || driveFileName.trim() || undefined,
+          isPrivateDemo: syncedAudio.isPrivateDemo ?? isPrivateDemo,
+          audioTakes: syncedAudio.audioTakes,
+          primaryAudioTakeId: syncedAudio.primaryAudioTakeId,
           notes: notes.trim() || undefined,
           tags: tags.length > 0 ? tags : undefined,
           lyrics: lyrics.trim(),
@@ -569,6 +896,8 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
       id,
       selectedAlbumId,
       trackNumber,
+      audioTakes,
+      primaryAudioTakeId,
       driveFileId,
       driveFileName,
       isPrivateDemo,
@@ -1570,6 +1899,7 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
 
   const handleToggleMarkdownMode = () => {
     if (editorMode === 'studio') {
+      const syncedAudio = syncSongPrimaryAudioFields(audioTakes, primaryAudioTakeId);
       setRawMarkdown(
         songToMarkdown({
           id: id || 'nueva-cancion',
@@ -1586,10 +1916,12 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
           lrc,
           notes,
           tags,
-          audioUrl: audioUrl || undefined,
-          driveFileId: driveFileId || undefined,
-          driveFileName: driveFileName || undefined,
-          isPrivateDemo,
+          audioUrl: syncedAudio.audioUrl || (audioUrl && !audioUrl.startsWith('blob:') ? audioUrl : undefined),
+          driveFileId: syncedAudio.driveFileId || driveFileId || undefined,
+          driveFileName: syncedAudio.driveFileName || driveFileName || undefined,
+          isPrivateDemo: syncedAudio.isPrivateDemo ?? isPrivateDemo,
+          audioTakes: syncedAudio.audioTakes,
+          primaryAudioTakeId: syncedAudio.primaryAudioTakeId,
           createdAt: new Date().toISOString(),
           updatedAt: new Date().toISOString()
         })
@@ -1603,6 +1935,10 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
         setStatus(parsed.status);
         if (parsed.key) setKey(parsed.key);
         if (parsed.tempo) setTempo(parsed.tempo.toString());
+        if (parsed.audioTakes && parsed.audioTakes.length > 0) {
+          setAudioTakes(parsed.audioTakes);
+          setPrimaryAudioTakeId(parsed.primaryAudioTakeId || parsed.audioTakes[0]?.id);
+        }
       } catch {
         // Keep current form fields if markdown parsing fails
       }
@@ -1947,6 +2283,18 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
                 onCopyLyricsToLrc={handleCopyLyricsToLrc}
                 onCopyLrcToLyrics={handleCopyLrcToLyrics}
                 onOpenSyncAssistant={() => setIsSyncAssistantOpen(true)}
+                audioTakes={audioTakes}
+                activeTakeId={activeTakeId}
+                primaryAudioTakeId={primaryAudioTakeId}
+                onSelectTake={handleSelectTake}
+                onSetPrimaryTake={handleSetPrimaryTake}
+                onUpdateTakeMeta={handleUpdateTakeMeta}
+                onDeleteTake={handleDeleteTake}
+                onUploadTakeToDrive={(takeId) => void uploadTakeToDrive(takeId)}
+                onRecordedTake={handleRecordedTake}
+                isGoogleDriveConnected={isGoogleDriveConnected}
+                uploadingTakeId={uploadingTakeId}
+                driveFeedback={driveFeedback}
               />
             )}
 

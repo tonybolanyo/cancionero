@@ -25,6 +25,7 @@ import {
 } from 'lucide-react';
 import { NavItemDescriptor } from './navigationModel';
 import { siteMetadata } from '../../utils/siteConfig';
+import { PWAInstallButton } from '../PWAInstallButton';
 
 export interface MobileNavDrawerProps {
   isOpen: boolean;
@@ -255,8 +256,9 @@ export const MobileNavDrawer: React.FC<MobileNavDrawerProps> = ({
           {renderSection('Recursos y Utilidades', resourceItems)}
         </nav>
 
-        {/* Drawer Footer: Theme + Auth */}
+        {/* Drawer Footer: Install + Theme + Auth */}
         <div className="p-3 border-t border-[var(--border-subtle)] bg-[var(--bg-surface-subtle)] space-y-2">
+          <PWAInstallButton variant="drawer" onAfterClick={onClose} />
           <button
             type="button"
             onClick={onToggleTheme}

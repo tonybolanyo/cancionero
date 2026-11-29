@@ -1,7 +1,8 @@
-import React, { useMemo } from 'react';
+import { useMemo } from 'react';
 import { useMetaTags, generateSongSchema, generateBreadcrumbSchema } from '../hooks/useMetaTags';
 import { Song } from '../types/song';
-import { SEO_CONFIG, getSiteUrl } from '../utils/seoConfig';
+import { SEO_CONFIG, getCanonicalUrl, getSiteUrl } from '../utils/seoConfig';
+import type { AppRoute } from '../context/NavigationContext';
 
 interface SeoHelperProps {
   title?: string;
@@ -10,8 +11,49 @@ interface SeoHelperProps {
   ogImage?: string;
   ogUrl?: string;
   song?: Song | null;
+  routeName?: AppRoute['name'];
   breadcrumbs?: Array<{ name: string; url?: string }>;
 }
+
+const ROUTE_SEO_META: Partial<
+  Record<AppRoute['name'], { title: string; description: string; path: string }>
+> = {
+  catalog: {
+    title: SEO_CONFIG.site.name,
+    description: SEO_CONFIG.site.description,
+    path: '/',
+  },
+  albums: {
+    title: `Discografía y Álbumes - ${SEO_CONFIG.site.name}`,
+    description: 'Explora los álbumes, discos conceptuales y repertorio completo de canciones originales.',
+    path: '/albumes',
+  },
+  songbook: {
+    title: `Atril / Cancionero en Vivo - ${SEO_CONFIG.site.name}`,
+    description: 'Modo atril para ensayo y escenario con setlists, transporte de acordes y letras listas para tocar.',
+    path: '/cancionero-atril',
+  },
+  'audio-analyzer': {
+    title: `Analizador Armónico y Rítmico - ${SEO_CONFIG.site.name}`,
+    description: 'Detección local de BPM, tonalidad, cromagrama y acordes en el navegador mediante Web Audio API y WASM.',
+    path: '/analizador-audio',
+  },
+  'chord-dictionary': {
+    title: `Diccionario de Acordes - ${SEO_CONFIG.site.name}`,
+    description: 'Biblioteca interactiva de digitaciones de acordes para guitarra, ukelele y teclado.',
+    path: '/diccionario-acordes',
+  },
+  'scale-dictionary': {
+    title: `Diccionario de Escalas - ${SEO_CONFIG.site.name}`,
+    description: 'Guía visual de escalas musicales, modos y digitaciones en mástil para improvisación y composición.',
+    path: '/diccionario-escalas',
+  },
+  about: {
+    title: `Acerca del Cancionero - ${SEO_CONFIG.site.name}`,
+    description: 'Manifiesto, historia y proceso artesanal detrás del Cancionero de versos perdidos.',
+    path: '/acerca-de',
+  },
+};
 
 /**
  * SeoHelper component - Manages SEO meta tags and structured data
@@ -24,15 +66,19 @@ export function SeoHelper({
   ogImage,
   ogUrl,
   song,
+  routeName,
   breadcrumbs,
 }: SeoHelperProps) {
-  // Determine what data to use for meta tags
   const seoConfig = useMemo(() => {
     if (song) {
       const songTitle = `${song.title} - ${SEO_CONFIG.site.name}`;
-      const songDescription = song.notes || `Canción en ${song.key} por ${SEO_CONFIG.artist.name}. ${song.genre ? `Género: ${song.genre}. ` : ''}${song.year ? `Año: ${song.year}. ` : ''}`;
-      const songUrl = `${getSiteUrl()}?song=${song.id}`;
-      
+      const songDescription =
+        song.notes ||
+        `Canción en ${song.key} por ${SEO_CONFIG.artist.name}. ${
+          song.genre ? `Género: ${song.genre}. ` : ''
+        }${song.year ? `Año: ${song.year}. ` : ''}`;
+      const songUrl = getCanonicalUrl(`/cancion/${encodeURIComponent(song.id)}`);
+
       return {
         title: songTitle,
         description: songDescription,
@@ -64,37 +110,44 @@ export function SeoHelper({
       };
     }
 
+    const routeMeta = routeName ? ROUTE_SEO_META[routeName] : undefined;
+    const resolvedUrl =
+      ogUrl ||
+      (routeMeta ? getCanonicalUrl(routeMeta.path) : getSiteUrl());
+
     if (breadcrumbs && breadcrumbs.length > 0) {
       return {
-        title,
-        description,
+        title: title || routeMeta?.title,
+        description: description || routeMeta?.description,
         keywords,
         ogImage,
-        ogUrl,
+        ogUrl: resolvedUrl,
+        canonicalUrl: resolvedUrl,
         structuredData: generateBreadcrumbSchema(breadcrumbs),
       };
     }
 
     return {
-      title,
-      description,
+      title: title || routeMeta?.title,
+      description: description || routeMeta?.description,
       keywords,
       ogImage,
-      ogUrl,
+      ogUrl: resolvedUrl,
+      canonicalUrl: resolvedUrl,
     };
-  }, [song, breadcrumbs, title, description, keywords, ogImage, ogUrl]);
+  }, [song, routeName, breadcrumbs, title, description, keywords, ogImage, ogUrl]);
 
   useMetaTags({
     ...seoConfig,
     ogTitle: seoConfig.ogTitle || seoConfig.title,
     ogDescription: seoConfig.ogDescription || seoConfig.description,
     twitterTitle: seoConfig.twitterTitle || seoConfig.ogTitle || seoConfig.title,
-    twitterDescription: seoConfig.twitterDescription || seoConfig.ogDescription || seoConfig.description,
+    twitterDescription:
+      seoConfig.twitterDescription || seoConfig.ogDescription || seoConfig.description,
     twitterImage: seoConfig.ogImage,
     canonicalUrl: seoConfig.canonicalUrl,
   });
 
-  // This component doesn't render anything
   return null;
 }
 

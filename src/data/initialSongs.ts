@@ -1,6 +1,6 @@
 import { Song } from '../types/song';
 import { markdownToSong, isValidPlayableAudioUrl } from '../utils/markdownParser';
-import bundledSongsJson from './bundledSongs.json';
+import bundledSongsJson from '../../catalog.json';
 
 /**
  * Dynamically load every song from repository markdown files and the bundled catalog.
