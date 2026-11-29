@@ -1311,10 +1311,14 @@ Reglas:
 
   // Serve Vite in dev mode or static files in production
   if (!isProd) {
+    const disableHmr = process.env.DISABLE_HMR === 'true' || Boolean(process.env.K_SERVICE);
     const vitePromise = createViteServer({
       server: {
         middlewareMode: true,
-        hmr: process.env.DISABLE_HMR === 'true' ? false : { server: httpServer }
+        allowedHosts: true,
+        hmr: disableHmr ? false : { server: httpServer },
+        ws: disableHmr ? false : { server: httpServer },
+        watch: disableHmr ? null : undefined
       },
       appType: 'spa'
     });
@@ -1327,6 +1331,53 @@ Reglas:
     app.use(async (req, res, next) => {
       try {
         const vite = await vitePromise;
+        const cleanReqPath = (req.url || '').split('?')[0];
+        if (
+          disableHmr &&
+          req.method === 'GET' &&
+          (cleanReqPath === '/@vite/client' || cleanReqPath === `${basePath}@vite/client`)
+        ) {
+          delete req.headers['accept-encoding'];
+          const chunks: Buffer[] = [];
+          const origWriteHead = res.writeHead.bind(res);
+          const origEnd = res.end.bind(res);
+
+          res.writeHead = ((statusCode: number, ...args: any[]) => {
+            if (args.length > 0 && typeof args[args.length - 1] === 'object' && args[args.length - 1] !== null) {
+              const hdrs = { ...args[args.length - 1] };
+              delete hdrs['content-length'];
+              delete hdrs['Content-Length'];
+              args[args.length - 1] = hdrs;
+            }
+            res.removeHeader('Content-Length');
+            return origWriteHead(statusCode, ...args);
+          }) as typeof res.writeHead;
+
+          res.write = ((chunk: any, encoding?: any, cb?: any) => {
+            if (chunk) {
+              chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk, typeof encoding === 'string' ? (encoding as BufferEncoding) : 'utf8'));
+            }
+            if (typeof encoding === 'function') encoding();
+            else if (typeof cb === 'function') cb();
+            return true;
+          }) as typeof res.write;
+
+          res.end = ((chunk?: any, encoding?: any, cb?: any) => {
+            if (chunk) {
+              chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk, typeof encoding === 'string' ? (encoding as BufferEncoding) : 'utf8'));
+            }
+            let body = Buffer.concat(chunks).toString('utf8');
+            body = body.replace(
+              /transport\.connect\([^;]*\);/g,
+              '/* Vite HMR disabled in static/preview mode */'
+            );
+            if (!res.headersSent) {
+              res.removeHeader('Content-Length');
+              res.setHeader('Content-Length', Buffer.byteLength(body, 'utf8'));
+            }
+            return origEnd(body, 'utf8', typeof encoding === 'function' ? encoding : cb);
+          }) as typeof res.end;
+        }
         vite.middlewares(req, res, next);
       } catch (err) {
         next(err);

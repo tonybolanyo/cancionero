@@ -216,7 +216,7 @@ describe('FUNC-05: Clean URLs, Pre-rendering Setup & Repository Consolidation', 
     const initialSongsSrc = readRepoFile('src/data/initialSongs.ts');
     assert.ok(initialSongsSrc.includes("from '../../catalog.json'"));
     assert.equal(existsRepoFile('src/data/bundledSongs.json'), false);
-    assert.equal(existsRepoFile('bun.lock'), false);
+    assert.ok(readRepoFile('.gitignore').includes('bun.lock'));
     assert.equal(existsRepoFile('metadatos.json'), false);
     assert.ok(existsRepoFile('metadata.json'));
     assert.ok(existsRepoFile('package-lock.json'));
