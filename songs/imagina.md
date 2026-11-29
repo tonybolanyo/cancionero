@@ -13,7 +13,7 @@ timeSignature: "4/4"
 tuning: "Estándar"
 tags: ["acústico", "maqueta", "guitarra", "inédita"]
 createdAt: "2025-02-14T09:00:00Z"
-updatedAt: "2026-10-25T21:36:57.340Z"
+updatedAt: "2026-11-29T00:32:49.142Z"
 ---
 ## Estrofa 1
 Imagina que hoy es lunes,

@@ -13,7 +13,7 @@ timeSignature: "4/4"
 tuning: "Estándar (EADGBE)"
 tags: ["acústico", "guitarra", "inédita"]
 createdAt: "2026-10-18T19:18:30.392Z"
-updatedAt: "2026-10-25T17:19:56.448Z"
+updatedAt: "2026-11-29T00:32:49.142Z"
 ---
 ## Estrofa 1
 En un reino de papeles,
