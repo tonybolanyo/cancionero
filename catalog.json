@@ -6501,24 +6501,6 @@
     "updatedAt": "2026-10-30T16:55:56.360Z"
   },
   {
-    "id": "deja-de-quejarte",
-    "title": "Deja de quejarte",
-    "status": "published",
-    "year": 2025,
-    "genre": "Canción de Autor",
-    "key": "C#",
-    "tempo": 64,
-    "timeSignature": "6/8",
-    "tuning": "Estándar (EADGBE)",
-    "notes": "Progresión armónica detectada: B - G#m - C#m - E - C#m - E - B - F# (offset 1er beat: 0.431s)",
-    "tags": [
-      "acústico"
-    ],
-    "lyrics": "## Intro\n\n## Estrofa 1\nSiempre dices que no puedes,  \nQue la vida va en tu contra,  \nPero mientras tú te quejas,  \nAlguien más ya está en la sombra  \nHaciendo lo que toca.\n\n## Pre-Estribillo  \nNo todo es culpa de los otros,  \nNo todo gira en tu dolor,  \nMientras buscas mil excusas,  \nSe te escapa el reloj.\n\n## Estribillo  \nY ahora me echas la culpa  \nDe que todo vaya mal  \nComo si todos los problemas  \nLos causara una canción \n\nY ahora me echas la culpa  \nDe que todo salga mal  \nComo si todos tus dramas  \nFueran culpa de mi voz.\n\n## Estrofa 2\nDeja de tirar balones fuera,  \nNo te escondas tras la puerta, \nQue la vida no espera,  \nMientras tú te lamentas,  \nAlguien más ya está en la meta.\n\n## Pre-Estribillo  \nNo todo es culpa de los otros,  \nNo todo gira en tu dolor,  \nMientras buscas mil excusas,  \nSe te escapa el reloj.\n\n## Estribillo  \nY ahora me echas la culpa  \nDe que todo vaya mal  \nComo si todos los problemas  \nLos causara una canción  \n\nY ahora me echas la culpa  \nDe que todo salga mal  \nComo si todos tus dramas  \nFueran culpa de mi voz.\n\n## Puente  \n(Deja de quejarte)  \nQue la vida sigue igual  \n(Mientras tú te escondes)  \nAlguien más va a despegar  \n(Deja de quejarte)  \nQue no todo es personal  \n(Mira hacia adelante)  \nQue el futuro es para andar.\n\n## Estribillo final  \nY ahora me echas la culpa  \nDe que todo vaya mal  \nComo si todos los problemas  \nLos causara una canción  \n\nY ahora me echas la culpa  \nDe que todo salga mal  \nComo si todos tus dramas  \nFueran culpa de mi voz.\n\n## Outro\nComo si todos los problemas\nLos causará una canción \n\nComo si todos los dramas \nFueran culpa de mi voz",
-    "createdAt": "2026-10-30T16:52:50.126Z",
-    "updatedAt": "2026-10-30T16:52:50.126Z"
-  },
-  {
     "id": "lunes-en-zubrowka",
     "title": "Lunes en Zubrowka",
     "status": "published",
