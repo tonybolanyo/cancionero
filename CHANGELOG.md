@@ -5,6 +5,27 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.75.0] - 2026-11-29
+
+### 🎉 Features
+
+- nueva composición en el cancionero ([dc901b3](../../commit/dc901b3)) - Tony G. Bolaño
+
+### 🔄 Other Changes
+
+- feat ([27e441d](../../commit/27e441d)) - album): guardar álbum "El lugar al que volver" (Tony G. Bolaño
+- delete: eliminar canción "Nueva Composición" ([c131b42](../../commit/c131b42)) - songs/cancion-1793619151818.md) (Tony G. Bolaño
+- delete: eliminar canción "Mapas de papel" ([0f0960c](../../commit/0f0960c)) - songs/mapas-de-papel.md) (Tony G. Bolaño
+- delete: eliminar canción "Emilio y Dolores" ([e7a2d31](../../commit/e7a2d31)) - songs/emilio-y-dolores.md) (Tony G. Bolaño
+- delete: eliminar canción "Derecho a olvidar" ([0d3cd99](../../commit/0d3cd99)) - songs/derecho-a-olvidar.md) (Tony G. Bolaño
+- delete: eliminar canción "Deja de quejarte" ([df97a36](../../commit/df97a36)) - songs/deja-de-quejarte.md) (Tony G. Bolaño
+- delete: eliminar canción "Compañera" ([1f22d48](../../commit/1f22d48)) - songs/companera.md) (Tony G. Bolaño
+
+---
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
 ## [0.74.0] - 2026-11-29
 
 ### 🎉 Features
