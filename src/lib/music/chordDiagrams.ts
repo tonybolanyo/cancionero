@@ -57,6 +57,8 @@ const NOTE_TO_PC: Record<string, number> = {
 };
 
 const PC_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+const PC_NAMES_FLATS = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
+const FLAT_PREF_ROOTS = new Set(['F', 'Bb', 'Eb', 'Ab', 'Db', 'Gb']);
 
 export interface GuitarTuningSpec {
   id: string;
@@ -95,9 +97,9 @@ export function parseChordIntervals(chordSymbol: string): {
   canonicalName: string;
 } {
   const cleaned = (chordSymbol || 'C').trim();
-  const slashIdx = cleaned.indexOf('/');
-  const mainPart = slashIdx >= 0 ? cleaned.slice(0, slashIdx).trim() : cleaned;
-  const bassPart = slashIdx >= 0 ? cleaned.slice(slashIdx + 1).trim() : '';
+  const slashMatch = cleaned.match(/^(.+?)\/([A-G][#b]?)$/i);
+  const mainPart = slashMatch ? slashMatch[1].trim() : cleaned;
+  const bassPart = slashMatch ? slashMatch[2].trim() : '';
 
   const match = mainPart.match(/^([A-G][#b]?)(.*)$/i);
   if (!match) {
@@ -111,45 +113,53 @@ export function parseChordIntervals(chordSymbol: string): {
   let bassPc = rootPc;
   let hasExplicitBass = false;
   if (bassPart) {
-    const bassMatch = bassPart.match(/^([A-G][#b]?)$/i);
-    if (bassMatch) {
-      const bassName = bassMatch[1].charAt(0).toUpperCase() + bassMatch[1].slice(1);
-      if (NOTE_TO_PC[bassName] !== undefined) {
-        bassPc = NOTE_TO_PC[bassName];
-        hasExplicitBass = bassPc !== rootPc;
-      }
+    const bassName = bassPart.charAt(0).toUpperCase() + bassPart.slice(1);
+    if (NOTE_TO_PC[bassName] !== undefined) {
+      bassPc = NOTE_TO_PC[bassName];
+      hasExplicitBass = bassPc !== rootPc;
     }
   }
 
   let intervals = [0, 4, 7];
-  if (suffix === '' || suffix === 'maj') intervals = [0, 4, 7];
-  else if (suffix === 'm' || suffix === 'min') intervals = [0, 3, 7];
+  if (suffix === '' || suffix === 'maj' || suffix === 'major') intervals = [0, 4, 7];
+  else if (suffix === 'm' || suffix === 'min' || suffix === 'minor') intervals = [0, 3, 7];
   else if (suffix === '5') intervals = [0, 7];
   else if (suffix === '7') intervals = [0, 4, 7, 10];
   else if (suffix === 'maj7' || suffix === 'M7') intervals = [0, 4, 7, 11];
   else if (suffix === 'm7' || suffix === 'min7') intervals = [0, 3, 7, 10];
-  else if (suffix === 'mMaj7' || suffix === 'm(maj7)') intervals = [0, 3, 7, 11];
+  else if (suffix === 'mMaj7' || suffix === 'm(maj7)' || suffix === 'minmaj7') intervals = [0, 3, 7, 11];
   else if (suffix === 'sus2') intervals = [0, 2, 7];
   else if (suffix === 'sus4' || suffix === 'sus') intervals = [0, 5, 7];
   else if (suffix === '7sus4') intervals = [0, 5, 7, 10];
+  else if (suffix === '9sus4') intervals = [0, 5, 7, 10, 14];
   else if (suffix === '7sus2') intervals = [0, 2, 7, 10];
   else if (suffix === 'dim' || suffix === '°') intervals = [0, 3, 6];
   else if (suffix === 'dim7' || suffix === '°7') intervals = [0, 3, 6, 9];
   else if (suffix === 'm7b5' || suffix === 'ø' || suffix === 'ø7') intervals = [0, 3, 6, 10];
   else if (suffix === 'aug' || suffix === '+') intervals = [0, 4, 8];
   else if (suffix === 'add9' || suffix === 'add2') intervals = [0, 4, 7, 14];
+  else if (suffix === 'add11') intervals = [0, 4, 7, 17];
   else if (suffix === 'madd9' || suffix === 'madd2') intervals = [0, 3, 7, 14];
   else if (suffix === '6') intervals = [0, 4, 7, 9];
   else if (suffix === 'm6') intervals = [0, 3, 7, 9];
   else if (suffix === '6/9') intervals = [0, 4, 7, 9, 14];
-  else if (suffix === '9') intervals = [0, 4, 7, 10, 14];
+  else if (suffix === 'm6/9') intervals = [0, 3, 7, 9, 14];
+  else if (suffix === '9' || suffix === '7/9') intervals = [0, 4, 7, 10, 14];
   else if (suffix === 'm9') intervals = [0, 3, 7, 10, 14];
   else if (suffix === 'maj9' || suffix === 'M9') intervals = [0, 4, 7, 11, 14];
   else if (suffix === '7b9') intervals = [0, 4, 7, 10, 13];
   else if (suffix === '7#9') intervals = [0, 4, 7, 10, 15];
   else if (suffix === '7b5') intervals = [0, 4, 6, 10];
   else if (suffix === '7#5') intervals = [0, 4, 8, 10];
+  else if (suffix === 'maj7#5') intervals = [0, 4, 8, 11];
+  else if (suffix === '7#11') intervals = [0, 4, 7, 10, 18];
+  else if (suffix === '9#11') intervals = [0, 4, 7, 10, 14, 18];
+  else if (suffix === 'maj7#11') intervals = [0, 4, 7, 11, 18];
+  else if (suffix === '7alt') intervals = [0, 4, 10, 13, 15, 18, 20];
   else if (suffix === '11') intervals = [0, 4, 7, 10, 17];
+  else if (suffix === '13') intervals = [0, 4, 7, 10, 14, 21];
+  else if (suffix === 'maj13' || suffix === 'M13') intervals = [0, 4, 7, 11, 14, 21];
+  else if (suffix === 'm13') intervals = [0, 3, 7, 10, 14, 21];
   else if (suffix.startsWith('m')) intervals = [0, 3, 7];
 
   return { rootPc, bassPc, hasExplicitBass, intervals, canonicalName: cleaned };
@@ -302,6 +312,9 @@ function evaluatePlayability(frets: number[]): PlayabilityEvaluation {
   if (pos.length <= 4) {
     // Only show a barre bar for <=4 fretted notes if it spans 4+ strings cleanly (e.g. partial 4-string barre)
     const shouldShowBarre = canBarreAtMin && lastMin - firstMin >= 3;
+    if (shouldShowBarre && frets.slice(0, firstMin).some(f => f > 0)) {
+      return { playable: false, fingersNeeded: 99 };
+    }
 
     return {
       playable: true,
@@ -315,18 +328,15 @@ function evaluatePlayability(frets: number[]): PlayabilityEvaluation {
     return { playable: false, fingersNeeded: 99 };
   }
 
+  // Disallow inverted barres where lower strings are fretted above a barre
+  if (frets.slice(0, firstMin).some(f => f > 0)) {
+    return { playable: false, fingersNeeded: 99 };
+  }
+
   const fingersAboveMin = pos.filter(f => f > minF).length;
   const totalFingers = 1 + fingersAboveMin;
   if (totalFingers > 4) {
     return { playable: false, fingersNeeded: totalFingers };
-  }
-
-  // Disallow awkward inverted barres where 2+ bass strings are fretted higher below a mid-neck barre
-  if (firstMin >= 2 && firstMin < numStrings - 2) {
-    const frettedBeforeBarre = frets.slice(0, firstMin).filter(f => f > minF).length;
-    if (frettedBeforeBarre >= 2 && pos.length > 4) {
-      return { playable: false, fingersNeeded: 99 };
-    }
   }
 
   return {
@@ -581,9 +591,9 @@ function findCuratedVoicing<T>(
   const clean = chord.trim();
   if (table[clean]) return table[clean];
 
-  const slashIdx = clean.indexOf('/');
-  const mainPart = slashIdx >= 0 ? clean.slice(0, slashIdx).trim() : clean;
-  const bassPart = slashIdx >= 0 ? clean.slice(slashIdx + 1).trim() : '';
+  const slashMatch = clean.match(/^(.+?)\/([A-G][#b]?)$/i);
+  const mainPart = slashMatch ? slashMatch[1].trim() : clean;
+  const bassPart = slashMatch ? slashMatch[2].trim() : '';
 
   const m = mainPart.match(/^([A-G][#b]?)(.*)$/i);
   if (!m) return undefined;
@@ -799,3 +809,226 @@ export function suggestOptimalCapo(
   results.sort((a: any, b: any) => b._score - a._score);
   return results.map(({ _score, ...rest }: any) => rest);
 }
+
+export type StringLabelMode = 'notes' | 'roman';
+
+export interface StringNoteDetail {
+  stringIndex: number;
+  openStringName: string;
+  fret: number;
+  midi: number | null;
+  pitchClass: number | null;
+  noteName: string;
+  romanDegree: string;
+  isRoot: boolean;
+}
+
+export interface PianoNoteDetail {
+  midi: number;
+  pitchClass: number;
+  noteName: string;
+  romanDegree: string;
+  isRoot: boolean;
+  isBass: boolean;
+}
+
+function parseRootToken(symbol?: string): { rootName: string; rootPc: number; suffix: string } {
+  const cleaned = (symbol || 'C').trim();
+  const slashMatch = cleaned.match(/^(.+?)\/([A-G][#b]?)$/i);
+  const mainPart = slashMatch ? slashMatch[1].trim() : cleaned;
+  const match = mainPart.match(/^([A-G][#b]?)(.*)$/i);
+  if (!match) {
+    return { rootName: 'C', rootPc: 0, suffix: '' };
+  }
+  const rootName = match[1].charAt(0).toUpperCase() + match[1].slice(1);
+  return {
+    rootName,
+    rootPc: NOTE_TO_PC[rootName] ?? 0,
+    suffix: match[2].trim()
+  };
+}
+
+export function getChordAccidentalPreference(
+  chordSymbol: string,
+  referenceKey?: string
+): AccidentalPreference {
+  const { rootName, suffix } = parseRootToken(chordSymbol);
+  if (rootName.includes('b') || FLAT_PREF_ROOTS.has(rootName)) {
+    return 'flats';
+  }
+  if (referenceKey) {
+    const ref = parseRootToken(referenceKey);
+    if (ref.rootName.includes('b') || FLAT_PREF_ROOTS.has(ref.rootName)) {
+      return 'flats';
+    }
+  }
+  if (
+    suffix.includes('b5') ||
+    suffix.includes('b9') ||
+    suffix.includes('dim') ||
+    suffix.includes('ø')
+  ) {
+    return 'flats';
+  }
+  return 'sharps';
+}
+
+/**
+ * Returns a musically accurate note name for a pitch class in the context of a chord/scale.
+ * Ensures e.g. Cm spells Eb instead of D#, C7 spells Bb instead of A#, A spells C#, etc.
+ */
+export function getPitchClassNoteName(
+  pitchClass: number,
+  chordSymbol: string,
+  preference?: AccidentalPreference
+): string {
+  const pc = ((pitchClass % 12) + 12) % 12;
+  const { rootName, rootPc, suffix } = parseRootToken(chordSymbol);
+  const semiFromRoot = ((pc - rootPc) % 12 + 12) % 12;
+
+  if (semiFromRoot === 0 && (rootName === 'Db' || rootName === 'Eb' || rootName === 'Gb' || rootName === 'Ab' || rootName === 'Bb' || rootName.includes('#'))) {
+    return rootName;
+  }
+
+  const basePref = preference ?? getChordAccidentalPreference(chordSymbol);
+  const hasSharpRoot = rootName.includes('#') || rootName === 'E' || rootName === 'B' || rootName === 'A' || rootName === 'D';
+
+  // Interval-aware accidental choice for clearest chord spelling
+  if (semiFromRoot === 10) {
+    // Minor 7th (b7) is flat in natural/flat chords (C7->Bb, G7->F), sharp in sharp-root chords (G#7->F#)
+    return rootName.includes('#') ? PC_NAMES[pc] : PC_NAMES_FLATS[pc];
+  }
+  if (semiFromRoot === 3) {
+    // Minor 3rd is sharp in C#m(E), F#m(A), G#m(B), D#m(F#), A#m(C#), and #9 in C7#9(D#)
+    if (suffix.includes('#9') || hasSharpRoot) {
+      return PC_NAMES[pc];
+    }
+    return PC_NAMES_FLATS[pc];
+  }
+  if (semiFromRoot === 8) {
+    // Augmented 5th (#5) uses sharps (Caug -> G#), minor 6th / b13 uses flats
+    if (suffix.includes('aug') || suffix.includes('+') || suffix.includes('#5')) {
+      return PC_NAMES[pc];
+    }
+    return PC_NAMES_FLATS[pc];
+  }
+  if (semiFromRoot === 6) {
+    if (suffix.includes('#11')) return PC_NAMES[pc];
+    if (suffix.includes('dim') || suffix.includes('b5') || suffix.includes('ø')) {
+      return hasSharpRoot && (rootName.includes('#')) ? PC_NAMES[pc] : PC_NAMES_FLATS[pc];
+    }
+  }
+  if (semiFromRoot === 11) {
+    // Major 7th is natural/sharp (e.g. Bbmaj7 -> A, Ebmaj7 -> D, Bmaj7 -> A#, Emaj7 -> D#)
+    return basePref === 'flats' ? PC_NAMES_FLATS[pc] : PC_NAMES[pc];
+  }
+
+  return basePref === 'flats' ? PC_NAMES_FLATS[pc] : PC_NAMES[pc];
+}
+
+/**
+ * Returns a Nashville-style scale degree written in Roman numerals (I, bII, II, bIII, III, IV, bV/#IV, V, #V/bVI, VI, bVII, VII).
+ */
+export function getRomanDegreeLabel(
+  pitchClass: number,
+  referenceRootPc: number,
+  chordSymbol?: string
+): string {
+  const semi = (((pitchClass - referenceRootPc) % 12) + 12) % 12;
+  const suffix = chordSymbol ? parseRootToken(chordSymbol).suffix : '';
+
+  switch (semi) {
+    case 0: return 'I';
+    case 1: return 'bII';
+    case 2: return 'II';
+    case 3: return suffix.includes('#9') && !suffix.startsWith('m') ? '#II' : 'bIII';
+    case 4: return 'III';
+    case 5: return 'IV';
+    case 6:
+      if (suffix.includes('#11') && !suffix.includes('b5')) return '#IV';
+      return 'bV';
+    case 7: return 'V';
+    case 8:
+      if (suffix.includes('aug') || suffix.includes('+') || suffix.includes('#5')) return '#V';
+      return 'bVI';
+    case 9: return 'VI';
+    case 10: return 'bVII';
+    case 11: return 'VII';
+    default: return 'I';
+  }
+}
+
+/**
+ * Computes the sounding note name and Roman-numeral scale degree for every string of a fretted chord voicing.
+ * If `referenceKey` is provided, degrees are computed relative to that scale; otherwise relative to the chord's own root.
+ */
+export function getFrettedStringDetails(
+  voicing: FrettedVoicing,
+  tuningStr?: string,
+  referenceKey?: string
+): StringNoteDetail[] {
+  const openMidi =
+    voicing.instrument === 'ukulele'
+      ? UKULELE_OPEN_MIDI
+      : resolveGuitarTuning(tuningStr).openMidi;
+  const { rootPc: chordRootPc } = parseChordIntervals(voicing.chord);
+  const referenceRootPc = referenceKey
+    ? parseRootToken(referenceKey).rootPc
+    : chordRootPc;
+  const pref = getChordAccidentalPreference(voicing.chord, referenceKey);
+
+  return voicing.frets.map((fret, stringIndex) => {
+    const openStringName = voicing.stringNames[stringIndex] ?? '';
+    if (fret < 0) {
+      return {
+        stringIndex,
+        openStringName,
+        fret,
+        midi: null,
+        pitchClass: null,
+        noteName: '×',
+        romanDegree: '×',
+        isRoot: false
+      };
+    }
+
+    const baseMidi = openMidi[stringIndex] ?? 40;
+    const midi = baseMidi + fret;
+    const pitchClass = ((midi % 12) + 12) % 12;
+    const noteName = getPitchClassNoteName(pitchClass, voicing.chord, pref);
+    const romanDegree = getRomanDegreeLabel(pitchClass, referenceRootPc, referenceKey ? undefined : voicing.chord);
+
+    return {
+      stringIndex,
+      openStringName,
+      fret,
+      midi,
+      pitchClass,
+      noteName,
+      romanDegree,
+      isRoot: pitchClass === referenceRootPc
+    };
+  });
+}
+
+export function getPianoNoteDetails(
+  voicing: PianoVoicing,
+  referenceKey?: string
+): PianoNoteDetail[] {
+  const { rootPc: chordRootPc } = parseChordIntervals(voicing.chord);
+  const referenceRootPc = referenceKey
+    ? parseRootToken(referenceKey).rootPc
+    : chordRootPc;
+  const pref = getChordAccidentalPreference(voicing.chord, referenceKey);
+
+  const uniquePcs = Array.from(new Set(voicing.midiNotes.map(m => ((m % 12) + 12) % 12)));
+  return uniquePcs.map((pc, idx) => ({
+    midi: voicing.midiNotes[idx] ?? 60 + pc,
+    pitchClass: pc,
+    noteName: getPitchClassNoteName(pc, voicing.chord, pref),
+    romanDegree: getRomanDegreeLabel(pc, referenceRootPc, referenceKey ? undefined : voicing.chord),
+    isRoot: pc === referenceRootPc,
+    isBass: pc === voicing.bassPitchClass
+  }));
+}
+

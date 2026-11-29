@@ -1,4 +1,4 @@
-import { getChordVoicing, InstrumentType } from '../music/chordDiagrams';
+import { ChordVoicing, getChordVoicing, InstrumentType } from '../music/chordDiagrams';
 
 let sharedAudioCtx: AudioContext | null = null;
 
@@ -148,12 +148,13 @@ export function playChordPreview(
   chordSymbol: string,
   instrument: InstrumentType = 'guitar',
   tuning?: string,
-  capoFret: number = 0
+  capoFret: number = 0,
+  voicingOverride?: ChordVoicing
 ): void {
   const ctx = getAudioContext();
   if (!ctx) return;
 
-  const voicing = getChordVoicing(chordSymbol, instrument, tuning);
+  const voicing = voicingOverride ?? getChordVoicing(chordSymbol, instrument, tuning);
   const now = ctx.currentTime + 0.01;
 
   const masterGain = ctx.createGain();

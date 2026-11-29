@@ -63,18 +63,104 @@ export async function loadChordDictionary(): Promise<ChordDictionary> {
   return loadingPromise;
 }
 
+const FLAT_TO_SHARP: Record<string, string> = {
+  Db: 'C#',
+  Eb: 'D#',
+  Gb: 'F#',
+  Ab: 'G#',
+  Bb: 'A#',
+  Cb: 'B',
+  Fb: 'E',
+  'E#': 'F',
+  'B#': 'C'
+};
+
+const SUFFIX_ALIASES: Record<string, string> = {
+  maj: '',
+  major: '',
+  min: 'm',
+  minor: 'm',
+  min7: 'm7',
+  min9: 'm9',
+  min6: 'm6',
+  min13: 'm13',
+  M7: 'maj7',
+  M9: 'maj9',
+  M13: 'maj13',
+  mMaj7: 'minmaj7',
+  'm(maj7)': 'minmaj7',
+  '°': 'dim',
+  '°7': 'dim7',
+  'ø': 'm7b5',
+  'ø7': 'm7b5',
+  '+': 'aug',
+  sus: 'sus4',
+  add2: 'add9',
+  madd2: 'madd9'
+};
+
+export function resolveDictionaryChordKey(
+  chords: Record<string, ChordEntry>,
+  chordName: string
+): string | null {
+  const cleaned = (chordName || '').trim();
+  if (!cleaned) return null;
+  if (chords[cleaned]) return cleaned;
+
+  // Strip slash bass note if present so chord dictionary still matches the main chord shape
+  const slashMatch = cleaned.match(/^(.+?)\/([A-G][#b]?)$/i);
+  const baseChord = slashMatch ? slashMatch[1].trim() : cleaned;
+  if (chords[baseChord]) return baseChord;
+
+  const match = baseChord.match(/^([A-G][#b]?)(.*)$/i);
+  if (!match) return null;
+
+  const rawRoot = match[1].charAt(0).toUpperCase() + match[1].slice(1);
+  const rawSuffix = match[2].trim();
+
+  const rootCandidates = FLAT_TO_SHARP[rawRoot]
+    ? [rawRoot, FLAT_TO_SHARP[rawRoot]]
+    : [rawRoot];
+  const suffixCandidates = SUFFIX_ALIASES[rawSuffix] !== undefined
+    ? [rawSuffix, SUFFIX_ALIASES[rawSuffix]]
+    : [rawSuffix];
+
+  for (const r of rootCandidates) {
+    for (const s of suffixCandidates) {
+      const candidate = `${r}${s}`;
+      if (chords[candidate]) return candidate;
+    }
+  }
+
+  return null;
+}
+
 export function getChordPositions(chordName: string): ChordPosition[] {
   if (!chordDictionary) {
     console.warn('Chord dictionary not loaded. Call loadChordDictionary() first.');
     return [];
   }
 
-  const entry = chordDictionary.chords[chordName];
+  const key = resolveDictionaryChordKey(chordDictionary.chords, chordName);
+  if (!key) {
+    return [];
+  }
+
+  const entry = chordDictionary.chords[key];
   if (!entry) {
     return [];
   }
 
-  return entry.positions;
+  return entry.positions.map(pos => {
+    const positive = pos.frets.filter(f => f > 0);
+    const maxF = positive.length > 0 ? Math.max(...positive) : 1;
+    const minF = positive.length > 0 ? Math.min(...positive) : 1;
+    const normalizedBaseFret =
+      pos.baseFret >= 1 ? pos.baseFret : maxF <= 4 ? 1 : minF;
+    return normalizedBaseFret === pos.baseFret
+      ? pos
+      : { ...pos, baseFret: normalizedBaseFret };
+  });
 }
 
 export function getChordPosition(chordName: string, positionIndex: number): ChordPosition | null {

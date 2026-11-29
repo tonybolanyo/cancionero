@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Volume2, Guitar, Piano, Sparkles, Music } from 'lucide-react';
 import {
   ChordVoicing,
@@ -6,7 +6,10 @@ import {
   PianoVoicing,
   InstrumentType,
   CapoSuggestion,
+  StringLabelMode,
   getChordVoicing,
+  getFrettedStringDetails,
+  getPianoNoteDetails,
   resolveGuitarTuning,
   suggestOptimalCapo,
   chordShapeWithCapo
@@ -17,69 +20,121 @@ import { AccidentalPreference } from '../utils/markdownParser';
 
 export type HarmonicNotationView = 'chords' | 'roman' | 'nashville';
 
-interface FrettedSvgProps {
+export interface FrettedSvgProps {
   voicing: FrettedVoicing;
+  tuning?: string;
+  stringLabelMode?: StringLabelMode;
+  referenceKey?: string;
   compact?: boolean;
 }
 
-const FrettedDiagramSvg: React.FC<FrettedSvgProps> = ({ voicing, compact = false }) => {
+export const FrettedDiagramSvg: React.FC<FrettedSvgProps> = ({
+  voicing,
+  tuning,
+  stringLabelMode = 'notes',
+  referenceKey,
+  compact = false
+}) => {
   const numStrings = voicing.frets.length;
-  const numFrets = 4;
-  const width = compact ? (numStrings === 4 ? 74 : 96) : numStrings === 4 ? 90 : 114;
-  const height = compact ? 92 : 110;
-  const padLeft = 18;
-  const padRight = 10;
-  const padTop = 20;
-  const padBottom = 16;
+  const positiveFrets = voicing.frets.filter(f => f > 0);
+  const minPositive = positiveFrets.length > 0 ? Math.min(...positiveFrets) : 1;
+  const maxPositive = positiveFrets.length > 0 ? Math.max(...positiveFrets) : 1;
+  const safeBaseFret =
+    voicing.baseFret >= 1 ? voicing.baseFret : maxPositive <= 4 ? 1 : minPositive;
 
+  const maxRelFret = positiveFrets.reduce(
+    (max, f) => Math.max(max, f - safeBaseFret + 1),
+    4
+  );
+  const numFrets = Math.max(4, Math.min(6, maxRelFret));
+
+  const width = compact
+    ? numStrings === 4 ? 92 : 120
+    : numStrings === 4 ? 108 : 144;
+  const padLeft = compact ? 20 : 24;
+  const padRight = compact ? 10 : 14;
+  const padTop = compact ? 18 : 20;
+  const fretStep = compact ? 14.5 : 17;
   const gridW = width - padLeft - padRight;
-  const gridH = height - padTop - padBottom;
+  const gridH = numFrets * fretStep;
+  const padBottom = compact ? 16 : 26;
+  const height = padTop + gridH + padBottom;
+
   const stringStep = gridW / Math.max(1, numStrings - 1);
-  const fretStep = gridH / numFrets;
+  const dotR = compact ? 3.8 : 4.5;
+
+  const stringDetails = useMemo(
+    () => getFrettedStringDetails(voicing, tuning, referenceKey),
+    [voicing, tuning, referenceKey]
+  );
+
+  // Validate barre geometry before drawing
+  const barreBounds = useMemo(() => {
+    if (!voicing.barre || voicing.barre < safeBaseFret) return null;
+    const relFret = voicing.barre - safeBaseFret + 1;
+    if (relFret < 1 || relFret > numFrets) return null;
+    const firstIdx = voicing.frets.findIndex(f => f === voicing.barre);
+    let lastIdx = -1;
+    for (let i = voicing.frets.length - 1; i >= 0; i--) {
+      if (voicing.frets[i] === voicing.barre) {
+        lastIdx = i;
+        break;
+      }
+    }
+    if (firstIdx < 0 || lastIdx <= firstIdx) return null;
+    return { relFret, firstIdx, lastIdx };
+  }, [voicing.barre, voicing.frets, safeBaseFret, numFrets]);
+
+  const sizeClass = compact
+    ? numStrings === 4 ? 'w-[92px] h-auto' : 'w-[118px] h-auto'
+    : numStrings === 4 ? 'w-[108px] h-auto' : 'w-[144px] h-auto';
 
   return (
     <svg
       viewBox={`0 0 ${width} ${height}`}
-      className={compact ? 'w-[84px] h-[86px]' : 'w-[108px] h-[106px]'}
+      className={sizeClass}
       aria-label={`Diagrama de ${voicing.chord}`}
     >
+      {/* Horizontal fret wires */}
+      {Array.from({ length: numFrets + 1 }, (_, f) => {
+        // Avoid drawing fret wire 0 underneath/over the nut when baseFret <= 1
+        if (f === 0 && safeBaseFret <= 1) return null;
+        return (
+          <line
+            key={`fret-${f}`}
+            x1={padLeft}
+            y1={padTop + f * fretStep}
+            x2={padLeft + gridW}
+            y2={padTop + f * fretStep}
+            stroke="var(--border-medium)"
+            strokeWidth={f === 0 && safeBaseFret > 1 ? 1.6 : 1}
+          />
+        );
+      })}
+
       {/* Nut or base fret label */}
-      {voicing.baseFret <= 1 ? (
-        <line
-          x1={padLeft}
-          y1={padTop}
-          x2={padLeft + gridW}
-          y2={padTop}
-          stroke="currentColor"
-          strokeWidth={3}
-          strokeLinecap="round"
+      {safeBaseFret <= 1 ? (
+        <rect
+          x={padLeft - 0.5}
+          y={padTop - 2.5}
+          width={gridW + 1}
+          height={3.2}
+          rx={1}
+          fill="var(--text-primary)"
         />
       ) : (
         <text
-          x={padLeft - 6}
-          y={padTop + fretStep * 0.7}
-          fontSize="9"
+          x={padLeft - 5}
+          y={padTop + fretStep * 0.5 + 3}
+          fontSize={compact ? '8' : '8.5'}
           fontFamily="monospace"
           fontWeight="bold"
           textAnchor="end"
           fill="var(--accent-primary)"
         >
-          {voicing.baseFret}fr
+          {safeBaseFret}fr
         </text>
       )}
-
-      {/* Horizontal fret wires */}
-      {Array.from({ length: numFrets + 1 }, (_, f) => (
-        <line
-          key={`fret-${f}`}
-          x1={padLeft}
-          y1={padTop + f * fretStep}
-          x2={padLeft + gridW}
-          y2={padTop + f * fretStep}
-          stroke="var(--border-medium)"
-          strokeWidth={f === 0 && voicing.baseFret > 1 ? 1.5 : 1}
-        />
-      ))}
 
       {/* Vertical strings */}
       {Array.from({ length: numStrings }, (_, s) => (
@@ -90,51 +145,37 @@ const FrettedDiagramSvg: React.FC<FrettedSvgProps> = ({ voicing, compact = false
           x2={padLeft + s * stringStep}
           y2={padTop + gridH}
           stroke="var(--text-muted)"
-          strokeWidth={1 + (numStrings - s) * 0.14}
-          opacity={0.75}
+          strokeWidth={1 + (numStrings - s) * 0.13}
+          opacity={0.7}
         />
       ))}
 
       {/* Optional Barre indicator */}
-      {voicing.barre && voicing.barre >= voicing.baseFret && (
-        (() => {
-          const relFret = voicing.barre - voicing.baseFret + 1;
-          if (relFret < 1 || relFret > numFrets) return null;
-          const firstIdx = voicing.frets.findIndex(f => f === voicing.barre);
-          let lastIdx = -1;
-          for (let i = voicing.frets.length - 1; i >= 0; i--) {
-            if (voicing.frets[i] === voicing.barre) {
-              lastIdx = i;
-              break;
-            }
-          }
-          if (firstIdx < 0 || lastIdx <= firstIdx) return null;
-          const y = padTop + (relFret - 0.5) * fretStep;
-          return (
-            <line
-              x1={padLeft + firstIdx * stringStep}
-              y1={y}
-              x2={padLeft + lastIdx * stringStep}
-              y2={y}
-              stroke="var(--accent-primary)"
-              strokeWidth={7}
-              strokeLinecap="round"
-              opacity={0.85}
-            />
-          );
-        })()
+      {barreBounds && (
+        <rect
+          x={padLeft + barreBounds.firstIdx * stringStep - dotR}
+          y={padTop + (barreBounds.relFret - 0.5) * fretStep - dotR}
+          width={(barreBounds.lastIdx - barreBounds.firstIdx) * stringStep + dotR * 2}
+          height={dotR * 2}
+          rx={dotR}
+          fill="var(--accent-primary)"
+          opacity={0.92}
+        />
       )}
 
       {/* Finger dots + O / X markers */}
       {voicing.frets.map((fret, s) => {
         const x = padLeft + s * stringStep;
+        const detail = stringDetails[s];
+        const isRoot = detail?.isRoot ?? false;
+
         if (fret === -1) {
           return (
             <text
               key={`x-${s}`}
               x={x}
-              y={padTop - 6}
-              fontSize="9"
+              y={padTop - 6.5}
+              fontSize={compact ? '8.5' : '9.5'}
               fontFamily="monospace"
               fontWeight="bold"
               textAnchor="middle"
@@ -149,48 +190,104 @@ const FrettedDiagramSvg: React.FC<FrettedSvgProps> = ({ voicing, compact = false
             <circle
               key={`o-${s}`}
               cx={x}
-              cy={padTop - 9}
-              r={3.2}
+              cy={padTop - 9.5}
+              r={compact ? 2.8 : 3.2}
               fill="none"
-              stroke="var(--text-secondary)"
-              strokeWidth={1.3}
+              stroke={isRoot ? 'var(--accent-primary)' : 'var(--text-secondary)'}
+              strokeWidth={isRoot ? 1.8 : 1.3}
             />
           );
         }
-        const relFret = fret - voicing.baseFret + 1;
+
+        const relFret = fret - safeBaseFret + 1;
         if (relFret < 1 || relFret > numFrets) return null;
         const y = padTop + (relFret - 0.5) * fretStep;
+        const isInsideBarre =
+          barreBounds !== null &&
+          fret === voicing.barre &&
+          s >= barreBounds.firstIdx &&
+          s <= barreBounds.lastIdx;
+
         return (
-          <circle
-            key={`dot-${s}`}
-            cx={x}
-            cy={y}
-            r={compact ? 4.1 : 4.6}
-            fill="var(--accent-primary)"
-          />
+          <g key={`dot-${s}`}>
+            {!isInsideBarre && (
+              <circle
+                cx={x}
+                cy={y}
+                r={dotR}
+                fill="var(--accent-primary)"
+                stroke="var(--bg-surface)"
+                strokeWidth={0.9}
+              />
+            )}
+            {isRoot && (
+              <circle
+                cx={x}
+                cy={y}
+                r={compact ? 1.5 : 1.8}
+                fill="var(--bg-surface)"
+              />
+            )}
+          </g>
         );
       })}
 
-      {/* String tuning letters at bottom */}
-      {voicing.stringNames.map((name, s) => (
-        <text
-          key={`lbl-${s}`}
-          x={padLeft + s * stringStep}
-          y={height - 3}
-          fontSize="7.5"
-          fontFamily="monospace"
-          textAnchor="middle"
-          fill="var(--text-muted)"
-        >
-          {name}
-        </text>
-      ))}
+      {/* Per-string sounding note OR Roman-numeral scale degree */}
+      {stringDetails.map((detail, s) => {
+        const x = padLeft + s * stringStep;
+        const isMuted = detail.fret < 0;
+        const label = stringLabelMode === 'roman' ? detail.romanDegree : detail.noteName;
+        const fontSize = compact
+          ? label.length >= 3 ? '6.5' : '7.4'
+          : label.length >= 3 ? '7.3' : '8.3';
+
+        return (
+          <text
+            key={`snd-${s}`}
+            x={x}
+            y={padTop + gridH + (compact ? 11 : 12)}
+            fontSize={fontSize}
+            fontFamily="monospace"
+            fontWeight={detail.isRoot && !isMuted ? 'bold' : '600'}
+            textAnchor="middle"
+            fill={
+              isMuted
+                ? 'var(--text-muted)'
+                : detail.isRoot
+                ? 'var(--accent-primary)'
+                : 'var(--text-primary)'
+            }
+            opacity={isMuted ? 0.5 : 1}
+          >
+            {label}
+          </text>
+        );
+      })}
+
+      {/* Subtle open-string tuning reference row (non-compact) */}
+      {!compact &&
+        voicing.stringNames.map((name, s) => (
+          <text
+            key={`lbl-${s}`}
+            x={padLeft + s * stringStep}
+            y={padTop + gridH + 22.5}
+            fontSize="6.5"
+            fontFamily="monospace"
+            textAnchor="middle"
+            fill="var(--text-muted)"
+            opacity={0.62}
+          >
+            {name}
+          </text>
+        ))}
     </svg>
   );
 };
 
-interface PianoSvgProps {
+export interface PianoSvgProps {
   voicing: PianoVoicing;
+  stringLabelMode?: StringLabelMode;
+  referenceKey?: string;
   compact?: boolean;
 }
 
@@ -203,7 +300,12 @@ const BLACK_KEY_OFFSETS: Array<{ pc: number; afterWhiteIndex: number }> = [
   { pc: 10, afterWhiteIndex: 5 } // A#
 ];
 
-const PianoDiagramSvg: React.FC<PianoSvgProps> = ({ voicing, compact = false }) => {
+export const PianoDiagramSvg: React.FC<PianoSvgProps> = ({
+  voicing,
+  stringLabelMode = 'notes',
+  referenceKey,
+  compact = false
+}) => {
   const numOctaves = 2;
   const totalWhite = 7 * numOctaves;
   const whiteW = compact ? 10 : 12;
@@ -227,106 +329,129 @@ const PianoDiagramSvg: React.FC<PianoSvgProps> = ({ voicing, compact = false }) 
   );
   const bassSemi = isSlashChord ? bassPc : -1;
 
-  return (
-    <svg
-      viewBox={`0 0 ${width} ${height}`}
-      className={compact ? 'w-[128px] h-[44px]' : 'w-[154px] h-[52px]'}
-      aria-label={`Acorde de piano ${voicing.chord}`}
-    >
-      {/* White keys */}
-      {Array.from({ length: totalWhite }, (_, i) => {
-        const oct = Math.floor(i / 7);
-        const pc = WHITE_KEY_PCS[i % 7];
-        const semi = oct * 12 + pc;
-        const isActive = activeMidiSet.has(semi);
-        const isBass = semi === bassSemi;
-        const x = 1 + i * whiteW;
-        return (
-          <g key={`wk-${i}`}>
-            <rect
-              x={x}
-              y={1}
-              width={whiteW - 1}
-              height={whiteH}
-              rx={1.5}
-              fill={
-                isBass
-                  ? 'var(--accent-active)'
-                  : isActive
-                  ? 'var(--accent-primary)'
-                  : '#fafaf9'
-              }
-              stroke="var(--border-medium)"
-              strokeWidth={0.8}
-            />
-            {isBass ? (
-              <circle
-                cx={x + (whiteW - 1) / 2}
-                cy={whiteH - 7}
-                r={2.4}
-                fill="none"
-                stroke="#ffffff"
-                strokeWidth={1.3}
-              />
-            ) : isActive ? (
-              <circle
-                cx={x + (whiteW - 1) / 2}
-                cy={whiteH - 7}
-                r={2.2}
-                fill="#ffffff"
-              />
-            ) : null}
-          </g>
-        );
-      })}
+  const noteDetails = useMemo(
+    () => getPianoNoteDetails(voicing, referenceKey),
+    [voicing, referenceKey]
+  );
 
-      {/* Black keys */}
-      {Array.from({ length: numOctaves }, (_, oct) =>
-        BLACK_KEY_OFFSETS.map(({ pc, afterWhiteIndex }) => {
+  return (
+    <div className="flex flex-col items-center gap-1.5">
+      <svg
+        viewBox={`0 0 ${width} ${height}`}
+        className={compact ? 'w-[128px] h-[44px]' : 'w-[154px] h-[52px]'}
+        aria-label={`Acorde de piano ${voicing.chord}`}
+      >
+        {/* White keys */}
+        {Array.from({ length: totalWhite }, (_, i) => {
+          const oct = Math.floor(i / 7);
+          const pc = WHITE_KEY_PCS[i % 7];
           const semi = oct * 12 + pc;
           const isActive = activeMidiSet.has(semi);
           const isBass = semi === bassSemi;
-          const x = 1 + (oct * 7 + afterWhiteIndex + 1) * whiteW - blackW / 2 - 0.5;
+          const x = 1 + i * whiteW;
           return (
-            <g key={`bk-${oct}-${pc}`}>
+            <g key={`wk-${i}`}>
               <rect
                 x={x}
                 y={1}
-                width={blackW}
-                height={blackH}
-                rx={1.2}
+                width={whiteW - 1}
+                height={whiteH}
+                rx={1.5}
                 fill={
                   isBass
                     ? 'var(--accent-active)'
                     : isActive
                     ? 'var(--accent-primary)'
-                    : '#1c1917'
+                    : '#fafaf9'
                 }
-                stroke="#0c0a09"
-                strokeWidth={0.6}
+                stroke="var(--border-medium)"
+                strokeWidth={0.8}
               />
               {isBass ? (
                 <circle
-                  cx={x + blackW / 2}
-                  cy={blackH - 5.5}
-                  r={2}
+                  cx={x + (whiteW - 1) / 2}
+                  cy={whiteH - 7}
+                  r={2.4}
                   fill="none"
                   stroke="#ffffff"
-                  strokeWidth={1.2}
+                  strokeWidth={1.3}
                 />
               ) : isActive ? (
                 <circle
-                  cx={x + blackW / 2}
-                  cy={blackH - 5.5}
-                  r={1.8}
+                  cx={x + (whiteW - 1) / 2}
+                  cy={whiteH - 7}
+                  r={2.2}
                   fill="#ffffff"
                 />
               ) : null}
             </g>
           );
-        })
-      )}
-    </svg>
+        })}
+
+        {/* Black keys */}
+        {Array.from({ length: numOctaves }, (_, oct) =>
+          BLACK_KEY_OFFSETS.map(({ pc, afterWhiteIndex }) => {
+            const semi = oct * 12 + pc;
+            const isActive = activeMidiSet.has(semi);
+            const isBass = semi === bassSemi;
+            const x = 1 + (oct * 7 + afterWhiteIndex + 1) * whiteW - blackW / 2 - 0.5;
+            return (
+              <g key={`bk-${oct}-${pc}`}>
+                <rect
+                  x={x}
+                  y={1}
+                  width={blackW}
+                  height={blackH}
+                  rx={1.2}
+                  fill={
+                    isBass
+                      ? 'var(--accent-active)'
+                      : isActive
+                      ? 'var(--accent-primary)'
+                      : '#1c1917'
+                  }
+                  stroke="#0c0a09"
+                  strokeWidth={0.6}
+                />
+                {isBass ? (
+                  <circle
+                    cx={x + blackW / 2}
+                    cy={blackH - 5.5}
+                    r={2}
+                    fill="none"
+                    stroke="#ffffff"
+                    strokeWidth={1.2}
+                  />
+                ) : isActive ? (
+                  <circle
+                    cx={x + blackW / 2}
+                    cy={blackH - 5.5}
+                    r={1.8}
+                    fill="#ffffff"
+                  />
+                ) : null}
+              </g>
+            );
+          })
+        )}
+      </svg>
+
+      {/* Sounding notes or Roman degrees for piano */}
+      <div className="flex flex-wrap items-center justify-center gap-1 max-w-[154px]">
+        {noteDetails.map((n, idx) => (
+          <span
+            key={`${n.pitchClass}-${idx}`}
+            className={`text-[9px] font-mono leading-none px-1 py-0.5 rounded ${
+              n.isRoot
+                ? 'text-[var(--accent-primary)] font-bold bg-[var(--accent-subtle)]'
+                : 'text-[var(--text-secondary)]'
+            }`}
+          >
+            {stringLabelMode === 'roman' ? n.romanDegree : n.noteName}
+          </span>
+        ))}
+      </div>
+    </div>
   );
 };
 
@@ -336,6 +461,8 @@ export interface ChordDiagramCardProps {
   tuning?: string;
   soundingChord?: string;
   functionalLabel?: string;
+  stringLabelMode?: StringLabelMode;
+  referenceKey?: string;
   highlighted?: boolean;
   compact?: boolean;
   onSelect?: (chord: string) => void;
@@ -347,6 +474,8 @@ export const ChordDiagramCard: React.FC<ChordDiagramCardProps> = ({
   tuning,
   soundingChord,
   functionalLabel,
+  stringLabelMode = 'notes',
+  referenceKey,
   highlighted = false,
   compact = false,
   onSelect
@@ -388,9 +517,20 @@ export const ChordDiagramCard: React.FC<ChordDiagramCardProps> = ({
       )}
 
       {voicing.instrument === 'piano' ? (
-        <PianoDiagramSvg voicing={voicing} compact={compact} />
+        <PianoDiagramSvg
+          voicing={voicing}
+          stringLabelMode={stringLabelMode}
+          referenceKey={referenceKey}
+          compact={compact}
+        />
       ) : (
-        <FrettedDiagramSvg voicing={voicing} compact={compact} />
+        <FrettedDiagramSvg
+          voicing={voicing}
+          tuning={tuning}
+          stringLabelMode={stringLabelMode}
+          referenceKey={referenceKey}
+          compact={compact}
+        />
       )}
 
       {soundingChord && soundingChord !== chord && (
@@ -433,6 +573,9 @@ export const SongChordsBar: React.FC<SongChordsBarProps> = ({
   onChordSelect,
   compact = false
 }) => {
+  const [stringLabelMode, setStringLabelMode] = useState<StringLabelMode>('notes');
+  const [degreeReference, setDegreeReference] = useState<'chord' | 'key'>('chord');
+
   const tuningSpec = useMemo(() => resolveGuitarTuning(tuning), [tuning]);
   const capoSuggestions: CapoSuggestion[] = useMemo(
     () => suggestOptimalCapo(chords, soundingKey, accidentalPreference),
@@ -543,6 +686,49 @@ export const SongChordsBar: React.FC<SongChordsBarProps> = ({
             </button>
           </div>
 
+          {/* Per-string label switcher: Notes vs Roman scale degrees */}
+          <div
+            className="flex items-center bg-[var(--bg-surface-subtle)] p-0.5 rounded-lg border border-[var(--border-subtle)]"
+            role="group"
+            aria-label="Etiqueta de notas por cuerda"
+          >
+            <button
+              type="button"
+              onClick={() => setStringLabelMode('notes')}
+              className={`px-2 py-1 rounded text-xs whitespace-nowrap transition-colors cursor-pointer ${
+                stringLabelMode === 'notes'
+                  ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] font-semibold shadow-xs'
+                  : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+              }`}
+              title="Mostrar la nota que suena en cada cuerda"
+            >
+              Notas
+            </button>
+            <button
+              type="button"
+              onClick={() => setStringLabelMode('roman')}
+              className={`px-2 py-1 rounded text-xs font-mono whitespace-nowrap transition-colors cursor-pointer ${
+                stringLabelMode === 'roman'
+                  ? 'bg-[var(--bg-surface)] text-[var(--accent-primary)] font-semibold shadow-xs'
+                  : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+              }`}
+              title="Mostrar grado romano en la escala (notación tipo Nashville)"
+            >
+              Grados I-V
+            </button>
+          </div>
+
+          {stringLabelMode === 'roman' && soundingKey && (
+            <button
+              type="button"
+              onClick={() => setDegreeReference(prev => (prev === 'chord' ? 'key' : 'chord'))}
+              className="px-2 py-1 rounded-lg text-[11px] font-mono border border-[var(--border-subtle)] bg-[var(--bg-surface-subtle)] text-[var(--text-secondary)] hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)] transition-colors cursor-pointer whitespace-nowrap"
+              title="Cambiar escala de referencia para los grados romanos"
+            >
+              {degreeReference === 'key' ? `Escala: ${soundingKey}` : 'Escala: Acorde'}
+            </button>
+          )}
+
           {/* Capo selector (Guitar / Ukulele) */}
           {instrument !== 'piano' && (
             <div className="flex items-center gap-1.5 bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)] rounded-lg px-2 py-1">
@@ -613,6 +799,8 @@ export const SongChordsBar: React.FC<SongChordsBarProps> = ({
               instrument={instrument}
               tuning={tuning}
               functionalLabel={functionalLabel}
+              stringLabelMode={stringLabelMode}
+              referenceKey={stringLabelMode === 'roman' && degreeReference === 'key' ? soundingKey : undefined}
               highlighted={activeChord === soundingChord || activeChord === shapeChord}
               compact={compact}
               onSelect={onChordSelect}
