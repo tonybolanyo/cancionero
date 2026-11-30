@@ -1368,8 +1368,8 @@ Reglas:
             }
             let body = Buffer.concat(chunks).toString('utf8');
             body = body.replace(
-              /transport\.connect\([^;]*\);/g,
-              '/* Vite HMR disabled in static/preview mode */'
+              /const createWebSocketModuleRunnerTransport\s*=\s*\(options\)\s*=>\s*\{[\s\S]*?\n\};/,
+              'const createWebSocketModuleRunnerTransport = () => ({ connect() {}, disconnect() {}, send() {} });'
             );
             if (!res.headersSent) {
               res.removeHeader('Content-Length');
