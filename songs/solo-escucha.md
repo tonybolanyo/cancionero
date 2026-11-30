@@ -14,7 +14,7 @@ tuning: "Estándar (EADGBE)"
 notes: "Progresión armónica: C# - F# - G# - A#m"
 tags: ["acústico", "inédita", "íntima"]
 createdAt: "2026-10-26T07:03:16.678Z"
-updatedAt: "2026-11-29T00:32:49.142Z"
+updatedAt: "2026-11-29T00:38:11.398Z"
 ---
 ## Estribillo
 No me pidas que te arregle el día,

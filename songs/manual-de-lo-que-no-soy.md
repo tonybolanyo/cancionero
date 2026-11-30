@@ -13,7 +13,7 @@ timeSignature: "4/4"
 tuning: "Estándar (EADGBE)"
 tags: ["íntima", "acústico", "inédita"]
 createdAt: "2025-06-01T15:00:00Z"
-updatedAt: "2026-11-29T00:32:49.142Z"
+updatedAt: "2026-11-29T00:38:11.398Z"
 ---
 ## Intro
 
