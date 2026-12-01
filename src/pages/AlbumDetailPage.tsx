@@ -15,16 +15,27 @@ import {
   ChevronRight,
   FileText,
   Share2,
-  Check
+  Check,
+  BookOpen,
+  FileDown,
+  SlidersHorizontal,
+  Printer,
+  Loader2
 } from 'lucide-react';
 import { Album } from '../types/album';
 import { Song } from '../types/song';
 import { useAppNavigation } from '../context/NavigationContext';
 import { useAuth } from '../context/AuthContext';
-import { isValidPlayableAudioUrl } from '../utils/markdownParser';
+import { isValidPlayableAudioUrl, AccidentalPreference } from '../utils/markdownParser';
 import { isSafeExternalUrl } from '../utils/authConfig';
 import { ResponsiveAlbumCover } from '../components/ResponsiveAlbumCover';
 import { ALBUM_DETAIL_COVER_SIZES } from '../utils/albumCover';
+import {
+  resolveAlbumSongsInOrder,
+  exportAlbumSongbookToPdfFile,
+  exportSongbookToAtrilPrint
+} from '../utils/songbookPdf';
+import { siteMetadata } from '../utils/siteConfig';
 
 interface AlbumDetailPageProps {
   album: Album;
@@ -47,29 +58,32 @@ export const AlbumDetailPage: React.FC<AlbumDetailPageProps> = ({
   const [playingTrackId, setPlayingTrackId] = useState<string | null>(null);
   const [audioElement, setAudioElement] = useState<HTMLAudioElement | null>(null);
 
-  // Map songId to catalog Song
-  const songMap = new Map<string, Song>();
-  songs.forEach(s => songMap.set(s.id, s));
+  // Songbook PDF (Atril) export state
+  const [isExportingSongbook, setIsExportingSongbook] = useState(false);
+  const [showSongbookOptions, setShowSongbookOptions] = useState(false);
+  const [chordPosition, setChordPosition] = useState<'above' | 'inline'>('above');
+  const [accidentalPreference, setAccidentalPreference] = useState<AccidentalPreference>('sharps');
+  const [includeChordDiagrams, setIncludeChordDiagrams] = useState(true);
+  const [includeSongNotes, setIncludeSongNotes] = useState(true);
+  const [songbookFeedback, setSongbookFeedback] = useState<{
+    type: 'success' | 'error';
+    message: string;
+  } | null>(null);
 
-  // Calculate total duration if tracks have durations
-  const totalDurationText = React.useMemo(() => {
-    let totalSeconds = 0;
-    let validCount = 0;
-    album.tracks?.forEach(t => {
-      const durationStr = t.duration || (t.songId ? songMap.get(t.songId)?.duration : undefined);
-      if (durationStr) {
-        const parts = durationStr.split(':').map(Number);
-        if (parts.length === 2 && !isNaN(parts[0]) && !isNaN(parts[1])) {
-          totalSeconds += parts[0] * 60 + parts[1];
-          validCount++;
-        }
-      }
-    });
-    if (totalSeconds === 0) return null;
-    const mins = Math.floor(totalSeconds / 60);
-    const secs = totalSeconds % 60;
-    return `${mins} min ${secs > 0 ? `${secs} s` : ''}`;
-  }, [album.tracks, songMap]);
+  // Map songId to catalog Song
+  const songMap = React.useMemo(() => {
+    const map = new Map<string, Song>();
+    songs.forEach(s => map.set(s.id, s));
+    return map;
+  }, [songs]);
+
+  // Resolve album tracks strictly in disc order for Songbook PDF export
+  const albumSongbook = React.useMemo(
+    () => resolveAlbumSongsInOrder(album, songs),
+    [album, songs]
+  );
+
+  const totalDurationText = albumSongbook.totalDurationLabel;
 
   const handleCopyLink = () => {
     if (typeof window !== 'undefined') {
@@ -115,6 +129,57 @@ export const AlbumDetailPage: React.FC<AlbumDetailPageProps> = ({
     } catch (err) {
       console.warn('Could not initialize audio player', err);
     }
+  };
+
+  const handleDownloadAlbumSongbook = async () => {
+    if (albumSongbook.songs.length === 0 || isExportingSongbook) return;
+    setIsExportingSongbook(true);
+    setSongbookFeedback(null);
+
+    try {
+      const result = await exportAlbumSongbookToPdfFile(album, songs, {
+        showChords: true,
+        chordPosition,
+        accidentalPreference,
+        includeChordDiagrams,
+        includeNotes: includeSongNotes
+      });
+      const missingNote =
+        result.missingCount > 0
+          ? ` (${result.missingCount} pista${result.missingCount === 1 ? '' : 's'} sin ficha)`
+          : '';
+      setSongbookFeedback({
+        type: 'success',
+        message: `Songbook PDF descargado con ${result.exportedCount} canciones en orden del disco${missingNote}.`
+      });
+      setTimeout(() => setSongbookFeedback(null), 4500);
+    } catch (err) {
+      console.error('Error generating album songbook PDF:', err);
+      setSongbookFeedback({
+        type: 'error',
+        message: 'No se pudo generar el Songbook PDF. Puedes usar "Imprimir / Vista Atril".'
+      });
+      setTimeout(() => setSongbookFeedback(null), 5000);
+    } finally {
+      setIsExportingSongbook(false);
+    }
+  };
+
+  const handlePrintAlbumSongbook = () => {
+    if (albumSongbook.songs.length === 0) return;
+    void exportSongbookToAtrilPrint(albumSongbook.songs, {
+      album,
+      title: album.title,
+      subtitle: 'Edición Songbook para Atril · Orden oficial del álbum',
+      author: album.artist || siteMetadata.author || 'Tony Bolaño',
+      trackNumbers: albumSongbook.trackNumbers,
+      showChords: true,
+      chordPosition,
+      accidentalPreference,
+      includeCover: true,
+      includeIndex: true,
+      includeNotes: includeSongNotes
+    });
   };
 
   return (
@@ -218,6 +283,166 @@ export const AlbumDetailPage: React.FC<AlbumDetailPageProps> = ({
                 <span aria-hidden="true">·</span>
                 <span className="font-mono tabular-nums">{totalDurationText}</span>
               </>
+            )}
+          </div>
+
+          {/* Songbook PDF (Atril) Action Block */}
+          <div className="mb-6">
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => void handleDownloadAlbumSongbook()}
+                disabled={albumSongbook.songs.length === 0 || isExportingSongbook}
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold text-[var(--accent-text)] bg-[var(--accent-primary)] hover:bg-[var(--accent-hover)] shadow-sm transition-all cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+                title={
+                  albumSongbook.songs.length === 0
+                    ? 'Este álbum todavía no tiene canciones con ficha de letra y acordes'
+                    : `Descargar songbook completo de "${album.title}" en PDF con acordes y diagramas en orden del disco`
+                }
+              >
+                {isExportingSongbook ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <BookOpen className="w-4 h-4" />
+                )}
+                <span>
+                  {isExportingSongbook
+                    ? 'Generando Songbook PDF...'
+                    : 'Descargar Songbook PDF (Atril)'}
+                </span>
+                {!isExportingSongbook && <FileDown className="w-3.5 h-3.5 opacity-80" />}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setShowSongbookOptions(prev => !prev)}
+                disabled={albumSongbook.songs.length === 0}
+                aria-expanded={showSongbookOptions}
+                className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium border transition-colors cursor-pointer disabled:opacity-45 ${
+                  showSongbookOptions
+                    ? 'bg-[var(--accent-subtle)] border-[var(--accent-border)] text-[var(--accent-primary)]'
+                    : 'bg-[var(--bg-surface)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-medium)]'
+                }`}
+                title="Configurar formato del songbook (acordes, diagramas, alteraciones o imprimir)"
+              >
+                <SlidersHorizontal className="w-3.5 h-3.5" />
+                <span>Opciones</span>
+              </button>
+            </div>
+
+            {showSongbookOptions && albumSongbook.songs.length > 0 && (
+              <div className="mt-3 p-4 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] shadow-sm space-y-3.5 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[var(--border-subtle)]">
+                  <span className="font-mono uppercase tracking-wider text-[11px] font-semibold text-[var(--text-muted)]">
+                    Formato del Songbook ({albumSongbook.songs.length} canciones · orden del disco)
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handlePrintAlbumSongbook}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[var(--bg-surface-subtle)] hover:bg-[var(--bg-surface-elevated)] border border-[var(--border-subtle)] text-[11px] font-medium text-[var(--text-primary)] transition-colors cursor-pointer"
+                    title="Abrir diálogo de impresión directa optimizado para atril"
+                  >
+                    <Printer className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
+                    <span>Imprimir / Vista Atril</span>
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <span className="block text-[11px] text-[var(--text-muted)] mb-1.5">
+                      Posición de acordes
+                    </span>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setChordPosition('above')}
+                        className={`py-1.5 px-2 rounded-lg text-[11px] font-medium border transition-colors cursor-pointer ${
+                          chordPosition === 'above'
+                            ? 'bg-[var(--accent-subtle)] border-[var(--accent-border)] text-[var(--accent-primary)]'
+                            : 'bg-[var(--bg-surface-subtle)] border-[var(--border-subtle)] text-[var(--text-secondary)]'
+                        }`}
+                      >
+                        Sobre la letra
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setChordPosition('inline')}
+                        className={`py-1.5 px-2 rounded-lg text-[11px] font-medium border transition-colors cursor-pointer ${
+                          chordPosition === 'inline'
+                            ? 'bg-[var(--accent-subtle)] border-[var(--accent-border)] text-[var(--accent-primary)]'
+                            : 'bg-[var(--bg-surface-subtle)] border-[var(--border-subtle)] text-[var(--text-secondary)]'
+                        }`}
+                      >
+                        En línea [Am]
+                      </button>
+                    </div>
+                  </div>
+
+                  <div>
+                    <span className="block text-[11px] text-[var(--text-muted)] mb-1.5">
+                      Alteraciones armónicas
+                    </span>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setAccidentalPreference('sharps')}
+                        className={`py-1.5 px-2 rounded-lg text-[11px] font-mono border transition-colors cursor-pointer ${
+                          accidentalPreference === 'sharps'
+                            ? 'bg-[var(--accent-subtle)] border-[var(--accent-border)] text-[var(--accent-primary)]'
+                            : 'bg-[var(--bg-surface-subtle)] border-[var(--border-subtle)] text-[var(--text-secondary)]'
+                        }`}
+                      >
+                        Sostenidos (#)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setAccidentalPreference('flats')}
+                        className={`py-1.5 px-2 rounded-lg text-[11px] font-mono border transition-colors cursor-pointer ${
+                          accidentalPreference === 'flats'
+                            ? 'bg-[var(--accent-subtle)] border-[var(--accent-border)] text-[var(--accent-primary)]'
+                            : 'bg-[var(--bg-surface-subtle)] border-[var(--border-subtle)] text-[var(--text-secondary)]'
+                        }`}
+                      >
+                        Bemoles (b)
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-x-6 gap-y-2 pt-1">
+                  <label className="inline-flex items-center gap-2 cursor-pointer text-[var(--text-secondary)]">
+                    <input
+                      type="checkbox"
+                      checked={includeChordDiagrams}
+                      onChange={(e) => setIncludeChordDiagrams(e.target.checked)}
+                      className="accent-[var(--accent-primary)] rounded"
+                    />
+                    <span>Diagramas de acordes (guitarra)</span>
+                  </label>
+
+                  <label className="inline-flex items-center gap-2 cursor-pointer text-[var(--text-secondary)]">
+                    <input
+                      type="checkbox"
+                      checked={includeSongNotes}
+                      onChange={(e) => setIncludeSongNotes(e.target.checked)}
+                      className="accent-[var(--accent-primary)] rounded"
+                    />
+                    <span>Notas de interpretación</span>
+                  </label>
+                </div>
+              </div>
+            )}
+
+            {songbookFeedback && (
+              <div
+                className={`mt-2.5 px-3.5 py-2 rounded-lg text-xs font-medium border ${
+                  songbookFeedback.type === 'success'
+                    ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-300'
+                    : 'bg-rose-500/10 border-rose-500/30 text-rose-700 dark:text-rose-300'
+                }`}
+              >
+                {songbookFeedback.message}
+              </div>
             )}
           </div>
 
