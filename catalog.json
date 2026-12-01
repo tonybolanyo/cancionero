@@ -2,7 +2,7 @@
   {
     "id": "cancion-1796143909806",
     "title": "La niña de los libros",
-    "status": "draft",
+    "status": "published",
     "year": 2026,
     "genre": "Canción de Autor",
     "key": "C",
@@ -978,7 +978,7 @@
       "musicalNotes": "Tonalidad C analizada con Essentia WASM."
     },
     "createdAt": "2026-12-01T16:54:38.739Z",
-    "updatedAt": "2026-12-01T16:54:38.739Z"
+    "updatedAt": "2026-12-01T16:54:49.782Z"
   },
   {
     "id": "imagina",
