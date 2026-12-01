@@ -5,6 +5,22 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.6.0] - 2026-12-01
+
+### 🎉 Features
+
+- actualizar canción "Reina del desorden" ([ed4eb96](../../commit/ed4eb96)) - Tony G. Bolaño
+
+### 🔄 Other Changes
+
+- feat ([6228139](../../commit/6228139)) - songbook): implement album songbook PDF export (Tony G. Bolaño
+- feat ([a5fd606](../../commit/a5fd606)) - sync): [d591166] chore: update songs (Tony G. Bolaño
+
+---
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
 ## [2.5.0] - 2026-12-01
 
 ### 🎉 Features
