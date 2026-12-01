@@ -2,63 +2,71 @@
 id: "reina-del-desorden"
 title: "Reina del desorden"
 status: "published"
-year: 2026
+year: 2025
 genre: "Canción de Autor"
-key: "Am"
-tempo: 96
+key: "Dm"
+tempo: 72
 albumId: "el-lugar-al-que-volver"
 albumTitle: "El lugar al que volver"
 trackNumber: 5
-timeSignature: "4/4"
+timeSignature: "3/4"
 tuning: "Estándar (EADGBE)"
+isPrivateDemo: true
+primaryAudioTakeId: "take-1796153873756-9xjv"
+audioTakes: "[{\"id\":\"take-1796153873756-9xjv\",\"label\":\"Reina del desorden\",\"category\":\"Demo\",\"localBlobKey\":\"take_reina-del-desorden_take-1796153873756-9xjv\",\"isPrivateDemo\":true,\"mimeType\":\"audio/mpeg\",\"createdAt\":\"2026-12-01T19:37:53.943Z\"}]"
+notes: "Progresión armónica detectada: A#/D - Gm/A# - Dm - Gm/A# - Gm/D - Gm/A# - Dm - Gm/A#"
+lrc: "[00:06.13]En un reino de papeles,\n[00:09.13]donde el tiempo se perdió,\n[00:12.44]habita una reina inquieta,\n[00:15.94]que nunca sabe qué es mejor.\n[00:19.94]\n[00:25.61]Cambia el rumbo cada día,\n[00:28.92]como viento sin razón,\n[00:32.36]y en su trono de preguntas,\n[00:35.24]se ahoga en su indecisión.\n\n[00:39.32]Ay, reina del desorden,\n[00:42.35]tu corona es de ansiedad.\n[00:45.67]No ves los frutos del bosque,\n[00:48.91]solo espinas al pasar.\n\n[00:52.18]Los súbditos la miran,\n[00:55.29]con temor y con pesar.\n[00:58.37]Siempre busca los errores,\n[01:01.77]nunca el brillo del lugar.\n\n[01:05.47]Si el sol brilla en la sala,\n[01:08.53]ella encuentra un nubarrón.\n[01:11.97]Si el río canta en la tarde,\n[01:14.99]ella oye solo un tambor.\n\n[01:18.77]Ay, reina del desorden,\n[01:21.99]tu corona es de ansiedad.\n[01:25.12]No ves los frutos del bosque,\n[01:28.70]solo espinas al pasar.\n[01:32.74]\n[01:58.67]Pero un día alguien dijo:\n[02:01.49]\"Reina, escucha tu canción.\"\n[02:05.37]No todo es caos eterno,\n[02:08.20]hay belleza en la razón.\n\n[02:12.21]Ay, reina del desorden,\n[02:15.47]quizás puedas descansar.\n[02:18.64]Deja que el mundo te enseñe,\n[02:21.94]cómo disfrutar y amar."
+audioAnalysis: "{\"analyzedAt\":\"2026-12-01T19:38:38.780Z\",\"source\":\"essentia_wasm\",\"tempo\":72,\"tempoConfidence\":0.95,\"tempoOffset\":0.1967,\"rawTempo\":72.46,\"key\":\"Dm\",\"scale\":\"Menor\",\"timeSignature\":\"3/4\",\"tuning\":\"Estándar (EADGBE)\",\"detuningCents\":0.1,\"referenceA4Hz\":440.03,\"durationSeconds\":164.76,\"chordProgression\":\"A#/D - Gm/A# - Dm - Gm/A# - Gm/D - Gm/A# - Dm - Gm/A#\",\"chords\":[{\"startTime\":0,\"endTime\":1.167,\"chord\":\"A#/D\",\"confidence\":0.5,\"strength\":0.5},{\"startTime\":1.167,\"endTime\":2.833,\"chord\":\"Gm/A#\",\"confidence\":0.47,\"strength\":0.47},{\"startTime\":2.833,\"endTime\":4.5,\"chord\":\"Dm\",\"confidence\":0.51,\"strength\":0.51},{\"startTime\":4.5,\"endTime\":5.75,\"chord\":\"Gm/A#\",\"confidence\":0.58,\"strength\":0.58},{\"startTime\":5.75,\"endTime\":7.833,\"chord\":\"Gm/D\",\"confidence\":0.62,\"strength\":0.62},{\"startTime\":7.833,\"endTime\":9.083,\"chord\":\"Gm/A#\",\"confidence\":0.57,\"strength\":0.57},{\"startTime\":9.083,\"endTime\":11.167,\"chord\":\"Dm\",\"confidence\":0.64,\"strength\":0.64},{\"startTime\":11.167,\"endTime\":12.417,\"chord\":\"Gm/A#\",\"confidence\":0.64,\"strength\":0.64},{\"startTime\":12.417,\"endTime\":14.083,\"chord\":\"Gm/D\",\"confidence\":0.58,\"strength\":0.58},{\"startTime\":14.083,\"endTime\":15.75,\"chord\":\"Gm/A#\",\"confidence\":0.53,\"strength\":0.53},{\"startTime\":15.75,\"endTime\":17,\"chord\":\"A\",\"confidence\":0.47,\"strength\":0.47},{\"startTime\":17,\"endTime\":17.833,\"chord\":\"Dm/A\",\"confidence\":0.47,\"strength\":0.47},{\"startTime\":17.833,\"endTime\":19.5,\"chord\":\"Gm/A#\",\"confidence\":0.49,\"strength\":0.49},{\"startTime\":19.5,\"endTime\":21.167,\"chord\":\"Dm\",\"confidence\":0.57,\"strength\":0.57},{\"startTime\":21.167,\"endTime\":22.417,\"chord\":\"A#\",\"confidence\":0.57,\"strength\":0.57},{\"startTime\":22.417,\"endTime\":24.5,\"chord\":\"Dm\",\"confidence\":0.62,\"strength\":0.62},{\"startTime\":24.5,\"endTime\":25.333,\"chord\":\"Gm/A#\",\"confidence\":0.66,\"strength\":0.66},{\"startTime\":25.333,\"endTime\":27.417,\"chord\":\"Dm\",\"confidence\":0.63,\"strength\":0.63},{\"startTime\":27.417,\"endTime\":29.083,\"chord\":\"Gm/A#\",\"confidence\":0.67,\"strength\":0.67},{\"startTime\":29.083,\"endTime\":30.75,\"chord\":\"Dm\",\"confidence\":0.65,\"strength\":0.65},{\"startTime\":30.75,\"endTime\":32,\"chord\":\"Gm/A#\",\"confidence\":0.65,\"strength\":0.65},{\"startTime\":32,\"endTime\":33.667,\"chord\":\"Dm\",\"confidence\":0.69,\"strength\":0.69},{\"startTime\":33.667,\"endTime\":35.75,\"chord\":\"Gm/A#\",\"confidence\":0.67,\"strength\":0.67},{\"startTime\":35.75,\"endTime\":37.417,\"chord\":\"Dm/A\",\"confidence\":0.57,\"strength\":0.57},{\"startTime\":37.417,\"endTime\":39.083,\"chord\":\"Gm/A#\",\"confidence\":0.51,\"strength\":0.51},{\"startTime\":39.083,\"endTime\":40.75,\"chord\":\"Dm\",\"confidence\":0.62,\"strength\":0.62},{\"startTime\":40.75,\"endTime\":42.417,\"chord\":\"Dm/A#\",\"confidence\":0.57,\"strength\":0.57},{\"startTime\":42.417,\"endTime\":43.667,\"chord\":\"Gm\",\"confidence\":0.49,\"strength\":0.49},{\"startTime\":43.667,\"endTime\":44.917,\"chord\":\"G/A\",\"confidence\":0.53,\"strength\":0.53},{\"startTime\":44.917,\"endTime\":45.75,\"chord\":\"G/C#\",\"confidence\":0.53,\"strength\":0.53},{\"startTime\":45.75,\"endTime\":47.417,\"chord\":\"G/D\",\"confidence\":0.57,\"strength\":0.57},{\"startTime\":47.417,\"endTime\":49.083,\"chord\":\"A#\",\"confidence\":0.64,\"strength\":0.64},{\"startTime\":49.083,\"endTime\":50.75,\"chord\":\"Gm\",\"confidence\":0.42,\"strength\":0.42},{\"startTime\":50.75,\"endTime\":52.417,\"chord\":\"G/A\",\"confidence\":0.41,\"strength\":0.41},{\"startTime\":52.417,\"endTime\":52.833,\"chord\":\"G/D\",\"confidence\":0.47,\"strength\":0.47},{\"startTime\":52.833,\"endTime\":53.667,\"chord\":\"C/D\",\"confidence\":0.46,\"strength\":0.46},{\"startTime\":53.667,\"endTime\":54.917,\"chord\":\"Gm/A#\",\"confidence\":0.6,\"strength\":0.6},{\"startTime\":54.917,\"endTime\":55.75,\"chord\":\"Gm/D\",\"confidence\":0.57,\"strength\":0.57},{\"startTime\":55.75,\"endTime\":57.417,\"chord\":\"Dm\",\"confidence\":0.61,\"strength\":0.61},{\"startTime\":57.417,\"endTime\":58.667,\"chord\":\"Gm/A#\",\"confidence\":0.61,\"strength\":0.61},{\"startTime\":58.667,\"endTime\":59.5,\"chord\":\"Dm\",\"confidence\":0.66,\"strength\":0.66},{\"startTime\":59.5,\"endTime\":60.75,\"chord\":\"Gm/D\",\"confidence\":0.68,\"strength\":0.68},{\"startTime\":60.75,\"endTime\":62,\"chord\":\"Gm/A#\",\"confidence\":0.68,\"strength\":0.68},{\"startTime\":62,\"endTime\":64.083,\"chord\":\"Dm/A\",\"confidence\":0.52,\"strength\":0.52},{\"startTime\":64.083,\"endTime\":65.333,\"chord\":\"G/A#\",\"confidence\":0.46,\"strength\":0.46},{\"startTime\":65.333,\"endTime\":67.417,\"chord\":\"Dm\",\"confidence\":0.48,\"strength\":0.48},{\"startTime\":67.417,\"endTime\":68.667,\"chord\":\"Gm/A#\",\"confidence\":0.51,\"strength\":0.51},{\"startTime\":68.667,\"endTime\":70.75,\"chord\":\"Dm\",\"confidence\":0.51,\"strength\":0.51},{\"startTime\":70.75,\"endTime\":72,\"chord\":\"Gm/A#\",\"confidence\":0.5,\"strength\":0.5},{\"startTime\":72,\"endTime\":74.083,\"chord\":\"Dm\",\"confidence\":0.52,\"strength\":0.52},{\"startTime\":74.083,\"endTime\":75.333,\"chord\":\"Gm/A#\",\"confidence\":0.52,\"strength\":0.52},{\"startTime\":75.333,\"endTime\":76.167,\"chord\":\"A\",\"confidence\":0.44,\"strength\":0.44},{\"startTime\":76.167,\"endTime\":79.083,\"chord\":\"G/A\",\"confidence\":0.66,\"strength\":0.66},{\"startTime\":79.083,\"endTime\":79.917,\"chord\":\"Dm\",\"confidence\":0.56,\"strength\":0.56},{\"startTime\":79.917,\"endTime\":82,\"chord\":\"Dm/G\",\"confidence\":0.59,\"strength\":0.59},{\"startTime\":82,\"endTime\":82.417,\"chord\":\"A#/G\",\"confidence\":0.61,\"strength\":0.61},{\"startTime\":82.417,\"endTime\":83.667,\"chord\":\"A#/D\",\"confidence\":0.46,\"strength\":0.46},{\"startTime\":83.667,\"endTime\":84.5,\"chord\":\"G/A\",\"confidence\":0.51,\"strength\":0.51},{\"startTime\":84.5,\"endTime\":85.333,\"chord\":\"G/C#\",\"confidence\":0.54,\"strength\":0.54},{\"startTime\":85.333,\"endTime\":86.167,\"chord\":\"Dm\",\"confidence\":0.59,\"strength\":0.59},{\"startTime\":86.167,\"endTime\":87.417,\"chord\":\"F/G\",\"confidence\":0.62,\"strength\":0.62},{\"startTime\":87.417,\"endTime\":90.333,\"chord\":\"A#\",\"confidence\":0.7,\"strength\":0.7},{\"startTime\":90.333,\"endTime\":92,\"chord\":\"A\",\"confidence\":0.56,\"strength\":0.56},{\"startTime\":92,\"endTime\":93.667,\"chord\":\"Dm\",\"confidence\":0.53,\"strength\":0.53},{\"startTime\":93.667,\"endTime\":95.333,\"chord\":\"Gm/A#\",\"confidence\":0.56,\"strength\":0.56},{\"startTime\":95.333,\"endTime\":97,\"chord\":\"Dm\",\"confidence\":0.59,\"strength\":0.59},{\"startTime\":97,\"endTime\":98.667,\"chord\":\"Gm/A#\",\"confidence\":0.55,\"strength\":0.55},{\"startTime\":98.667,\"endTime\":100.75,\"chord\":\"Dm\",\"confidence\":0.5,\"strength\":0.5},{\"startTime\":100.75,\"endTime\":102.417,\"chord\":\"Gm/A#\",\"confidence\":0.51,\"strength\":0.51},{\"startTime\":102.417,\"endTime\":103.667,\"chord\":\"Dm/A\",\"confidence\":0.47,\"strength\":0.47},{\"startTime\":103.667,\"endTime\":105.333,\"chord\":\"G/E\",\"confidence\":0.42,\"strength\":0.42},{\"startTime\":105.333,\"endTime\":107,\"chord\":\"Dm\",\"confidence\":0.52,\"strength\":0.52},{\"startTime\":107,\"endTime\":108.667,\"chord\":\"Gm/A#\",\"confidence\":0.65,\"strength\":0.65},{\"startTime\":108.667,\"endTime\":110.333,\"chord\":\"Gm\",\"confidence\":0.52,\"strength\":0.52},{\"startTime\":110.333,\"endTime\":111.583,\"chord\":\"A\",\"confidence\":0.38,\"strength\":0.38},{\"startTime\":111.583,\"endTime\":113.25,\"chord\":\"Dm\",\"confidence\":0.46,\"strength\":0.46},{\"startTime\":113.25,\"endTime\":115.333,\"chord\":\"Dm/A#\",\"confidence\":0.53,\"strength\":0.53},{\"startTime\":115.333,\"endTime\":117,\"chord\":\"Gm\",\"confidence\":0.47,\"strength\":0.47},{\"startTime\":117,\"endTime\":118.25,\"chord\":\"A\",\"confidence\":0.48,\"strength\":0.48},{\"startTime\":118.25,\"endTime\":119.5,\"chord\":\"G/D\",\"confidence\":0.59,\"strength\":0.59},{\"startTime\":119.5,\"endTime\":120.333,\"chord\":\"Gm/E\",\"confidence\":0.45,\"strength\":0.45},{\"startTime\":120.333,\"endTime\":121.583,\"chord\":\"Gm/A#\",\"confidence\":0.62,\"strength\":0.62},{\"startTime\":121.583,\"endTime\":123.667,\"chord\":\"Dm\",\"confidence\":0.64,\"strength\":0.64},{\"startTime\":123.667,\"endTime\":124.917,\"chord\":\"Gm/A#\",\"confidence\":0.67,\"strength\":0.67},{\"startTime\":124.917,\"endTime\":125.75,\"chord\":\"Dm\",\"confidence\":0.68,\"strength\":0.68},{\"startTime\":125.75,\"endTime\":127,\"chord\":\"Gm/D\",\"confidence\":0.68,\"strength\":0.68},{\"startTime\":127,\"endTime\":129.083,\"chord\":\"Gm/A#\",\"confidence\":0.62,\"strength\":0.62},{\"startTime\":129.083,\"endTime\":130.75,\"chord\":\"Dm/A\",\"confidence\":0.43,\"strength\":0.43},{\"startTime\":130.75,\"endTime\":132,\"chord\":\"G/A\",\"confidence\":0.65,\"strength\":0.65},{\"startTime\":132,\"endTime\":133.667,\"chord\":\"G/D\",\"confidence\":0.63,\"strength\":0.63},{\"startTime\":133.667,\"endTime\":135.333,\"chord\":\"A#\",\"confidence\":0.63,\"strength\":0.63},{\"startTime\":135.333,\"endTime\":137.417,\"chord\":\"Dm/G\",\"confidence\":0.54,\"strength\":0.54},{\"startTime\":137.417,\"endTime\":138.667,\"chord\":\"G/A\",\"confidence\":0.6,\"strength\":0.6},{\"startTime\":138.667,\"endTime\":140.75,\"chord\":\"G/D\",\"confidence\":0.62,\"strength\":0.62},{\"startTime\":140.75,\"endTime\":142,\"chord\":\"A#\",\"confidence\":0.55,\"strength\":0.55},{\"startTime\":142,\"endTime\":144.083,\"chord\":\"Gm\",\"confidence\":0.6,\"strength\":0.6},{\"startTime\":144.083,\"endTime\":145.333,\"chord\":\"A\",\"confidence\":0.44,\"strength\":0.44},{\"startTime\":145.333,\"endTime\":146.583,\"chord\":\"Dm\",\"confidence\":0.6,\"strength\":0.6},{\"startTime\":146.583,\"endTime\":147.417,\"chord\":\"Dm/G\",\"confidence\":0.59,\"strength\":0.59},{\"startTime\":147.417,\"endTime\":149.083,\"chord\":\"Gm/A#\",\"confidence\":0.56,\"strength\":0.56},{\"startTime\":149.083,\"endTime\":150.75,\"chord\":\"Dm\",\"confidence\":0.56,\"strength\":0.56},{\"startTime\":150.75,\"endTime\":152.417,\"chord\":\"Gm/A#\",\"confidence\":0.58,\"strength\":0.58},{\"startTime\":152.417,\"endTime\":154.083,\"chord\":\"Dm\",\"confidence\":0.57,\"strength\":0.57},{\"startTime\":154.083,\"endTime\":155.75,\"chord\":\"Gm/A#\",\"confidence\":0.53,\"strength\":0.53},{\"startTime\":155.75,\"endTime\":156.583,\"chord\":\"Dm\",\"confidence\":0.53,\"strength\":0.53},{\"startTime\":156.583,\"endTime\":157.417,\"chord\":\"A#/D\",\"confidence\":0.54,\"strength\":0.54},{\"startTime\":157.417,\"endTime\":159.5,\"chord\":\"Gm/A#\",\"confidence\":0.52,\"strength\":0.52},{\"startTime\":159.5,\"endTime\":160.333,\"chord\":\"Dm/A\",\"confidence\":0.52,\"strength\":0.52},{\"startTime\":160.333,\"endTime\":164.864,\"chord\":\"Dm\",\"confidence\":0.51,\"strength\":0.51}],\"sections\":[{\"id\":\"section-0\",\"type\":\"Estrofa\",\"label\":\"Estrofa 1\",\"startTime\":0,\"endTime\":48.667,\"confidence\":0.89,\"avgRms\":0.64,\"repetitionGroup\":0,\"isVocal\":true},{\"id\":\"section-1\",\"type\":\"Estrofa\",\"label\":\"Estrofa 2\",\"startTime\":48.667,\"endTime\":78.667,\"confidence\":0.87,\"avgRms\":0.704,\"repetitionGroup\":0,\"isVocal\":true},{\"id\":\"section-2\",\"type\":\"Estrofa\",\"label\":\"Estrofa 3\",\"startTime\":78.667,\"endTime\":117,\"confidence\":0.8,\"avgRms\":0.701,\"repetitionGroup\":0,\"isVocal\":true},{\"id\":\"section-3\",\"type\":\"Estrofa\",\"label\":\"Estrofa 4\",\"startTime\":117,\"endTime\":130.333,\"confidence\":0.78,\"avgRms\":0.489,\"repetitionGroup\":0,\"isVocal\":true},{\"id\":\"section-4\",\"type\":\"Puente\",\"label\":\"Puente\",\"startTime\":130.333,\"endTime\":142,\"confidence\":0.98,\"avgRms\":0.923,\"repetitionGroup\":1,\"isVocal\":true},{\"id\":\"section-5\",\"type\":\"Outro\",\"label\":\"Outro\",\"startTime\":142,\"endTime\":164.76,\"confidence\":0.95,\"avgRms\":0.483,\"repetitionGroup\":2,\"isVocal\":false}],\"musicalNotes\":\"Tonalidad Dm analizada con Essentia WASM.\"}"
 tags: ["acústico", "guitarra", "inédita"]
 createdAt: "2026-10-18T19:18:30.392Z"
-updatedAt: "2026-12-01T19:07:03.244Z"
+updatedAt: "2026-12-01T19:38:57.362Z"
 ---
-## Estrofa 1
-En un reino de papeles,
-donde el tiempo se perdió,
-habita una reina inquieta,
-que nunca sabe qué es mejor.
+## Intro
+[A#/D]  [Gm/A#]  [Dm]  [Gm/A#]
 
-## Estrofa 2
-Cambia el rumbo cada día,
-como viento sin razón,
-y en su trono de preguntas,
-se ahoga en su indecisión.
+[Gm/D] En un reino [Gm/A#]de pape[Dm]les,
+[Dm] donde el tiempo [Gm/A#]se per[Gm/D]dió,
+[Gm/D] habita una rei[Gm/A#]na inquie[A]ta,
+[A] que [Dm/A]nun[Gm/A#]ca sabe qué es mejor.
 
-## Estribillo
-Ay, reina del desorden,
-tu corona es de ansiedad.
-No ves los frutos del bosque,
-solo espinas al pasar.
+## Instrumental
+[Dm]  [A#]  [Dm]  [Gm/A#]
+[Dm] Cambia el rum[Gm/A#]bo cada día,
+[Gm/A#] como viento sin ra[Dm]zón,
+[Dm] y en su trono [Gm/A#]de preguntas,
+[Gm/A#] se [Dm/A]ahoga en su [Gm/A#]indeci[Dm]sión.
 
-## Estrofa 3
-Los súbditos la miran,
-con temor y con pesar.
-Siempre busca los errores,
-nunca el brillo del lugar.
+[Dm] Ay, reina [Dm/A#]del desorden,
+[Dm/A#] tu corona [G/A]es de an[G/C#]siedad.
+[G/C#] No ves los frutos [A#]del bosque,
+[A#] solo espinas [G/A]al pasar.
 
-## Estrofa 4
-Si el sol brilla en la sala,
-ella encuentra un nubarrón.
-Si el río canta en la tarde,
-ella oye solo un tambor.
+[G/A] Los [C/D]súbdi[Gm/A#]tos la mi[Gm/D]ran,
+[Gm/D] con [Dm]temor y con [Gm/A#]pesar.
+[Gm/A#] Siempre [Gm/D]busca los [Gm/A#]errores,
+[Gm/A#] nunca el brillo [G/A#]del lu[Dm]gar.
 
-## Estribillo
-Ay, reina del desorden,
-tu corona es de ansiedad.
-No ves los frutos del bosque,
-solo espinas al pasar.
+[Dm] Si el sol brilla [Gm/A#]en la sala,
+[Gm/A#] ella encuentra un nubarrón.
+[Gm/A#] Si el río canta en la tarde,
+[Gm/A#] e[A]lla o[G/A]ye solo un tambor.
 
-## Puente
-Pero un día alguien dijo:
-"Reina, escucha tu canción."
-No todo es caos eterno,
-hay belleza en la razón.
+[G/A] Ay, [Dm]rei[Dm/G]na del desorden,
+[Dm/G] tu [A#/D]corona es [G/A]de ansie[G/C#]dad.
+[G/C#] No ves los [F/G]frutos [A#]del bosque,
+[A#] solo [A]espinas al pasar.
 
-## Último estribillo
-Ay, reina del desorden,
-quizás puedas descansar.
-Deja que el mundo te enseñe,
-cómo disfrutar y amar.
+## Instrumental
+[Dm]  [Gm/A#]  [Dm]  [Gm/A#]  [Dm]  [Gm/A#]  [Dm/A]  [G/E]  [Dm]  [Gm/A#]  [Gm]  [A]  [Dm]  [Dm/A#]  [Gm]  [A]
+[G/D] Pero un [Gm/E]día al[Gm/A#]guien dijo:
+[Gm/A#] "Reina, escucha tu can[Dm]ción."
+[Dm] No [Gm/D]todo es ca[Gm/A#]os eterno,
+[Gm/A#] hay be[Dm/A]lleza en [G/A]la ra[G/D]zón.
+
+[G/D] Ay, reina [A#]del desor[Dm/G]den,
+[Dm/G] quizás puedas [G/A]descansar.
+[G/A] Deja que el mundo [A#]te enseñe,
+[A#] cómo disfrutar y amar.
+
+## Outro
+[Gm]  [A]  [Dm]  [Dm/G]  [Gm/A#]  [Dm]  [Gm/A#]  [Dm]  [Gm/A#]  [Dm]  [A#/D]  [Gm/A#]  [Dm/A]  [Dm]
