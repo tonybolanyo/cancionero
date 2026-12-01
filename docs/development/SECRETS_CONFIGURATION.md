@@ -2,6 +2,8 @@
 
 Guía para configurar las variables de entorno necesarias en GitHub Actions y desarrollo local.
 
+> Para la guía completa paso a paso desde cero (incluyendo creación de cuentas, PAT de GitHub, `GEMINI_API_KEY`, `SPOTIFY_CLIENT_ID`/`SECRET`, `AUTH_SESSION_SECRET` y Firebase/Google Drive), consulta [../getting-started/CONFIGURACION_DESDE_CERO.md](../getting-started/CONFIGURACION_DESDE_CERO.md).
+
 ---
 
 ## 🔐 Secrets de GitHub (Información sensible)

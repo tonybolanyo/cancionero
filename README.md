@@ -9,7 +9,8 @@ Aplicación web moderna desarrollada en **React 19**, **Vite** y **Tailwind CSS*
 
 ## 🚀 Comienza Aquí
 
-* **👤 Nuevo en el proyecto**: Lee la [Guía de Inicio Rápido](docs/getting-started/QUICKSTART.md)
+* **🛠️ Instalar desde cero**: Lee la [Guía Rápida de Configuración desde Cero](docs/getting-started/CONFIGURACION_DESDE_CERO.md) (GitHub, secretos, Gemini, Spotify, Google Drive)
+* **👤 Nuevo en el proyecto**: Lee la [Guía de Inicio Rápido (Despliegue & SEO)](docs/getting-started/QUICKSTART.md)
 * **⌨️ Atajos útiles**: Consulta los [Atajos de Teclado](docs/getting-started/KEYBOARD_SHORTCUTS_GUIDE.md)
 * **🔗 Despliegue**: Ve a [Despliegue en GitHub Pages](docs/deployment/README_DEPLOYMENT.md)
 

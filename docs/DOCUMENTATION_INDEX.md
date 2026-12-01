@@ -111,7 +111,8 @@ See [assets/SCREENSHOTS_AND_VIDEOS_GUIDE.md](assets/SCREENSHOTS_AND_VIDEOS_GUIDE
 | File | Purpose |
 |------|---------|
 | `README.md` | Getting started overview |
-| `QUICKSTART.md` | Setup in 5 minutes |
+| `CONFIGURACION_DESDE_CERO.md` | Complete setup from scratch (accounts, GitHub, secrets, Gemini, Spotify, Drive) |
+| `QUICKSTART.md` | Setup in 5 minutes (Pages + Cloudflare + SEO) |
 | `KEYBOARD_SHORTCUTS_GUIDE.md` | All keyboard shortcuts |
 | `CHEATSHEET.md` | Quick reference card |
 

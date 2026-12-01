@@ -86,8 +86,8 @@ Gestión de contenido, metadatos y estructura de canciones.
 
 ## ❓ No Sé Por Dónde Empezar
 
-**¿Primera vez?**
-→ Ve a [Getting Started](getting-started/QUICKSTART.md)
+**¿Primera vez o instalando desde cero?**
+→ Ve a [Configuración desde Cero](getting-started/CONFIGURACION_DESDE_CERO.md) o [Quick Start (Cloudflare & SEO)](getting-started/QUICKSTART.md)
 
 **¿Quiero cambiar colores o estilos?**
 → Lee [Styling / CSS_VARIABLES_QUICK_START.md](styling/CSS_VARIABLES_QUICK_START.md)

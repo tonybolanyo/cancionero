@@ -4,7 +4,8 @@ Comienza con Cancionero en minutos. Esta sección contiene guías rápidas y ref
 
 ## 📖 Contenidos
 
-- **[QUICKSTART.md](QUICKSTART.md)** - Configuración inicial en 5 minutos
+- **[CONFIGURACION_DESDE_CERO.md](CONFIGURACION_DESDE_CERO.md)** - Guía rápida completa desde cero (cuentas, GitHub, secretos, Gemini, Spotify y Google Drive)
+- **[QUICKSTART.md](QUICKSTART.md)** - Configuración inicial de GitHub Pages, Cloudflare y SEO
 - **[CHEATSHEET.md](CHEATSHEET.md)** - Referencia rápida de funcionalidades
 - **[KEYBOARD_SHORTCUTS_GUIDE.md](KEYBOARD_SHORTCUTS_GUIDE.md)** - Atajos de teclado disponibles
 

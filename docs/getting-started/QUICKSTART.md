@@ -1,6 +1,8 @@
 # 🚀 Quick Start: GitHub Pages + Cloudflare + SEO
 
-Resumen rápido para configurar todo en 15 minutos.
+Resumen rápido para configurar el despliegue con Cloudflare y SEO en 15 minutos.
+
+> Si estás instalando el proyecto por primera vez y necesitas crear cuentas y obtener tokens y claves API (GitHub, Gemini, Spotify, Google Drive/Firebase y `.env`), sigue primero [CONFIGURACION_DESDE_CERO.md](CONFIGURACION_DESDE_CERO.md).
 
 ---
 
