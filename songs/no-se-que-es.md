@@ -13,7 +13,7 @@ timeSignature: "4/4"
 tuning: "Estándar (EADGBE)"
 tags: ["acústico", "guitarra", "inédita"]
 createdAt: "2024-04-10T12:00:00Z"
-updatedAt: "2026-11-29T00:38:11.398Z"
+updatedAt: "2026-12-01T19:07:03.244Z"
 ---
 ## Estrofa 1
 Cuando me quedo sin palabras,

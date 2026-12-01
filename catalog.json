@@ -1,5 +1,1366 @@
 [
   {
+    "id": "imagina",
+    "title": "Imagina",
+    "status": "published",
+    "albumId": "el-lugar-al-que-volver",
+    "albumTitle": "El lugar al que volver",
+    "trackNumber": 7,
+    "year": 2026,
+    "genre": "Cantautor",
+    "key": "G",
+    "tempo": 71,
+    "timeSignature": "4/4",
+    "tuning": "Estándar",
+    "tags": [
+      "acústico",
+      "maqueta",
+      "guitarra",
+      "inédita"
+    ],
+    "lyrics": "## Estrofa 1\nImagina que hoy es lunes,\nimagina que abandono,\nimagina que mi tono\nes de rabia sin fortuna.\nImagina que mi cuna\nes cansancio y es derrota,\nimagina que no brota\npor rutina mi consuelo,\nimagina bajo el cielo\nque me pierdo por la boca.\n\n## Estrofa 2\nImagina que me atrapa,\nimagina que dimito,\nimagina en lo infinito\nla constancia que se escapa.\nImagina que se tapa\ny me quedo en la distancia,\nimagina la fragancia\nde este caos que no se cura,\nimagina mi locura\nsocialmente en consonancia.\n\n## Estrofa 3\nAhora imagina, mi amor,\nque este vicio se termina,\nque el dolor ya no domina\nni retiene su rumor.\nImagina un resplandor,\nuna tregua en la rutina,\nimagina que camina\nmi palabra sin rencor,\nque me nombra la razón,\ny te abraza mi voz clandestina.",
+    "createdAt": "2025-02-14T09:00:00Z",
+    "updatedAt": "2026-12-01T19:07:03.244Z"
+  },
+  {
+    "id": "manual-de-lo-que-no-soy",
+    "title": "Manual de lo que no soy",
+    "status": "published",
+    "albumId": "el-lugar-al-que-volver",
+    "albumTitle": "El lugar al que volver",
+    "trackNumber": 1,
+    "year": 2026,
+    "genre": "Cantautor",
+    "key": "D",
+    "tempo": 79,
+    "timeSignature": "4/4",
+    "tuning": "Estándar (EADGBE)",
+    "isPrivateDemo": true,
+    "audioTakes": [
+      {
+        "id": "take-1796152320044-fdf6",
+        "label": "Manual de lo que no soy 1",
+        "category": "Demo",
+        "localBlobKey": "take_manual-de-lo-que-no-soy_take-1796152320044-fdf6",
+        "isPrivateDemo": true,
+        "mimeType": "audio/mpeg",
+        "createdAt": "2026-12-01T19:12:00.206Z"
+      }
+    ],
+    "primaryAudioTakeId": "take-1796152320044-fdf6",
+    "notes": "Progresión armónica detectada: D - Em/D - D/C# - D/B - A/F# - G - G/D - G/E",
+    "tags": [
+      "íntima",
+      "acústico",
+      "inédita"
+    ],
+    "lyrics": "## Intro\n[D]  [Em/D]  [D/C#]  [D/B]  [A/F#]  [G]  [G/D]  [G/E]  [D]  [F/C#]  [C/B]  [Em/F#]  [G]  [C/A]  [A]  [D]  [G/C#]  [G/B]  [D/A#]  [Em/A]\n\n[D] No soy el be[G/C#]so oportu[G/B]nista,\n[Em/G] ni el verso que se arrodilla,\n[Em/G] ni el [D/F#]que pro[D]mete y no pi[D/E]lla\n[D/E] un [C/E]lunes de [G/A]re[C/A]alis[D]ta.\n[D] No traigo [G/C#]flores a la [G/B]vista,\n[G/B] ni juro [C/F#]ma[Em/F#]res ni [Em/G]cielos,\n[Em/G] soy [Em/D]más de remen[D/F#]dar [D]vue[C/E]los\n[C/E] que de prometer cons[D]tan[Bm/G]cia.\n[Bm/G] Mi amor no tie[D]ne fra[C/E]gancia,\n[C/E] pero du[A/C#]ra sin pañue[D/A]los.\n\n## Instrumental\n[G/A]  [Em/D]\n[D/A] Si al[D]guna vez me ex[C/C#]travío\n[C/C#] no es [D/B]culpa de la mare[A/F#]a,\n[A/F#] es que mi [Em/G]fe tamba[C/D]le[D/F#]a\n[D/F#] cuan[C/D]do el “para [C/A]siempre” [G/A]es mío.\n[G/A] Prefie[G/D]ro el fuego tar[D]dío,\n[D] la chispa [G/B]que [Bm]no se exige,\n[Bm] la verdad [G]que no corri[D]ge,\n[D/F#] el si[D]lencio [C/E]que se ofre[G/E]ce.\n[G/E] Te quiero si te ape[D]tece,\n[D] y [C/G]si [C/A]no… que [D]el viento elija.\n\n## Instrumental\n[A/C#]  [G/B]  [G/A]  [G]  [G/D]  [G/E]  [G/A]  [D]  [C/D]  [G/C#]  [D/B]  [D/F#]  [G]  [D]\n[D/F#] A veces juego al [G/F#]va[G/B]liente,\n[G/B] a veces [D/F#]muerdo [Em/F#]la [Em/G]duda,\n[Em/G] mi paz con[D/F#]tigo [D]es desnuda\n[D] y mi [G/E]orgullo, transparen[D]te.\n[D] No voy detrás [G/C#]de la [G/B]gen[D/B]te\n[D/B] que ama [Em/F#]solo por cos[Em/G]tumbre,\n[Em/G] ni [D]he sa[D/F#]bido hacerme lum[C/E]bre\n[C/E] sin tropezar [D/F#]en tus ojos.\n[D/F#] Te [G/D]amo sin an[D]te[D/B]ojos,\n[D/B] ni [G/A]créditos, ni costum[D]bre.\n\n## Instrumental\n[G/D]  [C]  [C/B]  [C/A]\n[D] Y si es[C/C#]cri[G/C#]biera [Em/C#]can[Em/B]cio[Bm]nes\n[Bm] de amor [D/F#]como Dios man[G/D]da,\n[G/D] diría [D]menos tona[C/E]das\n[C/E] y más contra[D/A]diccio[D]nes.\n[D] Porque el al[Em/C#]ma y sus ren[G/B]glo[D/B]nes\n[D/B] se doblan, mas no obede[Bm/G]cen,\n[Bm/G] los poetas [D/F#]enve[D]je[C/E]cen\n[C/E] pero el tru[D]co es [G]resistir.\n[G] Te querré sin presu[Bm/E]mir,\n\n## Instrumental\n[D/B]  [D/A]\n[Bm/E] aun[G/E]que o[G/A]tros me enmudezcan.\n\n## Outro\n[G/D]  [C/B]  [C/A]  [C/G]  [C/E]  [C/A]  [D]  [A/C#]  [Em/B]  [Em/A]  [Em/G]  [D]  [D/A]  [D]  [D/E]",
+    "lrc": "[00:16.35]No soy el beso oportunista,\n[00:20.90]ni el verso que se arrodilla,\n[00:25.00]ni el que promete y no pilla\n[00:28.12]un lunes de realista.\n[00:32.90]No traigo flores a la vista,\n[00:36.91]ni juro mares ni cielos,\n[00:40.60]soy más de remendar vuelos\n[00:44.11]que de prometer constancia.\n[00:48.37]Mi amor no tiene fragancia,\n[00:52.99]pero dura sin pañuelos.\n[00:56.98]\n[01:01.24]Si alguna vez me extravío\n[01:05.01]no es culpa de la marea,\n[01:08.57]es que mi fe tambalea\n[01:12.16]cuando el “para siempre” es mío.\n[01:17.18]Prefiero el fuego tardío,\n[01:20.46]la chispa que no se exige,\n[01:23.97]la verdad que no corrige,\n[01:28.51]el silencio que se ofrece.\n[01:32.61]Te quiero si te apetece,\n[01:35.44]y si no… que el viento elija.\n[01:41.07]\n[01:59.07]A veces juego al valiente,\n[02:03.41]a veces muerdo la duda,\n[02:07.41]mi paz contigo es desnuda\n[02:10.38]y mi orgullo, transparente.\n[02:15.30]No voy detrás de la gente\n[02:19.61]que ama solo por costumbre,\n[02:23.64]ni he sabido hacerme lumbre\n[02:27.24]sin tropezar en tus ojos.\n[02:30.87]Te amo sin anteojos,\n[02:34.89]ni créditos, ni costumbre.\n[02:39.61]\n[02:42.90]Y si escribiera canciones\n[02:46.92]de amor como Dios manda,\n[02:51.01]diría menos tonadas\n[02:54.21]y más contradicciones.\n[02:58.21]Porque el alma y sus renglones\n[03:02.92]se doblan, mas no obedecen,\n[03:07.05]los poetas envejecen\n[03:10.38]pero el truco es resistir.\n[03:15.93]Te querré sin presumir,\n[03:22.79]aunque otros me enmudezcan.",
+    "audioAnalysis": {
+      "analyzedAt": "2026-12-01T19:12:31.317Z",
+      "source": "essentia_wasm",
+      "tempo": 79,
+      "tempoConfidence": 0.95,
+      "tempoOffset": 0.0963,
+      "rawTempo": 79.36,
+      "key": "D",
+      "scale": "Mayor",
+      "timeSignature": "4/4",
+      "tuning": "Estándar (EADGBE)",
+      "detuningCents": 3.5,
+      "referenceA4Hz": 440.89,
+      "durationSeconds": 225.87997916666666,
+      "chordProgression": "D - Em/D - D/C# - D/B - A/F# - G - G/D - G/E",
+      "chords": [
+        {
+          "startTime": 0,
+          "endTime": 0.489,
+          "chord": "D",
+          "confidence": 0.56,
+          "strength": 0.56
+        },
+        {
+          "startTime": 0.489,
+          "endTime": 0.989,
+          "chord": "Em/D",
+          "confidence": 0.57,
+          "strength": 0.57
+        },
+        {
+          "startTime": 0.989,
+          "endTime": 1.989,
+          "chord": "D/C#",
+          "confidence": 0.5,
+          "strength": 0.5
+        },
+        {
+          "startTime": 1.989,
+          "endTime": 2.989,
+          "chord": "D/B",
+          "confidence": 0.47,
+          "strength": 0.47
+        },
+        {
+          "startTime": 2.989,
+          "endTime": 3.989,
+          "chord": "A/F#",
+          "confidence": 0.51,
+          "strength": 0.51
+        },
+        {
+          "startTime": 3.989,
+          "endTime": 4.489,
+          "chord": "G",
+          "confidence": 0.66,
+          "strength": 0.66
+        },
+        {
+          "startTime": 4.489,
+          "endTime": 5.989,
+          "chord": "G/D",
+          "confidence": 0.59,
+          "strength": 0.59
+        },
+        {
+          "startTime": 5.989,
+          "endTime": 7.989,
+          "chord": "G/E",
+          "confidence": 0.57,
+          "strength": 0.57
+        },
+        {
+          "startTime": 7.989,
+          "endTime": 8.989,
+          "chord": "D",
+          "confidence": 0.36,
+          "strength": 0.36
+        },
+        {
+          "startTime": 8.989,
+          "endTime": 9.989,
+          "chord": "F/C#",
+          "confidence": 0.35,
+          "strength": 0.35
+        },
+        {
+          "startTime": 9.989,
+          "endTime": 10.489,
+          "chord": "C/B",
+          "confidence": 0.45,
+          "strength": 0.45
+        },
+        {
+          "startTime": 10.489,
+          "endTime": 11.989,
+          "chord": "Em/F#",
+          "confidence": 0.47,
+          "strength": 0.47
+        },
+        {
+          "startTime": 11.989,
+          "endTime": 13.989,
+          "chord": "G",
+          "confidence": 0.61,
+          "strength": 0.61
+        },
+        {
+          "startTime": 13.989,
+          "endTime": 14.989,
+          "chord": "C/A",
+          "confidence": 0.51,
+          "strength": 0.51
+        },
+        {
+          "startTime": 14.989,
+          "endTime": 15.989,
+          "chord": "A",
+          "confidence": 0.54,
+          "strength": 0.54
+        },
+        {
+          "startTime": 15.989,
+          "endTime": 17.989,
+          "chord": "D",
+          "confidence": 0.56,
+          "strength": 0.56
+        },
+        {
+          "startTime": 17.989,
+          "endTime": 19.989,
+          "chord": "G/C#",
+          "confidence": 0.5,
+          "strength": 0.5
+        },
+        {
+          "startTime": 19.989,
+          "endTime": 21.989,
+          "chord": "G/B",
+          "confidence": 0.42,
+          "strength": 0.42
+        },
+        {
+          "startTime": 21.989,
+          "endTime": 22.489,
+          "chord": "D/A#",
+          "confidence": 0.58,
+          "strength": 0.58
+        },
+        {
+          "startTime": 22.489,
+          "endTime": 23.989,
+          "chord": "Em/A",
+          "confidence": 0.67,
+          "strength": 0.67
+        },
+        {
+          "startTime": 23.989,
+          "endTime": 25.489,
+          "chord": "Em/G",
+          "confidence": 0.59,
+          "strength": 0.59
+        },
+        {
+          "startTime": 25.489,
+          "endTime": 26.489,
+          "chord": "D/F#",
+          "confidence": 0.5,
+          "strength": 0.5
+        },
+        {
+          "startTime": 26.489,
+          "endTime": 27.989,
+          "chord": "D",
+          "confidence": 0.59,
+          "strength": 0.59
+        },
+        {
+          "startTime": 27.989,
+          "endTime": 28.489,
+          "chord": "D/E",
+          "confidence": 0.48,
+          "strength": 0.48
+        },
+        {
+          "startTime": 28.489,
+          "endTime": 30.489,
+          "chord": "C/E",
+          "confidence": 0.45,
+          "strength": 0.45
+        },
+        {
+          "startTime": 30.489,
+          "endTime": 30.989,
+          "chord": "G/A",
+          "confidence": 0.43,
+          "strength": 0.43
+        },
+        {
+          "startTime": 30.989,
+          "endTime": 31.989,
+          "chord": "C/A",
+          "confidence": 0.56,
+          "strength": 0.56
+        },
+        {
+          "startTime": 31.989,
+          "endTime": 34.489,
+          "chord": "D",
+          "confidence": 0.57,
+          "strength": 0.57
+        },
+        {
+          "startTime": 34.489,
+          "endTime": 35.989,
+          "chord": "G/C#",
+          "confidence": 0.62,
+          "strength": 0.62
+        },
+        {
+          "startTime": 35.989,
+          "endTime": 36.989,
+          "chord": "G/B",
+          "confidence": 0.56,
+          "strength": 0.56
+        },
+        {
+          "startTime": 36.989,
+          "endTime": 37.989,
+          "chord": "C/B",
+          "confidence": 0.52,
+          "strength": 0.52
+        },
+        {
+          "startTime": 37.989,
+          "endTime": 38.489,
+          "chord": "C/F#",
+          "confidence": 0.53,
+          "strength": 0.53
+        },
+        {
+          "startTime": 38.489,
+          "endTime": 39.489,
+          "chord": "Em/F#",
+          "confidence": 0.68,
+          "strength": 0.68
+        },
+        {
+          "startTime": 39.489,
+          "endTime": 40.989,
+          "chord": "Em/G",
+          "confidence": 0.67,
+          "strength": 0.67
+        },
+        {
+          "startTime": 40.989,
+          "endTime": 42.489,
+          "chord": "Em/D",
+          "confidence": 0.59,
+          "strength": 0.59
+        },
+        {
+          "startTime": 42.489,
+          "endTime": 42.989,
+          "chord": "D/F#",
+          "confidence": 0.62,
+          "strength": 0.62
+        },
+        {
+          "startTime": 42.989,
+          "endTime": 43.989,
+          "chord": "D",
+          "confidence": 0.56,
+          "strength": 0.56
+        },
+        {
+          "startTime": 43.989,
+          "endTime": 46.989,
+          "chord": "C/E",
+          "confidence": 0.47,
+          "strength": 0.47
+        },
+        {
+          "startTime": 46.989,
+          "endTime": 47.989,
+          "chord": "D",
+          "confidence": 0.54,
+          "strength": 0.54
+        },
+        {
+          "startTime": 47.989,
+          "endTime": 50.489,
+          "chord": "Bm/G",
+          "confidence": 0.56,
+          "strength": 0.56
+        },
+        {
+          "startTime": 50.489,
+          "endTime": 51.989,
+          "chord": "D",
+          "confidence": 0.52,
+          "strength": 0.52
+        },
+        {
+          "startTime": 51.989,
+          "endTime": 55.489,
+          "chord": "C/E",
+          "confidence": 0.5,
+          "strength": 0.5
+        },
+        {
+          "startTime": 55.489,
+          "endTime": 55.989,
+          "chord": "A/C#",
+          "confidence": 0.38,
+          "strength": 0.38
+        },
+        {
+          "startTime": 55.989,
+          "endTime": 56.989,
+          "chord": "G/B",
+          "confidence": 0.43,
+          "strength": 0.43
+        },
+        {
+          "startTime": 56.989,
+          "endTime": 58.989,
+          "chord": "G/A",
+          "confidence": 0.41,
+          "strength": 0.41
+        },
+        {
+          "startTime": 58.989,
+          "endTime": 60.989,
+          "chord": "Em/D",
+          "confidence": 0.35,
+          "strength": 0.35
+        },
+        {
+          "startTime": 60.989,
+          "endTime": 61.989,
+          "chord": "D/A",
+          "confidence": 0.43,
+          "strength": 0.43
+        },
+        {
+          "startTime": 61.989,
+          "endTime": 63.989,
+          "chord": "D",
+          "confidence": 0.55,
+          "strength": 0.55
+        },
+        {
+          "startTime": 63.989,
+          "endTime": 65.989,
+          "chord": "C/C#",
+          "confidence": 0.46,
+          "strength": 0.46
+        },
+        {
+          "startTime": 65.989,
+          "endTime": 68.489,
+          "chord": "D/B",
+          "confidence": 0.57,
+          "strength": 0.57
+        },
+        {
+          "startTime": 68.489,
+          "endTime": 69.989,
+          "chord": "A/F#",
+          "confidence": 0.53,
+          "strength": 0.53
+        },
+        {
+          "startTime": 69.989,
+          "endTime": 71.489,
+          "chord": "Em/G",
+          "confidence": 0.56,
+          "strength": 0.56
+        },
+        {
+          "startTime": 71.489,
+          "endTime": 71.989,
+          "chord": "C/D",
+          "confidence": 0.64,
+          "strength": 0.64
+        },
+        {
+          "startTime": 71.989,
+          "endTime": 72.989,
+          "chord": "D/F#",
+          "confidence": 0.63,
+          "strength": 0.63
+        },
+        {
+          "startTime": 72.989,
+          "endTime": 74.989,
+          "chord": "C/D",
+          "confidence": 0.64,
+          "strength": 0.64
+        },
+        {
+          "startTime": 74.989,
+          "endTime": 75.989,
+          "chord": "C/A",
+          "confidence": 0.53,
+          "strength": 0.53
+        },
+        {
+          "startTime": 75.989,
+          "endTime": 77.989,
+          "chord": "G/A",
+          "confidence": 0.47,
+          "strength": 0.47
+        },
+        {
+          "startTime": 77.989,
+          "endTime": 79.989,
+          "chord": "G/D",
+          "confidence": 0.5,
+          "strength": 0.5
+        },
+        {
+          "startTime": 79.989,
+          "endTime": 81.989,
+          "chord": "D",
+          "confidence": 0.52,
+          "strength": 0.52
+        },
+        {
+          "startTime": 81.989,
+          "endTime": 82.489,
+          "chord": "G/B",
+          "confidence": 0.4,
+          "strength": 0.4
+        },
+        {
+          "startTime": 82.489,
+          "endTime": 83.989,
+          "chord": "Bm",
+          "confidence": 0.52,
+          "strength": 0.52
+        },
+        {
+          "startTime": 83.989,
+          "endTime": 85.989,
+          "chord": "A",
+          "confidence": 0.53,
+          "strength": 0.53
+        },
+        {
+          "startTime": 85.989,
+          "endTime": 87.989,
+          "chord": "G",
+          "confidence": 0.47,
+          "strength": 0.47
+        },
+        {
+          "startTime": 87.989,
+          "endTime": 88.489,
+          "chord": "D",
+          "confidence": 0.51,
+          "strength": 0.51
+        },
+        {
+          "startTime": 88.489,
+          "endTime": 89.489,
+          "chord": "D/F#",
+          "confidence": 0.54,
+          "strength": 0.54
+        },
+        {
+          "startTime": 89.489,
+          "endTime": 90.489,
+          "chord": "D",
+          "confidence": 0.53,
+          "strength": 0.53
+        },
+        {
+          "startTime": 90.489,
+          "endTime": 91.989,
+          "chord": "C/E",
+          "confidence": 0.49,
+          "strength": 0.49
+        },
+        {
+          "startTime": 91.989,
+          "endTime": 94.989,
+          "chord": "G/E",
+          "confidence": 0.42,
+          "strength": 0.42
+        },
+        {
+          "startTime": 94.989,
+          "endTime": 95.989,
+          "chord": "D",
+          "confidence": 0.44,
+          "strength": 0.44
+        },
+        {
+          "startTime": 95.989,
+          "endTime": 96.489,
+          "chord": "C/G",
+          "confidence": 0.51,
+          "strength": 0.51
+        },
+        {
+          "startTime": 96.489,
+          "endTime": 98.489,
+          "chord": "C/A",
+          "confidence": 0.44,
+          "strength": 0.44
+        },
+        {
+          "startTime": 98.489,
+          "endTime": 99.989,
+          "chord": "D",
+          "confidence": 0.51,
+          "strength": 0.51
+        },
+        {
+          "startTime": 99.989,
+          "endTime": 100.489,
+          "chord": "A/C#",
+          "confidence": 0.49,
+          "strength": 0.49
+        },
+        {
+          "startTime": 100.489,
+          "endTime": 101.989,
+          "chord": "G/B",
+          "confidence": 0.49,
+          "strength": 0.49
+        },
+        {
+          "startTime": 101.989,
+          "endTime": 102.489,
+          "chord": "G/A",
+          "confidence": 0.43,
+          "strength": 0.43
+        },
+        {
+          "startTime": 102.489,
+          "endTime": 103.489,
+          "chord": "G",
+          "confidence": 0.46,
+          "strength": 0.46
+        },
+        {
+          "startTime": 103.489,
+          "endTime": 103.989,
+          "chord": "G/D",
+          "confidence": 0.39,
+          "strength": 0.39
+        },
+        {
+          "startTime": 103.989,
+          "endTime": 105.489,
+          "chord": "G/E",
+          "confidence": 0.46,
+          "strength": 0.46
+        },
+        {
+          "startTime": 105.489,
+          "endTime": 106.489,
+          "chord": "G/A",
+          "confidence": 0.45,
+          "strength": 0.45
+        },
+        {
+          "startTime": 106.489,
+          "endTime": 107.989,
+          "chord": "D",
+          "confidence": 0.55,
+          "strength": 0.55
+        },
+        {
+          "startTime": 107.989,
+          "endTime": 108.489,
+          "chord": "C/D",
+          "confidence": 0.48,
+          "strength": 0.48
+        },
+        {
+          "startTime": 108.489,
+          "endTime": 110.489,
+          "chord": "G/C#",
+          "confidence": 0.43,
+          "strength": 0.43
+        },
+        {
+          "startTime": 110.489,
+          "endTime": 112.489,
+          "chord": "D/B",
+          "confidence": 0.47,
+          "strength": 0.47
+        },
+        {
+          "startTime": 112.489,
+          "endTime": 114.489,
+          "chord": "D/F#",
+          "confidence": 0.53,
+          "strength": 0.53
+        },
+        {
+          "startTime": 114.489,
+          "endTime": 118.489,
+          "chord": "G",
+          "confidence": 0.49,
+          "strength": 0.49
+        },
+        {
+          "startTime": 118.489,
+          "endTime": 119.489,
+          "chord": "D",
+          "confidence": 0.64,
+          "strength": 0.64
+        },
+        {
+          "startTime": 119.489,
+          "endTime": 121.989,
+          "chord": "D/F#",
+          "confidence": 0.58,
+          "strength": 0.58
+        },
+        {
+          "startTime": 121.989,
+          "endTime": 122.489,
+          "chord": "G/F#",
+          "confidence": 0.56,
+          "strength": 0.56
+        },
+        {
+          "startTime": 122.489,
+          "endTime": 124.489,
+          "chord": "G/B",
+          "confidence": 0.43,
+          "strength": 0.43
+        },
+        {
+          "startTime": 124.489,
+          "endTime": 125.989,
+          "chord": "D/F#",
+          "confidence": 0.6,
+          "strength": 0.6
+        },
+        {
+          "startTime": 125.989,
+          "endTime": 126.489,
+          "chord": "Em/F#",
+          "confidence": 0.59,
+          "strength": 0.59
+        },
+        {
+          "startTime": 126.489,
+          "endTime": 128.489,
+          "chord": "Em/G",
+          "confidence": 0.61,
+          "strength": 0.61
+        },
+        {
+          "startTime": 128.489,
+          "endTime": 128.989,
+          "chord": "D/F#",
+          "confidence": 0.59,
+          "strength": 0.59
+        },
+        {
+          "startTime": 128.989,
+          "endTime": 130.489,
+          "chord": "D",
+          "confidence": 0.53,
+          "strength": 0.53
+        },
+        {
+          "startTime": 130.489,
+          "endTime": 130.989,
+          "chord": "C/E",
+          "confidence": 0.4,
+          "strength": 0.4
+        },
+        {
+          "startTime": 130.989,
+          "endTime": 134.489,
+          "chord": "G/E",
+          "confidence": 0.38,
+          "strength": 0.38
+        },
+        {
+          "startTime": 134.489,
+          "endTime": 137.489,
+          "chord": "D",
+          "confidence": 0.54,
+          "strength": 0.54
+        },
+        {
+          "startTime": 137.489,
+          "endTime": 138.489,
+          "chord": "G/C#",
+          "confidence": 0.58,
+          "strength": 0.58
+        },
+        {
+          "startTime": 138.489,
+          "endTime": 139.489,
+          "chord": "G/B",
+          "confidence": 0.51,
+          "strength": 0.51
+        },
+        {
+          "startTime": 139.489,
+          "endTime": 140.989,
+          "chord": "D/B",
+          "confidence": 0.43,
+          "strength": 0.43
+        },
+        {
+          "startTime": 140.989,
+          "endTime": 142.489,
+          "chord": "Em/F#",
+          "confidence": 0.57,
+          "strength": 0.57
+        },
+        {
+          "startTime": 142.489,
+          "endTime": 143.989,
+          "chord": "Em/G",
+          "confidence": 0.48,
+          "strength": 0.48
+        },
+        {
+          "startTime": 143.989,
+          "endTime": 144.489,
+          "chord": "D",
+          "confidence": 0.54,
+          "strength": 0.54
+        },
+        {
+          "startTime": 144.489,
+          "endTime": 146.989,
+          "chord": "D/F#",
+          "confidence": 0.52,
+          "strength": 0.52
+        },
+        {
+          "startTime": 146.989,
+          "endTime": 148.989,
+          "chord": "C/E",
+          "confidence": 0.47,
+          "strength": 0.47
+        },
+        {
+          "startTime": 148.989,
+          "endTime": 151.489,
+          "chord": "D/F#",
+          "confidence": 0.54,
+          "strength": 0.54
+        },
+        {
+          "startTime": 151.489,
+          "endTime": 153.489,
+          "chord": "G/D",
+          "confidence": 0.63,
+          "strength": 0.63
+        },
+        {
+          "startTime": 153.489,
+          "endTime": 153.989,
+          "chord": "D",
+          "confidence": 0.61,
+          "strength": 0.61
+        },
+        {
+          "startTime": 153.989,
+          "endTime": 154.989,
+          "chord": "D/B",
+          "confidence": 0.59,
+          "strength": 0.59
+        },
+        {
+          "startTime": 154.989,
+          "endTime": 155.989,
+          "chord": "C/E",
+          "confidence": 0.51,
+          "strength": 0.51
+        },
+        {
+          "startTime": 155.989,
+          "endTime": 157.989,
+          "chord": "G/A",
+          "confidence": 0.45,
+          "strength": 0.45
+        },
+        {
+          "startTime": 157.989,
+          "endTime": 159.489,
+          "chord": "G/D",
+          "confidence": 0.56,
+          "strength": 0.56
+        },
+        {
+          "startTime": 159.489,
+          "endTime": 159.989,
+          "chord": "C",
+          "confidence": 0.47,
+          "strength": 0.47
+        },
+        {
+          "startTime": 159.989,
+          "endTime": 160.989,
+          "chord": "C/B",
+          "confidence": 0.45,
+          "strength": 0.45
+        },
+        {
+          "startTime": 160.989,
+          "endTime": 161.989,
+          "chord": "C/A",
+          "confidence": 0.55,
+          "strength": 0.55
+        },
+        {
+          "startTime": 161.989,
+          "endTime": 163.989,
+          "chord": "D",
+          "confidence": 0.63,
+          "strength": 0.63
+        },
+        {
+          "startTime": 163.989,
+          "endTime": 164.489,
+          "chord": "C/C#",
+          "confidence": 0.63,
+          "strength": 0.63
+        },
+        {
+          "startTime": 164.489,
+          "endTime": 165.489,
+          "chord": "G/C#",
+          "confidence": 0.52,
+          "strength": 0.52
+        },
+        {
+          "startTime": 165.489,
+          "endTime": 165.989,
+          "chord": "Em/C#",
+          "confidence": 0.47,
+          "strength": 0.47
+        },
+        {
+          "startTime": 165.989,
+          "endTime": 166.489,
+          "chord": "Em/B",
+          "confidence": 0.45,
+          "strength": 0.45
+        },
+        {
+          "startTime": 166.489,
+          "endTime": 167.989,
+          "chord": "Bm",
+          "confidence": 0.55,
+          "strength": 0.55
+        },
+        {
+          "startTime": 167.989,
+          "endTime": 170.989,
+          "chord": "D/F#",
+          "confidence": 0.63,
+          "strength": 0.63
+        },
+        {
+          "startTime": 170.989,
+          "endTime": 171.989,
+          "chord": "G/D",
+          "confidence": 0.58,
+          "strength": 0.58
+        },
+        {
+          "startTime": 171.989,
+          "endTime": 173.989,
+          "chord": "D",
+          "confidence": 0.6,
+          "strength": 0.6
+        },
+        {
+          "startTime": 173.989,
+          "endTime": 175.989,
+          "chord": "C/E",
+          "confidence": 0.47,
+          "strength": 0.47
+        },
+        {
+          "startTime": 175.989,
+          "endTime": 177.989,
+          "chord": "D/A",
+          "confidence": 0.39,
+          "strength": 0.39
+        },
+        {
+          "startTime": 177.989,
+          "endTime": 180.489,
+          "chord": "D",
+          "confidence": 0.64,
+          "strength": 0.64
+        },
+        {
+          "startTime": 180.489,
+          "endTime": 181.989,
+          "chord": "Em/C#",
+          "confidence": 0.6,
+          "strength": 0.6
+        },
+        {
+          "startTime": 181.989,
+          "endTime": 182.489,
+          "chord": "G/B",
+          "confidence": 0.52,
+          "strength": 0.52
+        },
+        {
+          "startTime": 182.489,
+          "endTime": 186.489,
+          "chord": "D/B",
+          "confidence": 0.57,
+          "strength": 0.57
+        },
+        {
+          "startTime": 186.489,
+          "endTime": 188.489,
+          "chord": "Bm/G",
+          "confidence": 0.53,
+          "strength": 0.53
+        },
+        {
+          "startTime": 188.489,
+          "endTime": 189.489,
+          "chord": "D/F#",
+          "confidence": 0.6,
+          "strength": 0.6
+        },
+        {
+          "startTime": 189.489,
+          "endTime": 189.989,
+          "chord": "D",
+          "confidence": 0.52,
+          "strength": 0.52
+        },
+        {
+          "startTime": 189.989,
+          "endTime": 192.489,
+          "chord": "C/E",
+          "confidence": 0.42,
+          "strength": 0.42
+        },
+        {
+          "startTime": 192.489,
+          "endTime": 193.989,
+          "chord": "D",
+          "confidence": 0.5,
+          "strength": 0.5
+        },
+        {
+          "startTime": 193.989,
+          "endTime": 197.989,
+          "chord": "G",
+          "confidence": 0.54,
+          "strength": 0.54
+        },
+        {
+          "startTime": 197.989,
+          "endTime": 200.489,
+          "chord": "D/B",
+          "confidence": 0.57,
+          "strength": 0.57
+        },
+        {
+          "startTime": 200.489,
+          "endTime": 202.489,
+          "chord": "D/A",
+          "confidence": 0.55,
+          "strength": 0.55
+        },
+        {
+          "startTime": 202.489,
+          "endTime": 203.489,
+          "chord": "Bm/E",
+          "confidence": 0.46,
+          "strength": 0.46
+        },
+        {
+          "startTime": 203.489,
+          "endTime": 204.489,
+          "chord": "G/E",
+          "confidence": 0.44,
+          "strength": 0.44
+        },
+        {
+          "startTime": 204.489,
+          "endTime": 205.989,
+          "chord": "G/A",
+          "confidence": 0.54,
+          "strength": 0.54
+        },
+        {
+          "startTime": 205.989,
+          "endTime": 207.989,
+          "chord": "G/D",
+          "confidence": 0.55,
+          "strength": 0.55
+        },
+        {
+          "startTime": 207.989,
+          "endTime": 209.489,
+          "chord": "C/B",
+          "confidence": 0.58,
+          "strength": 0.58
+        },
+        {
+          "startTime": 209.489,
+          "endTime": 209.989,
+          "chord": "C/A",
+          "confidence": 0.58,
+          "strength": 0.58
+        },
+        {
+          "startTime": 209.989,
+          "endTime": 211.989,
+          "chord": "C/G",
+          "confidence": 0.59,
+          "strength": 0.59
+        },
+        {
+          "startTime": 211.989,
+          "endTime": 213.489,
+          "chord": "C/E",
+          "confidence": 0.58,
+          "strength": 0.58
+        },
+        {
+          "startTime": 213.489,
+          "endTime": 214.489,
+          "chord": "C/A",
+          "confidence": 0.6,
+          "strength": 0.6
+        },
+        {
+          "startTime": 214.489,
+          "endTime": 215.489,
+          "chord": "D",
+          "confidence": 0.55,
+          "strength": 0.55
+        },
+        {
+          "startTime": 215.489,
+          "endTime": 215.989,
+          "chord": "A/C#",
+          "confidence": 0.5,
+          "strength": 0.5
+        },
+        {
+          "startTime": 215.989,
+          "endTime": 217.489,
+          "chord": "Em/B",
+          "confidence": 0.51,
+          "strength": 0.51
+        },
+        {
+          "startTime": 217.489,
+          "endTime": 217.989,
+          "chord": "Em/A",
+          "confidence": 0.44,
+          "strength": 0.44
+        },
+        {
+          "startTime": 217.989,
+          "endTime": 219.989,
+          "chord": "Em/G",
+          "confidence": 0.46,
+          "strength": 0.46
+        },
+        {
+          "startTime": 219.989,
+          "endTime": 220.989,
+          "chord": "D",
+          "confidence": 0.5,
+          "strength": 0.5
+        },
+        {
+          "startTime": 220.989,
+          "endTime": 221.989,
+          "chord": "D/A",
+          "confidence": 0.56,
+          "strength": 0.56
+        },
+        {
+          "startTime": 221.989,
+          "endTime": 224.489,
+          "chord": "D",
+          "confidence": 0.59,
+          "strength": 0.59
+        },
+        {
+          "startTime": 224.489,
+          "endTime": 225.963,
+          "chord": "D/E",
+          "confidence": 0.62,
+          "strength": 0.62
+        }
+      ],
+      "sections": [
+        {
+          "id": "section-0",
+          "type": "Intro",
+          "label": "Intro",
+          "startTime": 0,
+          "endTime": 23.489,
+          "confidence": 0.84,
+          "avgRms": 0.557,
+          "repetitionGroup": 0,
+          "isVocal": false
+        },
+        {
+          "id": "section-1",
+          "type": "Estrofa",
+          "label": "Estrofa",
+          "startTime": 23.489,
+          "endTime": 60.489,
+          "confidence": 0.87,
+          "avgRms": 0.676,
+          "repetitionGroup": 0,
+          "isVocal": true
+        },
+        {
+          "id": "section-2",
+          "type": "Estribillo",
+          "label": "Estribillo",
+          "startTime": 60.489,
+          "endTime": 89.489,
+          "confidence": 0.86,
+          "avgRms": 0.826,
+          "repetitionGroup": 1,
+          "isVocal": true
+        },
+        {
+          "id": "section-3",
+          "type": "Puente",
+          "label": "Puente 1",
+          "startTime": 89.489,
+          "endTime": 104.489,
+          "confidence": 0.96,
+          "avgRms": 0.673,
+          "repetitionGroup": 2,
+          "isVocal": true
+        },
+        {
+          "id": "section-4",
+          "type": "Estribillo",
+          "label": "Estribillo",
+          "startTime": 104.489,
+          "endTime": 143.489,
+          "confidence": 0.89,
+          "avgRms": 0.817,
+          "repetitionGroup": 1,
+          "isVocal": true
+        },
+        {
+          "id": "section-5",
+          "type": "Estribillo",
+          "label": "Estribillo",
+          "startTime": 143.489,
+          "endTime": 163.489,
+          "confidence": 0.81,
+          "avgRms": 0.788,
+          "repetitionGroup": 1,
+          "isVocal": true
+        },
+        {
+          "id": "section-6",
+          "type": "Estribillo",
+          "label": "Estribillo",
+          "startTime": 163.489,
+          "endTime": 187.489,
+          "confidence": 0.85,
+          "avgRms": 0.92,
+          "repetitionGroup": 1,
+          "isVocal": true
+        },
+        {
+          "id": "section-7",
+          "type": "Puente",
+          "label": "Puente 2",
+          "startTime": 187.489,
+          "endTime": 205.489,
+          "confidence": 0.92,
+          "avgRms": 0.791,
+          "repetitionGroup": 3,
+          "isVocal": true
+        },
+        {
+          "id": "section-8",
+          "type": "Outro",
+          "label": "Outro",
+          "startTime": 205.489,
+          "endTime": 225.88,
+          "confidence": 0.98,
+          "avgRms": 0.697,
+          "repetitionGroup": 4,
+          "isVocal": false
+        }
+      ],
+      "musicalNotes": "Tonalidad D analizada con Essentia WASM."
+    },
+    "createdAt": "2025-06-01T15:00:00Z",
+    "updatedAt": "2026-12-01T19:12:43.371Z"
+  },
+  {
+    "id": "no-se-que-es",
+    "title": "No sé qué es",
+    "status": "published",
+    "albumId": "el-lugar-al-que-volver",
+    "albumTitle": "El lugar al que volver",
+    "trackNumber": 4,
+    "year": 2026,
+    "genre": "Cantautor",
+    "key": "Em",
+    "tempo": 87,
+    "timeSignature": "4/4",
+    "tuning": "Estándar (EADGBE)",
+    "tags": [
+      "acústico",
+      "guitarra",
+      "inédita"
+    ],
+    "lyrics": "## Estrofa 1\nCuando me quedo sin palabras,\nla gente piensa que es desdén.\nMe preguntan “¿qué te pasa?”\ny yo no sé decirles qué.\nSe hace un silencio en la cocina,\nse enfría el té sobre el mantel.\nYo solo siento que algo falla,\npero no sé decir por qué.\n\n## Estrofa 2\nCon los años hice un truco:\nno aparecer, borrarme otra vez,\nDarme de baja de la fiesta,\nromper un plan antes de ayer.\nDesaparecer por unas horas,\npor unos días, lo que sea.\nCierro la puerta de mi casa\ny me acuesto solo en la idea.\n\n## Estribillo\nNo sé qué es, no tiene nombre,\nno es ansiedad, lo sé muy bien.\nEs una falla en el sistema,\nun interruptor que no encendí.\nNo sé qué es, no tiene forma,\npero me parte en dos, ya ves.\nCuando preguntas “¿por qué callas?”,\nyo solo digo: “no lo sé”.\n\n## Estrofa 3\nPongo etiquetas a la cosa,\npara que nadie se asuste al ver:\n“Es solo estrés, será cansancio,\nmañana mismo se me irá, tal vez”.\nPero en el fondo yo lo noto,\nesa sensación me habla a mí.\nSabe que miento cuando digo\n“es ansiedad”, y no es así.\n\n## Puente\nHay discusiones que se paran\nporque no encuentro qué añadir.\nQuiero decir “y una cosa más”,\npero la frase muere en mí.\nHay vidas que no se traducen,\nidiomas aún por inventar.\nLa mía espera en otra orilla,\nsin saber bien cómo empezar.\n\n## Estribillo final\nNo sé qué es, no tiene nombre,\nno es ansiedad, lo sé muy bien.\nEs una grieta en la armadura,\nun leve error al respirar.\nNo sé qué es, pero te juro\nque no es desprecio hacia tu piel.\nSi alguna noche desaparezco,\nguárdame un lugar para poder volver.",
+    "createdAt": "2024-04-10T12:00:00Z",
+    "updatedAt": "2026-12-01T19:07:03.244Z"
+  },
+  {
+    "id": "reina-del-desorden",
+    "title": "Reina del desorden",
+    "status": "published",
+    "albumId": "el-lugar-al-que-volver",
+    "albumTitle": "El lugar al que volver",
+    "trackNumber": 5,
+    "year": 2026,
+    "genre": "Canción de Autor",
+    "key": "Am",
+    "tempo": 96,
+    "timeSignature": "4/4",
+    "tuning": "Estándar (EADGBE)",
+    "tags": [
+      "acústico",
+      "guitarra",
+      "inédita"
+    ],
+    "lyrics": "## Estrofa 1\nEn un reino de papeles,\ndonde el tiempo se perdió,\nhabita una reina inquieta,\nque nunca sabe qué es mejor.\n\n## Estrofa 2\nCambia el rumbo cada día,\ncomo viento sin razón,\ny en su trono de preguntas,\nse ahoga en su indecisión.\n\n## Estribillo\nAy, reina del desorden,\ntu corona es de ansiedad.\nNo ves los frutos del bosque,\nsolo espinas al pasar.\n\n## Estrofa 3\nLos súbditos la miran,\ncon temor y con pesar.\nSiempre busca los errores,\nnunca el brillo del lugar.\n\n## Estrofa 4\nSi el sol brilla en la sala,\nella encuentra un nubarrón.\nSi el río canta en la tarde,\nella oye solo un tambor.\n\n## Estribillo\nAy, reina del desorden,\ntu corona es de ansiedad.\nNo ves los frutos del bosque,\nsolo espinas al pasar.\n\n## Puente\nPero un día alguien dijo:\n\"Reina, escucha tu canción.\"\nNo todo es caos eterno,\nhay belleza en la razón.\n\n## Último estribillo\nAy, reina del desorden,\nquizás puedas descansar.\nDeja que el mundo te enseñe,\ncómo disfrutar y amar.",
+    "createdAt": "2026-10-18T19:18:30.392Z",
+    "updatedAt": "2026-12-01T19:07:03.244Z"
+  },
+  {
+    "id": "solo-escucha",
+    "title": "Solo escucha",
+    "status": "published",
+    "albumId": "el-lugar-al-que-volver",
+    "albumTitle": "El lugar al que volver",
+    "trackNumber": 8,
+    "year": 2026,
+    "genre": "Canción de Autor",
+    "key": "C#",
+    "tempo": 117,
+    "timeSignature": "4/4",
+    "tuning": "Estándar (EADGBE)",
+    "notes": "Progresión armónica: C# - F# - G# - A#m",
+    "tags": [
+      "acústico",
+      "inédita",
+      "íntima"
+    ],
+    "lyrics": "## Estribillo\nNo me pidas que te arregle el día,\nsolo dime lo que duele y callo.\nQue a veces el nudo es un murmullo,\ny el alma se suelta cuando confía.\n\n## Estrofa 1\nHoy me llamó con voz de neblina,\nquizás no buscaba consejo,\nsolo un rincón sin aparejo,\nuna oreja limpia y vecina.\n“¿Te pasa algo?”, dije, con rutina,\n“no, solo hablo por si respiro…”,\nsu voz sonaba a campo y zafiro,\nmezcla de agua, rabia y miedo.\nYo le guardé el silencio en rueda,\ncomo se guarda un fuego frío.\n\n## Estribillo\nNo me pidas que te arregle el día,\nsolo dime lo que duele y callo.\nQue a veces el nudo es un murmullo,\ny el alma se suelta cuando confía.\n\n## Estrofa 2\n“Hoy me pesa la vida entera”,\ndijo, “sin razón ni motivo,\nme siento mitad naufragio, mitad olivo,\ny no hallo costa ni primavera.”\nY yo, que no tengo bandera,\nfui su faro un rato corto,\ndejé pasar su llanto absorto,\ncomo pasa el viento por la caña.\nY entendí: escuchar también da gana\nde curarse uno, sin otro esfuerzo.\n\n## Estribillo\nNo me pidas que te arregle el día,\nsolo dime lo que duele y callo.\nQue a veces el nudo es un murmullo,\ny el alma se suelta cuando confía.",
+    "createdAt": "2026-10-26T07:03:16.678Z",
+    "updatedAt": "2026-12-01T19:07:03.244Z"
+  },
+  {
+    "id": "veintitres-y-treinta-y-dos",
+    "title": "Veintitrés y treinta y dos",
+    "status": "published",
+    "albumId": "el-lugar-al-que-volver",
+    "albumTitle": "El lugar al que volver",
+    "trackNumber": 10,
+    "year": 2026,
+    "genre": "Canción de Autor",
+    "key": "F#",
+    "tempo": 82,
+    "timeSignature": "4/4",
+    "tuning": "Estándar (EADGBE)",
+    "notes": "Progresión armónica: F# - B - C# - D#m",
+    "tags": [
+      "acústico",
+      "inédita"
+    ],
+    "lyrics": "## Estrofa 1\nJunio nos cruzó sin plan,\ndos líneas por confluir,\nsin siquiera presentir\nlo que vendría después.\nY en septiembre, poco a poco,\nnos empezamos a ver,\nentre charlas hasta tarde\nalgo empezó a suceder,\nsin buscarlo ni forzarlo\nse nos fue haciendo querer.\n\n## Estrofa 2\nY entre risas desmentíamos\nlo que el mundo ya intuía,\naunque nadie nos creía\ncuando hablábamos los dos.\nPero en medio de aquel juego\nalgo hondo despertó,\ny sin darnos casi cuenta\ncambió todo el corazón,\nlo que empezó como broma\nse volvió revelación.\n\n## Estribillo\nY aquí estamos, veintitrés,\nno dos ni tres, veintitrés,\nveintitrés vueltas al sol\naprendiendo a querer.\nY si cuento desde el inicio,\ntreinta y dos pueden ser,\ncompartiendo la órbita,\ntiempo, espacio y amanecer,\ngracias al universo\npor haberte encontrado y volver.\n\n## Estrofa 3\nCines y madrugadas,\nconversar sin terminar,\ncantautores de testigos,\ntu risa y mi guitarra al compás.\nY el camino, sin aviso,\nnuestros pasos enlazó,\nsin frontera ni distancia,\nsin temor ni condición,\nhasta hacerse imprescindible\neso que nos sucedió.\n\n## Estribillo\nY aquí estamos, veintitrés,\nno dos ni tres, veintitrés,\nveintitrés vueltas al sol\naprendiendo a querer.\nY si cuento desde el inicio,\ntreinta y dos pueden ser,\ncompartiendo la órbita,\ntiempo, espacio y amanecer,\ngracias al universo\npor haberte encontrado y volver.\n\n## Puente\nVeintiséis de julio al sol,\nprometimos caminar,\ny la vida confirmar\nlo que ya era decisión.\nY después, cada jornada\nfue una nueva afirmación,\nno era un punto de llegada,\nera siempre construcción,\nelegirnos cada día\nsin ninguna condición.\n\n## Estrofa 4\nHoy no entiendo ya el tiempo\nsi no es contigo al andar,\nni los días ni las noches\nsi no te puedo escuchar.\nNo es costumbre ni refugio,\nni inercia que se acomoda,\nes seguir eligiéndonos\naunque el mundo cambie fuera,\nporque en todo lo que soy\ntu lugar siempre me espera.\n\n## Estribillo\nY aquí estamos, veintitrés,\ny también treinta y dos son,\ndos maneras de contarlo,\nuna sola dirección.\nCompartiendo la órbita,\ntiempo, vida y lo que vendrá,\ngracias por quedarte siempre,\ngracias por querer quedar,\ny si el universo gira,\nque nos vuelva a encontrar.\n\n## Coda\nSi el universo conspira, que lo vuelva a hacer,\nque en cada vida posible\nte encuentre otra vez.",
+    "createdAt": "2026-10-25T21:56:39.132Z",
+    "updatedAt": "2026-12-01T19:07:03.244Z"
+  },
+  {
     "id": "cancion-1796151630876",
     "title": "Vasos y risas",
     "status": "published",
@@ -1037,7 +2398,32 @@
       "musicalNotes": "Tonalidad D analizada con Essentia WASM."
     },
     "createdAt": "2026-12-01T19:02:04.849Z",
-    "updatedAt": "2026-12-01T19:02:06.583Z"
+    "updatedAt": "2026-12-01T19:07:03.244Z"
+  },
+  {
+    "id": "erase-una-vez",
+    "title": "Érase una vez",
+    "status": "published",
+    "albumId": "el-lugar-al-que-volver",
+    "albumTitle": "El lugar al que volver",
+    "trackNumber": 2,
+    "year": 2025,
+    "genre": "Cantautor",
+    "key": "G",
+    "tempo": 83,
+    "timeSignature": "4/4",
+    "tuning": "Estándar (EADGBE)",
+    "spotifyUrl": "https://open.spotify.com/album/2OxjqlugoDnXgt3EbAdmRk",
+    "isPrivateDemo": true,
+    "notes": "Del disco 'Cartas sin sello' de Tony Bolaño\nÁlbum original: Cartas sin sello (2025)",
+    "lrc": "[00:13.22]Érase una vez un niño\n[00:16.21]que soñaba con dragones,\n[00:19.63]con castillos de papel\n[00:22.51]y princesas sin tacones.\n[00:26.14]Saltaba charcos de luna,\n[00:29.35]cabalgaba en su colchón,\n[00:32.25]y en la torre de una escoba\n[00:35.44]rescataba al corazón.\n\n[00:39.79]Me gusta la fantasía,\n[00:42.92]la vida en color de cuento,\n[00:46.16]donde el ogro se hace amigo\n[00:49.18]y el lobo es solo el viento.\n[00:51.89]A veces, la realidad\n[00:55.77]se disfraza de gigante,\n[00:58.82]pero yo le pongo un chiste\n[01:01.76]y la enfrento hacia adelante.\n\n[01:10.70]Caperucita en la esquina\n[01:13.62]me regala su merienda,\n[01:16.81]y el soldadito de plomo\n[01:19.11]baila un son con la sirena.\n[01:23.62]La bruja barre su cuarto\n[01:26.51]y me invita a merendar,\n[01:30.00]el reloj nunca da miedo\n[01:32.22]si lo invitas a soñar.\n\n[01:36.80]Me gusta la fantasía,\n[01:40.42]la vida en color de cuento,\n[01:43.60]donde el ogro se hace amigo\n[01:46.09]y el lobo es solo el viento.\n[01:49.27]A veces, la realidad\n[01:52.52]se disfraza de gigante,\n[01:56.06]pero yo le pongo un chiste\n[01:59.08]y la enfrento hacia adelante.\n\n[02:10.05]La vida es bella, te lo juro,\n[02:13.94]aunque a veces duela un poco,\n[02:17.31]si la miras con locura\n[02:20.43]y la abrazas con los ojos.\n[02:23.96]Vale la pena vivirla\n[02:26.98]con humor y con ternura,\n[02:30.50]que hasta el dragón más furioso\n[02:33.06]se derrite con dulzura.\n\n[02:40.98]Érase una vez mi historia,\n[02:44.16]y también puede ser tuya,\n[02:47.40]si te animas a reír\n[02:50.19]y a soñar con la penumbra.\n[02:53.97]Que la vida es un cuento\n[02:57.16]y yo elijo ser el mago,\n[03:00.32]que convierte en carcajada\n[03:03.25]todo miedo, todo llanto.",
+    "tags": [
+      "cartas-sin-sello",
+      "acústico"
+    ],
+    "lyrics": "## Intro\n[G]  [F/D]  [G/E]  [G]  [Am/B]  [D/B]  [F/C]  [G/C]  [C/D]\n\n[C/G] Érase u[Em]na vez un niño\n[Em] que soña[G]ba con drago[F/E]nes,\n[F/E] con castillos [C/B]de papel\n[C/B] y princesas [G]sin taco[Em/B]nes.\n[Em/B] Saltaba [Em]charcos de luna,\n[Em] ca[C/D]balgaba [C/G]en su [G]colchón,\n[G] y en la torre de [G/E]una es[G/D]coba\n[G/D] resca[F/F#]ta[G]ba al co[G/D]razón.\n\n[G/D] Me gusta la [Am/G]fantasía,\n[Am/G] la vida en color [C/F#]de cuen[C/B]to,\n[C/B] donde el ogro se [D/B]hace a[F/C]migo\n[F/C] y el lobo es [D]solo el vien[Am/F#]to.\n[Am/F#] A [Am/B]veces, la [Em]reali[Bb/C]dad\n[Bb/C] se [Bb/D]disfra[Bb/G]za de gigante,\n[Bb/G] pero yo le pongo [C]un chiste\n[C] y la [G/F#]en[G]frento [F/D]hacia adelan[C/G]te.\n\n## Instrumental\n[F/D#]  [C/E]  [C]  [C/D]\n\n[C/G] Caperucita [G/E]en la esqui[C]na\n[C] me re[C/D]gala su [Am/G]merienda,\n[Am/G] y el sol[Am]dadito [Am/G]de plo[G]mo\n[G] baila un son [Am/G]con la sirena.\n[Am/G] La bruja ba[G/E]rre su cuarto\n[G/E] y me invi[F/D]ta a [G]meren[F/B]dar,\n[F/B] el re[F/D#]loj nunca [F/E]da miedo\n[F/E] si lo [F/C]invi[G]tas a so[G/D]ñar.\n\n[G] Me gusta [C/D]la fanta[C]sía,\n[C] la vida [Bb/G]en co[Bb/F#]lor de [G/E]cuento,\n[G/E] donde el o[Am/B]gro se hace amigo\n[Am/B] y el lobo es so[Am/D]lo el vien[Am/F#]to.\n[Am/F#] A veces, [Bb/B]la re[Em]alidad\n[Em] se disfra[G]za de gigan[G/E]te,\n[G/E] pero yo [G/D]le pon[G/C]go un chiste\n[G/C] y la [G/F#]en[G]frento [G/D]hacia adelante.\n\n## Instrumental\n[C/E]  [Bb/D]  [G]\n\n[F/F#] La vida es be[G/E]lla, te lo juro,\n[G/E] aunque [G/D]a veces [G]duela un poco,\n[G] si la mi[F/D#]ras con [G/E]locu[G/D]ra\n[G/D] y la [F/C]abra[G]zas con los ojos.\n[G] Vale la pena [G/E]vivir[C/E]la\n[C/E] con hu[G/D]mor y con [G]ternura,\n[G] que hasta el [Am/D#]dragón más [G/E]furioso\n[G/E] se [C]de[F/D]rri[G]te con dulzura.\n\n## Instrumental\n[G/E]  [G]  [C/G]\n\n[Am/F#] Érase una vez [G/E]mi histo[C]ria,\n[C] y tam[C/D]bién [G]puede ser tu[Am/F#]ya,\n[Am/F#] si te ani[G]mas a reír\n[G] y a soñar con la penumbra.\n[G] Que [Em/D#]la vi[Em]da es un cuen[Am/C]to\n[Am/C] y yo [Am/F#]elijo ser [G]el ma[F/B]go,\n[F/B] que con[F/D#]vierte [G/E]en carca[G/D]jada\n[G/D] todo [F/C]miedo, todo llanto.\n\n## Outro\n[G]  [Am/B]  [Am]  [C]",
+    "createdAt": "2026-11-01T00:17:35.091Z",
+    "updatedAt": "2026-12-01T19:07:03.244Z"
   },
   {
     "id": "cancion-1796143909806",
@@ -2019,140 +3405,6 @@
     "lyrics": "## Intro\n[C]  [G]  [F/G]  [F]  [C]  [F/D]  [C]  [G/B]  [C]  [G/C]  [F/G]  [Dm/G]  [Dm/F]  [C]  [C/E]  [C/G]  [C]  [C/G]  [C]  [Dm/C]  [Dm/G]  [Dm/F]  [C/F]  [C]  [C/G]  [C]\n\n[C] En un [G/B]pueblo de [C]calles calla[G/C]das\n[G/C] vivía una chica de mi[F/G]ra[Dm/G]da despertada,\n[Dm/G] siempre con un [C]libro bajo el bra[C/E]zo,\n[C/E] como quien [C/G]lleva un ma[C]pa del mundo entero.\n\n[C] No veía [C/G]árboles: [C]veía poemas.\n[C] No veía llu[Dm/C]via: veí[Dm/G]a versos que caían.\n[Dm/G] Cada rostro era [C/F]una [C]historia abierta,\n[C] cada silen[C/G]cio, una pági[C]na en espera.\n\n[F] Y leyó tanto, tan[C]to, tan[C/G]to,\n[C/G] que [F/G]un día el [F/D]libro la [C]llamó por su [C/G]nombre.\n[C/G] Cruzó la tapa como quien [C]cruza un mar,\n[C] y en [F/G]las le[F/D]tras encontró su [C/G]lugar.\n\n[C/G] Saltó [C]de un [C/G]cuento a una [C]nove[C/G]la antigua,\n[C/G] de [C]un poema a una [F/G]tierra de le[Dm]yenda,\n[Dm] de u[F]na fábula a un cie[C]lo de [C/G]tinta,\n[C/G] donde [Bb/C]las pa[Bb/G]labras nunca [C]se extin[F]guen.\n\n[F] Y leyó tanto, tan[C]to, tanto,\n[C] que [F/G]un dí[F/D]a el libro la llamó por su [C/G]nombre.\n[C/G] Cruzó la tapa como quien [C]cruza un [G]mar,\n[G] y en las le[F/D]tras encon[F/C]tró su [C/G]lugar.\n\n[C/G] Ya no quiso vol[C]ver a la puerta,\n[C] porque cada libro era un [G]mundo nuevo:\n[G] había ciudades hechas de [C]preguntas,\n[C] mares de em[C/G]patía y rutas [C]de [C/G]coraje.\n\n[C/G] Desde [C]entonces [C/G]vive en[C]tre los ren[G]glones,\n[G] pres[G/C]tando [G]luz a los corazones.\n[G] A quien a[F]bre un libro la encuen[G/C]tra dentro,\n[G/C] susurrándole: “Ven, te [C]enseño [C/G]el mun[C]do”.\n\n[C] Enseña a reír con las come[Bb/C]dias,\n[Bb/C] a llorar con los ver[F/G]sos más since[F]ros,\n[F] a com[C/F]prender al que [C]camina distin[F/C]to\n[F/C] y a no rendirse cuando el camino es lar[F]go.\n\n[F] Y leyó tanto, tan[C]to, tanto,\n[C] que [G]ahora habita [F/D]en ca[C]da libro abierto.\n[C] Si [F]sientes su voz entre las páginas,\n[F] no es un cuen[F/D]to: es ella, viva y [C/G]contenta.\n\n[C/G] Porque quien ama de [C]verdad los [C/G]libros\n[C/G] no se pier[F/G]de: a[F/D]prende a encontrar el mundo.\n[F/D] Y en cada histo[Bb/F]ria que alguien [C]vuelve a abrir,\n[C] la chi[F/G]ca de los [F/D]libros [F/G]vuelve a salir.\n\n## Outro\n[C/G]  [C]  [Am/F]  [C]  [C/G]  [F/G]  [F/D]  [F/C]  [Bb/F]  [G/C]  [G]  [F/C]  [C]  [Gm/C]",
     "createdAt": "2026-12-01T16:54:38.739Z",
     "updatedAt": "2026-12-01T16:54:49.782Z"
-  },
-  {
-    "id": "imagina",
-    "title": "Imagina",
-    "status": "published",
-    "albumId": "el-lugar-al-que-volver",
-    "albumTitle": "El lugar al que volver",
-    "trackNumber": 7,
-    "year": 2026,
-    "genre": "Cantautor",
-    "key": "G",
-    "tempo": 71,
-    "timeSignature": "4/4",
-    "tuning": "Estándar",
-    "tags": [
-      "acústico",
-      "maqueta",
-      "guitarra",
-      "inédita"
-    ],
-    "lyrics": "## Estrofa 1\nImagina que hoy es lunes,\nimagina que abandono,\nimagina que mi tono\nes de rabia sin fortuna.\nImagina que mi cuna\nes cansancio y es derrota,\nimagina que no brota\npor rutina mi consuelo,\nimagina bajo el cielo\nque me pierdo por la boca.\n\n## Estrofa 2\nImagina que me atrapa,\nimagina que dimito,\nimagina en lo infinito\nla constancia que se escapa.\nImagina que se tapa\ny me quedo en la distancia,\nimagina la fragancia\nde este caos que no se cura,\nimagina mi locura\nsocialmente en consonancia.\n\n## Estrofa 3\nAhora imagina, mi amor,\nque este vicio se termina,\nque el dolor ya no domina\nni retiene su rumor.\nImagina un resplandor,\nuna tregua en la rutina,\nimagina que camina\nmi palabra sin rencor,\nque me nombra la razón,\ny te abraza mi voz clandestina.",
-    "createdAt": "2025-02-14T09:00:00Z",
-    "updatedAt": "2026-11-29T00:38:11.398Z"
-  },
-  {
-    "id": "manual-de-lo-que-no-soy",
-    "title": "Manual de lo que no soy",
-    "status": "published",
-    "albumId": "el-lugar-al-que-volver",
-    "albumTitle": "El lugar al que volver",
-    "trackNumber": 1,
-    "year": 2026,
-    "genre": "Cantautor",
-    "key": "D",
-    "tempo": 179,
-    "timeSignature": "4/4",
-    "tuning": "Estándar (EADGBE)",
-    "tags": [
-      "íntima",
-      "acústico",
-      "inédita"
-    ],
-    "lyrics": "## Intro\n\n## Estrofa 1\n\n## I\nNo soy el beso oportunista,\nni el verso que se arrodilla,\nni el que promete y no pilla\nun lunes de realista.\nNo traigo flores a la vista,\nni juro mares ni cielos,\nsoy más de remendar vuelos\nque de prometer constancia.\nMi amor no tiene fragancia,\npero dura sin pañuelos.\n\n## II\nSi alguna vez me extravío\nno es culpa de la marea,\nes que mi fe tambalea\ncuando el “para siempre” es mío.\nPrefiero el fuego tardío,\nla chispa que no se exige,\nla verdad que no corrige,\nel silencio que se ofrece.\nTe quiero si te apetece,\ny si no… que el viento elija.\n\n## III\nA veces juego al valiente,\na veces muerdo la duda,\nmi paz contigo es desnuda\ny mi orgullo, transparente.\nNo voy detrás de la gente\nque ama solo por costumbre,\nni he sabido hacerme lumbre\nsin tropezar en tus ojos.\nTe amo sin anteojos,\nni créditos, ni costumbre.\n\n## IV\nY si escribiera canciones\nde amor como Dios manda,\ndiría menos tonadas\ny más contradicciones.\nPorque el alma y sus renglones\nse doblan, mas no obedecen,\nlos poetas envejecen\npero el truco es resistir.\nTe querré sin presumir,\naunque otros me enmudezcan.",
-    "createdAt": "2025-06-01T15:00:00Z",
-    "updatedAt": "2026-11-29T00:38:11.398Z"
-  },
-  {
-    "id": "no-se-que-es",
-    "title": "No sé qué es",
-    "status": "published",
-    "albumId": "el-lugar-al-que-volver",
-    "albumTitle": "El lugar al que volver",
-    "trackNumber": 4,
-    "year": 2026,
-    "genre": "Cantautor",
-    "key": "Em",
-    "tempo": 87,
-    "timeSignature": "4/4",
-    "tuning": "Estándar (EADGBE)",
-    "tags": [
-      "acústico",
-      "guitarra",
-      "inédita"
-    ],
-    "lyrics": "## Estrofa 1\nCuando me quedo sin palabras,\nla gente piensa que es desdén.\nMe preguntan “¿qué te pasa?”\ny yo no sé decirles qué.\nSe hace un silencio en la cocina,\nse enfría el té sobre el mantel.\nYo solo siento que algo falla,\npero no sé decir por qué.\n\n## Estrofa 2\nCon los años hice un truco:\nno aparecer, borrarme otra vez,\nDarme de baja de la fiesta,\nromper un plan antes de ayer.\nDesaparecer por unas horas,\npor unos días, lo que sea.\nCierro la puerta de mi casa\ny me acuesto solo en la idea.\n\n## Estribillo\nNo sé qué es, no tiene nombre,\nno es ansiedad, lo sé muy bien.\nEs una falla en el sistema,\nun interruptor que no encendí.\nNo sé qué es, no tiene forma,\npero me parte en dos, ya ves.\nCuando preguntas “¿por qué callas?”,\nyo solo digo: “no lo sé”.\n\n## Estrofa 3\nPongo etiquetas a la cosa,\npara que nadie se asuste al ver:\n“Es solo estrés, será cansancio,\nmañana mismo se me irá, tal vez”.\nPero en el fondo yo lo noto,\nesa sensación me habla a mí.\nSabe que miento cuando digo\n“es ansiedad”, y no es así.\n\n## Puente\nHay discusiones que se paran\nporque no encuentro qué añadir.\nQuiero decir “y una cosa más”,\npero la frase muere en mí.\nHay vidas que no se traducen,\nidiomas aún por inventar.\nLa mía espera en otra orilla,\nsin saber bien cómo empezar.\n\n## Estribillo final\nNo sé qué es, no tiene nombre,\nno es ansiedad, lo sé muy bien.\nEs una grieta en la armadura,\nun leve error al respirar.\nNo sé qué es, pero te juro\nque no es desprecio hacia tu piel.\nSi alguna noche desaparezco,\nguárdame un lugar para poder volver.",
-    "createdAt": "2024-04-10T12:00:00Z",
-    "updatedAt": "2026-11-29T00:38:11.398Z"
-  },
-  {
-    "id": "reina-del-desorden",
-    "title": "Reina del desorden",
-    "status": "published",
-    "albumId": "el-lugar-al-que-volver",
-    "albumTitle": "El lugar al que volver",
-    "trackNumber": 5,
-    "year": 2026,
-    "genre": "Canción de Autor",
-    "key": "Am",
-    "tempo": 96,
-    "timeSignature": "4/4",
-    "tuning": "Estándar (EADGBE)",
-    "tags": [
-      "acústico",
-      "guitarra",
-      "inédita"
-    ],
-    "lyrics": "## Estrofa 1\nEn un reino de papeles,\ndonde el tiempo se perdió,\nhabita una reina inquieta,\nque nunca sabe qué es mejor.\n\n## Estrofa 2\nCambia el rumbo cada día,\ncomo viento sin razón,\ny en su trono de preguntas,\nse ahoga en su indecisión.\n\n## Estribillo\nAy, reina del desorden,\ntu corona es de ansiedad.\nNo ves los frutos del bosque,\nsolo espinas al pasar.\n\n## Estrofa 3\nLos súbditos la miran,\ncon temor y con pesar.\nSiempre busca los errores,\nnunca el brillo del lugar.\n\n## Estrofa 4\nSi el sol brilla en la sala,\nella encuentra un nubarrón.\nSi el río canta en la tarde,\nella oye solo un tambor.\n\n## Estribillo\nAy, reina del desorden,\ntu corona es de ansiedad.\nNo ves los frutos del bosque,\nsolo espinas al pasar.\n\n## Puente\nPero un día alguien dijo:\n\"Reina, escucha tu canción.\"\nNo todo es caos eterno,\nhay belleza en la razón.\n\n## Último estribillo\nAy, reina del desorden,\nquizás puedas descansar.\nDeja que el mundo te enseñe,\ncómo disfrutar y amar.",
-    "createdAt": "2026-10-18T19:18:30.392Z",
-    "updatedAt": "2026-11-29T00:38:11.398Z"
-  },
-  {
-    "id": "solo-escucha",
-    "title": "Solo escucha",
-    "status": "published",
-    "albumId": "el-lugar-al-que-volver",
-    "albumTitle": "El lugar al que volver",
-    "trackNumber": 8,
-    "year": 2026,
-    "genre": "Canción de Autor",
-    "key": "C#",
-    "tempo": 117,
-    "timeSignature": "4/4",
-    "tuning": "Estándar (EADGBE)",
-    "notes": "Progresión armónica: C# - F# - G# - A#m",
-    "tags": [
-      "acústico",
-      "inédita",
-      "íntima"
-    ],
-    "lyrics": "## Estribillo\nNo me pidas que te arregle el día,\nsolo dime lo que duele y callo.\nQue a veces el nudo es un murmullo,\ny el alma se suelta cuando confía.\n\n## Estrofa 1\nHoy me llamó con voz de neblina,\nquizás no buscaba consejo,\nsolo un rincón sin aparejo,\nuna oreja limpia y vecina.\n“¿Te pasa algo?”, dije, con rutina,\n“no, solo hablo por si respiro…”,\nsu voz sonaba a campo y zafiro,\nmezcla de agua, rabia y miedo.\nYo le guardé el silencio en rueda,\ncomo se guarda un fuego frío.\n\n## Estribillo\nNo me pidas que te arregle el día,\nsolo dime lo que duele y callo.\nQue a veces el nudo es un murmullo,\ny el alma se suelta cuando confía.\n\n## Estrofa 2\n“Hoy me pesa la vida entera”,\ndijo, “sin razón ni motivo,\nme siento mitad naufragio, mitad olivo,\ny no hallo costa ni primavera.”\nY yo, que no tengo bandera,\nfui su faro un rato corto,\ndejé pasar su llanto absorto,\ncomo pasa el viento por la caña.\nY entendí: escuchar también da gana\nde curarse uno, sin otro esfuerzo.\n\n## Estribillo\nNo me pidas que te arregle el día,\nsolo dime lo que duele y callo.\nQue a veces el nudo es un murmullo,\ny el alma se suelta cuando confía.",
-    "createdAt": "2026-10-26T07:03:16.678Z",
-    "updatedAt": "2026-11-29T00:38:11.398Z"
-  },
-  {
-    "id": "veintitres-y-treinta-y-dos",
-    "title": "Veintitrés y treinta y dos",
-    "status": "published",
-    "albumId": "el-lugar-al-que-volver",
-    "albumTitle": "El lugar al que volver",
-    "trackNumber": 10,
-    "year": 2026,
-    "genre": "Canción de Autor",
-    "key": "F#",
-    "tempo": 82,
-    "timeSignature": "4/4",
-    "tuning": "Estándar (EADGBE)",
-    "notes": "Progresión armónica: F# - B - C# - D#m",
-    "tags": [
-      "acústico",
-      "inédita"
-    ],
-    "lyrics": "## Estrofa 1\nJunio nos cruzó sin plan,\ndos líneas por confluir,\nsin siquiera presentir\nlo que vendría después.\nY en septiembre, poco a poco,\nnos empezamos a ver,\nentre charlas hasta tarde\nalgo empezó a suceder,\nsin buscarlo ni forzarlo\nse nos fue haciendo querer.\n\n## Estrofa 2\nY entre risas desmentíamos\nlo que el mundo ya intuía,\naunque nadie nos creía\ncuando hablábamos los dos.\nPero en medio de aquel juego\nalgo hondo despertó,\ny sin darnos casi cuenta\ncambió todo el corazón,\nlo que empezó como broma\nse volvió revelación.\n\n## Estribillo\nY aquí estamos, veintitrés,\nno dos ni tres, veintitrés,\nveintitrés vueltas al sol\naprendiendo a querer.\nY si cuento desde el inicio,\ntreinta y dos pueden ser,\ncompartiendo la órbita,\ntiempo, espacio y amanecer,\ngracias al universo\npor haberte encontrado y volver.\n\n## Estrofa 3\nCines y madrugadas,\nconversar sin terminar,\ncantautores de testigos,\ntu risa y mi guitarra al compás.\nY el camino, sin aviso,\nnuestros pasos enlazó,\nsin frontera ni distancia,\nsin temor ni condición,\nhasta hacerse imprescindible\neso que nos sucedió.\n\n## Estribillo\nY aquí estamos, veintitrés,\nno dos ni tres, veintitrés,\nveintitrés vueltas al sol\naprendiendo a querer.\nY si cuento desde el inicio,\ntreinta y dos pueden ser,\ncompartiendo la órbita,\ntiempo, espacio y amanecer,\ngracias al universo\npor haberte encontrado y volver.\n\n## Puente\nVeintiséis de julio al sol,\nprometimos caminar,\ny la vida confirmar\nlo que ya era decisión.\nY después, cada jornada\nfue una nueva afirmación,\nno era un punto de llegada,\nera siempre construcción,\nelegirnos cada día\nsin ninguna condición.\n\n## Estrofa 4\nHoy no entiendo ya el tiempo\nsi no es contigo al andar,\nni los días ni las noches\nsi no te puedo escuchar.\nNo es costumbre ni refugio,\nni inercia que se acomoda,\nes seguir eligiéndonos\naunque el mundo cambie fuera,\nporque en todo lo que soy\ntu lugar siempre me espera.\n\n## Estribillo\nY aquí estamos, veintitrés,\ny también treinta y dos son,\ndos maneras de contarlo,\nuna sola dirección.\nCompartiendo la órbita,\ntiempo, vida y lo que vendrá,\ngracias por quedarte siempre,\ngracias por querer quedar,\ny si el universo gira,\nque nos vuelva a encontrar.\n\n## Coda\nSi el universo conspira, que lo vuelva a hacer,\nque en cada vida posible\nte encuentre otra vez.",
-    "createdAt": "2026-10-25T21:56:39.132Z",
-    "updatedAt": "2026-11-29T00:38:11.398Z"
   },
   {
     "id": "cancion-1795532706138",
@@ -8417,31 +9669,6 @@
     "updatedAt": "2026-11-22T17:02:27.444Z"
   },
   {
-    "id": "erase-una-vez",
-    "title": "Érase una vez",
-    "status": "published",
-    "albumId": "el-lugar-al-que-volver",
-    "albumTitle": "El lugar al que volver",
-    "trackNumber": 2,
-    "year": 2025,
-    "genre": "Cantautor",
-    "key": "G",
-    "tempo": 83,
-    "timeSignature": "4/4",
-    "tuning": "Estándar (EADGBE)",
-    "spotifyUrl": "https://open.spotify.com/album/2OxjqlugoDnXgt3EbAdmRk",
-    "isPrivateDemo": true,
-    "notes": "Del disco 'Cartas sin sello' de Tony Bolaño\nÁlbum original: Cartas sin sello (2025)",
-    "lrc": "[00:13.22]Érase una vez un niño\n[00:16.21]que soñaba con dragones,\n[00:19.63]con castillos de papel\n[00:22.51]y princesas sin tacones.\n[00:26.14]Saltaba charcos de luna,\n[00:29.35]cabalgaba en su colchón,\n[00:32.25]y en la torre de una escoba\n[00:35.44]rescataba al corazón.\n\n[00:39.79]Me gusta la fantasía,\n[00:42.92]la vida en color de cuento,\n[00:46.16]donde el ogro se hace amigo\n[00:49.18]y el lobo es solo el viento.\n[00:51.89]A veces, la realidad\n[00:55.77]se disfraza de gigante,\n[00:58.82]pero yo le pongo un chiste\n[01:01.76]y la enfrento hacia adelante.\n\n[01:10.70]Caperucita en la esquina\n[01:13.62]me regala su merienda,\n[01:16.81]y el soldadito de plomo\n[01:19.11]baila un son con la sirena.\n[01:23.62]La bruja barre su cuarto\n[01:26.51]y me invita a merendar,\n[01:30.00]el reloj nunca da miedo\n[01:32.22]si lo invitas a soñar.\n\n[01:36.80]Me gusta la fantasía,\n[01:40.42]la vida en color de cuento,\n[01:43.60]donde el ogro se hace amigo\n[01:46.09]y el lobo es solo el viento.\n[01:49.27]A veces, la realidad\n[01:52.52]se disfraza de gigante,\n[01:56.06]pero yo le pongo un chiste\n[01:59.08]y la enfrento hacia adelante.\n\n[02:10.05]La vida es bella, te lo juro,\n[02:13.94]aunque a veces duela un poco,\n[02:17.31]si la miras con locura\n[02:20.43]y la abrazas con los ojos.\n[02:23.96]Vale la pena vivirla\n[02:26.98]con humor y con ternura,\n[02:30.50]que hasta el dragón más furioso\n[02:33.06]se derrite con dulzura.\n\n[02:40.98]Érase una vez mi historia,\n[02:44.16]y también puede ser tuya,\n[02:47.40]si te animas a reír\n[02:50.19]y a soñar con la penumbra.\n[02:53.97]Que la vida es un cuento\n[02:57.16]y yo elijo ser el mago,\n[03:00.32]que convierte en carcajada\n[03:03.25]todo miedo, todo llanto.",
-    "tags": [
-      "cartas-sin-sello",
-      "acústico"
-    ],
-    "lyrics": "## Intro\n[G]  [F/D]  [G/E]  [G]  [Am/B]  [D/B]  [F/C]  [G/C]  [C/D]\n\n[C/G] Érase u[Em]na vez un niño\n[Em] que soña[G]ba con drago[F/E]nes,\n[F/E] con castillos [C/B]de papel\n[C/B] y princesas [G]sin taco[Em/B]nes.\n[Em/B] Saltaba [Em]charcos de luna,\n[Em] ca[C/D]balgaba [C/G]en su [G]colchón,\n[G] y en la torre de [G/E]una es[G/D]coba\n[G/D] resca[F/F#]ta[G]ba al co[G/D]razón.\n\n[G/D] Me gusta la [Am/G]fantasía,\n[Am/G] la vida en color [C/F#]de cuen[C/B]to,\n[C/B] donde el ogro se [D/B]hace a[F/C]migo\n[F/C] y el lobo es [D]solo el vien[Am/F#]to.\n[Am/F#] A [Am/B]veces, la [Em]reali[Bb/C]dad\n[Bb/C] se [Bb/D]disfra[Bb/G]za de gigante,\n[Bb/G] pero yo le pongo [C]un chiste\n[C] y la [G/F#]en[G]frento [F/D]hacia adelan[C/G]te.\n\n## Instrumental\n[F/D#]  [C/E]  [C]  [C/D]\n\n[C/G] Caperucita [G/E]en la esqui[C]na\n[C] me re[C/D]gala su [Am/G]merienda,\n[Am/G] y el sol[Am]dadito [Am/G]de plo[G]mo\n[G] baila un son [Am/G]con la sirena.\n[Am/G] La bruja ba[G/E]rre su cuarto\n[G/E] y me invi[F/D]ta a [G]meren[F/B]dar,\n[F/B] el re[F/D#]loj nunca [F/E]da miedo\n[F/E] si lo [F/C]invi[G]tas a so[G/D]ñar.\n\n[G] Me gusta [C/D]la fanta[C]sía,\n[C] la vida [Bb/G]en co[Bb/F#]lor de [G/E]cuento,\n[G/E] donde el o[Am/B]gro se hace amigo\n[Am/B] y el lobo es so[Am/D]lo el vien[Am/F#]to.\n[Am/F#] A veces, [Bb/B]la re[Em]alidad\n[Em] se disfra[G]za de gigan[G/E]te,\n[G/E] pero yo [G/D]le pon[G/C]go un chiste\n[G/C] y la [G/F#]en[G]frento [G/D]hacia adelante.\n\n## Instrumental\n[C/E]  [Bb/D]  [G]\n\n[F/F#] La vida es be[G/E]lla, te lo juro,\n[G/E] aunque [G/D]a veces [G]duela un poco,\n[G] si la mi[F/D#]ras con [G/E]locu[G/D]ra\n[G/D] y la [F/C]abra[G]zas con los ojos.\n[G] Vale la pena [G/E]vivir[C/E]la\n[C/E] con hu[G/D]mor y con [G]ternura,\n[G] que hasta el [Am/D#]dragón más [G/E]furioso\n[G/E] se [C]de[F/D]rri[G]te con dulzura.\n\n## Instrumental\n[G/E]  [G]  [C/G]\n\n[Am/F#] Érase una vez [G/E]mi histo[C]ria,\n[C] y tam[C/D]bién [G]puede ser tu[Am/F#]ya,\n[Am/F#] si te ani[G]mas a reír\n[G] y a soñar con la penumbra.\n[G] Que [Em/D#]la vi[Em]da es un cuen[Am/C]to\n[Am/C] y yo [Am/F#]elijo ser [G]el ma[F/B]go,\n[F/B] que con[F/D#]vierte [G/E]en carca[G/D]jada\n[G/D] todo [F/C]miedo, todo llanto.\n\n## Outro\n[G]  [Am/B]  [Am]  [C]",
-    "createdAt": "2026-11-01T00:17:35.091Z",
-    "updatedAt": "2026-11-22T17:01:30.179Z"
-  },
-  {
     "id": "emilio-y-dolores-version-acustica",
     "title": "Emilio y Dolores",
     "status": "published",
@@ -9014,7 +10241,7 @@
     ],
     "lyrics": "[Em] Hoy la me[G/A]sa está vacía\n[G/A] de pala[Em/B]bras que consue[Bm]lan,\n[Bm] el café se me reve[E/G]la\n[E/G] más amar[Bm]go todaví[F#/B]a.\n[F#/B] La ciudad se me en[G]fría\n[G] cada vez [Bm]que abro el paso,\n[Bm] y en las manos [F#]llevo el lazo\n[F#] de un susurro a[Bm]corralado,\n[Bm] el re[A]loj, descompasado,\n[A] mar[Em/D]ca un [F#]tiempo de fraca[Bm]so.\n\n[Bm] Las venta[Em/A]nas empaña[Em/G]das\n[Em/G] no permiten ver la acera,\n[Em/B] donde ronda la made[E/G]ra\n[E/G] de es[Bm/G]peranzas [Bm]arrastradas.\n[Bm] Hay llaves en[Em/G]cadenadas\n[Em/G] dentro de mi a[Bm/D]brigo viejo,\n[Bm/D] y un eco [E/C#]aullando muy lejos\n[E/C#] cuando almuerzo mis au[Em/G]sencias,\n[Em/G] mientras crecen las dolencias\n[Em/G] donde se [Bm]forjó mi espejo.\n\n[Bm] Déja[Em/A]me hundirme en la sombra\n[Em/A] de al[Em]gún [Em/B]rincón inventa[F#m/A]do,\n[F#m/A] ser ra[Em/G]íces, ser escombro,\n[Em/G] un ol[Bm]vido disfra[G/E]zado.\n[G/E] Solo pi[F#]do que no nombres\n[F#] la batalla que he [Bm]librado,\n[Bm] déja[Bm/F#]me ser hoja al viento,\n[Bm/F#] hoy me [Bm]siento de[F#m/A]rrota[Em/B]do.\n\n[Em/B] Mastico humo de [Em/F#]todas\n[Em/F#] las pa[Em/B]labras [Bm]no dichas,\n[Bm] tan filosas, tan [F#]deshe[Em/G]chas,\n[Em/G] como el fi[Bm]lo de las [F#m/A]sogas.\n[F#m/A] Llevo el al[G]ma hecha ceni[G/E]zas\n[G/E] tras peque[Bm/D]ños terremotos,\n[Bm/D] mi refle[E/C#]jo en los charcos [Bm/F#]rotos\n[Bm/F#] me devuelve una mirada,\n[Bm] que no acep[Em/G]ta la jornada\n[Em/G] y no en[F#/C#]cuentra [F#]al mismo o[E/B]tro.\n\n[E/B] Guardo pá[E]jaros de [Em/C#]plomo\n[Em/C#] donde antes [Bm]hubo canciones,\n[Bm] y retumban [F#]los rincones\n[F#] al compás de mi a[Bm]bandono.\n[Bm] No dibujo [G]nuevos to[G/E]nos\n[G/E] en la aurora [Bm/D]cansada,\n[Bm/D] hay grietas en [E/C#]la almohada\n[E/C#] y un a[E/F#]diós a media voz,\n[E/F#] que se esconde en el re[Em/G]loj\n[Em/G] re[F#]pitien[Bm]do: \"no es [Am]na[Em/G]da\".\n\n[Em/G] Déjame hun[Em/A]dirme en la [G/F#]sombra\n[G/F#] de algún rincón inventado,\n[G/F#] ser raí[Em/G]ces, ser escom[F#]bro,\n[F#] un olvido [Bm]disfraza[G/E]do.\n[G/E] Solo pi[Bm/F#]do que no nom[Bm/G]bres\n[Bm/G] la bata[Bm]lla que he librado,\n[Bm] déjame ser hoja al vien[Bm/D]to,\n[Bm/D] hoy [Bm]me siento derrotado.\n\n## Instrumental\n[A/B]  [A]  [Em/G]  [Em/F#]  [Em/B]  [Em/A]  [Em/G]  [Bm]\n\n[Em/A] Dicen que toda tormen[Em/G]ta\n[Em/G] guarda al sol en [Bm]los bolsillos,\n[Bm] yo so[Bm/F#]lo cargo grillos\n[Bm/F#] que cantan ci[Bm]catrices lentas.\n[Bm] Si alguna luz me reinventa\n[Bm] será lejos [Bm/D]de esta esquina,\n[Bm/D] donde el tiem[F#/C#]po se des[F#]tina\n[F#] a es[Bm]currirse entre las ma[Em/A]nos\n[Em/A] y sólo quedan [Bm/G]los a[Bm/F#]ños\n[Bm/F#] como tie[Bm]rra en la ru[Em/G]tina.\n\n[Em/G] Déjame [Em/A]hundirme en la som[Em/F#]bra\n[Em/F#] de al[Em/B]gún rincón inventa[Em/A]do,\n[Em/A] ser raíces, [Em/G]ser escom[Em/F#]bro,\n[Em/F#] un ol[Bm]vido disfraza[G/E]do.\n[G/E] Solo pido [F#]que no nombres\n[F#] la batalla que [E/B]he librado,\n[E/B] déjame ser [Bm/E]hoja al vien[Bm/C#]to,\n[Bm/C#] hoy me [Bm]siento derrota[Bm/G]do.\n\n[Bm/G] Quizás maña[G/A]na despierte\n[G/A] con menos [Bm/D]barro en los [Bm/G]pies,\n[Bm/G] sin la cos[Em/G]tumbre al revés\n[Em/G] de inventar [Bm/D]formas de suerte.\n[Bm/D] Pero [F#]hoy dejo que acierte\n[F#] la soledad su dispa[Em/A]ro,\n[Em/A] me retiro sin re[Em]paro\n[Em] a un cua[Bm/F#]derno sin final,\n[Bm/F#] porque [E/F#]a veces respirar\n[E/F#] es perder, [Em/B]pero es [Em/A]humano.\n\n## Outro\n[Em/G]  [Em/B]  [Em/A]  [Em/G]  [Bm/F#]  [Bm]  [A/B]",
     "createdAt": "2026-11-22T17:18:53.825Z",
-    "updatedAt": "2026-11-29T00:38:11.398Z"
+    "updatedAt": "2026-12-01T19:07:03.244Z"
   },
   {
     "id": "cancion-1795912449983",
@@ -9038,6 +10265,6 @@
     ],
     "lyrics": "## Intro\n[B/F#]  [B/D#]  [B/F#]  [E/F#]  [E/C#]  [E/F#]  [C#m/F#]  [B/G#]  [F#/D#]  [C#m/F#]  [E/F#]  [E/C#]  [E/F#]  [C#m/F#]  [E/B]\n\n[E/A#] En el borde del día, [E/G#]puente,\n[E/G#] silen[E/F#]cios que buscan la [B/E]orilla,\n[B/E] mano que nunca se ausenta,\n[B/E] luz que [E/F#]la sombra no humilla,\n[E/F#] un fa[G#m/D#]ro que [F#/D#]arde y no bri[F#]lla,\n[F#] árbol de hojas dormi[B/E]das,\n[B/E] secretos [A/D#]que no se di[A/C#]cen,\n[A/C#] un mar sin ruido y sin [B/F#]tormenta,\n[B/F#] pasos [F#/C#]que el tiem[F#/D#]po alimenta,\n[F#/D#] histo[B/F#]rias que persisten.\n\n[B/F#] Cuento contigo en [E/F#]el [E/D#]viento,\n[E/D#] puente que [G#m/F#]cruza el momento,\n[G#m/F#] luz que no se va,\n[G#m/F#] un refu[F#]gio en la mar,\n[F#] cuen[B]to contigo [A/F#]en el [E/D#]tiempo,\n[E/D#] manos [G#m/G]que dan alien[G#m]to,\n[G#m] un verso que es ver[A/F#]dad,\n[A/F#] que [F#/G#]no deja de cantar.\n\n## Instrumental\n[B/G#]  [F#/G#]  [F#/D#]  [C#m/D#]  [E/C#]  [E/F#]  [B/G#]  [F#/G#]  [B/D#]  [F#]  [F#/D#]  [E/C#]  [E/F#]  [B/F#]\n[B] Ramas que sue[A/A#]ñan [F#/A#]despier[E/G#]tas,\n[E/G#] frutos de es[E/F#]trellas me[B/E]nudas,\n[B/E] luces [B/D#]que no piden permi[E/C#]so,\n[E/C#] voces [E/F#]de noches desnu[A]das,\n[A] pasos que pisan [F#/D#]sin pri[F#]sas,\n[F#] ecos [G#m]que vidas sostienen,\n[G#m] raíces que en [B/D#]calma detie[E/C#]nen,\n[E/C#] un fa[E/F#]ro en tierras sin mapa,\n[E/F#] una historia [F#/D#]que no esca[G#m/E]pa,\n[G#m/E] puente de to[B/E]dos los bie[B/D#]nes.\n\n[B/D#] Cuento [B]contigo en el vien[C#m]to,\n[C#m] puente que [G#m]cruza [G#m/D#]el momento,\n[G#m/D#] luz [G#m]que no se [B/E]va,\n[B/E] un re[B/F#]fugio en la [B]mar,\n[B] cuento contigo en [E/F#]el tiempo,\n[E/F#] manos que dan aliento,\n[E/G] un verso que es ver[A/F#]dad,\n[A/F#] que no deja de cantar.\n\n[A/F#] que [A/B]no deja [F#]de cantar\n[F#] que no deja de can[A/F#]tar\n[A/F#] que [A/B]no [A/F#]deja [A/B]de can[A/F#]tar\n\n## Outro\n[G#m]  [B/E]  [B/F#]  [B]  [D/B]",
     "createdAt": "2026-11-29T00:36:11.783Z",
-    "updatedAt": "2026-11-29T00:38:11.398Z"
+    "updatedAt": "2026-12-01T19:07:03.244Z"
   }
 ]

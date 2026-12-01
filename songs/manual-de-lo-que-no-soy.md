@@ -5,64 +5,77 @@ status: "published"
 year: 2026
 genre: "Cantautor"
 key: "D"
-tempo: 179
+tempo: 79
 albumId: "el-lugar-al-que-volver"
 albumTitle: "El lugar al que volver"
 trackNumber: 1
 timeSignature: "4/4"
 tuning: "Estándar (EADGBE)"
+isPrivateDemo: true
+primaryAudioTakeId: "take-1796152320044-fdf6"
+audioTakes: "[{\"id\":\"take-1796152320044-fdf6\",\"label\":\"Manual de lo que no soy 1\",\"category\":\"Demo\",\"localBlobKey\":\"take_manual-de-lo-que-no-soy_take-1796152320044-fdf6\",\"isPrivateDemo\":true,\"mimeType\":\"audio/mpeg\",\"createdAt\":\"2026-12-01T19:12:00.206Z\"}]"
+notes: "Progresión armónica detectada: D - Em/D - D/C# - D/B - A/F# - G - G/D - G/E"
+lrc: "[00:16.35]No soy el beso oportunista,\n[00:20.90]ni el verso que se arrodilla,\n[00:25.00]ni el que promete y no pilla\n[00:28.12]un lunes de realista.\n[00:32.90]No traigo flores a la vista,\n[00:36.91]ni juro mares ni cielos,\n[00:40.60]soy más de remendar vuelos\n[00:44.11]que de prometer constancia.\n[00:48.37]Mi amor no tiene fragancia,\n[00:52.99]pero dura sin pañuelos.\n[00:56.98]\n[01:01.24]Si alguna vez me extravío\n[01:05.01]no es culpa de la marea,\n[01:08.57]es que mi fe tambalea\n[01:12.16]cuando el “para siempre” es mío.\n[01:17.18]Prefiero el fuego tardío,\n[01:20.46]la chispa que no se exige,\n[01:23.97]la verdad que no corrige,\n[01:28.51]el silencio que se ofrece.\n[01:32.61]Te quiero si te apetece,\n[01:35.44]y si no… que el viento elija.\n[01:41.07]\n[01:59.07]A veces juego al valiente,\n[02:03.41]a veces muerdo la duda,\n[02:07.41]mi paz contigo es desnuda\n[02:10.38]y mi orgullo, transparente.\n[02:15.30]No voy detrás de la gente\n[02:19.61]que ama solo por costumbre,\n[02:23.64]ni he sabido hacerme lumbre\n[02:27.24]sin tropezar en tus ojos.\n[02:30.87]Te amo sin anteojos,\n[02:34.89]ni créditos, ni costumbre.\n[02:39.61]\n[02:42.90]Y si escribiera canciones\n[02:46.92]de amor como Dios manda,\n[02:51.01]diría menos tonadas\n[02:54.21]y más contradicciones.\n[02:58.21]Porque el alma y sus renglones\n[03:02.92]se doblan, mas no obedecen,\n[03:07.05]los poetas envejecen\n[03:10.38]pero el truco es resistir.\n[03:15.93]Te querré sin presumir,\n[03:22.79]aunque otros me enmudezcan."
+audioAnalysis: "{\"analyzedAt\":\"2026-12-01T19:12:31.317Z\",\"source\":\"essentia_wasm\",\"tempo\":79,\"tempoConfidence\":0.95,\"tempoOffset\":0.0963,\"rawTempo\":79.36,\"key\":\"D\",\"scale\":\"Mayor\",\"timeSignature\":\"4/4\",\"tuning\":\"Estándar (EADGBE)\",\"detuningCents\":3.5,\"referenceA4Hz\":440.89,\"durationSeconds\":225.87997916666666,\"chordProgression\":\"D - Em/D - D/C# - D/B - A/F# - G - G/D - G/E\",\"chords\":[{\"startTime\":0,\"endTime\":0.489,\"chord\":\"D\",\"confidence\":0.56,\"strength\":0.56},{\"startTime\":0.489,\"endTime\":0.989,\"chord\":\"Em/D\",\"confidence\":0.57,\"strength\":0.57},{\"startTime\":0.989,\"endTime\":1.989,\"chord\":\"D/C#\",\"confidence\":0.5,\"strength\":0.5},{\"startTime\":1.989,\"endTime\":2.989,\"chord\":\"D/B\",\"confidence\":0.47,\"strength\":0.47},{\"startTime\":2.989,\"endTime\":3.989,\"chord\":\"A/F#\",\"confidence\":0.51,\"strength\":0.51},{\"startTime\":3.989,\"endTime\":4.489,\"chord\":\"G\",\"confidence\":0.66,\"strength\":0.66},{\"startTime\":4.489,\"endTime\":5.989,\"chord\":\"G/D\",\"confidence\":0.59,\"strength\":0.59},{\"startTime\":5.989,\"endTime\":7.989,\"chord\":\"G/E\",\"confidence\":0.57,\"strength\":0.57},{\"startTime\":7.989,\"endTime\":8.989,\"chord\":\"D\",\"confidence\":0.36,\"strength\":0.36},{\"startTime\":8.989,\"endTime\":9.989,\"chord\":\"F/C#\",\"confidence\":0.35,\"strength\":0.35},{\"startTime\":9.989,\"endTime\":10.489,\"chord\":\"C/B\",\"confidence\":0.45,\"strength\":0.45},{\"startTime\":10.489,\"endTime\":11.989,\"chord\":\"Em/F#\",\"confidence\":0.47,\"strength\":0.47},{\"startTime\":11.989,\"endTime\":13.989,\"chord\":\"G\",\"confidence\":0.61,\"strength\":0.61},{\"startTime\":13.989,\"endTime\":14.989,\"chord\":\"C/A\",\"confidence\":0.51,\"strength\":0.51},{\"startTime\":14.989,\"endTime\":15.989,\"chord\":\"A\",\"confidence\":0.54,\"strength\":0.54},{\"startTime\":15.989,\"endTime\":17.989,\"chord\":\"D\",\"confidence\":0.56,\"strength\":0.56},{\"startTime\":17.989,\"endTime\":19.989,\"chord\":\"G/C#\",\"confidence\":0.5,\"strength\":0.5},{\"startTime\":19.989,\"endTime\":21.989,\"chord\":\"G/B\",\"confidence\":0.42,\"strength\":0.42},{\"startTime\":21.989,\"endTime\":22.489,\"chord\":\"D/A#\",\"confidence\":0.58,\"strength\":0.58},{\"startTime\":22.489,\"endTime\":23.989,\"chord\":\"Em/A\",\"confidence\":0.67,\"strength\":0.67},{\"startTime\":23.989,\"endTime\":25.489,\"chord\":\"Em/G\",\"confidence\":0.59,\"strength\":0.59},{\"startTime\":25.489,\"endTime\":26.489,\"chord\":\"D/F#\",\"confidence\":0.5,\"strength\":0.5},{\"startTime\":26.489,\"endTime\":27.989,\"chord\":\"D\",\"confidence\":0.59,\"strength\":0.59},{\"startTime\":27.989,\"endTime\":28.489,\"chord\":\"D/E\",\"confidence\":0.48,\"strength\":0.48},{\"startTime\":28.489,\"endTime\":30.489,\"chord\":\"C/E\",\"confidence\":0.45,\"strength\":0.45},{\"startTime\":30.489,\"endTime\":30.989,\"chord\":\"G/A\",\"confidence\":0.43,\"strength\":0.43},{\"startTime\":30.989,\"endTime\":31.989,\"chord\":\"C/A\",\"confidence\":0.56,\"strength\":0.56},{\"startTime\":31.989,\"endTime\":34.489,\"chord\":\"D\",\"confidence\":0.57,\"strength\":0.57},{\"startTime\":34.489,\"endTime\":35.989,\"chord\":\"G/C#\",\"confidence\":0.62,\"strength\":0.62},{\"startTime\":35.989,\"endTime\":36.989,\"chord\":\"G/B\",\"confidence\":0.56,\"strength\":0.56},{\"startTime\":36.989,\"endTime\":37.989,\"chord\":\"C/B\",\"confidence\":0.52,\"strength\":0.52},{\"startTime\":37.989,\"endTime\":38.489,\"chord\":\"C/F#\",\"confidence\":0.53,\"strength\":0.53},{\"startTime\":38.489,\"endTime\":39.489,\"chord\":\"Em/F#\",\"confidence\":0.68,\"strength\":0.68},{\"startTime\":39.489,\"endTime\":40.989,\"chord\":\"Em/G\",\"confidence\":0.67,\"strength\":0.67},{\"startTime\":40.989,\"endTime\":42.489,\"chord\":\"Em/D\",\"confidence\":0.59,\"strength\":0.59},{\"startTime\":42.489,\"endTime\":42.989,\"chord\":\"D/F#\",\"confidence\":0.62,\"strength\":0.62},{\"startTime\":42.989,\"endTime\":43.989,\"chord\":\"D\",\"confidence\":0.56,\"strength\":0.56},{\"startTime\":43.989,\"endTime\":46.989,\"chord\":\"C/E\",\"confidence\":0.47,\"strength\":0.47},{\"startTime\":46.989,\"endTime\":47.989,\"chord\":\"D\",\"confidence\":0.54,\"strength\":0.54},{\"startTime\":47.989,\"endTime\":50.489,\"chord\":\"Bm/G\",\"confidence\":0.56,\"strength\":0.56},{\"startTime\":50.489,\"endTime\":51.989,\"chord\":\"D\",\"confidence\":0.52,\"strength\":0.52},{\"startTime\":51.989,\"endTime\":55.489,\"chord\":\"C/E\",\"confidence\":0.5,\"strength\":0.5},{\"startTime\":55.489,\"endTime\":55.989,\"chord\":\"A/C#\",\"confidence\":0.38,\"strength\":0.38},{\"startTime\":55.989,\"endTime\":56.989,\"chord\":\"G/B\",\"confidence\":0.43,\"strength\":0.43},{\"startTime\":56.989,\"endTime\":58.989,\"chord\":\"G/A\",\"confidence\":0.41,\"strength\":0.41},{\"startTime\":58.989,\"endTime\":60.989,\"chord\":\"Em/D\",\"confidence\":0.35,\"strength\":0.35},{\"startTime\":60.989,\"endTime\":61.989,\"chord\":\"D/A\",\"confidence\":0.43,\"strength\":0.43},{\"startTime\":61.989,\"endTime\":63.989,\"chord\":\"D\",\"confidence\":0.55,\"strength\":0.55},{\"startTime\":63.989,\"endTime\":65.989,\"chord\":\"C/C#\",\"confidence\":0.46,\"strength\":0.46},{\"startTime\":65.989,\"endTime\":68.489,\"chord\":\"D/B\",\"confidence\":0.57,\"strength\":0.57},{\"startTime\":68.489,\"endTime\":69.989,\"chord\":\"A/F#\",\"confidence\":0.53,\"strength\":0.53},{\"startTime\":69.989,\"endTime\":71.489,\"chord\":\"Em/G\",\"confidence\":0.56,\"strength\":0.56},{\"startTime\":71.489,\"endTime\":71.989,\"chord\":\"C/D\",\"confidence\":0.64,\"strength\":0.64},{\"startTime\":71.989,\"endTime\":72.989,\"chord\":\"D/F#\",\"confidence\":0.63,\"strength\":0.63},{\"startTime\":72.989,\"endTime\":74.989,\"chord\":\"C/D\",\"confidence\":0.64,\"strength\":0.64},{\"startTime\":74.989,\"endTime\":75.989,\"chord\":\"C/A\",\"confidence\":0.53,\"strength\":0.53},{\"startTime\":75.989,\"endTime\":77.989,\"chord\":\"G/A\",\"confidence\":0.47,\"strength\":0.47},{\"startTime\":77.989,\"endTime\":79.989,\"chord\":\"G/D\",\"confidence\":0.5,\"strength\":0.5},{\"startTime\":79.989,\"endTime\":81.989,\"chord\":\"D\",\"confidence\":0.52,\"strength\":0.52},{\"startTime\":81.989,\"endTime\":82.489,\"chord\":\"G/B\",\"confidence\":0.4,\"strength\":0.4},{\"startTime\":82.489,\"endTime\":83.989,\"chord\":\"Bm\",\"confidence\":0.52,\"strength\":0.52},{\"startTime\":83.989,\"endTime\":85.989,\"chord\":\"A\",\"confidence\":0.53,\"strength\":0.53},{\"startTime\":85.989,\"endTime\":87.989,\"chord\":\"G\",\"confidence\":0.47,\"strength\":0.47},{\"startTime\":87.989,\"endTime\":88.489,\"chord\":\"D\",\"confidence\":0.51,\"strength\":0.51},{\"startTime\":88.489,\"endTime\":89.489,\"chord\":\"D/F#\",\"confidence\":0.54,\"strength\":0.54},{\"startTime\":89.489,\"endTime\":90.489,\"chord\":\"D\",\"confidence\":0.53,\"strength\":0.53},{\"startTime\":90.489,\"endTime\":91.989,\"chord\":\"C/E\",\"confidence\":0.49,\"strength\":0.49},{\"startTime\":91.989,\"endTime\":94.989,\"chord\":\"G/E\",\"confidence\":0.42,\"strength\":0.42},{\"startTime\":94.989,\"endTime\":95.989,\"chord\":\"D\",\"confidence\":0.44,\"strength\":0.44},{\"startTime\":95.989,\"endTime\":96.489,\"chord\":\"C/G\",\"confidence\":0.51,\"strength\":0.51},{\"startTime\":96.489,\"endTime\":98.489,\"chord\":\"C/A\",\"confidence\":0.44,\"strength\":0.44},{\"startTime\":98.489,\"endTime\":99.989,\"chord\":\"D\",\"confidence\":0.51,\"strength\":0.51},{\"startTime\":99.989,\"endTime\":100.489,\"chord\":\"A/C#\",\"confidence\":0.49,\"strength\":0.49},{\"startTime\":100.489,\"endTime\":101.989,\"chord\":\"G/B\",\"confidence\":0.49,\"strength\":0.49},{\"startTime\":101.989,\"endTime\":102.489,\"chord\":\"G/A\",\"confidence\":0.43,\"strength\":0.43},{\"startTime\":102.489,\"endTime\":103.489,\"chord\":\"G\",\"confidence\":0.46,\"strength\":0.46},{\"startTime\":103.489,\"endTime\":103.989,\"chord\":\"G/D\",\"confidence\":0.39,\"strength\":0.39},{\"startTime\":103.989,\"endTime\":105.489,\"chord\":\"G/E\",\"confidence\":0.46,\"strength\":0.46},{\"startTime\":105.489,\"endTime\":106.489,\"chord\":\"G/A\",\"confidence\":0.45,\"strength\":0.45},{\"startTime\":106.489,\"endTime\":107.989,\"chord\":\"D\",\"confidence\":0.55,\"strength\":0.55},{\"startTime\":107.989,\"endTime\":108.489,\"chord\":\"C/D\",\"confidence\":0.48,\"strength\":0.48},{\"startTime\":108.489,\"endTime\":110.489,\"chord\":\"G/C#\",\"confidence\":0.43,\"strength\":0.43},{\"startTime\":110.489,\"endTime\":112.489,\"chord\":\"D/B\",\"confidence\":0.47,\"strength\":0.47},{\"startTime\":112.489,\"endTime\":114.489,\"chord\":\"D/F#\",\"confidence\":0.53,\"strength\":0.53},{\"startTime\":114.489,\"endTime\":118.489,\"chord\":\"G\",\"confidence\":0.49,\"strength\":0.49},{\"startTime\":118.489,\"endTime\":119.489,\"chord\":\"D\",\"confidence\":0.64,\"strength\":0.64},{\"startTime\":119.489,\"endTime\":121.989,\"chord\":\"D/F#\",\"confidence\":0.58,\"strength\":0.58},{\"startTime\":121.989,\"endTime\":122.489,\"chord\":\"G/F#\",\"confidence\":0.56,\"strength\":0.56},{\"startTime\":122.489,\"endTime\":124.489,\"chord\":\"G/B\",\"confidence\":0.43,\"strength\":0.43},{\"startTime\":124.489,\"endTime\":125.989,\"chord\":\"D/F#\",\"confidence\":0.6,\"strength\":0.6},{\"startTime\":125.989,\"endTime\":126.489,\"chord\":\"Em/F#\",\"confidence\":0.59,\"strength\":0.59},{\"startTime\":126.489,\"endTime\":128.489,\"chord\":\"Em/G\",\"confidence\":0.61,\"strength\":0.61},{\"startTime\":128.489,\"endTime\":128.989,\"chord\":\"D/F#\",\"confidence\":0.59,\"strength\":0.59},{\"startTime\":128.989,\"endTime\":130.489,\"chord\":\"D\",\"confidence\":0.53,\"strength\":0.53},{\"startTime\":130.489,\"endTime\":130.989,\"chord\":\"C/E\",\"confidence\":0.4,\"strength\":0.4},{\"startTime\":130.989,\"endTime\":134.489,\"chord\":\"G/E\",\"confidence\":0.38,\"strength\":0.38},{\"startTime\":134.489,\"endTime\":137.489,\"chord\":\"D\",\"confidence\":0.54,\"strength\":0.54},{\"startTime\":137.489,\"endTime\":138.489,\"chord\":\"G/C#\",\"confidence\":0.58,\"strength\":0.58},{\"startTime\":138.489,\"endTime\":139.489,\"chord\":\"G/B\",\"confidence\":0.51,\"strength\":0.51},{\"startTime\":139.489,\"endTime\":140.989,\"chord\":\"D/B\",\"confidence\":0.43,\"strength\":0.43},{\"startTime\":140.989,\"endTime\":142.489,\"chord\":\"Em/F#\",\"confidence\":0.57,\"strength\":0.57},{\"startTime\":142.489,\"endTime\":143.989,\"chord\":\"Em/G\",\"confidence\":0.48,\"strength\":0.48},{\"startTime\":143.989,\"endTime\":144.489,\"chord\":\"D\",\"confidence\":0.54,\"strength\":0.54},{\"startTime\":144.489,\"endTime\":146.989,\"chord\":\"D/F#\",\"confidence\":0.52,\"strength\":0.52},{\"startTime\":146.989,\"endTime\":148.989,\"chord\":\"C/E\",\"confidence\":0.47,\"strength\":0.47},{\"startTime\":148.989,\"endTime\":151.489,\"chord\":\"D/F#\",\"confidence\":0.54,\"strength\":0.54},{\"startTime\":151.489,\"endTime\":153.489,\"chord\":\"G/D\",\"confidence\":0.63,\"strength\":0.63},{\"startTime\":153.489,\"endTime\":153.989,\"chord\":\"D\",\"confidence\":0.61,\"strength\":0.61},{\"startTime\":153.989,\"endTime\":154.989,\"chord\":\"D/B\",\"confidence\":0.59,\"strength\":0.59},{\"startTime\":154.989,\"endTime\":155.989,\"chord\":\"C/E\",\"confidence\":0.51,\"strength\":0.51},{\"startTime\":155.989,\"endTime\":157.989,\"chord\":\"G/A\",\"confidence\":0.45,\"strength\":0.45},{\"startTime\":157.989,\"endTime\":159.489,\"chord\":\"G/D\",\"confidence\":0.56,\"strength\":0.56},{\"startTime\":159.489,\"endTime\":159.989,\"chord\":\"C\",\"confidence\":0.47,\"strength\":0.47},{\"startTime\":159.989,\"endTime\":160.989,\"chord\":\"C/B\",\"confidence\":0.45,\"strength\":0.45},{\"startTime\":160.989,\"endTime\":161.989,\"chord\":\"C/A\",\"confidence\":0.55,\"strength\":0.55},{\"startTime\":161.989,\"endTime\":163.989,\"chord\":\"D\",\"confidence\":0.63,\"strength\":0.63},{\"startTime\":163.989,\"endTime\":164.489,\"chord\":\"C/C#\",\"confidence\":0.63,\"strength\":0.63},{\"startTime\":164.489,\"endTime\":165.489,\"chord\":\"G/C#\",\"confidence\":0.52,\"strength\":0.52},{\"startTime\":165.489,\"endTime\":165.989,\"chord\":\"Em/C#\",\"confidence\":0.47,\"strength\":0.47},{\"startTime\":165.989,\"endTime\":166.489,\"chord\":\"Em/B\",\"confidence\":0.45,\"strength\":0.45},{\"startTime\":166.489,\"endTime\":167.989,\"chord\":\"Bm\",\"confidence\":0.55,\"strength\":0.55},{\"startTime\":167.989,\"endTime\":170.989,\"chord\":\"D/F#\",\"confidence\":0.63,\"strength\":0.63},{\"startTime\":170.989,\"endTime\":171.989,\"chord\":\"G/D\",\"confidence\":0.58,\"strength\":0.58},{\"startTime\":171.989,\"endTime\":173.989,\"chord\":\"D\",\"confidence\":0.6,\"strength\":0.6},{\"startTime\":173.989,\"endTime\":175.989,\"chord\":\"C/E\",\"confidence\":0.47,\"strength\":0.47},{\"startTime\":175.989,\"endTime\":177.989,\"chord\":\"D/A\",\"confidence\":0.39,\"strength\":0.39},{\"startTime\":177.989,\"endTime\":180.489,\"chord\":\"D\",\"confidence\":0.64,\"strength\":0.64},{\"startTime\":180.489,\"endTime\":181.989,\"chord\":\"Em/C#\",\"confidence\":0.6,\"strength\":0.6},{\"startTime\":181.989,\"endTime\":182.489,\"chord\":\"G/B\",\"confidence\":0.52,\"strength\":0.52},{\"startTime\":182.489,\"endTime\":186.489,\"chord\":\"D/B\",\"confidence\":0.57,\"strength\":0.57},{\"startTime\":186.489,\"endTime\":188.489,\"chord\":\"Bm/G\",\"confidence\":0.53,\"strength\":0.53},{\"startTime\":188.489,\"endTime\":189.489,\"chord\":\"D/F#\",\"confidence\":0.6,\"strength\":0.6},{\"startTime\":189.489,\"endTime\":189.989,\"chord\":\"D\",\"confidence\":0.52,\"strength\":0.52},{\"startTime\":189.989,\"endTime\":192.489,\"chord\":\"C/E\",\"confidence\":0.42,\"strength\":0.42},{\"startTime\":192.489,\"endTime\":193.989,\"chord\":\"D\",\"confidence\":0.5,\"strength\":0.5},{\"startTime\":193.989,\"endTime\":197.989,\"chord\":\"G\",\"confidence\":0.54,\"strength\":0.54},{\"startTime\":197.989,\"endTime\":200.489,\"chord\":\"D/B\",\"confidence\":0.57,\"strength\":0.57},{\"startTime\":200.489,\"endTime\":202.489,\"chord\":\"D/A\",\"confidence\":0.55,\"strength\":0.55},{\"startTime\":202.489,\"endTime\":203.489,\"chord\":\"Bm/E\",\"confidence\":0.46,\"strength\":0.46},{\"startTime\":203.489,\"endTime\":204.489,\"chord\":\"G/E\",\"confidence\":0.44,\"strength\":0.44},{\"startTime\":204.489,\"endTime\":205.989,\"chord\":\"G/A\",\"confidence\":0.54,\"strength\":0.54},{\"startTime\":205.989,\"endTime\":207.989,\"chord\":\"G/D\",\"confidence\":0.55,\"strength\":0.55},{\"startTime\":207.989,\"endTime\":209.489,\"chord\":\"C/B\",\"confidence\":0.58,\"strength\":0.58},{\"startTime\":209.489,\"endTime\":209.989,\"chord\":\"C/A\",\"confidence\":0.58,\"strength\":0.58},{\"startTime\":209.989,\"endTime\":211.989,\"chord\":\"C/G\",\"confidence\":0.59,\"strength\":0.59},{\"startTime\":211.989,\"endTime\":213.489,\"chord\":\"C/E\",\"confidence\":0.58,\"strength\":0.58},{\"startTime\":213.489,\"endTime\":214.489,\"chord\":\"C/A\",\"confidence\":0.6,\"strength\":0.6},{\"startTime\":214.489,\"endTime\":215.489,\"chord\":\"D\",\"confidence\":0.55,\"strength\":0.55},{\"startTime\":215.489,\"endTime\":215.989,\"chord\":\"A/C#\",\"confidence\":0.5,\"strength\":0.5},{\"startTime\":215.989,\"endTime\":217.489,\"chord\":\"Em/B\",\"confidence\":0.51,\"strength\":0.51},{\"startTime\":217.489,\"endTime\":217.989,\"chord\":\"Em/A\",\"confidence\":0.44,\"strength\":0.44},{\"startTime\":217.989,\"endTime\":219.989,\"chord\":\"Em/G\",\"confidence\":0.46,\"strength\":0.46},{\"startTime\":219.989,\"endTime\":220.989,\"chord\":\"D\",\"confidence\":0.5,\"strength\":0.5},{\"startTime\":220.989,\"endTime\":221.989,\"chord\":\"D/A\",\"confidence\":0.56,\"strength\":0.56},{\"startTime\":221.989,\"endTime\":224.489,\"chord\":\"D\",\"confidence\":0.59,\"strength\":0.59},{\"startTime\":224.489,\"endTime\":225.963,\"chord\":\"D/E\",\"confidence\":0.62,\"strength\":0.62}],\"sections\":[{\"id\":\"section-0\",\"type\":\"Intro\",\"label\":\"Intro\",\"startTime\":0,\"endTime\":23.489,\"confidence\":0.84,\"avgRms\":0.557,\"repetitionGroup\":0,\"isVocal\":false},{\"id\":\"section-1\",\"type\":\"Estrofa\",\"label\":\"Estrofa\",\"startTime\":23.489,\"endTime\":60.489,\"confidence\":0.87,\"avgRms\":0.676,\"repetitionGroup\":0,\"isVocal\":true},{\"id\":\"section-2\",\"type\":\"Estribillo\",\"label\":\"Estribillo\",\"startTime\":60.489,\"endTime\":89.489,\"confidence\":0.86,\"avgRms\":0.826,\"repetitionGroup\":1,\"isVocal\":true},{\"id\":\"section-3\",\"type\":\"Puente\",\"label\":\"Puente 1\",\"startTime\":89.489,\"endTime\":104.489,\"confidence\":0.96,\"avgRms\":0.673,\"repetitionGroup\":2,\"isVocal\":true},{\"id\":\"section-4\",\"type\":\"Estribillo\",\"label\":\"Estribillo\",\"startTime\":104.489,\"endTime\":143.489,\"confidence\":0.89,\"avgRms\":0.817,\"repetitionGroup\":1,\"isVocal\":true},{\"id\":\"section-5\",\"type\":\"Estribillo\",\"label\":\"Estribillo\",\"startTime\":143.489,\"endTime\":163.489,\"confidence\":0.81,\"avgRms\":0.788,\"repetitionGroup\":1,\"isVocal\":true},{\"id\":\"section-6\",\"type\":\"Estribillo\",\"label\":\"Estribillo\",\"startTime\":163.489,\"endTime\":187.489,\"confidence\":0.85,\"avgRms\":0.92,\"repetitionGroup\":1,\"isVocal\":true},{\"id\":\"section-7\",\"type\":\"Puente\",\"label\":\"Puente 2\",\"startTime\":187.489,\"endTime\":205.489,\"confidence\":0.92,\"avgRms\":0.791,\"repetitionGroup\":3,\"isVocal\":true},{\"id\":\"section-8\",\"type\":\"Outro\",\"label\":\"Outro\",\"startTime\":205.489,\"endTime\":225.88,\"confidence\":0.98,\"avgRms\":0.697,\"repetitionGroup\":4,\"isVocal\":false}],\"musicalNotes\":\"Tonalidad D analizada con Essentia WASM.\"}"
 tags: ["íntima", "acústico", "inédita"]
 createdAt: "2025-06-01T15:00:00Z"
-updatedAt: "2026-11-29T00:38:11.398Z"
+updatedAt: "2026-12-01T19:12:43.371Z"
 ---
 ## Intro
+[D]  [Em/D]  [D/C#]  [D/B]  [A/F#]  [G]  [G/D]  [G/E]  [D]  [F/C#]  [C/B]  [Em/F#]  [G]  [C/A]  [A]  [D]  [G/C#]  [G/B]  [D/A#]  [Em/A]
 
-## Estrofa 1
+[D] No soy el be[G/C#]so oportu[G/B]nista,
+[Em/G] ni el verso que se arrodilla,
+[Em/G] ni el [D/F#]que pro[D]mete y no pi[D/E]lla
+[D/E] un [C/E]lunes de [G/A]re[C/A]alis[D]ta.
+[D] No traigo [G/C#]flores a la [G/B]vista,
+[G/B] ni juro [C/F#]ma[Em/F#]res ni [Em/G]cielos,
+[Em/G] soy [Em/D]más de remen[D/F#]dar [D]vue[C/E]los
+[C/E] que de prometer cons[D]tan[Bm/G]cia.
+[Bm/G] Mi amor no tie[D]ne fra[C/E]gancia,
+[C/E] pero du[A/C#]ra sin pañue[D/A]los.
 
-## I
-No soy el beso oportunista,
-ni el verso que se arrodilla,
-ni el que promete y no pilla
-un lunes de realista.
-No traigo flores a la vista,
-ni juro mares ni cielos,
-soy más de remendar vuelos
-que de prometer constancia.
-Mi amor no tiene fragancia,
-pero dura sin pañuelos.
+## Instrumental
+[G/A]  [Em/D]
+[D/A] Si al[D]guna vez me ex[C/C#]travío
+[C/C#] no es [D/B]culpa de la mare[A/F#]a,
+[A/F#] es que mi [Em/G]fe tamba[C/D]le[D/F#]a
+[D/F#] cuan[C/D]do el “para [C/A]siempre” [G/A]es mío.
+[G/A] Prefie[G/D]ro el fuego tar[D]dío,
+[D] la chispa [G/B]que [Bm]no se exige,
+[Bm] la verdad [G]que no corri[D]ge,
+[D/F#] el si[D]lencio [C/E]que se ofre[G/E]ce.
+[G/E] Te quiero si te ape[D]tece,
+[D] y [C/G]si [C/A]no… que [D]el viento elija.
 
-## II
-Si alguna vez me extravío
-no es culpa de la marea,
-es que mi fe tambalea
-cuando el “para siempre” es mío.
-Prefiero el fuego tardío,
-la chispa que no se exige,
-la verdad que no corrige,
-el silencio que se ofrece.
-Te quiero si te apetece,
-y si no… que el viento elija.
+## Instrumental
+[A/C#]  [G/B]  [G/A]  [G]  [G/D]  [G/E]  [G/A]  [D]  [C/D]  [G/C#]  [D/B]  [D/F#]  [G]  [D]
+[D/F#] A veces juego al [G/F#]va[G/B]liente,
+[G/B] a veces [D/F#]muerdo [Em/F#]la [Em/G]duda,
+[Em/G] mi paz con[D/F#]tigo [D]es desnuda
+[D] y mi [G/E]orgullo, transparen[D]te.
+[D] No voy detrás [G/C#]de la [G/B]gen[D/B]te
+[D/B] que ama [Em/F#]solo por cos[Em/G]tumbre,
+[Em/G] ni [D]he sa[D/F#]bido hacerme lum[C/E]bre
+[C/E] sin tropezar [D/F#]en tus ojos.
+[D/F#] Te [G/D]amo sin an[D]te[D/B]ojos,
+[D/B] ni [G/A]créditos, ni costum[D]bre.
 
-## III
-A veces juego al valiente,
-a veces muerdo la duda,
-mi paz contigo es desnuda
-y mi orgullo, transparente.
-No voy detrás de la gente
-que ama solo por costumbre,
-ni he sabido hacerme lumbre
-sin tropezar en tus ojos.
-Te amo sin anteojos,
-ni créditos, ni costumbre.
+## Instrumental
+[G/D]  [C]  [C/B]  [C/A]
+[D] Y si es[C/C#]cri[G/C#]biera [Em/C#]can[Em/B]cio[Bm]nes
+[Bm] de amor [D/F#]como Dios man[G/D]da,
+[G/D] diría [D]menos tona[C/E]das
+[C/E] y más contra[D/A]diccio[D]nes.
+[D] Porque el al[Em/C#]ma y sus ren[G/B]glo[D/B]nes
+[D/B] se doblan, mas no obede[Bm/G]cen,
+[Bm/G] los poetas [D/F#]enve[D]je[C/E]cen
+[C/E] pero el tru[D]co es [G]resistir.
+[G] Te querré sin presu[Bm/E]mir,
 
-## IV
-Y si escribiera canciones
-de amor como Dios manda,
-diría menos tonadas
-y más contradicciones.
-Porque el alma y sus renglones
-se doblan, mas no obedecen,
-los poetas envejecen
-pero el truco es resistir.
-Te querré sin presumir,
-aunque otros me enmudezcan.
+## Instrumental
+[D/B]  [D/A]
+[Bm/E] aun[G/E]que o[G/A]tros me enmudezcan.
+
+## Outro
+[G/D]  [C/B]  [C/A]  [C/G]  [C/E]  [C/A]  [D]  [A/C#]  [Em/B]  [Em/A]  [Em/G]  [D]  [D/A]  [D]  [D/E]

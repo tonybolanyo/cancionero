@@ -14,7 +14,7 @@ tuning: "Estándar (EADGBE)"
 notes: "Progresión armónica: F# - B - C# - D#m"
 tags: ["acústico", "inédita"]
 createdAt: "2026-10-25T21:56:39.132Z"
-updatedAt: "2026-11-29T00:38:11.398Z"
+updatedAt: "2026-12-01T19:07:03.244Z"
 ---
 ## Estrofa 1
 Junio nos cruzó sin plan,
