@@ -161,10 +161,16 @@
         "title": "Veintitrés y treinta y dos",
         "order": 9,
         "duration": ""
+      },
+      {
+        "id": "track-1796151726584",
+        "songId": "cancion-1796151630876",
+        "title": "Vasos y risas",
+        "order": 10
       }
     ],
     "createdAt": "2026-12-01T18:10:46.047Z",
-    "updatedAt": "2026-12-01T18:10:46.339Z"
+    "updatedAt": "2026-12-01T19:02:06.585Z"
   },
   {
     "id": "cartas-sin-sello",
