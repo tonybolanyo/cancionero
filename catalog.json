@@ -5,6 +5,7 @@
     "status": "published",
     "albumId": "el-lugar-al-que-volver",
     "albumTitle": "El lugar al que volver",
+    "trackNumber": 2,
     "year": 2025,
     "genre": "Canción de Autor",
     "key": "D",
@@ -928,7 +929,7 @@
       "musicalNotes": "Tonalidad D analizada con Essentia WASM."
     },
     "createdAt": "2026-12-01T21:06:14.496Z",
-    "updatedAt": "2026-12-01T21:06:14.496Z"
+    "updatedAt": "2026-12-01T21:06:20.267Z"
   },
   {
     "id": "veintitres-y-treinta-y-dos",

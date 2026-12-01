@@ -107,11 +107,10 @@
         "duration": ""
       },
       {
-        "id": "track-1796148518481",
-        "songId": "erase-una-vez",
-        "title": "Érase una vez",
-        "order": 2,
-        "duration": ""
+        "id": "track-1796159180269",
+        "songId": "cancion-1796159132039",
+        "title": "Érase una vez el mañana",
+        "order": 2
       },
       {
         "id": "track-1796151726584",
@@ -170,7 +169,7 @@
       }
     ],
     "createdAt": "2026-12-01T18:10:46.047Z",
-    "updatedAt": "2026-12-01T19:07:03.244Z"
+    "updatedAt": "2026-12-01T21:07:13.977Z"
   },
   {
     "id": "cartas-sin-sello",
