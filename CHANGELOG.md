@@ -5,6 +5,21 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.3.0] - 2026-12-01
+
+### 🎉 Features
+
+- add support for albums and setlists JSON ([a4bbded](../../commit/a4bbded)) - Tony G. Bolaño
+
+### 🔄 Other Changes
+
+- feat ([662e33d](../../commit/662e33d)) - album): guardar álbum "El lugar al que volver" (Tony G. Bolaño
+
+---
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
 ## [2.2.0] - 2026-12-01
 
 ### 🎉 Features
