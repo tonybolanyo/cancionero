@@ -5,6 +5,21 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.11.0] - 2026-12-01
+
+### 🎉 Features
+
+- nueva composición en el cancionero ([02f75e5](../../commit/02f75e5)) - Tony G. Bolaño
+
+### 🔄 Other Changes
+
+- feat ([d02dfdb](../../commit/d02dfdb)) - sync): [a40ddbe] No se qué es (Tony G. Bolaño
+
+---
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
 ## [2.10.0] - 2026-12-01
 
 ### 🎉 Features
