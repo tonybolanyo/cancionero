@@ -41,6 +41,13 @@ import {
   fetchSpotifyAlbumDetails,
   isValidSpotifyAlbumId
 } from './src/lib/server/spotifyAlbum';
+import {
+  MAX_SINGLE_VARIANT_BYTES,
+  persistCoverFilesToDisk,
+  processAlbumCoverBuffer
+} from './src/lib/server/albumCover';
+import { MAX_COVER_UPLOAD_BYTES, sanitizeAlbumSlug } from './src/utils/albumCover';
+import { ALLOWED_ALBUM_COVER_PATH_REGEX } from './src/lib/server/authSession';
 
 dotenv.config();
 
@@ -413,11 +420,53 @@ async function startServer() {
     next();
   });
 
-  // Safe JSON/urlencoded limits (audio files are streamed via multipart/form-data)
-  app.use(express.json({ limit: '5mb' }));
+  const coverUpload = multer({
+    storage: multer.memoryStorage(),
+    limits: {
+      fileSize: MAX_COVER_UPLOAD_BYTES,
+      files: 1
+    }
+  });
+
+  function handleCoverUpload(req: Request, res: Response, next: NextFunction) {
+    coverUpload.single('cover')(req, res, (err: any) => {
+      if (!err) {
+        return next();
+      }
+      if (err instanceof multer.MulterError) {
+        if (err.code === 'LIMIT_FILE_SIZE') {
+          return res.status(413).json({
+            success: false,
+            error: `La imagen supera el límite máximo permitido (${Math.round(MAX_COVER_UPLOAD_BYTES / (1024 * 1024))} MB).`
+          });
+        }
+        return res.status(400).json({
+          success: false,
+          error: `Error procesando la imagen subida: ${err.message}`
+        });
+      }
+      return res.status(400).json({
+        success: false,
+        error: err?.message || 'Imagen de portada inválida.'
+      });
+    });
+  }
+
+  // Safe JSON/urlencoded limits (15MB only on atomic Git push / cover save routes)
+  const json5mb = express.json({ limit: '5mb' });
+  const json15mb = express.json({ limit: '15mb' });
+  app.use((req, res, next) => {
+    if (req.path.endsWith('/github/push') || req.path.endsWith('/albums/save-cover')) {
+      return json15mb(req, res, next);
+    }
+    return json5mb(req, res, next);
+  });
   app.use(express.urlencoded({ extended: true, limit: '2mb' }));
 
-  const rawBase = process.env.VITE_BASE_URL || process.env.BASE_PATH || '/cancionero/';
+  const rawBase =
+    process.env.VITE_BASE_URL ||
+    process.env.BASE_PATH ||
+    (process.env.GITHUB_ACTIONS === 'true' ? '/cancionero/' : '/');
   const normalizedBase = rawBase.startsWith('/') ? rawBase : `/${rawBase}`;
   const basePath = normalizedBase.endsWith('/') ? normalizedBase : `${normalizedBase}/`;
   const baseMount = basePath === '/' ? '/' : basePath.slice(0, -1);
@@ -642,7 +691,10 @@ async function startServer() {
       return res.status(400).json({ success: false, message: 'Lista de archivos inválida para commit atómico.' });
     }
 
-    const dedupMap = new Map<string, { path: string; content?: string; delete?: boolean }>();
+    const dedupMap = new Map<
+      string,
+      { path: string; content?: string; encoding?: 'utf8' | 'base64'; delete?: boolean }
+    >();
     for (const item of files) {
       if (!item || !validateSafeGitHubRepoPath(item.path)) {
         return res.status(400).json({
@@ -650,9 +702,32 @@ async function startServer() {
           message: `Ruta de archivo no permitida en repositorio: ${String(item?.path || '')}`
         });
       }
-      dedupMap.set(item.path.trim(), {
-        path: item.path.trim(),
-        content: typeof item.content === 'string' ? item.content : '',
+      const cleanPath = item.path.trim();
+      const encoding = item.encoding === 'base64' ? 'base64' : 'utf8';
+      let contentStr = typeof item.content === 'string' ? item.content : '';
+
+      if (!item.delete && encoding === 'base64') {
+        const cleanB64 = contentStr.replace(/\s/g, '');
+        if (!cleanB64 || !/^[A-Za-z0-9+/=]+$/.test(cleanB64)) {
+          return res.status(400).json({
+            success: false,
+            message: `Contenido base64 inválido para ${cleanPath}`
+          });
+        }
+        const byteSize = Buffer.from(cleanB64, 'base64').length;
+        if (byteSize === 0 || byteSize > MAX_SINGLE_VARIANT_BYTES) {
+          return res.status(413).json({
+            success: false,
+            message: `El archivo binario ${cleanPath} supera el límite permitido.`
+          });
+        }
+        contentStr = cleanB64;
+      }
+
+      dedupMap.set(cleanPath, {
+        path: cleanPath,
+        content: contentStr,
+        encoding,
         delete: Boolean(item.delete)
       });
     }
@@ -718,11 +793,15 @@ async function startServer() {
         const batch = filesToCreate.slice(i, i + BATCH_SIZE);
         const batchResults = await Promise.all(
           batch.map(async file => {
+            const encodedContent =
+              file.encoding === 'base64'
+                ? file.content ?? ''
+                : Buffer.from(file.content ?? '', 'utf8').toString('base64');
             const blobRes = await fetch(`${apiBase}/git/blobs`, {
               method: 'POST',
               headers: ghHeaders,
               body: JSON.stringify({
-                content: Buffer.from(file.content ?? '', 'utf8').toString('base64'),
+                content: encodedContent,
                 encoding: 'base64'
               })
             });
@@ -960,6 +1039,77 @@ async function startServer() {
     }
 
     return res.json(result);
+  });
+
+  // Album Cover Resize & Optimization (WebP + JPEG srcset variants)
+  apiRouter.post('/albums/process-cover', requireAuthorAuth, handleCoverUpload, async (req, res) => {
+    try {
+      if (!req.file || !req.file.buffer) {
+        return res.status(400).json({
+          success: false,
+          error: 'No se recibió ningún archivo de imagen válido.'
+        });
+      }
+      const rawAlbumId = typeof req.body?.albumId === 'string' ? req.body.albumId : 'album';
+      const processed = await processAlbumCoverBuffer(req.file.buffer, rawAlbumId);
+      return res.json({
+        success: true,
+        ...processed
+      });
+    } catch (err: any) {
+      return res.status(400).json({
+        success: false,
+        error: err?.message || 'Error al procesar y redimensionar la imagen de portada.'
+      });
+    }
+  });
+
+  // Persist processed album cover variants locally under public/covers/<albumId>/
+  apiRouter.post('/albums/save-cover', requireAuthorAuth, async (req, res) => {
+    try {
+      const { albumId, files, deletePaths } = req.body || {};
+      const safeAlbumId = sanitizeAlbumSlug(albumId);
+      const expectedPrefix = `public/covers/${safeAlbumId}/`;
+
+      const safeFiles: Array<{ repoPath: string; base64Content: string }> = [];
+      if (Array.isArray(files)) {
+        if (files.length > 30) {
+          return res.status(400).json({ success: false, error: 'Demasiados archivos de portada.' });
+        }
+        for (const item of files) {
+          const repoPath = typeof item?.repoPath === 'string' ? item.repoPath.trim() : '';
+          const base64Content = typeof item?.base64Content === 'string' ? item.base64Content : '';
+          if (
+            !ALLOWED_ALBUM_COVER_PATH_REGEX.test(repoPath) ||
+            !repoPath.startsWith(expectedPrefix)
+          ) {
+            return res.status(400).json({
+              success: false,
+              error: `Ruta de portada inválida: ${repoPath}`
+            });
+          }
+          safeFiles.push({ repoPath, base64Content });
+        }
+      }
+
+      const safeDeletePaths: string[] = [];
+      if (Array.isArray(deletePaths)) {
+        for (const delItem of deletePaths.slice(0, 60)) {
+          const delPath = typeof delItem === 'string' ? delItem.trim() : '';
+          if (ALLOWED_ALBUM_COVER_PATH_REGEX.test(delPath)) {
+            safeDeletePaths.push(delPath);
+          }
+        }
+      }
+
+      const result = await persistCoverFilesToDisk(__dirname, safeFiles, safeDeletePaths);
+      return res.json({ success: true, ...result });
+    } catch (err: any) {
+      return res.status(400).json({
+        success: false,
+        error: err?.message || 'No se pudieron guardar las portadas en el servidor.'
+      });
+    }
   });
 
   // Authenticated GitHub Proxy: Delete file using HttpOnly session PAT
@@ -1309,6 +1459,23 @@ Reglas:
     });
   }
 
+  // Serve generated/committed responsive album covers directly from public/covers
+  const publicCoversDir = path.resolve(__dirname, 'public', 'covers');
+  fs.mkdirSync(publicCoversDir, { recursive: true });
+  const coverMountPaths = Array.from(
+    new Set(['/covers', `${basePath}covers`, '/cancionero/covers'])
+  );
+  for (const mountPath of coverMountPaths) {
+    app.use(
+      mountPath,
+      express.static(publicCoversDir, {
+        maxAge: '30d',
+        immutable: true,
+        fallthrough: true
+      })
+    );
+  }
+
   // Serve Vite in dev mode or static files in production
   if (!isProd) {
     const disableHmr = process.env.DISABLE_HMR === 'true' || Boolean(process.env.K_SERVICE);
@@ -1391,7 +1558,7 @@ Reglas:
     app.use(express.static(distPath));
 
     // Avoid serving index.html with 200 OK for missing static assets/data files
-    const missingAssetPattern = /\/(assets|data)\/|\.wasm$|\.json$/i;
+    const missingAssetPattern = /\/(assets|data|covers)\/|\.wasm$|\.json$/i;
     app.get('*', (req, res) => {
       if (missingAssetPattern.test(req.path)) {
         return res.status(404).type('text/plain').send('Not Found');

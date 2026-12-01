@@ -104,6 +104,18 @@ describe('FUNC-03: PWA Offline Readiness & Pending GitHub Push Queue', () => {
     assert.ok(existsRepoFile('public/pwa-maskable-512x512.png'));
     assert.ok(existsRepoFile('public/apple-touch-icon.png'));
   });
+
+  it('defaults base path to / outside GitHub Actions and disables dev/iframe Service Worker registration', () => {
+    const viteSrc = readRepoFile('vite.config.ts');
+    const serverSrc = readRepoFile('server.ts');
+    const swSrc = readRepoFile('src/pwa/registerSw.ts');
+
+    assert.ok(viteSrc.includes("process.env.GITHUB_ACTIONS === 'true' ? '/cancionero/' : '/'"));
+    assert.ok(serverSrc.includes("process.env.GITHUB_ACTIONS === 'true' ? '/cancionero/' : '/'"));
+    assert.ok(viteSrc.includes('enabled: false'));
+    assert.ok(swSrc.includes('import.meta.env.DEV'));
+    assert.ok(swSrc.includes('window.self !== window.top'));
+  });
 });
 
 describe('FUNC-04: Multi-Take Audio & Local Blob Persistence Helpers', () => {

@@ -1,6 +1,8 @@
 import React from 'react';
 import { Disc, Music, ExternalLink, Calendar, User, Play, ChevronRight } from 'lucide-react';
 import { Album } from '../types/album';
+import { ResponsiveAlbumCover } from './ResponsiveAlbumCover';
+import { ALBUM_CARD_COVER_SIZES } from '../utils/albumCover';
 
 interface AlbumCardProps {
   album: Album;
@@ -25,12 +27,13 @@ export const AlbumCard: React.FC<AlbumCardProps> = ({
       <div>
         {/* Album Artwork / Vinyl aesthetic container */}
         <div className="relative aspect-square w-full rounded-xl overflow-hidden bg-gradient-to-br from-stone-900 via-stone-800 to-stone-950 flex items-center justify-center mb-4 border border-[var(--border-subtle)] group-hover:scale-[1.01] transition-transform duration-300">
-          {album.coverImage ? (
-            <img
-              src={album.coverImage}
+          {album.coverImage || album.coverSrcSet ? (
+            <ResponsiveAlbumCover
+              album={album}
+              sizes={ALBUM_CARD_COVER_SIZES}
               alt={`Portada de ${album.title}`}
               className="w-full h-full object-cover"
-              referrerPolicy="no-referrer"
+              loading="lazy"
             />
           ) : (
             /* Vinyl Disc Stylized Graphic */

@@ -258,6 +258,8 @@ export function verifyCsrfRequest(req: Pick<Request, 'headers'>): { ok: boolean;
 const ALLOWED_REPO_NAME_REGEX = /^[a-zA-Z0-9._-]{1,100}$/;
 const ALLOWED_BRANCH_REGEX = /^[a-zA-Z0-9._/-]{1,120}$/;
 const ALLOWED_SONG_MD_PATH_REGEX = /^songs\/[a-zA-Z0-9_-]{1,140}\.md$/;
+export const ALLOWED_ALBUM_COVER_PATH_REGEX =
+  /^public\/covers\/[a-zA-Z0-9_-]{1,100}\/[a-zA-Z0-9._-]{1,120}\.(webp|jpe?g|png)$/;
 
 export function validateSafeRepoTarget(
   owner: unknown,
@@ -297,5 +299,5 @@ export function validateSafeGitHubRepoPath(filePath: unknown): filePath is strin
   if (trimmed === 'catalog.json' || trimmed === 'albums.json' || trimmed === 'setlists.json') {
     return true;
   }
-  return ALLOWED_SONG_MD_PATH_REGEX.test(trimmed);
+  return ALLOWED_SONG_MD_PATH_REGEX.test(trimmed) || ALLOWED_ALBUM_COVER_PATH_REGEX.test(trimmed);
 }

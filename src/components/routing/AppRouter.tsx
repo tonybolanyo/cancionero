@@ -1,6 +1,6 @@
 import React, { Suspense, lazy } from 'react';
 import { Song, SavedAudioAnalysis } from '../../types/song';
-import { Album } from '../../types/album';
+import { Album, AlbumCoverCommitPayload } from '../../types/album';
 import { AppRoute, useAppNavigation } from '../../context/NavigationContext';
 import { useSongCatalog } from '../../hooks/useSongCatalog';
 import { ChordSegment } from '../../lib/audio/chords';
@@ -68,7 +68,7 @@ export interface AppRouterProps {
   pendingAudioFile: File | null;
   onSaveSong: (song: Song, pushResult?: PushResult) => void;
   onDownloadMd: (song: Song) => void;
-  onSaveAlbum: (album: Album) => void;
+  onSaveAlbum: (album: Album, coverCommit?: AlbumCoverCommitPayload) => Promise<void> | void;
   onDeleteAlbum: (album: Album) => void;
   onCreateSongFromAudio: (data: {
     tempo: number;

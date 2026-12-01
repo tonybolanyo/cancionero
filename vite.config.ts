@@ -9,7 +9,10 @@ import { VitePWA } from 'vite-plugin-pwa';
 const rootDir = path.dirname(fileURLToPath(import.meta.url));
 
 export default defineConfig(() => {
-  const rawBase = process.env.VITE_BASE_URL || process.env.BASE_PATH || '/cancionero/';
+  const rawBase =
+    process.env.VITE_BASE_URL ||
+    process.env.BASE_PATH ||
+    (process.env.GITHUB_ACTIONS === 'true' ? '/cancionero/' : '/');
   const base = rawBase.endsWith('/') ? rawBase : `${rawBase}/`;
 
   return {
@@ -170,9 +173,7 @@ export default defineConfig(() => {
           ]
         },
         devOptions: {
-          enabled: true,
-          type: 'module',
-          navigateFallback: 'index.html'
+          enabled: false
         }
       }),
       {

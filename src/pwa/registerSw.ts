@@ -5,11 +5,36 @@ export const PWA_NEED_REFRESH_EVENT = 'cancionero:sw-need-refresh';
 
 let registered = false;
 
+function isEmbeddedIframe(): boolean {
+  try {
+    return window.self !== window.top;
+  } catch {
+    return true;
+  }
+}
+
+function cleanupServiceWorkers(): void {
+  try {
+    void navigator.serviceWorker.getRegistrations?.().then((registrations) => {
+      registrations.forEach((registration) => {
+        void registration.unregister();
+      });
+    });
+  } catch {
+    // Ignore SW cleanup errors in restricted environments
+  }
+}
+
 export function registerAppServiceWorker(): void {
   if (registered || typeof window === 'undefined' || !('serviceWorker' in navigator)) {
     return;
   }
   registered = true;
+
+  if (import.meta.env.DEV || isEmbeddedIframe()) {
+    cleanupServiceWorkers();
+    return;
+  }
 
   try {
     const updateSW = registerSW({

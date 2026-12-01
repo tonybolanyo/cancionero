@@ -1,10 +1,12 @@
 import { useState, useCallback, useEffect } from 'react';
-import { Album } from '../types/album';
+import { Album, AlbumCoverCommitPayload } from '../types/album';
 import { Song } from '../types/song';
 import { StorageService } from '../services/storageService';
-import { GitHubSyncService } from '../services/githubSyncService';
+import { AtomicCommitFile, GitHubSyncService } from '../services/githubSyncService';
 import { isServerCookieAuthActive } from '../utils/authConfig';
 import { ToastData } from '../components/GitNotificationToast';
+import { collectCoverRepoPaths, registerSessionCoverPreviews } from '../utils/albumCover';
+import { persistCoverFilesLocallyOnServer } from '../utils/coverImageProcessor';
 
 export interface UseAlbumsManagerOptions {
   isAuthor: boolean;
@@ -53,15 +55,34 @@ export function useAlbumsManager({
     setAlbums(updatedAlbums);
   }, []);
 
-  const handleSaveAlbum = useCallback((
+  const handleSaveAlbum = useCallback(async (
     album: Album,
     songs?: Song[],
-    onUpdateSongs?: (newSongs: Song[]) => void
+    onUpdateSongs?: (newSongs: Song[]) => void,
+    coverCommit?: AlbumCoverCommitPayload
   ) => {
     if (!isAuthor) {
       onOpenAuthModal?.();
       return;
     }
+
+    if (coverCommit?.files && coverCommit.files.length > 0) {
+      registerSessionCoverPreviews(coverCommit.files);
+      await persistCoverFilesLocallyOnServer(
+        album.id,
+        coverCommit.files,
+        coverCommit.deletePaths || [],
+        token
+      );
+    } else if (coverCommit?.deletePaths && coverCommit.deletePaths.length > 0) {
+      await persistCoverFilesLocallyOnServer(
+        album.id,
+        [],
+        coverCommit.deletePaths,
+        token
+      );
+    }
+
     const updated = StorageService.upsertAlbum(album);
     setAlbums(updated);
 
@@ -93,11 +114,21 @@ export function useAlbumsManager({
       }
     }
 
+    const extraCoverFiles: AtomicCommitFile[] = (coverCommit?.files || []).map(file => ({
+      path: file.repoPath,
+      content: file.base64Content,
+      encoding: 'base64'
+    }));
+    const deletedCoverPaths = coverCommit?.deletePaths || [];
+
     onShowToast?.({
       id: `toast-${Date.now()}`,
       type: 'success',
       title: 'Álbum Guardado',
-      message: `El álbum "${album.title}" ha sido guardado en la discografía.`
+      message:
+        extraCoverFiles.length > 0
+          ? `El álbum "${album.title}" y ${extraCoverFiles.length} variantes de portada han sido guardados.`
+          : `El álbum "${album.title}" ha sido guardado en la discografía.`
     });
 
     if (GitHubSyncService.isAutoCommitEnabled() && (token || isServerCookieAuthActive())) {
@@ -108,13 +139,22 @@ export function useAlbumsManager({
             `feat(album): guardar álbum "${album.title}"`,
             token,
             remoteConfig,
-            { albums: updated, changedFiles: changedSongPaths }
+            {
+              albums: updated,
+              changedFiles: changedSongPaths,
+              extraFiles: extraCoverFiles,
+              deletedPaths: deletedCoverPaths
+            }
           )
         : GitHubSyncService.pushMetadataFiles(
             `feat(album): actualizar álbum "${album.title}"`,
             token,
             remoteConfig,
-            { albums: updated }
+            {
+              albums: updated,
+              extraFiles: extraCoverFiles,
+              deletedPaths: deletedCoverPaths
+            }
           );
 
       void pushPromise.then(pushRes => {
@@ -160,6 +200,11 @@ export function useAlbumsManager({
     const { album, onNavigateAfterDelete } = pendingDeleteAlbum;
     setPendingDeleteAlbum(null);
 
+    const coverPathsToDelete = collectCoverRepoPaths(album.coverSrcSet);
+    if (coverPathsToDelete.length > 0) {
+      void persistCoverFilesLocallyOnServer(album.id, [], coverPathsToDelete, token);
+    }
+
     const updated = StorageService.deleteAlbum(album.id);
     setAlbums(updated);
     onNavigateAfterDelete?.();
@@ -177,7 +222,10 @@ export function useAlbumsManager({
         `delete(album): eliminar álbum "${album.title}"`,
         token,
         remoteConfig,
-        { albums: updated }
+        {
+          albums: updated,
+          deletedPaths: coverPathsToDelete
+        }
       ).catch(err => {
         console.warn('Auto-push delete album failed:', err);
       });

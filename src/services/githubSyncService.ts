@@ -57,6 +57,7 @@ export interface PushResult {
 export interface AtomicCommitFile {
   path: string;
   content?: string;
+  encoding?: 'utf8' | 'base64';
   delete?: boolean;
 }
 
@@ -1182,11 +1183,13 @@ export class GitHubSyncService {
         const batchResults = await Promise.all(
           batch.map(async file => {
             const rawContent = file.content ?? '';
+            const encodedContent =
+              file.encoding === 'base64' ? rawContent : utf8ToBase64(rawContent);
             const blobRes = await fetch(`${apiBase}/git/blobs`, {
               method: 'POST',
               headers,
               body: JSON.stringify({
-                content: utf8ToBase64(rawContent),
+                content: encodedContent,
                 encoding: 'base64'
               })
             });
@@ -1496,6 +1499,7 @@ export class GitHubSyncService {
       setlists?: SavedSetlist[];
       changedFiles?: string[];
       deletedPaths?: string[];
+      extraFiles?: AtomicCommitFile[];
       includeAllSongs?: boolean;
     }
   ): Promise<PushResult> {
@@ -1577,6 +1581,15 @@ export class GitHubSyncService {
       content: `${JSON.stringify(setlists, null, 2)}\n`
     });
 
+    if (Array.isArray(options?.extraFiles)) {
+      for (const extra of options.extraFiles) {
+        if (extra?.path && !handledPaths.has(extra.path)) {
+          files.push(extra);
+          handledPaths.add(extra.path);
+        }
+      }
+    }
+
     return this.pushAtomicCommit({
       files,
       commitMessage: commitMessage || `sync(catalog): actualización atómica del catálogo (${songs.length} temas)`,
@@ -1586,7 +1599,7 @@ export class GitHubSyncService {
   }
 
   /**
-   * Push albums.json and/or setlists.json in one atomic commit without rewriting untouched songs
+   * Push albums.json and/or setlists.json (and optional cover assets) in one atomic commit without rewriting untouched songs
    */
   static async pushMetadataFiles(
     commitMessage: string,
@@ -1595,9 +1608,12 @@ export class GitHubSyncService {
     options?: {
       albums?: Album[];
       setlists?: SavedSetlist[];
+      extraFiles?: AtomicCommitFile[];
+      deletedPaths?: string[];
     }
   ): Promise<PushResult> {
     const files: AtomicCommitFile[] = [];
+    const handledPaths = new Set<string>();
     const includeBoth = options?.albums === undefined && options?.setlists === undefined;
 
     if (includeBoth || options?.albums !== undefined) {
@@ -1606,6 +1622,7 @@ export class GitHubSyncService {
         path: 'albums.json',
         content: `${JSON.stringify(albums, null, 2)}\n`
       });
+      handledPaths.add('albums.json');
     }
 
     if (includeBoth || options?.setlists !== undefined) {
@@ -1614,6 +1631,25 @@ export class GitHubSyncService {
         path: 'setlists.json',
         content: `${JSON.stringify(setlists, null, 2)}\n`
       });
+      handledPaths.add('setlists.json');
+    }
+
+    if (Array.isArray(options?.extraFiles)) {
+      for (const extra of options.extraFiles) {
+        if (extra?.path && !handledPaths.has(extra.path)) {
+          files.push(extra);
+          handledPaths.add(extra.path);
+        }
+      }
+    }
+
+    if (Array.isArray(options?.deletedPaths)) {
+      for (const delPath of options.deletedPaths) {
+        if (delPath && !handledPaths.has(delPath)) {
+          files.push({ path: delPath, delete: true });
+          handledPaths.add(delPath);
+        }
+      }
     }
 
     return this.pushAtomicCommit({

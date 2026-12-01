@@ -23,6 +23,8 @@ import { useAppNavigation } from '../context/NavigationContext';
 import { useAuth } from '../context/AuthContext';
 import { isValidPlayableAudioUrl } from '../utils/markdownParser';
 import { isSafeExternalUrl } from '../utils/authConfig';
+import { ResponsiveAlbumCover } from '../components/ResponsiveAlbumCover';
+import { ALBUM_DETAIL_COVER_SIZES } from '../utils/albumCover';
 
 interface AlbumDetailPageProps {
   album: Album;
@@ -163,12 +165,14 @@ export const AlbumDetailPage: React.FC<AlbumDetailPageProps> = ({
       <header className="grid grid-cols-1 md:grid-cols-[260px_1fr] lg:grid-cols-[320px_1fr] gap-6 sm:gap-10 items-start mb-12">
         {/* Cover / Vinyl graphic */}
         <div className="relative aspect-square w-full max-w-[320px] mx-auto md:mx-0 rounded-2xl overflow-hidden bg-gradient-to-br from-stone-900 via-stone-800 to-stone-950 border border-[var(--border-subtle)] shadow-xl flex items-center justify-center p-4">
-          {album.coverImage ? (
-            <img
-              src={album.coverImage}
+          {album.coverImage || album.coverSrcSet ? (
+            <ResponsiveAlbumCover
+              album={album}
+              sizes={ALBUM_DETAIL_COVER_SIZES}
               alt={`Portada del álbum ${album.title}`}
               className="w-full h-full object-cover rounded-xl"
-              referrerPolicy="no-referrer"
+              loading="eager"
+              fetchPriority="high"
             />
           ) : (
             <div className="relative w-full h-full rounded-full bg-stone-900 border-4 border-stone-800 flex items-center justify-center shadow-2xl">

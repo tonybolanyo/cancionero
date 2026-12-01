@@ -1,7 +1,7 @@
 import React, { useEffect, useCallback } from 'react';
 import { Song, SavedAudioAnalysis } from './types/song';
 import { ChordSegment } from './lib/audio/chords';
-import { Album } from './types/album';
+import { Album, AlbumCoverCommitPayload } from './types/album';
 import { StorageService } from './services/storageService';
 import { PushResult } from './services/githubSyncService';
 import { SONGWRITING_TEMPLATES } from './utils/songwriterHelper';
@@ -379,11 +379,12 @@ function CancioneroApp() {
             )
           }
           onDownloadMd={songsManager.handleDownloadMd}
-          onSaveAlbum={(album) =>
+          onSaveAlbum={(album, coverCommit?: AlbumCoverCommitPayload) =>
             albumsManager.handleSaveAlbum(
               album,
               songsManager.songs,
-              songsManager.setSongs
+              songsManager.setSongs,
+              coverCommit
             )
           }
           onDeleteAlbum={(album) =>
