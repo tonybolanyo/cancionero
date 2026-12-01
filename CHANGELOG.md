@@ -5,6 +5,22 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.10.0] - 2026-12-01
+
+### 🎉 Features
+
+- actualizar canción "No sé qué es" ([c60c546](../../commit/c60c546)) - Tony G. Bolaño
+
+### 🔄 Other Changes
+
+- feat ([283e1a2](../../commit/283e1a2)) - songbook): add multi-column layout support for PDFs (Tony G. Bolaño
+- feat ([c1363df](../../commit/c1363df)) - sync): [8ea54ed] chore: update songs (Tony G. Bolaño
+
+---
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
 ## [2.9.0] - 2026-12-01
 
 ### 🎉 Features
