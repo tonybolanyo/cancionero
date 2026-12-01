@@ -5,6 +5,27 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.2.0] - 2026-12-01
+
+### 🎉 Features
+
+- add comprehensive setup guide and env variables ([c78c697](../../commit/c78c697)) - Tony G. Bolaño
+
+### 🐛 Bug Fixes
+
+- sync package-lock.json with package.json ([7182d47](../../commit/7182d47)) - tonybolanyo
+
+### 🔄 Other Changes
+
+- Merge pull request #46 from tonybolanyo/vigilant-tribble ([e821e0f](../../commit/e821e0f)) - Tony G. Bolaño
+- feat ([f76ae57](../../commit/f76ae57)) - album): implement responsive album cover management (Tony G. Bolaño
+- feat ([d4ac5a5](../../commit/d4ac5a5)) - sync): [696df29] chore: new song (Tony G. Bolaño
+
+---
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
 ## [2.1.1] - 2026-12-01
 
 ### 🐛 Bug Fixes
