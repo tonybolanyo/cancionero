@@ -4,56 +4,68 @@ title: "Solo escucha"
 status: "published"
 year: 2026
 genre: "Canción de Autor"
-key: "C#"
-tempo: 117
+key: "Bm"
+tempo: 85
 albumId: "el-lugar-al-que-volver"
 albumTitle: "El lugar al que volver"
 trackNumber: 8
 timeSignature: "4/4"
 tuning: "Estándar (EADGBE)"
-notes: "Progresión armónica: C# - F# - G# - A#m"
+isPrivateDemo: true
+primaryAudioTakeId: "take-1796154088221-0h5d"
+audioTakes: "[{\"id\":\"take-1796154088221-0h5d\",\"label\":\"Solo escucha 3\",\"category\":\"Demo\",\"localBlobKey\":\"take_solo-escucha_take-1796154088221-0h5d\",\"isPrivateDemo\":true,\"mimeType\":\"audio/mpeg\",\"createdAt\":\"2026-12-01T19:41:28.366Z\"}]"
+notes: "20 Feb. 2026"
+lrc: "[00:11.22]No me pidas que te arregle el día,\n[00:14.22]solo dime lo que duele y callo.\n[00:16.77]Que a veces el nudo es un murmullo,\n[00:19.62]y el alma se suelta cuando confía.\n\n[00:33.89]Hoy me llamó con voz de neblina,\n[00:36.60]quizás no buscaba consejo,\n[00:38.95]solo un rincón sin aparejo,\n[00:42.02]una oreja limpia y vecina.\n[00:44.85]“¿Te pasa algo?”, dije, con rutina,\n[00:47.24]“no, solo hablo por si respiro…”,\n[00:50.29]su voz sonaba a campo y zafiro,\n[00:53.35]mezcla de agua, rabia y miedo.\n[00:56.02]Yo le guardé el silencio en rueda,\n[00:58.93]como se guarda un fuego frío.\n\n[01:04.59]No me pidas que te arregle el día,\n[01:07.45]solo dime lo que duele y callo.\n[01:09.92]Que a veces el nudo es un murmullo,\n[01:12.71]y el alma se suelta cuando confía.\n\n[01:27.17]“Hoy me pesa la vida entera”,\n[01:29.95]dijo, “sin razón ni motivo,\n[01:32.17]me siento mitad naufragio, mitad olivo,\n[01:35.71]y no hallo costa ni primavera.”\n[01:38.11]Y yo, que no tengo bandera,\n[01:40.84]fui su faro un rato corto,\n[01:43.64]dejé pasar su llanto absorto,\n[01:46.78]como pasa el viento por la caña.\n[01:49.78]Y entendí: escuchar también da gana\n[01:54.56]de curarse uno, sin otro esfuerzo.\n\n[02:02.93]No me pidas que te arregle el día,\n[02:05.88]solo dime lo que duele y callo.\n[02:08.14]Que a veces el nudo es un murmullo,\n[02:11.05]y el alma se suelta cuando confía."
+audioAnalysis: "{\"analyzedAt\":\"2026-12-01T19:42:01.587Z\",\"source\":\"essentia_wasm\",\"tempo\":85,\"tempoConfidence\":0.95,\"tempoOffset\":0.1275,\"rawTempo\":85.17,\"key\":\"Bm\",\"scale\":\"Menor\",\"timeSignature\":\"4/4\",\"tuning\":\"Estándar (EADGBE)\",\"detuningCents\":4.9,\"referenceA4Hz\":441.25,\"durationSeconds\":149.15997916666666,\"chordProgression\":\"G/E - G - F#m - G/E - G - F#m - Bm - Bm/E\",\"chords\":[{\"startTime\":0,\"endTime\":1.159,\"chord\":\"G/E\",\"confidence\":0.53,\"strength\":0.53},{\"startTime\":1.159,\"endTime\":2.562,\"chord\":\"G\",\"confidence\":0.6,\"strength\":0.6},{\"startTime\":2.562,\"endTime\":5.369,\"chord\":\"F#m\",\"confidence\":0.57,\"strength\":0.57},{\"startTime\":5.369,\"endTime\":6.422,\"chord\":\"G/E\",\"confidence\":0.6,\"strength\":0.6},{\"startTime\":6.422,\"endTime\":7.826,\"chord\":\"G\",\"confidence\":0.57,\"strength\":0.57},{\"startTime\":7.826,\"endTime\":10.282,\"chord\":\"F#m\",\"confidence\":0.49,\"strength\":0.49},{\"startTime\":10.282,\"endTime\":10.984,\"chord\":\"Bm\",\"confidence\":0.54,\"strength\":0.54},{\"startTime\":10.984,\"endTime\":12.036,\"chord\":\"Bm/E\",\"confidence\":0.6,\"strength\":0.6},{\"startTime\":12.036,\"endTime\":13.44,\"chord\":\"G\",\"confidence\":0.6,\"strength\":0.6},{\"startTime\":13.44,\"endTime\":14.141,\"chord\":\"F#m\",\"confidence\":0.47,\"strength\":0.47},{\"startTime\":14.141,\"endTime\":15.194,\"chord\":\"A/F#\",\"confidence\":0.45,\"strength\":0.45},{\"startTime\":15.194,\"endTime\":16.948,\"chord\":\"A/B\",\"confidence\":0.44,\"strength\":0.44},{\"startTime\":16.948,\"endTime\":18.001,\"chord\":\"Em\",\"confidence\":0.49,\"strength\":0.49},{\"startTime\":18.001,\"endTime\":19.054,\"chord\":\"F#m/G\",\"confidence\":0.53,\"strength\":0.53},{\"startTime\":19.054,\"endTime\":20.106,\"chord\":\"F#m\",\"confidence\":0.48,\"strength\":0.48},{\"startTime\":20.106,\"endTime\":21.159,\"chord\":\"A/F#\",\"confidence\":0.52,\"strength\":0.52},{\"startTime\":21.159,\"endTime\":22.212,\"chord\":\"A/B\",\"confidence\":0.58,\"strength\":0.58},{\"startTime\":22.212,\"endTime\":23.966,\"chord\":\"A/E\",\"confidence\":0.57,\"strength\":0.57},{\"startTime\":23.966,\"endTime\":24.668,\"chord\":\"A/G\",\"confidence\":0.58,\"strength\":0.58},{\"startTime\":24.668,\"endTime\":25.369,\"chord\":\"A/F#\",\"confidence\":0.58,\"strength\":0.58},{\"startTime\":25.369,\"endTime\":25.72,\"chord\":\"F#m\",\"confidence\":0.64,\"strength\":0.64},{\"startTime\":25.72,\"endTime\":26.773,\"chord\":\"Bm/F#\",\"confidence\":0.71,\"strength\":0.71},{\"startTime\":26.773,\"endTime\":28.177,\"chord\":\"Bm\",\"confidence\":0.67,\"strength\":0.67},{\"startTime\":28.177,\"endTime\":28.878,\"chord\":\"Em\",\"confidence\":0.56,\"strength\":0.56},{\"startTime\":28.878,\"endTime\":30.633,\"chord\":\"Em/G\",\"confidence\":0.53,\"strength\":0.53},{\"startTime\":30.633,\"endTime\":32.387,\"chord\":\"F#m\",\"confidence\":0.48,\"strength\":0.48},{\"startTime\":32.387,\"endTime\":33.44,\"chord\":\"A/B\",\"confidence\":0.48,\"strength\":0.48},{\"startTime\":33.44,\"endTime\":34.843,\"chord\":\"Bm/E\",\"confidence\":0.53,\"strength\":0.53},{\"startTime\":34.843,\"endTime\":36.247,\"chord\":\"G\",\"confidence\":0.55,\"strength\":0.55},{\"startTime\":36.247,\"endTime\":37.65,\"chord\":\"D/F#\",\"confidence\":0.54,\"strength\":0.54},{\"startTime\":37.65,\"endTime\":39.054,\"chord\":\"Bm\",\"confidence\":0.54,\"strength\":0.54},{\"startTime\":39.054,\"endTime\":40.106,\"chord\":\"Bm/E\",\"confidence\":0.62,\"strength\":0.62},{\"startTime\":40.106,\"endTime\":41.861,\"chord\":\"G\",\"confidence\":0.64,\"strength\":0.64},{\"startTime\":41.861,\"endTime\":43.264,\"chord\":\"D/F#\",\"confidence\":0.55,\"strength\":0.55},{\"startTime\":43.264,\"endTime\":44.668,\"chord\":\"D/B\",\"confidence\":0.49,\"strength\":0.49},{\"startTime\":44.668,\"endTime\":45.72,\"chord\":\"G/E\",\"confidence\":0.6,\"strength\":0.6},{\"startTime\":45.72,\"endTime\":47.475,\"chord\":\"G\",\"confidence\":0.62,\"strength\":0.62},{\"startTime\":47.475,\"endTime\":48.878,\"chord\":\"Bm/F#\",\"confidence\":0.51,\"strength\":0.51},{\"startTime\":48.878,\"endTime\":50.633,\"chord\":\"Bm\",\"confidence\":0.55,\"strength\":0.55},{\"startTime\":50.633,\"endTime\":51.685,\"chord\":\"Em\",\"confidence\":0.62,\"strength\":0.62},{\"startTime\":51.685,\"endTime\":53.089,\"chord\":\"Em/G\",\"confidence\":0.61,\"strength\":0.61},{\"startTime\":53.089,\"endTime\":55.194,\"chord\":\"D/F#\",\"confidence\":0.56,\"strength\":0.56},{\"startTime\":55.194,\"endTime\":55.896,\"chord\":\"Bm\",\"confidence\":0.43,\"strength\":0.43},{\"startTime\":55.896,\"endTime\":56.948,\"chord\":\"Bm/A\",\"confidence\":0.47,\"strength\":0.47},{\"startTime\":56.948,\"endTime\":58.703,\"chord\":\"G\",\"confidence\":0.55,\"strength\":0.55},{\"startTime\":58.703,\"endTime\":60.106,\"chord\":\"Bm/F#\",\"confidence\":0.65,\"strength\":0.65},{\"startTime\":60.106,\"endTime\":61.51,\"chord\":\"A/F#\",\"confidence\":0.77,\"strength\":0.77},{\"startTime\":61.51,\"endTime\":64.668,\"chord\":\"A/B\",\"confidence\":0.71,\"strength\":0.71},{\"startTime\":64.668,\"endTime\":65.72,\"chord\":\"Em\",\"confidence\":0.51,\"strength\":0.51},{\"startTime\":65.72,\"endTime\":67.124,\"chord\":\"Em/G\",\"confidence\":0.43,\"strength\":0.43},{\"startTime\":67.124,\"endTime\":68.527,\"chord\":\"Em/F#\",\"confidence\":0.36,\"strength\":0.36},{\"startTime\":68.527,\"endTime\":70.282,\"chord\":\"A/B\",\"confidence\":0.43,\"strength\":0.43},{\"startTime\":70.282,\"endTime\":71.334,\"chord\":\"A/E\",\"confidence\":0.54,\"strength\":0.54},{\"startTime\":71.334,\"endTime\":72.738,\"chord\":\"G\",\"confidence\":0.51,\"strength\":0.51},{\"startTime\":72.738,\"endTime\":74.141,\"chord\":\"A/F#\",\"confidence\":0.58,\"strength\":0.58},{\"startTime\":74.141,\"endTime\":75.545,\"chord\":\"A/B\",\"confidence\":0.58,\"strength\":0.58},{\"startTime\":75.545,\"endTime\":78.001,\"chord\":\"A/E\",\"confidence\":0.57,\"strength\":0.57},{\"startTime\":78.001,\"endTime\":79.755,\"chord\":\"Bm/F#\",\"confidence\":0.69,\"strength\":0.69},{\"startTime\":79.755,\"endTime\":81.51,\"chord\":\"Bm\",\"confidence\":0.72,\"strength\":0.72},{\"startTime\":81.51,\"endTime\":82.562,\"chord\":\"Bm/E\",\"confidence\":0.67,\"strength\":0.67},{\"startTime\":82.562,\"endTime\":83.966,\"chord\":\"Em/G\",\"confidence\":0.59,\"strength\":0.59},{\"startTime\":83.966,\"endTime\":85.369,\"chord\":\"F#m\",\"confidence\":0.51,\"strength\":0.51},{\"startTime\":85.369,\"endTime\":87.475,\"chord\":\"A/B\",\"confidence\":0.59,\"strength\":0.59},{\"startTime\":87.475,\"endTime\":88.177,\"chord\":\"Bm\",\"confidence\":0.64,\"strength\":0.64},{\"startTime\":88.177,\"endTime\":89.58,\"chord\":\"G\",\"confidence\":0.58,\"strength\":0.58},{\"startTime\":89.58,\"endTime\":90.984,\"chord\":\"A/E\",\"confidence\":0.38,\"strength\":0.38},{\"startTime\":90.984,\"endTime\":92.738,\"chord\":\"A/B\",\"confidence\":0.51,\"strength\":0.51},{\"startTime\":92.738,\"endTime\":93.791,\"chord\":\"A/E\",\"confidence\":0.56,\"strength\":0.56},{\"startTime\":93.791,\"endTime\":94.843,\"chord\":\"A/G\",\"confidence\":0.55,\"strength\":0.55},{\"startTime\":94.843,\"endTime\":97.299,\"chord\":\"Bm/F#\",\"confidence\":0.48,\"strength\":0.48},{\"startTime\":97.299,\"endTime\":98.352,\"chord\":\"Bm\",\"confidence\":0.57,\"strength\":0.57},{\"startTime\":98.352,\"endTime\":99.755,\"chord\":\"Bm/E\",\"confidence\":0.58,\"strength\":0.58},{\"startTime\":99.755,\"endTime\":101.159,\"chord\":\"Em/G\",\"confidence\":0.52,\"strength\":0.52},{\"startTime\":101.159,\"endTime\":101.861,\"chord\":\"Em/F#\",\"confidence\":0.47,\"strength\":0.47},{\"startTime\":101.861,\"endTime\":102.562,\"chord\":\"A/F#\",\"confidence\":0.48,\"strength\":0.48},{\"startTime\":102.562,\"endTime\":104.317,\"chord\":\"A/B\",\"confidence\":0.57,\"strength\":0.57},{\"startTime\":104.317,\"endTime\":105.019,\"chord\":\"Em\",\"confidence\":0.65,\"strength\":0.65},{\"startTime\":105.019,\"endTime\":106.422,\"chord\":\"Em/G\",\"confidence\":0.66,\"strength\":0.66},{\"startTime\":106.422,\"endTime\":107.475,\"chord\":\"Em/F#\",\"confidence\":0.45,\"strength\":0.45},{\"startTime\":107.475,\"endTime\":108.177,\"chord\":\"A/F#\",\"confidence\":0.44,\"strength\":0.44},{\"startTime\":108.177,\"endTime\":109.931,\"chord\":\"C/B\",\"confidence\":0.43,\"strength\":0.43},{\"startTime\":109.931,\"endTime\":112.387,\"chord\":\"G/A\",\"confidence\":0.38,\"strength\":0.38},{\"startTime\":112.387,\"endTime\":113.089,\"chord\":\"Bm/F#\",\"confidence\":0.4,\"strength\":0.4},{\"startTime\":113.089,\"endTime\":114.141,\"chord\":\"A/F#\",\"confidence\":0.46,\"strength\":0.46},{\"startTime\":114.141,\"endTime\":115.896,\"chord\":\"A/B\",\"confidence\":0.47,\"strength\":0.47},{\"startTime\":115.896,\"endTime\":118.703,\"chord\":\"Bm\",\"confidence\":0.58,\"strength\":0.58},{\"startTime\":118.703,\"endTime\":120.457,\"chord\":\"A/B\",\"confidence\":0.5,\"strength\":0.5},{\"startTime\":120.457,\"endTime\":122.212,\"chord\":\"A\",\"confidence\":0.49,\"strength\":0.49},{\"startTime\":122.212,\"endTime\":123.615,\"chord\":\"A/E\",\"confidence\":0.59,\"strength\":0.59},{\"startTime\":123.615,\"endTime\":125.369,\"chord\":\"Em\",\"confidence\":0.59,\"strength\":0.59},{\"startTime\":125.369,\"endTime\":126.773,\"chord\":\"A/F#\",\"confidence\":0.62,\"strength\":0.62},{\"startTime\":126.773,\"endTime\":128.527,\"chord\":\"A/B\",\"confidence\":0.68,\"strength\":0.68},{\"startTime\":128.527,\"endTime\":129.229,\"chord\":\"Em\",\"confidence\":0.62,\"strength\":0.62},{\"startTime\":129.229,\"endTime\":130.633,\"chord\":\"Em/G\",\"confidence\":0.58,\"strength\":0.58},{\"startTime\":130.633,\"endTime\":132.738,\"chord\":\"A/F#\",\"confidence\":0.54,\"strength\":0.54},{\"startTime\":132.738,\"endTime\":133.791,\"chord\":\"A/B\",\"confidence\":0.51,\"strength\":0.51},{\"startTime\":133.791,\"endTime\":134.843,\"chord\":\"A/E\",\"confidence\":0.51,\"strength\":0.51},{\"startTime\":134.843,\"endTime\":136.948,\"chord\":\"Em\",\"confidence\":0.58,\"strength\":0.58},{\"startTime\":136.948,\"endTime\":138.352,\"chord\":\"Bm/F#\",\"confidence\":0.72,\"strength\":0.72},{\"startTime\":138.352,\"endTime\":139.755,\"chord\":\"Bm\",\"confidence\":0.68,\"strength\":0.68},{\"startTime\":139.755,\"endTime\":140.457,\"chord\":\"Em\",\"confidence\":0.56,\"strength\":0.56},{\"startTime\":140.457,\"endTime\":142.212,\"chord\":\"Em/G\",\"confidence\":0.54,\"strength\":0.54},{\"startTime\":142.212,\"endTime\":143.615,\"chord\":\"Bm/F#\",\"confidence\":0.43,\"strength\":0.43},{\"startTime\":143.615,\"endTime\":145.019,\"chord\":\"A/B\",\"confidence\":0.45,\"strength\":0.45},{\"startTime\":145.019,\"endTime\":147.475,\"chord\":\"A/E\",\"confidence\":0.49,\"strength\":0.49},{\"startTime\":147.475,\"endTime\":148.177,\"chord\":\"Em/B\",\"confidence\":0.51,\"strength\":0.51},{\"startTime\":148.177,\"endTime\":149.248,\"chord\":\"Em\",\"confidence\":0.54,\"strength\":0.54}],\"sections\":[{\"id\":\"section-0\",\"type\":\"Estrofa\",\"label\":\"Estrofa 1\",\"startTime\":0,\"endTime\":20.106,\"confidence\":0.86,\"avgRms\":0.676,\"repetitionGroup\":0,\"isVocal\":true},{\"id\":\"section-1\",\"type\":\"Estrofa\",\"label\":\"Estrofa 2\",\"startTime\":20.106,\"endTime\":49.58,\"confidence\":0.83,\"avgRms\":0.593,\"repetitionGroup\":0,\"isVocal\":true},{\"id\":\"section-2\",\"type\":\"Estrofa\",\"label\":\"Estrofa 3\",\"startTime\":49.58,\"endTime\":70.633,\"confidence\":0.82,\"avgRms\":0.877,\"repetitionGroup\":0,\"isVocal\":true},{\"id\":\"section-3\",\"type\":\"Puente\",\"label\":\"Puente\",\"startTime\":70.633,\"endTime\":83.264,\"confidence\":0.79,\"avgRms\":0.854,\"repetitionGroup\":1,\"isVocal\":true},{\"id\":\"section-4\",\"type\":\"Estrofa\",\"label\":\"Estrofa 4\",\"startTime\":83.264,\"endTime\":115.545,\"confidence\":0.79,\"avgRms\":0.763,\"repetitionGroup\":0,\"isVocal\":true},{\"id\":\"section-5\",\"type\":\"Estrofa\",\"label\":\"Estrofa 5\",\"startTime\":115.545,\"endTime\":149.16,\"confidence\":0.9,\"avgRms\":0.726,\"repetitionGroup\":0,\"isVocal\":true}],\"musicalNotes\":\"Tonalidad Bm analizada con Essentia WASM.\"}"
 tags: ["acústico", "inédita", "íntima"]
 createdAt: "2026-10-26T07:03:16.678Z"
-updatedAt: "2026-12-01T19:07:03.244Z"
+updatedAt: "2026-12-01T19:42:20.625Z"
 ---
-## Estribillo
-No me pidas que te arregle el día,
-solo dime lo que duele y callo.
-Que a veces el nudo es un murmullo,
-y el alma se suelta cuando confía.
+## Intro
+[G/E]  [G]  [F#m]  [G/E]  [G]  [F#m]  [Bm]
 
-## Estrofa 1
-Hoy me llamó con voz de neblina,
-quizás no buscaba consejo,
-solo un rincón sin aparejo,
-una oreja limpia y vecina.
-“¿Te pasa algo?”, dije, con rutina,
-“no, solo hablo por si respiro…”,
-su voz sonaba a campo y zafiro,
-mezcla de agua, rabia y miedo.
-Yo le guardé el silencio en rueda,
-como se guarda un fuego frío.
+[Bm/E] No me pidas [G]que te arre[F#m]gle el dí[A/F#]a,
+[A/F#] solo dime lo [A/B]que duele y callo.
+[A/B] Que a veces el [F#m/G]nudo es un mur[F#m]mullo,
+[F#m] y el [A/F#]al[A/B]ma se [A/E]suelta [A/G]cuando confía.
 
-## Estribillo
-No me pidas que te arregle el día,
-solo dime lo que duele y callo.
-Que a veces el nudo es un murmullo,
-y el alma se suelta cuando confía.
+## Instrumental
+[A/F#]  [F#m]  [Bm/F#]  [Bm]  [Em]  [Em/G]  [F#m]  [A/B]
 
-## Estrofa 2
-“Hoy me pesa la vida entera”,
-dijo, “sin razón ni motivo,
-me siento mitad naufragio, mitad olivo,
-y no hallo costa ni primavera.”
-Y yo, que no tengo bandera,
-fui su faro un rato corto,
-dejé pasar su llanto absorto,
-como pasa el viento por la caña.
-Y entendí: escuchar también da gana
-de curarse uno, sin otro esfuerzo.
+[Bm/E] Hoy me lla[G]mó con voz de nebli[D/F#]na,
+[D/F#] quizás no bus[Bm]caba consejo,
+[Bm] solo un rin[G]cón sin apare[D/F#]jo,
+[D/F#] una oreja [D/B]limpia y veci[G/E]na.
+[G/E] “¿Te pasa al[G]go?”, dije, con rutina,
+[G] “no, solo hablo [Bm]por si respiro…”,
+[Bm] su [Em]voz sonaba [Em/G]a campo y zafi[D/F#]ro,
+[D/F#] mezcla de agua, rabia [Bm]y mie[Bm/A]do.
+[Bm/A] Yo le guar[G]dé el silencio en rue[Bm/F#]da,
+[Bm/F#] como [A/F#]se guar[A/B]da un fuego frío.
 
-## Estribillo
-No me pidas que te arregle el día,
-solo dime lo que duele y callo.
-Que a veces el nudo es un murmullo,
-y el alma se suelta cuando confía.
+[A/B] No me pidas que [Em/G]te arregle el [Em/F#]día,
+[Em/F#] solo dime lo [A/B]que duele y callo.
+[A/B] Que [A/E]a veces el nu[G]do es un murmullo,
+[G] y el al[A/B]ma se [A/E]suelta cuando confía.
+
+## Instrumental
+[Bm/F#]  [Bm]  [Bm/E]  [Em/G]  [F#m]  [A/B]
+
+[Bm] “Hoy me pe[G]sa la vida ente[A/E]ra”,
+[A/E] dijo, “sin ra[A/B]zón ni motivo,
+[A/B] me sien[A/E]to mitad nau[A/G]fragio, mi[Bm/F#]tad olivo,
+[Bm/F#] y no hallo costa ni [Bm]primavera.”
+[Bm] Y yo, que no ten[Em/G]go bandera,
+[Em/G] fui [Em/F#]su fa[A/F#]ro un [A/B]rato corto,
+[A/B] dejé [Em]pasar su [Em/G]llanto absor[Em/F#]to,
+[Em/F#] como pa[A/F#]sa el [C/B]viento por la caña.
+[C/B] Y entendí: escuchar [Bm/F#]tam[A/F#]bién da ga[A/B]na
+[A/B] de cu[Bm]rarse uno, sin [A/B]otro [A]esfuer[A/E]zo.
+
+[A/E] No me pi[Em]das que te arregle [A/F#]el día,
+[A/F#] solo dime lo [A/B]que duele y callo.
+[A/B] Que [Em]a veces [Em/G]el nudo es un mur[A/F#]mullo,
+[A/F#] y el alma se suel[A/B]ta cuan[A/E]do confí[Em]a.
+
+## Outro
+[Bm/F#]  [Bm]  [Em]  [Em/G]  [Bm/F#]  [A/B]  [A/E]  [Em/B]  [Em]
