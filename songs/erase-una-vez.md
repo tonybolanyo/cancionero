@@ -6,9 +6,9 @@ year: 2025
 genre: "Cantautor"
 key: "G"
 tempo: 83
-albumId: "cartas-sin-sello"
-albumTitle: "Cartas sin sello"
-trackNumber: 8
+albumId: "el-lugar-al-que-volver"
+albumTitle: "El lugar al que volver"
+trackNumber: 2
 timeSignature: "4/4"
 tuning: "Estándar (EADGBE)"
 spotifyUrl: "https://open.spotify.com/album/2OxjqlugoDnXgt3EbAdmRk"

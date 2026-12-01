@@ -4,71 +4,173 @@
     "title": "El lugar al que volver",
     "artist": "Tony Bolaño",
     "year": 2026,
+    "coverImage": "covers/el-lugar-al-que-volver/cover-fcd242fd-640w.jpg",
+    "coverSrcSet": {
+      "fallbackPath": "covers/el-lugar-al-que-volver/cover-fcd242fd-640w.jpg",
+      "width": 1280,
+      "height": 1280,
+      "webp": [
+        {
+          "width": 160,
+          "height": 160,
+          "path": "covers/el-lugar-al-que-volver/cover-fcd242fd-160w.webp",
+          "format": "webp",
+          "bytes": 2302
+        },
+        {
+          "width": 320,
+          "height": 320,
+          "path": "covers/el-lugar-al-que-volver/cover-fcd242fd-320w.webp",
+          "format": "webp",
+          "bytes": 5240
+        },
+        {
+          "width": 480,
+          "height": 480,
+          "path": "covers/el-lugar-al-que-volver/cover-fcd242fd-480w.webp",
+          "format": "webp",
+          "bytes": 9312
+        },
+        {
+          "width": 640,
+          "height": 640,
+          "path": "covers/el-lugar-al-que-volver/cover-fcd242fd-640w.webp",
+          "format": "webp",
+          "bytes": 14338
+        },
+        {
+          "width": 960,
+          "height": 960,
+          "path": "covers/el-lugar-al-que-volver/cover-fcd242fd-960w.webp",
+          "format": "webp",
+          "bytes": 29246
+        },
+        {
+          "width": 1280,
+          "height": 1280,
+          "path": "covers/el-lugar-al-que-volver/cover-fcd242fd-1280w.webp",
+          "format": "webp",
+          "bytes": 47012
+        }
+      ],
+      "fallback": [
+        {
+          "width": 160,
+          "height": 160,
+          "path": "covers/el-lugar-al-que-volver/cover-fcd242fd-160w.jpg",
+          "format": "jpeg",
+          "bytes": 3951
+        },
+        {
+          "width": 320,
+          "height": 320,
+          "path": "covers/el-lugar-al-que-volver/cover-fcd242fd-320w.jpg",
+          "format": "jpeg",
+          "bytes": 11162
+        },
+        {
+          "width": 480,
+          "height": 480,
+          "path": "covers/el-lugar-al-que-volver/cover-fcd242fd-480w.jpg",
+          "format": "jpeg",
+          "bytes": 23773
+        },
+        {
+          "width": 640,
+          "height": 640,
+          "path": "covers/el-lugar-al-que-volver/cover-fcd242fd-640w.jpg",
+          "format": "jpeg",
+          "bytes": 38393
+        },
+        {
+          "width": 960,
+          "height": 960,
+          "path": "covers/el-lugar-al-que-volver/cover-fcd242fd-960w.jpg",
+          "format": "jpeg",
+          "bytes": 81299
+        },
+        {
+          "width": 1280,
+          "height": 1280,
+          "path": "covers/el-lugar-al-que-volver/cover-fcd242fd-1280w.jpg",
+          "format": "jpeg",
+          "bytes": 141154
+        }
+      ]
+    },
     "tracks": [
       {
-        "id": "track-1795912118889",
+        "id": "track-1796148489501",
         "songId": "manual-de-lo-que-no-soy",
         "title": "Manual de lo que no soy",
         "order": 1,
         "duration": ""
       },
       {
-        "id": "track-1795912152736",
-        "songId": "no-se-que-es",
-        "title": "No sé qué es",
+        "id": "track-1796148518481",
+        "songId": "erase-una-vez",
+        "title": "Érase una vez",
         "order": 2,
         "duration": ""
       },
       {
-        "id": "track-1795912175963",
-        "songId": "reina-del-desorden",
-        "title": "Reina del desorden",
+        "id": "track-1796148555068",
+        "songId": "no-se-que-es",
+        "title": "No sé qué es",
         "order": 3,
         "duration": ""
       },
       {
-        "id": "track-1795368004391",
-        "songId": "cancion-1795367898820",
-        "title": "Derrotado",
+        "id": "track-1796148563926",
+        "songId": "reina-del-desorden",
+        "title": "Reina del desorden",
         "order": 4,
         "duration": ""
       },
       {
-        "id": "track-1795912161213",
-        "songId": "imagina",
-        "title": "Imagina",
+        "id": "track-1796148584952",
+        "songId": "cancion-1795367898820",
+        "title": "Derrotado",
         "order": 5,
         "duration": ""
       },
       {
-        "id": "track-1795912226669",
-        "songId": "solo-escucha",
-        "title": "Solo escucha",
+        "id": "track-1796148588660",
+        "songId": "imagina",
+        "title": "Imagina",
         "order": 6,
         "duration": ""
       },
       {
-        "id": "track-1795912576879",
-        "songId": "cancion-1795912449983",
-        "title": "Que no deja de cantar",
-        "order": 7
+        "id": "track-1796148617632",
+        "songId": "solo-escucha",
+        "title": "Solo escucha",
+        "order": 7,
+        "duration": ""
       },
       {
-        "id": "track-1795912310237",
+        "id": "track-1796148631264",
+        "songId": "cancion-1795912449983",
+        "title": "Que no deja de cantar",
+        "order": 8,
+        "duration": ""
+      },
+      {
+        "id": "track-1796148640280",
         "songId": "veintitres-y-treinta-y-dos",
         "title": "Veintitrés y treinta y dos",
-        "order": 8,
+        "order": 9,
         "duration": ""
       }
     ],
-    "createdAt": "2026-11-22T17:20:12.628Z",
-    "updatedAt": "2026-11-29T00:38:11.398Z"
+    "createdAt": "2026-12-01T18:10:46.047Z",
+    "updatedAt": "2026-12-01T18:10:46.339Z"
   },
   {
     "id": "cartas-sin-sello",
     "title": "Cartas sin sello",
     "artist": "Tony Bolaño",
-    "year": 2025,
+    "year": 2024,
     "coverImage": "https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?q=80&w=600&auto=format&fit=crop",
     "spotifyUrl": "https://open.spotify.com/album/2OxjqlugoDnXgt3EbAdmRk",
     "youtubeUrl": "https://www.youtube.com/results?search_query=Tony+Bola%C3%B1o+Cartas+sin+sello",
@@ -77,125 +179,113 @@
     "notes": "Primer disco de estudio de Tony Bolaño. Colección de quince canciones nacidas entre la madera de la guitarra acústica y la tinta de cuadernos viejos. Canciones de autor honestas, grabadas con cercanía y sin artificios, donde la memoria, la nostalgia y la poesía cotidiana tejen un mapa de pequeñas verdades.",
     "tracks": [
       {
-        "id": "track-14",
-        "songId": "me-quedo",
-        "title": "Me quedo",
-        "order": 1,
-        "duration": "3:10"
-      },
-      {
-        "id": "track-7",
-        "songId": "cinco-anos-y-un-faro",
-        "title": "Cinco años y un faro",
-        "order": 2,
-        "duration": "3:30"
-      },
-      {
         "id": "track-1",
         "songId": "cartas-sin-sello",
         "title": "Cartas sin sello",
-        "order": 3,
+        "order": 1,
         "duration": "3:35"
+      },
+      {
+        "id": "track-2",
+        "songId": "agua-que-no-se-puede-evitar",
+        "title": "Agua que no se puede evitar",
+        "order": 2,
+        "duration": "3:56"
       },
       {
         "id": "track-3",
         "songId": "boleros-y-verdades",
         "title": "Boleros y verdades",
-        "order": 4,
+        "order": 3,
         "duration": "3:20"
-      },
-      {
-        "id": "track-6",
-        "songId": "cancion-para-los-cuerdos",
-        "title": "Canción para los cuerdos",
-        "order": 5,
-        "duration": "4:10"
-      },
-      {
-        "id": "track-9",
-        "songId": "el-anden-de-los-invisibles",
-        "title": "El andén de los invisibles",
-        "order": 6,
-        "duration": "3:40"
-      },
-      {
-        "id": "track-10",
-        "songId": "emilio-y-dolores-version-acustica",
-        "title": "Emilio y Dolores (Versión acústica)",
-        "order": 7,
-        "duration": "3:55"
-      },
-      {
-        "id": "track-11",
-        "songId": "erase-una-vez",
-        "title": "Érase una vez",
-        "order": 8,
-        "duration": "3:25"
       },
       {
         "id": "track-4",
         "songId": "barco-que-no-sabe-flotar",
         "title": "Barco que no sabe flotar",
-        "order": 9,
+        "order": 4,
         "duration": "3:45"
       },
       {
         "id": "track-5",
         "songId": "blancanieves-de-oficina",
         "title": "Blancanieves de oficina",
-        "order": 10,
+        "order": 5,
         "duration": "3:50"
       },
       {
-        "id": "track-2",
-        "songId": "agua-que-no-se-puede-evitar",
-        "title": "Agua que no se puede evitar",
+        "id": "track-6",
+        "songId": "cancion-para-los-cuerdos",
+        "title": "Canción para los cuerdos",
+        "order": 6,
+        "duration": "4:10"
+      },
+      {
+        "id": "track-7",
+        "songId": "cinco-anos-y-un-faro",
+        "title": "Cinco años y un faro",
+        "order": 7,
+        "duration": "3:30"
+      },
+      {
+        "id": "track-8",
+        "songId": "danza-de-marionetas",
+        "title": "Danza de marionetas",
+        "order": 8,
+        "duration": "3:15"
+      },
+      {
+        "id": "track-9",
+        "songId": "el-anden-de-los-invisibles",
+        "title": "El andén de los invisibles",
+        "order": 9,
+        "duration": "3:40"
+      },
+      {
+        "id": "track-10",
+        "songId": "emilio-y-dolores-version-acustica",
+        "title": "Emilio y Dolores (Versión acústica)",
+        "order": 10,
+        "duration": "3:55"
+      },
+      {
+        "id": "track-11",
+        "songId": "erase-una-vez",
+        "title": "Érase una vez",
         "order": 11,
-        "duration": "3:56"
-      },
-      {
-        "id": "track-1793618713699",
-        "songId": "algo-quiere-salir",
-        "title": "Algo quiere salir",
-        "order": 12
-      },
-      {
-        "id": "track-15",
-        "songId": "secreto-al-oido",
-        "title": "Secreto al oído",
-        "order": 13,
-        "duration": "3:38"
+        "duration": "3:25"
       },
       {
         "id": "track-12",
         "songId": "fragil-y-valiente",
         "title": "Frágil y valiente",
-        "order": 14,
+        "order": 12,
         "duration": "3:18"
       },
       {
         "id": "track-13",
         "songId": "la-cortesia-del-filo",
         "title": "La cortesía del filo",
-        "order": 15,
+        "order": 13,
         "duration": "3:42"
       },
       {
-        "id": "track-1793618893392",
-        "songId": "cancion-1793618828515",
-        "title": "El enanito impotente",
-        "order": 16
+        "id": "track-14",
+        "songId": "me-quedo",
+        "title": "Me quedo",
+        "order": 14,
+        "duration": "3:10"
       },
       {
-        "id": "track-8",
-        "songId": "danza-de-marionetas",
-        "title": "Danza de marionetas",
-        "order": 17,
-        "duration": "3:15"
+        "id": "track-15",
+        "songId": "secreto-al-oido",
+        "title": "Secreto al oído",
+        "order": 15,
+        "duration": "3:38"
       }
     ],
     "createdAt": "2024-05-10T12:00:00.000Z",
-    "updatedAt": "2026-11-02T11:28:58.195Z"
+    "updatedAt": "2026-11-01T16:00:00.000Z"
   },
   {
     "id": "sesiones-acusticas-ineditas",
