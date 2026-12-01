@@ -114,63 +114,63 @@
         "duration": ""
       },
       {
+        "id": "track-1796151726584",
+        "songId": "cancion-1796151630876",
+        "title": "Vasos y risas",
+        "order": 3
+      },
+      {
         "id": "track-1796148555068",
         "songId": "no-se-que-es",
         "title": "No sé qué es",
-        "order": 3,
+        "order": 4,
         "duration": ""
       },
       {
         "id": "track-1796148563926",
         "songId": "reina-del-desorden",
         "title": "Reina del desorden",
-        "order": 4,
+        "order": 5,
         "duration": ""
       },
       {
         "id": "track-1796148584952",
         "songId": "cancion-1795367898820",
         "title": "Derrotado",
-        "order": 5,
+        "order": 6,
         "duration": ""
       },
       {
         "id": "track-1796148588660",
         "songId": "imagina",
         "title": "Imagina",
-        "order": 6,
+        "order": 7,
         "duration": ""
       },
       {
         "id": "track-1796148617632",
         "songId": "solo-escucha",
         "title": "Solo escucha",
-        "order": 7,
+        "order": 8,
         "duration": ""
       },
       {
         "id": "track-1796148631264",
         "songId": "cancion-1795912449983",
         "title": "Que no deja de cantar",
-        "order": 8,
+        "order": 9,
         "duration": ""
       },
       {
         "id": "track-1796148640280",
         "songId": "veintitres-y-treinta-y-dos",
         "title": "Veintitrés y treinta y dos",
-        "order": 9,
+        "order": 10,
         "duration": ""
-      },
-      {
-        "id": "track-1796151726584",
-        "songId": "cancion-1796151630876",
-        "title": "Vasos y risas",
-        "order": 10
       }
     ],
     "createdAt": "2026-12-01T18:10:46.047Z",
-    "updatedAt": "2026-12-01T19:02:06.585Z"
+    "updatedAt": "2026-12-01T19:07:03.244Z"
   },
   {
     "id": "cartas-sin-sello",
