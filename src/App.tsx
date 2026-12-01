@@ -42,12 +42,14 @@ function CancioneroApp() {
     token,
     userLogin: user?.login,
     isAuthor,
+    isVerifyingSession,
     onOpenAuthModal: modals.openAuthModal
   });
 
   // Albums data management
   const albumsManager = useAlbumsManager({
     isAuthor,
+    isVerifyingSession,
     token,
     userLogin: user?.login,
     onOpenAuthModal: modals.openAuthModal,

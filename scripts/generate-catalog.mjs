@@ -112,12 +112,18 @@ function generateCatalog() {
     fs.writeFileSync(catalogPath, JSON.stringify(songs, null, 2) + '\n');
     console.log(`✅ Generated canonical catalog.json with ${songs.length} songs`);
 
-    // Copy to gitignored public/catalog.json for Vite static serving & build output
+    // Copy to gitignored public/*.json for Vite static serving & build output
     if (!fs.existsSync(publicDir)) {
       fs.mkdirSync(publicDir, { recursive: true });
     }
     fs.copyFileSync(catalogPath, publicCatalogPath);
-    console.log(`✅ Synced catalog.json to public/ (generated artifact)`);
+    for (const extraJson of ['albums.json', 'setlists.json']) {
+      const srcPath = path.join(projectRoot, extraJson);
+      if (fs.existsSync(srcPath)) {
+        fs.copyFileSync(srcPath, path.join(publicDir, extraJson));
+      }
+    }
+    console.log(`✅ Synced catalog.json, albums.json, and setlists.json to public/ (generated artifacts)`);
 
     if (parseErrors > 0) {
       console.warn(`⚠️  ${parseErrors} file(s) had parsing errors`);

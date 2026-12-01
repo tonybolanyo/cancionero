@@ -180,14 +180,16 @@ export default defineConfig(() => {
         name: 'sync-assets-plugin',
         buildStart() {
           try {
-            const rootCatalog = path.resolve(rootDir, 'catalog.json');
             const publicDir = path.resolve(rootDir, 'public');
-            const publicCatalog = path.resolve(publicDir, 'catalog.json');
             if (!fs.existsSync(publicDir)) {
               fs.mkdirSync(publicDir, { recursive: true });
             }
-            if (fs.existsSync(rootCatalog)) {
-              fs.copyFileSync(rootCatalog, publicCatalog);
+            for (const jsonFile of ['catalog.json', 'albums.json', 'setlists.json']) {
+              const srcJson = path.resolve(rootDir, jsonFile);
+              const dstJson = path.resolve(publicDir, jsonFile);
+              if (fs.existsSync(srcJson)) {
+                fs.copyFileSync(srcJson, dstJson);
+              }
             }
             const wasmSource = path.resolve(rootDir, 'node_modules/essentia.js/dist/essentia-wasm.web.wasm');
             const publicWasm = path.resolve(publicDir, 'essentia-wasm.web.wasm');

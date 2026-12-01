@@ -13,6 +13,7 @@ export interface UseSongsManagerOptions {
   token: string | null;
   userLogin?: string;
   isAuthor: boolean;
+  isVerifyingSession?: boolean;
   onOpenAuthModal?: () => void;
 }
 
@@ -20,6 +21,7 @@ export function useSongsManager({
   token,
   userLogin,
   isAuthor,
+  isVerifyingSession = false,
   onOpenAuthModal
 }: UseSongsManagerOptions) {
   const [songs, setSongs] = useState<Song[]>(() => StorageService.getSongs());
@@ -113,13 +115,15 @@ export function useSongsManager({
       } catch (err) {
         console.warn('Storage init error:', err);
       }
-      await syncCatalog('boot');
+      if (!isVerifyingSession) {
+        await syncCatalog('boot');
+      }
     };
 
     void initAndSync();
 
     const handleVisibilityChange = () => {
-      if (document.visibilityState === 'visible') {
+      if (document.visibilityState === 'visible' && !isVerifyingSession) {
         void syncCatalog('visibility');
       }
     };
@@ -129,7 +133,7 @@ export function useSongsManager({
       isMounted = false;
       document.removeEventListener('visibilitychange', handleVisibilityChange);
     };
-  }, [token, userLogin, isAuthor, checkGitStatus]);
+  }, [token, userLogin, isAuthor, isVerifyingSession, checkGitStatus]);
 
   const handleSongsUpdated = useCallback((updatedSongs: Song[]) => {
     setSongs(updatedSongs);
@@ -172,6 +176,7 @@ export function useSongsManager({
         }
       }
     }
+    void StorageService.flush();
 
     if (pushResult) {
       if (pushResult.success) {

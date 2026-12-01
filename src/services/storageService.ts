@@ -397,6 +397,8 @@ export class StorageService {
 
     if (Array.isArray(dbAlbums) && dbAlbums.length > 0) {
       this.cache.albums = dbAlbums;
+      const { albums: reconciledAlbums } = this.reconcileAlbums(dbAlbums, INITIAL_ALBUMS);
+      this.cache.albums = reconciledAlbums;
     } else {
       const initialAlbums = [...INITIAL_ALBUMS];
       this.cache.albums = initialAlbums;
@@ -1554,13 +1556,16 @@ export class StorageService {
     const albumMap = new Map<string, Album>();
     (localAlbums || []).forEach(a => albumMap.set(a.id, a));
 
+    const newAdditions: Album[] = [];
     let hasChanges = false;
     for (const incoming of incomingAlbums) {
       if (!incoming || !incoming.id || !incoming.title) continue;
       const existing = albumMap.get(incoming.id);
       if (!existing) {
-        albumMap.set(incoming.id, incoming);
-        hasChanges = true;
+        if (!newAdditions.some(a => a.id === incoming.id)) {
+          newAdditions.push(incoming);
+          hasChanges = true;
+        }
         continue;
       }
 
@@ -1573,7 +1578,7 @@ export class StorageService {
       }
     }
 
-    const merged = Array.from(albumMap.values());
+    const merged = [...newAdditions, ...Array.from(albumMap.values())];
     if (hasChanges) {
       this.saveAlbums(merged);
     }

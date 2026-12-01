@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect } from 'react';
+import { useState, useCallback, useEffect, useRef } from 'react';
 import { Album, AlbumCoverCommitPayload } from '../types/album';
 import { Song } from '../types/song';
 import { StorageService } from '../services/storageService';
@@ -8,8 +8,11 @@ import { ToastData } from '../components/GitNotificationToast';
 import { collectCoverRepoPaths, registerSessionCoverPreviews } from '../utils/albumCover';
 import { persistCoverFilesLocallyOnServer } from '../utils/coverImageProcessor';
 
+const ALBUMS_VISIBILITY_SYNC_COOLDOWN_MS = 5000;
+
 export interface UseAlbumsManagerOptions {
   isAuthor: boolean;
+  isVerifyingSession?: boolean;
   token?: string | null;
   userLogin?: string;
   onOpenAuthModal?: () => void;
@@ -18,20 +21,32 @@ export interface UseAlbumsManagerOptions {
 
 export function useAlbumsManager({
   isAuthor,
+  isVerifyingSession = false,
   token,
   userLogin,
   onOpenAuthModal,
   onShowToast
 }: UseAlbumsManagerOptions) {
   const [albums, setAlbums] = useState<Album[]>(() => StorageService.getAlbums());
+  const lastVisibilitySyncAtRef = useRef<number>(0);
 
   useEffect(() => {
     let isMounted = true;
-    const initAndSyncAlbums = async () => {
+
+    const hydrateLocal = async () => {
       try {
         await StorageService.init();
         if (!isMounted) return;
         setAlbums(StorageService.getAlbums());
+      } catch (err) {
+        console.warn('Failed to hydrate local albums:', err);
+      }
+    };
+
+    const syncRemoteAlbums = async () => {
+      try {
+        await StorageService.init();
+        if (!isMounted) return;
 
         const remoteRes = await GitHubSyncService.syncAlbumsFromRemote(
           token,
@@ -41,15 +56,33 @@ export function useAlbumsManager({
           setAlbums(remoteRes.albums);
         }
       } catch (err) {
-        console.warn('Failed to hydrate/sync albums:', err);
+        console.warn('Failed to sync remote albums:', err);
       }
     };
-    void initAndSyncAlbums();
 
+    void hydrateLocal().then(() => {
+      if (isMounted && !isVerifyingSession) {
+        return syncRemoteAlbums();
+      }
+      return undefined;
+    });
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState !== 'visible' || isVerifyingSession) return;
+      const now = Date.now();
+      if (now - lastVisibilitySyncAtRef.current < ALBUMS_VISIBILITY_SYNC_COOLDOWN_MS) {
+        return;
+      }
+      lastVisibilitySyncAtRef.current = now;
+      void syncRemoteAlbums();
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
     return () => {
       isMounted = false;
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
     };
-  }, [token, userLogin]);
+  }, [token, userLogin, isAuthor, isVerifyingSession]);
 
   const handleAlbumsUpdated = useCallback((updatedAlbums: Album[]) => {
     setAlbums(updatedAlbums);
@@ -114,6 +147,9 @@ export function useAlbumsManager({
       }
     }
 
+    // Ensure IndexedDB transactions commit to disk before returning/navigating
+    await StorageService.flush();
+
     const extraCoverFiles: AtomicCommitFile[] = (coverCommit?.files || []).map(file => ({
       path: file.repoPath,
       content: file.base64Content,
@@ -168,9 +204,34 @@ export function useAlbumsManager({
             commitUrl: pushRes.commitUrl,
             targetRepo: pushRes.targetRepo
           });
+        } else if (pushRes.requiresPermissions) {
+          onShowToast?.({
+            id: `toast-album-push-perm-${Date.now()}`,
+            type: 'warning',
+            title: 'Permisos de GitHub Requeridos',
+            message: pushRes.message,
+            requiresPermissions: true,
+            targetRepo: pushRes.targetRepo,
+            actionLabel: 'Revisar Token en GitHub',
+            onAction: () => onOpenAuthModal?.()
+          });
+        } else {
+          onShowToast?.({
+            id: `toast-album-push-err-${Date.now()}`,
+            type: 'error',
+            title: 'Error al Sincronizar Álbum en GitHub',
+            message: pushRes.message,
+            targetRepo: pushRes.targetRepo
+          });
         }
       }).catch(err => {
         console.warn('Auto-push album failed:', err);
+        onShowToast?.({
+          id: `toast-album-push-err-${Date.now()}`,
+          type: 'error',
+          title: 'Error de Red al Sincronizar Álbum',
+          message: err?.message || 'No se pudo completar el push del álbum a GitHub.'
+        });
       });
     }
   }, [isAuthor, token, userLogin, onOpenAuthModal, onShowToast]);
@@ -206,6 +267,7 @@ export function useAlbumsManager({
     }
 
     const updated = StorageService.deleteAlbum(album.id);
+    void StorageService.flush();
     setAlbums(updated);
     onNavigateAfterDelete?.();
 
@@ -226,7 +288,17 @@ export function useAlbumsManager({
           albums: updated,
           deletedPaths: coverPathsToDelete
         }
-      ).catch(err => {
+      ).then(pushRes => {
+        if (!pushRes.success) {
+          onShowToast?.({
+            id: `toast-album-del-err-${Date.now()}`,
+            type: pushRes.requiresPermissions ? 'warning' : 'error',
+            title: 'Error al Sincronizar Eliminación',
+            message: pushRes.message,
+            targetRepo: pushRes.targetRepo
+          });
+        }
+      }).catch(err => {
         console.warn('Auto-push delete album failed:', err);
       });
     }

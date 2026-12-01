@@ -120,6 +120,13 @@ function computeContentHash(content: string): string {
 export class GitHubSyncService {
   private static syncInFlightPromise: Promise<CatalogSyncResult> | null = null;
   private static syncLocked = false;
+  private static albumsSyncInFlightPromise: Promise<{
+    success: boolean;
+    albums: Album[];
+    hasChanges: boolean;
+    source: 'remote' | 'local';
+    sourceLabel?: string;
+  }> | null = null;
 
   /**
    * Returns whether a catalog synchronization is currently in progress.
@@ -134,6 +141,7 @@ export class GitHubSyncService {
   static resetSyncStateForTesting(): void {
     this.syncInFlightPromise = null;
     this.syncLocked = false;
+    this.albumsSyncInFlightPromise = null;
   }
 
   /**
@@ -369,7 +377,7 @@ export class GitHubSyncService {
     let newEtagToSave: string | null = null;
     let fetchedSha: string | null = null;
 
-    // Strict no-cache headers to bypass intermediate cache proxies
+    // Strict no-cache headers for same-origin requests only (GitHub API & raw CDN reject Cache-Control/Pragma/Expires in CORS preflight)
     const noCacheHeaders: Record<string, string> = {
       'Cache-Control': 'no-cache, no-store, max-age=0, must-revalidate',
       Pragma: 'no-cache',
@@ -382,8 +390,7 @@ export class GitHubSyncService {
       try {
         const headers: Record<string, string> = {
           Accept: 'application/vnd.github.v3+json',
-          Authorization: `Bearer ${cleanToken}`,
-          ...noCacheHeaders
+          Authorization: `Bearer ${cleanToken}`
         };
         if (storedEtag) {
           headers['If-None-Match'] = storedEtag;
@@ -478,21 +485,15 @@ export class GitHubSyncService {
       };
     }
 
-    // 2. GitHub Raw Content CDN (No 60 req/hr IP limit, generous CORS, instant reflection of git push)
+    // 2. GitHub Raw Content CDN (CORS simple request: raw.githubusercontent.com rejects OPTIONS preflights on custom headers)
     if (!remoteSongs) {
       try {
         const rawUrl = `https://raw.githubusercontent.com/${config.owner}/${config.repo}/${config.branch}/catalog.json?_t=${Date.now()}`;
-        const rawHeaders: Record<string, string> = {
-          Accept: 'application/json',
-          ...noCacheHeaders
-        };
-        if (storedEtag) {
-          rawHeaders['If-None-Match'] = storedEtag;
-        }
-
         const rawRes = await fetch(rawUrl, {
           cache: 'no-cache',
-          headers: rawHeaders
+          headers: {
+            Accept: 'application/json'
+          }
         });
 
         if (rawRes.status === 304) {
@@ -564,6 +565,10 @@ export class GitHubSyncService {
             }
             break;
           } else if (staticRes.ok) {
+            const contentType = staticRes.headers?.get?.('content-type') || '';
+            if (contentType.includes('text/html')) {
+              continue;
+            }
             const staticEtag = staticRes.headers.get('etag');
             if (staticEtag) {
               newEtagToSave = staticEtag;
@@ -596,8 +601,7 @@ export class GitHubSyncService {
     if (!remoteSongs && !cleanToken) {
       try {
         const unauthHeaders: Record<string, string> = {
-          Accept: 'application/vnd.github.v3+json',
-          ...noCacheHeaders
+          Accept: 'application/vnd.github.v3+json'
         };
         if (storedEtag) {
           unauthHeaders['If-None-Match'] = storedEtag;
@@ -768,8 +772,7 @@ export class GitHubSyncService {
           {
             headers: {
               Accept: 'application/vnd.github.v3+json',
-              Authorization: `Bearer ${cleanToken}`,
-              ...noCacheHeaders
+              Authorization: `Bearer ${cleanToken}`
             },
             cache: 'no-cache'
           }
@@ -813,12 +816,12 @@ export class GitHubSyncService {
       }
     }
 
-    // 2. GitHub Raw CDN
+    // 2. GitHub Raw CDN (CORS simple request without forbidden preflight headers)
     try {
       const rawUrl = `https://raw.githubusercontent.com/${config.owner}/${config.repo}/${config.branch}/${fileName}?_t=${Date.now()}`;
       const rawRes = await fetch(rawUrl, {
         cache: 'no-cache',
-        headers: { Accept: 'application/json', ...noCacheHeaders }
+        headers: { Accept: 'application/json' }
       });
       if (rawRes.ok) {
         const parsed = await rawRes.json();
@@ -842,6 +845,10 @@ export class GitHubSyncService {
           headers: { Accept: 'application/json', ...noCacheHeaders }
         });
         if (staticRes.ok) {
+          const contentType = staticRes.headers?.get?.('content-type') || '';
+          if (contentType.includes('text/html')) {
+            continue;
+          }
           const parsed = await staticRes.json();
           if (Array.isArray(parsed)) {
             return { items: parsed as T[], sourceLabel: `Catálogo estático (${url})` };
@@ -858,7 +865,7 @@ export class GitHubSyncService {
         const unauthRes = await fetch(
           `https://api.github.com/repos/${config.owner}/${config.repo}/contents/${fileName}?ref=${encodeURIComponent(config.branch)}&_t=${Date.now()}`,
           {
-            headers: { Accept: 'application/vnd.github.v3+json', ...noCacheHeaders },
+            headers: { Accept: 'application/vnd.github.v3+json' },
             cache: 'no-cache'
           }
         );
@@ -886,14 +893,30 @@ export class GitHubSyncService {
     token?: string | null,
     customConfig?: RemoteConfig
   ): Promise<{ success: boolean; albums: Album[]; hasChanges: boolean; source: 'remote' | 'local'; sourceLabel?: string }> {
-    await StorageService.init();
-    const { items, sourceLabel } = await this.fetchRemoteJsonArray<Album>('albums.json', token, customConfig);
-    const localAlbums = StorageService.getAlbums();
-    if (!items) {
-      return { success: true, albums: localAlbums, hasChanges: false, source: 'local' };
+    if (this.albumsSyncInFlightPromise) {
+      await this.albumsSyncInFlightPromise.catch(() => undefined);
     }
-    const { albums, hasChanges } = StorageService.reconcileAlbums(localAlbums, items);
-    return { success: true, albums, hasChanges, source: 'remote', sourceLabel };
+
+    const runPromise = (async () => {
+      await StorageService.init();
+      const { items, sourceLabel } = await this.fetchRemoteJsonArray<Album>('albums.json', token, customConfig);
+      const localAlbums = StorageService.getAlbums();
+      if (!items) {
+        return { success: true, albums: localAlbums, hasChanges: false, source: 'local' as const };
+      }
+      const { albums, hasChanges } = StorageService.reconcileAlbums(localAlbums, items);
+      if (hasChanges) {
+        await StorageService.flush();
+      }
+      return { success: true, albums, hasChanges, source: 'remote' as const, sourceLabel };
+    })().finally(() => {
+      if (this.albumsSyncInFlightPromise === runPromise) {
+        this.albumsSyncInFlightPromise = null;
+      }
+    });
+
+    this.albumsSyncInFlightPromise = runPromise;
+    return runPromise;
   }
 
   /**

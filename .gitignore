@@ -7,4 +7,6 @@ coverage/
 .env*
 !.env.example
 public/catalog.json
+public/albums.json
+public/setlists.json
 bun.lock
