@@ -16,6 +16,7 @@ import {
 import { Song, SavedSetlist } from '../types/song';
 import { AccidentalPreference } from '../utils/markdownParser';
 import {
+  SongbookColumnLayout,
   exportSongbookToAtrilPrint,
   exportSongbookToPdfFile
 } from '../utils/songbookPdf';
@@ -85,6 +86,7 @@ export const SongbookPage: React.FC<SongbookPageProps> = ({
   const [includeCover, setIncludeCover] = useState<boolean>(true);
   const [includeIndex, setIncludeIndex] = useState<boolean>(true);
   const [includeNotes, setIncludeNotes] = useState<boolean>(true);
+  const [columnLayout, setColumnLayout] = useState<SongbookColumnLayout>('auto');
 
   // Loading/feedback states
   const [isPrinting, setIsPrinting] = useState<boolean>(false);
@@ -245,6 +247,7 @@ export const SongbookPage: React.FC<SongbookPageProps> = ({
         showChords,
         chordPosition,
         accidentalPreference,
+        columnLayout,
         fontSize: 'base'
       });
       setIsPrinting(false);
@@ -268,6 +271,7 @@ export const SongbookPage: React.FC<SongbookPageProps> = ({
         showChords,
         chordPosition,
         accidentalPreference,
+        columnLayout,
         fontSize: 'base'
       });
       setFeedbackMessage('PDF generado con éxito');
@@ -611,6 +615,33 @@ export const SongbookPage: React.FC<SongbookPageProps> = ({
                   className="accent-[var(--accent-primary)]"
                 />
               </label>
+            </div>
+
+            <div className="pt-3 border-t border-[var(--border-subtle)] text-xs">
+              <span className="block text-[var(--text-muted)] mb-1.5">Disposición en atril:</span>
+              <div className="grid grid-cols-3 gap-1.5">
+                {([
+                  { value: 'auto', label: 'Auto (2 col.)' },
+                  { value: 2, label: '2 columnas' },
+                  { value: 1, label: '1 columna' }
+                ] as const).map((opt) => (
+                  <button
+                    key={String(opt.value)}
+                    type="button"
+                    onClick={() => setColumnLayout(opt.value)}
+                    className={`py-1.5 px-2 rounded-lg text-[11px] font-medium border text-center transition-colors cursor-pointer ${
+                      columnLayout === opt.value
+                        ? 'bg-[var(--accent-subtle)] border-[var(--accent-border)] text-[var(--accent-primary)]'
+                        : 'bg-[var(--bg-surface-subtle)] border-[var(--border-subtle)] text-[var(--text-secondary)]'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+              <p className="text-[11px] text-[var(--text-muted)] mt-1.5">
+                En modo automático usa 2 columnas si los versos caben para minimizar hojas impresas.
+              </p>
             </div>
 
             {showChords && (

@@ -1,6 +1,7 @@
 import { Song } from '../types/song';
 import { AccidentalPreference } from './markdownParser';
 import {
+  SongbookColumnLayout,
   SongbookExportOptions,
   exportSongbookToAtrilPrint,
   exportSingleSongToAtrilPrint,
@@ -15,6 +16,7 @@ export interface PdfExportOptions {
   accidentalPreference?: AccidentalPreference;
   fontSize?: 'sm' | 'base' | 'lg';
   includeNotes?: boolean;
+  columnLayout?: SongbookColumnLayout;
 }
 
 /**
@@ -28,7 +30,8 @@ export async function exportSongToPdf(song: Song, options: PdfExportOptions = {}
     chordPosition = 'above',
     accidentalPreference = 'sharps',
     fontSize = 'base',
-    includeNotes = true
+    includeNotes = true,
+    columnLayout = 'auto'
   } = options;
 
   await exportSongbookToPdfFile([song], {
@@ -38,6 +41,7 @@ export async function exportSongToPdf(song: Song, options: PdfExportOptions = {}
     defaultSemitones: semitones,
     fontSize,
     includeNotes,
+    columnLayout,
     includeCover: false,
     includeIndex: false
   });
@@ -52,4 +56,4 @@ export {
   exportSongbookToPdfFile,
   generateSongbookHtml
 };
-export type { SongbookExportOptions };
+export type { SongbookExportOptions, SongbookColumnLayout };

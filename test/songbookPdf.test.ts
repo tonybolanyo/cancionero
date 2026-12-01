@@ -230,3 +230,269 @@ test('buildSongbookPdfDocument generates valid commercial songbook PDF for an al
   const pdfHeader = new TextDecoder('ascii').decode(pdfBytes.slice(0, 5));
   assert.equal(pdfHeader, '%PDF-');
 });
+
+test('short-verse multi-stanza song automatically uses two columns in HTML and reduces PDF pages', async () => {
+  const shortVerseSong: Song = {
+    id: 'short-verse-ballad',
+    title: 'Balada en Dos Columnas',
+    genre: 'Folk',
+    year: 2025,
+    status: 'published',
+    key: 'Am',
+    timeSignature: '4/4',
+    lyrics: [
+      '## Estrofa 1',
+      '[Am]Camino lento bajo la [C]lluvia',
+      '[G]Busco en silencio tu vieja [F]voz',
+      '[Am]Cada esquina guarda una [C]historia',
+      '[G]Que el viento frío nunca bo[E7]rró',
+      '',
+      '## Estribillo',
+      '[F]Vuelve despacio hacia el [C]puerto',
+      '[G]Donde encendimos aquella [Am]luz',
+      '[F]Aunque la noche cubra el [C]sendero',
+      '[G]Siempre nos queda esta can[Am]ción',
+      '',
+      '## Estrofa 2',
+      '[Am]Sobre la mesa quedan las [C]cartas',
+      '[G]Con tinta verde de otro lu[F]gar',
+      '[Am]Y en la guitarra duermen las [C]notas',
+      '[G]Que prometimos volver a to[E7]car',
+      '',
+      '## Puente',
+      '[Dm]No tengas miedo si tarda el [Am]alba',
+      '[F]Cada acorde sabe espe[E7]rar',
+      '[Dm]Mientras respire nuestra me[Am]moria',
+      '[F]Ninguna sombra nos calla[E7]rá',
+      '',
+      '## Estrofa 3',
+      '[Am]Guardo tu nombre entre las [C]cuerdas',
+      '[G]De esta madera vieja y fi[F]el',
+      '[Am]Cuando amanezca sobre los [C]tejados',
+      '[G]Volverá el canto a flore[Am]cer'
+    ].join('\n'),
+    notes: 'Mantener arpegio constante y abrir dinámica en el puente.',
+    createdAt: '2025-01-01',
+    updatedAt: '2025-01-02'
+  };
+
+  const htmlAuto = generateSongbookHtml([shortVerseSong], {
+    includeCover: false,
+    includeIndex: false,
+    columnLayout: 'auto'
+  });
+  assert.ok(htmlAuto.includes('data-columns="2"'));
+  assert.ok(htmlAuto.includes('musician-lyrics-flow is-two-columns'));
+
+  const htmlForcedSingle = generateSongbookHtml([shortVerseSong], {
+    includeCover: false,
+    includeIndex: false,
+    columnLayout: 1
+  });
+  assert.ok(htmlForcedSingle.includes('data-columns="1"'));
+  assert.ok(!htmlForcedSingle.includes('musician-lyrics-flow is-two-columns'));
+
+  const pdfOneCol = await buildSongbookPdfDocument([shortVerseSong], {
+    includeCover: false,
+    includeIndex: false,
+    columnLayout: 1
+  });
+  const pdfAuto = await buildSongbookPdfDocument([shortVerseSong], {
+    includeCover: false,
+    includeIndex: false,
+    columnLayout: 'auto'
+  });
+
+  const pages1 = pdfOneCol.internal.pages.length - 1;
+  const pagesAuto = pdfAuto.internal.pages.length - 1;
+  assert.ok(pages1 >= 2, `Expected 1-column PDF to need >=2 pages, got ${pages1}`);
+  assert.ok(pagesAuto < pages1, `Expected 2-column auto PDF (${pagesAuto}) to use fewer pages than 1-column (${pages1})`);
+});
+
+test('long-verse song remains in one column automatically in both HTML and PDF', async () => {
+  const longVerseSong: Song = {
+    id: 'long-verse-song',
+    title: 'Versos Muy Largos de Atril',
+    genre: 'Trova',
+    year: 2025,
+    status: 'published',
+    key: 'G',
+    lyrics: [
+      '## Estrofa 1',
+      '[G]Caminaba sin descanso atravesando absolutamente toda la avenida principal mientras llovía sin parar sobre los tejados',
+      '[D]Recordando cada una de aquellas conversaciones interminables que mantuvimos junto a la estación central del norte',
+      '[Em]Y buscando entre los bolsillos gastados del abrigo viejo aquella carta doblada que nunca llegaste a leerme entera',
+      '[C]Mientras el último tren nocturno silbaba a lo lejos cruzando el puente de hierro sobre el río dormido de la ciudad',
+      '',
+      '## Estribillo',
+      '[G]Porque algunas historias necesitan versos interminables que no caben en márgenes estrechos ni en columnas pequeñas',
+      '[D]Y prefieren extenderse por todo el ancho del papel para respirar con libertad absoluta durante todo el concierto'
+    ].join('\n'),
+    createdAt: '2025-01-01',
+    updatedAt: '2025-01-02'
+  };
+
+  const htmlAuto = generateSongbookHtml([longVerseSong], {
+    includeCover: false,
+    includeIndex: false,
+    columnLayout: 'auto'
+  });
+  assert.ok(htmlAuto.includes('data-columns="1"'));
+  assert.ok(!htmlAuto.includes('musician-lyrics-flow is-two-columns'));
+
+  const htmlForcedTwo = generateSongbookHtml([longVerseSong], {
+    includeCover: false,
+    includeIndex: false,
+    columnLayout: 2
+  });
+  assert.ok(htmlForcedTwo.includes('data-columns="2"'));
+
+  const pdfAuto = await buildSongbookPdfDocument([longVerseSong], {
+    includeCover: false,
+    includeIndex: false,
+    columnLayout: 'auto'
+  });
+  const pdfOneCol = await buildSongbookPdfDocument([longVerseSong], {
+    includeCover: false,
+    includeIndex: false,
+    columnLayout: 1
+  });
+  assert.equal(pdfAuto.internal.pages.length, pdfOneCol.internal.pages.length);
+});
+
+test('blank-line separated stanzas without section headers split into stanza blocks and use two columns', () => {
+  const unheadedSong: Song = {
+    id: 'no-headers-song',
+    title: 'Sin Cabeceras de Sección',
+    genre: 'Acústico',
+    year: 2025,
+    status: 'published',
+    key: 'C',
+    lyrics: [
+      '[C]Primera estrofa de verso corto',
+      '[G]Segunda línea sin cabecera',
+      '[Am]Tercera línea del bloque uno',
+      '[F]Cuarta línea que cierra aquí',
+      '',
+      '[C]Segunda estrofa separada en blanco',
+      '[G]Para que pueda partir columnas',
+      '[Am]Sin cortar versos por la mitad',
+      '[F]Leyendo limpio en el atril',
+      '',
+      '[C]Tercera estrofa para llenar',
+      '[G]La columna izquierda y derecha',
+      '[Am]Con buena aireación vertical',
+      '[F]Y menos hojas que imprimir',
+      '',
+      '[C]Cuarta estrofa de cierre final',
+      '[G]Con acordes suaves al terminar',
+      '[Am]Cada pausa queda en su lugar',
+      '[F]Listo para tocar en directo'
+    ].join('\n'),
+    createdAt: '2025-01-01',
+    updatedAt: '2025-01-02'
+  };
+
+  const html = generateSongbookHtml([unheadedSong], {
+    includeCover: false,
+    includeIndex: false
+  });
+  const stanzaCount = (html.match(/class="musician-stanza-block"/g) || []).length;
+  assert.equal(stanzaCount, 4);
+  assert.ok(html.includes('data-columns="2"'));
+});
+
+test('full catalog and album songbooks use two-column TOC when large and minimize PDF sheets', async () => {
+  const shortLyrics = [
+    '## Estrofa 1',
+    '[Am]Verso corto número uno',
+    '[C]Verso corto número dos',
+    '[G]Verso corto número tres',
+    '[F]Verso corto número cuatro',
+    '',
+    '## Estribillo',
+    '[Dm]Estribillo corto y claro',
+    '[Am]Para ahorrar papel en atril',
+    '[E7]En una sola hoja cabe',
+    '[Am]Sin necesidad de pasar',
+    '',
+    '## Estrofa 2',
+    '[Am]Seguimos con la segunda parte',
+    '[C]Con medida breve y directa',
+    '[G]Para que todo entre en orden',
+    '[F]En dos columnas perfectas',
+    '',
+    '## Final',
+    '[Dm]Última vuelta de acordes',
+    '[Am]Cerrando suave el tema',
+    '[E7]Respirando entre compases',
+    '[Am]Hasta el último rasgueo',
+    '',
+    '## Estrofa 3',
+    '[Am]Más versos breves de ejemplo',
+    '[C]Para pasar de una hoja',
+    '[G]Cuando se imprime en columna',
+    '[F]Única sobre el papel',
+    '',
+    '## Outro',
+    '[Dm]Al dividir en dos columnas',
+    '[Am]Toda la letra entra limpia',
+    '[E7]En una única lámina',
+    '[Am]Lista para el atril'
+  ].join('\n');
+
+  const mixedSelection: Song[] = Array.from({ length: 24 }, (_, idx) => ({
+    id: `song-${idx + 1}`,
+    title: `Canción Número ${idx + 1}`,
+    genre: 'Folk',
+    year: 2025,
+    status: 'published',
+    key: 'Am',
+    timeSignature: '4/4',
+    lyrics:
+      idx === 23
+        ? '[G]Esta última canción tiene versos extremadamente largos que superan ampliamente el ancho disponible de una columna estrecha en formato A4\n[D]Así comprobamos que convive en el mismo libreto una canción de una columna junto al resto en dos columnas'
+        : shortLyrics,
+    createdAt: '2025-01-01',
+    updatedAt: '2025-01-02'
+  }));
+
+  const html = generateSongbookHtml(mixedSelection, {
+    includeCover: true,
+    includeIndex: true
+  });
+  assert.ok(html.includes('musician-toc-list is-two-columns'));
+  assert.ok(html.includes('data-song-id="song-1"') && html.includes('data-columns="2"'));
+  assert.ok(html.includes('data-song-id="song-24"'));
+
+  const album: Album = {
+    id: 'album-dos-columnas',
+    title: 'Disco Optimizado',
+    artist: 'Tony Bolaño',
+    year: 2026,
+    tracks: mixedSelection.slice(0, 6).map((s, idx) => ({
+      id: `tr-${idx + 1}`,
+      songId: s.id,
+      title: s.title,
+      order: idx + 1
+    }))
+  };
+  const resolution = resolveAlbumSongsInOrder(album, mixedSelection);
+
+  const albumPdf1 = await buildSongbookPdfDocument(resolution.songs, {
+    album,
+    trackNumbers: resolution.trackNumbers,
+    columnLayout: 1
+  });
+  const albumPdfAuto = await buildSongbookPdfDocument(resolution.songs, {
+    album,
+    trackNumbers: resolution.trackNumbers,
+    columnLayout: 'auto'
+  });
+
+  assert.ok(
+    albumPdfAuto.internal.pages.length < albumPdf1.internal.pages.length,
+    `Expected auto album PDF (${albumPdfAuto.internal.pages.length - 1}) to have fewer pages than 1-col (${albumPdf1.internal.pages.length - 1})`
+  );
+});
+

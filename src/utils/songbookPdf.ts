@@ -17,6 +17,8 @@ import { resolveAppUrl } from './appUrl';
 import { getSessionCoverPreview, isSafeAlbumCoverSrc } from './albumCover';
 import { GitHubSyncService } from '../services/githubSyncService';
 
+export type SongbookColumnLayout = 'auto' | 1 | 2;
+
 export interface SongbookExportOptions {
   title?: string;
   subtitle?: string;
@@ -32,6 +34,7 @@ export interface SongbookExportOptions {
   includeNotes?: boolean;
   includeDate?: boolean;
   includeChordDiagrams?: boolean;
+  columnLayout?: SongbookColumnLayout;
   album?: Album;
   trackNumbers?: Record<string, number>;
   editionLabel?: string;
@@ -191,9 +194,189 @@ export function sanitizePdfText(input?: string | null): string {
   return out;
 }
 
+interface SongSectionWithStanzas {
+  title?: string;
+  isChorus: boolean;
+  isInstrumental: boolean;
+  stanzas: string[][];
+}
+
+function parseLyricsWithStanzas(lyrics: string): SongSectionWithStanzas[] {
+  const sections = parseLyricsIntoSections(lyrics);
+  return sections.map((sec) => {
+    const stanzas: string[][] = [];
+    let currentStanza: string[] = [];
+    for (const line of sec.lines) {
+      if (!line.trim()) {
+        if (currentStanza.length > 0) {
+          stanzas.push(currentStanza);
+          currentStanza = [];
+        }
+      } else {
+        currentStanza.push(line);
+      }
+    }
+    if (currentStanza.length > 0) {
+      stanzas.push(currentStanza);
+    }
+    return {
+      title: sec.title,
+      isChorus: sec.isChorus,
+      isInstrumental: sec.isInstrumental,
+      stanzas
+    };
+  });
+}
+
+function estimateLineVisualUnits(
+  line: string,
+  showChords: boolean,
+  chordPosition: 'above' | 'inline'
+): number {
+  const trimmed = line.trim();
+  if (!trimmed) return 0;
+
+  if (showChords && /\[([A-G][#b]?[^\]]*)\]/.test(line)) {
+    if (chordPosition === 'above') {
+      const segments = parseLyricLine(line);
+      let units = 0;
+      for (const seg of segments) {
+        const chordUnits = seg.chord ? seg.chord.length * 0.92 + 1.1 : 0;
+        const textUnits = seg.text.length;
+        units += Math.max(chordUnits, textUnits);
+      }
+      return units;
+    }
+    // Inline chords: [Chord] adds visual bracket + padding
+    return line.replace(/\[([A-G][#b]?[^\]]*)\]/g, ' [$1] ').length;
+  }
+
+  return line.replace(/\[[^\]]+\]/g, '').trim().length;
+}
+
+function evaluateTwoColumnForHtml(
+  displayedLyrics: string,
+  sections: SongSectionWithStanzas[],
+  options: {
+    showChords: boolean;
+    chordPosition: 'above' | 'inline';
+    fontScaleNum: number;
+    hasNotes: boolean;
+    columnLayout: SongbookColumnLayout;
+  }
+): { useTwoColumns: boolean; isMultiPage: boolean } {
+  const { showChords, chordPosition, fontScaleNum, hasNotes, columnLayout } = options;
+
+  const allLines = displayedLyrics.split('\n');
+  let lyricLineCount = 0;
+  let longLineCount = 0;
+  let maxVisualUnits = 0;
+
+  // Approximate character capacity of an ~88mm A4 column at 14.5px * fontScaleNum
+  const colCharLimit = (chordPosition === 'inline' && showChords ? 41 : 44) / fontScaleNum;
+
+  let singleColUnits = 0;
+  let twoColUnits = 0;
+
+  for (const sec of sections) {
+    if (sec.title) {
+      singleColUnits += 1.6;
+      twoColUnits += 1.4;
+    }
+    sec.stanzas.forEach((stanza, sIdx) => {
+      if (sIdx > 0) {
+        singleColUnits += 0.6;
+        twoColUnits += 0.5;
+      }
+      for (const line of stanza) {
+        const trimmed = line.trim();
+        if (!trimmed) continue;
+        if (showChords && isChordOnlyLine(line)) {
+          singleColUnits += 1.1;
+          twoColUnits += 1.25;
+          continue;
+        }
+        lyricLineCount++;
+        const vUnits = estimateLineVisualUnits(line, showChords, chordPosition);
+        if (vUnits > maxVisualUnits) maxVisualUnits = vUnits;
+        if (vUnits > colCharLimit) longLineCount++;
+
+        const singleWraps = Math.max(1, Math.ceil(vUnits / (84 / fontScaleNum)));
+        const twoColWraps = Math.max(1, Math.ceil(vUnits / colCharLimit));
+        const stepUnits = showChords && chordPosition === 'above' ? 1.45 : 1.0;
+        singleColUnits += singleWraps * stepUnits;
+        twoColUnits += twoColWraps * stepUnits;
+      }
+      singleColUnits += 0.7;
+      twoColUnits += 0.55;
+    });
+  }
+
+  // Fallback check if sections were empty
+  if (lyricLineCount === 0 && allLines.length === 0) {
+    return { useTwoColumns: false, isMultiPage: false };
+  }
+
+  const notesUnits = hasNotes ? 4.5 : 0;
+  // Usable Page 1 height in units (~28 lines at 16.5px -> ~36 units)
+  const page1CapSingle = 33 / fontScaleNum;
+  const pageNextCapSingle = 41 / fontScaleNum;
+  const page1CapTwo = (38 / fontScaleNum) * 2;
+  const pageNextCapTwo = (46 / fontScaleNum) * 2;
+
+  const singleTotal = singleColUnits + notesUnits;
+  const twoTotal = twoColUnits + notesUnits;
+
+  const singlePages =
+    singleTotal <= page1CapSingle
+      ? 1
+      : 1 + Math.ceil((singleTotal - page1CapSingle) / pageNextCapSingle);
+  const twoPages =
+    twoTotal <= page1CapTwo
+      ? 1
+      : 1 + Math.ceil((twoTotal - page1CapTwo) / pageNextCapTwo);
+
+  if (columnLayout === 1) {
+    return { useTwoColumns: false, isMultiPage: singlePages > 1 };
+  }
+  if (columnLayout === 2) {
+    return { useTwoColumns: true, isMultiPage: twoPages > 1 };
+  }
+
+  // Auto mode: verses must not be too long, and 2 columns should be possible & helpful
+  const totalStanzas = sections.reduce((sum, s) => sum + s.stanzas.length, 0);
+  const maxAllowedLongLines = Math.max(2, Math.floor(lyricLineCount * 0.12));
+  const versesFitTwoColumns =
+    longLineCount <= maxAllowedLongLines && maxVisualUnits <= colCharLimit * 1.18;
+
+  if (!versesFitTwoColumns) {
+    return { useTwoColumns: false, isMultiPage: singlePages > 1 };
+  }
+
+  if (totalStanzas < 2 && lyricLineCount < 10) {
+    return { useTwoColumns: false, isMultiPage: singlePages > 1 };
+  }
+
+  if (twoPages < singlePages) {
+    return { useTwoColumns: true, isMultiPage: twoPages > 1 };
+  }
+
+  if (twoPages === singlePages) {
+    // On a single-page song, keep 1 column only if it's very short (< 62% of page 1);
+    // otherwise use 2 columns for cleaner atril layout and margin safety.
+    if (singlePages === 1 && singleTotal < page1CapSingle * 0.62) {
+      return { useTwoColumns: false, isMultiPage: false };
+    }
+    return { useTwoColumns: true, isMultiPage: twoPages > 1 };
+  }
+
+  return { useTwoColumns: false, isMultiPage: singlePages > 1 };
+}
+
 /**
  * Generates an HTML document styled with the exact atril print CSS from index.css.
- * Designed for music stands (Atril): high contrast, A4 portrait, non-breaking verses,
+ * Designed for music stands (Atril): high contrast, A4 portrait, non-breaking stanzas,
+ * automatic two-column layout for short-verse songs to minimize printed pages,
  * and clear typography (Fraunces serif, JetBrains Mono chords).
  */
 export function generateSongbookHtml(
@@ -214,19 +397,22 @@ export function generateSongbookHtml(
     includeIndex = songs.length > 1,
     includeNotes = true,
     includeDate = true,
+    columnLayout = 'auto',
     trackNumbers = {}
   } = options;
 
-  const fontScale = fontSize === 'sm' ? '0.9' : fontSize === 'lg' ? '1.12' : '1';
+  const fontScaleNum = fontSize === 'sm' ? 0.9 : fontSize === 'lg' ? 1.12 : 1;
+  const fontScale = String(fontScaleNum);
   const currentDate = new Date().toLocaleDateString('es-ES', {
     year: 'numeric',
     month: 'long',
     day: 'numeric'
   });
 
-  // Build Table of Contents HTML
+  // Build Table of Contents HTML (uses 2 columns when catalog has > 22 songs to save sheets)
   let tocHtml = '';
   if (includeIndex) {
+    const useTwoColToc = songs.length > 22;
     const tocRows = songs
       .map((song, idx) => {
         const semitones = semitonesMap[song.id] ?? defaultSemitones;
@@ -253,7 +439,7 @@ export function generateSongbookHtml(
           <span class="musician-song-kicker">REPERTORIO & ESTRUCTURA ARMÓNICA</span>
           <h2 class="musician-toc-title">Índice del Cancionero</h2>
         </div>
-        <div class="musician-toc-list">
+        <div class="musician-toc-list ${useTwoColToc ? 'is-two-columns' : ''}">
           ${tocRows}
         </div>
         <div class="musician-toc-footer">
@@ -265,6 +451,49 @@ export function generateSongbookHtml(
   }
 
   // Build Songs HTML
+  const renderHtmlLine = (line: string): string => {
+    if (!line.trim()) {
+      return '<div class="musician-empty-gap"></div>';
+    }
+
+    if (showChords && /\[([A-G][#b]?[^\]]*)\]/.test(line)) {
+      if (chordPosition === 'above') {
+        const segments = parseLyricLine(line);
+        const segsHtml = segments
+          .map((segment) => {
+            const hasChord = !!segment.chord;
+            return `
+            <span class="musician-chord-segment">
+              <span class="musician-chord-text ${hasChord ? '' : 'is-spacer'}">
+                ${hasChord && segment.chord ? escapeHtml(segment.chord) : '&nbsp;'}
+              </span>
+              <span class="musician-lyric-text">${escapeHtml(segment.text || (hasChord ? '\u00A0' : ''))}</span>
+            </span>
+          `;
+          })
+          .join('');
+
+        return `<div class="musician-line-above">${segsHtml}</div>`;
+      }
+
+      // Inline chords
+      const parts = line.split(/(\[[A-G][#b]?[^\]]*\])/g);
+      const inlinePartsHtml = parts
+        .map((part) => {
+          if (part.startsWith('[') && part.endsWith(']')) {
+            return `<strong class="musician-chord-inline">${escapeHtml(part.slice(1, -1))}</strong>`;
+          }
+          return `<span class="musician-lyric-text">${escapeHtml(part)}</span>`;
+        })
+        .join('');
+
+      return `<p class="musician-line-inline">${inlinePartsHtml}</p>`;
+    }
+
+    const cleanLine = line.replace(/\[[^\]]+\]/g, '');
+    return `<p class="musician-line-plain">${escapeHtml(cleanLine)}</p>`;
+  };
+
   const songsHtml = songs
     .map((song, songIdx) => {
       const semitones = semitonesMap[song.id] ?? defaultSemitones;
@@ -272,28 +501,19 @@ export function generateSongbookHtml(
       const displayedLyrics = transposeLyrics(song.lyrics, semitones, accidentalPreference);
       const displayNum = trackNumbers[song.id] ?? songIdx + 1;
 
-      // Parse verses and sections
-      const lines = displayedLyrics.split('\n');
-      const sections: { title?: string; isChorus?: boolean; lines: string[] }[] = [];
-      let currentSection: { title?: string; isChorus?: boolean; lines: string[] } = { lines: [] };
-
-      lines.forEach((line) => {
-        if (line.startsWith('##') || line.startsWith('#')) {
-          if (currentSection.lines.length > 0 || currentSection.title) {
-            sections.push(currentSection);
-          }
-          const secTitle = line.replace(/^#+\s*/, '').trim();
-          const isChorus =
-            secTitle.toLowerCase().includes('estribillo') ||
-            secTitle.toLowerCase().includes('coro');
-          currentSection = { title: secTitle, isChorus, lines: [] };
-        } else {
-          currentSection.lines.push(line);
+      const sections = parseLyricsWithStanzas(displayedLyrics);
+      const hasNotes = Boolean(includeNotes && song.notes && song.notes.trim());
+      const { useTwoColumns, isMultiPage } = evaluateTwoColumnForHtml(
+        displayedLyrics,
+        sections,
+        {
+          showChords,
+          chordPosition,
+          fontScaleNum,
+          hasNotes,
+          columnLayout
         }
-      });
-      if (currentSection.lines.length > 0 || currentSection.title) {
-        sections.push(currentSection);
-      }
+      );
 
       const sectionsHtml = sections
         .map((sec) => {
@@ -307,74 +527,45 @@ export function generateSongbookHtml(
           `
             : '';
 
-          const linesHtml = sec.lines
-            .map((line) => {
-              if (!line.trim()) {
-                return '<div class="musician-empty-gap"></div>';
-              }
-
-              if (showChords && /\[([A-G][#b]?[^\]]*)\]/.test(line)) {
-                if (chordPosition === 'above') {
-                  const segments = parseLyricLine(line);
-                  const segsHtml = segments
-                    .map((segment) => {
-                      const hasChord = !!segment.chord;
-                      return `
-                      <span class="musician-chord-segment">
-                        <span class="musician-chord-text ${hasChord ? '' : 'is-spacer'}">
-                          ${hasChord && segment.chord ? escapeHtml(segment.chord) : '&nbsp;'}
-                        </span>
-                        <span class="musician-lyric-text">${escapeHtml(segment.text || (hasChord ? '\u00A0' : ''))}</span>
-                      </span>
-                    `;
-                    })
-                    .join('');
-
-                  return `<div class="musician-line-above">${segsHtml}</div>`;
-                }
-
-                // Inline chords
-                const parts = line.split(/(\[[A-G][#b]?[^\]]*\])/g);
-                const inlinePartsHtml = parts
-                  .map((part) => {
-                    if (part.startsWith('[') && part.endsWith(']')) {
-                      return `<strong class="musician-chord-inline">${escapeHtml(part.slice(1, -1))}</strong>`;
-                    }
-                    return `<span class="musician-lyric-text">${escapeHtml(part)}</span>`;
-                  })
-                  .join('');
-
-                return `<p class="musician-line-inline">${inlinePartsHtml}</p>`;
-              }
-
-              const cleanLine = line.replace(/\[[^\]]+\]/g, '');
-              return `<p class="musician-line-plain">${escapeHtml(cleanLine)}</p>`;
+          const stanzasHtml = sec.stanzas
+            .map((stanzaLines) => {
+              const linesHtml = stanzaLines.map(renderHtmlLine).join('\n');
+              return `<div class="musician-stanza-block">${linesHtml}</div>`;
             })
             .join('\n');
 
+          const isSingleStanza = sec.stanzas.length <= 1;
+
           return `
-          <div class="musician-print-section">
+          <div class="musician-print-section ${isSingleStanza ? 'is-single-stanza' : 'is-multi-stanza'} ${sec.isChorus ? 'is-chorus-section' : ''}">
             ${headerHtml}
             <div class="musician-section-body">
-              ${linesHtml}
+              ${stanzasHtml}
             </div>
           </div>
         `;
         })
         .join('\n');
 
-      const notesHtml =
-        includeNotes && song.notes
-          ? `
+      const notesHtml = hasNotes
+        ? `
           <div class="musician-notes-box">
             <h4 class="musician-notes-title">Notas de Interpretación & Arreglos</h4>
-            <p class="musician-notes-text">${escapeHtml(song.notes)}</p>
+            <p class="musician-notes-text">${escapeHtml(song.notes!)}</p>
           </div>
         `
-          : '';
+        : '';
+
+      const flowClasses = [
+        'musician-lyrics-flow',
+        useTwoColumns ? 'is-two-columns' : 'is-single-column',
+        useTwoColumns ? (isMultiPage ? 'is-multi-page' : 'is-single-page') : ''
+      ]
+        .filter(Boolean)
+        .join(' ');
 
       return `
-        <div class="musician-print-sheet musician-song-page" data-song-id="${escapeHtml(song.id)}">
+        <div class="musician-print-sheet musician-song-page ${useTwoColumns ? 'is-two-columns' : ''}" data-song-id="${escapeHtml(song.id)}" data-columns="${useTwoColumns ? '2' : '1'}">
           <!-- Song Top Banner -->
           <div class="musician-song-header">
             <div class="musician-song-kicker-row">
@@ -410,7 +601,7 @@ export function generateSongbookHtml(
           </div>
 
           <!-- Lyrics and Chords Content -->
-          <div class="musician-lyrics-flow">
+          <div class="${flowClasses}">
             ${sectionsHtml}
           </div>
 
@@ -603,6 +794,32 @@ export function generateSongbookHtml(
       gap: 0.6rem;
     }
 
+    .musician-toc-list.is-two-columns {
+      display: block;
+      column-count: 2;
+      column-gap: 1cm;
+      column-rule: 1px solid #dddddd;
+    }
+
+    .musician-toc-list.is-two-columns .musician-toc-row {
+      break-inside: avoid;
+      page-break-inside: avoid;
+      margin-bottom: 0.42rem;
+      font-size: 12px;
+      gap: 0.35rem;
+    }
+
+    .musician-toc-list.is-two-columns .musician-toc-song-title {
+      font-size: 13px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 55%;
+    }
+
+    .musician-toc-list.is-two-columns .musician-toc-meta {
+      font-size: 10.5px;
+    }
+
     .musician-toc-row {
       display: flex;
       align-items: baseline;
@@ -617,7 +834,7 @@ export function generateSongbookHtml(
       width: 24px;
       color: #555555;
       text-align: right;
-      shrink: 0;
+      flex-shrink: 0;
     }
 
     .musician-toc-song-title {
@@ -661,6 +878,23 @@ export function generateSongbookHtml(
       margin-bottom: 1.5rem;
       break-after: avoid !important;
       page-break-after: avoid !important;
+    }
+
+    .musician-song-page.is-two-columns {
+      padding-top: 0.2cm;
+    }
+
+    .musician-song-page.is-two-columns .musician-song-header {
+      padding-bottom: 0.55rem;
+      margin-bottom: 0.95rem;
+    }
+
+    .musician-song-page.is-two-columns .musician-song-title-row {
+      margin: 0.15rem 0 0.55rem 0;
+    }
+
+    .musician-song-page.is-two-columns .musician-song-title {
+      font-size: 24px;
     }
 
     .musician-song-kicker-row {
@@ -728,11 +962,50 @@ export function generateSongbookHtml(
       color: #000000;
     }
 
-    /* Section Control (Prevent verses breaking midway) */
+    /* Two-Column Flow for Short-Verse Songs (Atril Sheet Optimization) */
+    .musician-lyrics-flow.is-two-columns {
+      column-count: 2;
+      column-gap: 0.85cm;
+      column-rule: 1px solid #dddddd;
+      column-fill: balance;
+    }
+
+    .musician-lyrics-flow.is-two-columns.is-multi-page {
+      column-fill: auto;
+    }
+
+    /* Section & Stanza Control (Prevent stanzas breaking midway) */
     .musician-print-section {
+      margin-bottom: 1.3rem;
+    }
+
+    .musician-print-section.is-single-stanza {
       break-inside: avoid !important;
       page-break-inside: avoid !important;
-      margin-bottom: 1.4rem;
+    }
+
+    .musician-stanza-block {
+      break-inside: avoid !important;
+      page-break-inside: avoid !important;
+      display: block;
+      margin-bottom: 0.75rem;
+    }
+
+    .musician-stanza-block:last-child {
+      margin-bottom: 0;
+    }
+
+    .musician-print-section.is-chorus-section .musician-stanza-block {
+      border-left: 2.5px solid #111111;
+      padding-left: 0.55rem;
+    }
+
+    .musician-lyrics-flow.is-two-columns .musician-print-section {
+      margin-bottom: 0.85rem;
+    }
+
+    .musician-lyrics-flow.is-two-columns .musician-stanza-block {
+      margin-bottom: 0.6rem;
     }
 
     .musician-print-section-header {
@@ -740,7 +1013,12 @@ export function generateSongbookHtml(
       page-break-after: avoid !important;
       border-bottom: 1.5px solid #000000;
       padding-bottom: 3px;
-      margin-bottom: 0.7rem;
+      margin-bottom: 0.6rem;
+    }
+
+    .musician-lyrics-flow.is-two-columns .musician-print-section-header {
+      margin-bottom: 0.45rem;
+      padding-bottom: 2px;
     }
 
     .musician-section-badge {
@@ -757,9 +1035,7 @@ export function generateSongbookHtml(
     }
 
     .musician-section-body {
-      display: flex;
-      flex-direction: column;
-      gap: 0.35rem;
+      display: block;
     }
 
     .musician-empty-gap {
@@ -773,6 +1049,8 @@ export function generateSongbookHtml(
       align-items: flex-end;
       line-height: 1;
       margin: 2px 0;
+      break-inside: avoid !important;
+      page-break-inside: avoid !important;
     }
 
     .musician-chord-segment {
@@ -805,11 +1083,31 @@ export function generateSongbookHtml(
       white-space: pre;
     }
 
+    .musician-lyrics-flow.is-two-columns .musician-chord-text {
+      font-size: calc(11.5px * ${fontScale});
+      padding-bottom: 2px;
+      padding-right: 3px;
+    }
+
+    .musician-lyrics-flow.is-two-columns .musician-lyric-text {
+      font-size: calc(14.5px * ${fontScale});
+      line-height: 1.28;
+      white-space: pre-wrap;
+    }
+
     /* Inline Chords */
     .musician-line-inline {
       margin: 4px 0;
       font-size: calc(16.5px * ${fontScale});
       line-height: 1.5;
+      break-inside: avoid !important;
+      page-break-inside: avoid !important;
+    }
+
+    .musician-lyrics-flow.is-two-columns .musician-line-inline {
+      margin: 2.5px 0;
+      font-size: calc(14.5px * ${fontScale});
+      line-height: 1.4;
     }
 
     .musician-chord-inline {
@@ -825,6 +1123,12 @@ export function generateSongbookHtml(
       vertical-align: 1px;
     }
 
+    .musician-lyrics-flow.is-two-columns .musician-chord-inline {
+      font-size: calc(11.5px * ${fontScale});
+      padding: 0.5px 3px;
+      margin: 0 2px;
+    }
+
     /* Plain Lyrics */
     .musician-line-plain {
       font-family: var(--font-serif);
@@ -832,16 +1136,29 @@ export function generateSongbookHtml(
       line-height: 1.4;
       color: #111111;
       margin: 3px 0;
+      break-inside: avoid !important;
+      page-break-inside: avoid !important;
+    }
+
+    .musician-lyrics-flow.is-two-columns .musician-line-plain {
+      font-size: calc(14.5px * ${fontScale});
+      line-height: 1.32;
+      margin: 2px 0;
     }
 
     /* Composition Notes Box */
     .musician-notes-box {
-      margin-top: 1.8rem;
+      margin-top: 1.6rem;
       padding: 0.8rem 1rem;
       border: 1px solid #444444;
       background: #fafafa;
       break-inside: avoid !important;
       page-break-inside: avoid !important;
+    }
+
+    .musician-song-page.is-two-columns .musician-notes-box {
+      margin-top: 1rem;
+      padding: 0.55rem 0.8rem;
     }
 
     .musician-notes-title {
@@ -863,9 +1180,14 @@ export function generateSongbookHtml(
       line-height: 1.5;
     }
 
+    .musician-song-page.is-two-columns .musician-notes-text {
+      font-size: 12.5px;
+      line-height: 1.4;
+    }
+
     /* Running Song Footer */
     .musician-song-footer {
-      margin-top: 2.2rem;
+      margin-top: 1.8rem;
       padding-top: 0.5rem;
       border-top: 1px solid #cccccc;
       display: flex;
@@ -875,6 +1197,10 @@ export function generateSongbookHtml(
       color: #777777;
       break-inside: avoid !important;
       page-break-inside: avoid !important;
+    }
+
+    .musician-song-page.is-two-columns .musician-song-footer {
+      margin-top: 1rem;
     }
   </style>
 </head>
@@ -1334,7 +1660,8 @@ function drawChordDiagramPdf(
 
 /**
  * Builds the complete jsPDF commercial songbook document for either an Album or a custom song list.
- * Exposed separately from file saving so it can also be unit-tested cleanly.
+ * Automatically uses two-column layout for songs whose verses fit comfortably in half-page columns
+ * to facilitate reading on a music stand (atril) and minimize printed sheets.
  */
 export async function buildSongbookPdfDocument(
   songs: Song[],
@@ -1357,6 +1684,7 @@ export async function buildSongbookPdfDocument(
     includeIndex = songs.length > 1 || Boolean(album),
     includeNotes = true,
     includeChordDiagrams = showChords,
+    columnLayout = 'auto',
     trackNumbers = {},
     editionLabel = 'EDICIÓN OFICIAL PARA ATRIL'
   } = options;
@@ -1370,17 +1698,51 @@ export async function buildSongbookPdfDocument(
 
   const pageWidth = doc.internal.pageSize.getWidth(); // 210mm
   const pageHeight = doc.internal.pageSize.getHeight(); // 297mm
-  const margin = 17;
-  const contentWidth = pageWidth - margin * 2; // 176mm
-  const topHeaderY = 12;
-  const contentStartY = 20;
-  const bottomSafeY = pageHeight - 17; // 280mm
+  const margin = 15;
+  const contentWidth = pageWidth - margin * 2; // 180mm
+  const colGap = 8;
+  const colWidth = (contentWidth - colGap) / 2; // 86mm
+  const col0X = margin;
+  const col1X = margin + colWidth + colGap;
+  const dividerX = margin + colWidth + colGap / 2;
+  const topHeaderY = 11.5;
+  const contentStartY = 19.5;
+  const bottomSafeY = pageHeight - 15.5; // 281.5mm
 
   const scaleFactor = fontSize === 'sm' ? 0.92 : fontSize === 'lg' ? 1.08 : 1;
-  const lyricFontPt = 10.5 * scaleFactor;
-  const chordFontPt = 8.4 * scaleFactor;
-  const stackedLineStep = 8.6 * scaleFactor;
-  const plainLineStep = 5.4 * scaleFactor;
+
+  interface PdfTypoParams {
+    lyricFontPt: number;
+    chordFontPt: number;
+    stackedLineStep: number;
+    plainLineStep: number;
+    chordOnlyStep: number;
+    blockGap: number;
+    chordPillPad: number;
+    chorusIndent: number;
+  }
+
+  const makeTypoParams = (
+    compaction: number,
+    isTwoCol: boolean
+  ): PdfTypoParams => {
+    const fScale = scaleFactor * (compaction < 1 ? 0.94 : 1);
+    const vScale = scaleFactor * compaction;
+    return {
+      lyricFontPt: 10.5 * fScale,
+      chordFontPt: 8.4 * fScale,
+      stackedLineStep: 8.4 * vScale,
+      plainLineStep: 5.3 * vScale,
+      chordOnlyStep: 7.0 * vScale,
+      blockGap: isTwoCol ? (compaction < 1 ? 2.1 : 2.8) : 3.4,
+      chordPillPad: isTwoCol ? 4.4 : 5.4,
+      chorusIndent: isTwoCol ? 3.0 : 3.8
+    };
+  };
+
+  const singleColTypo = makeTypoParams(1, false);
+  const twoColStandardTypo = makeTypoParams(1, true);
+  const twoColCompactTypo = makeTypoParams(0.89, true);
 
   const albumResolution = album ? resolveAlbumSongsInOrder(album, songs) : null;
   const resolvedTrackNumbers: Record<string, number> = albumResolution
@@ -1450,7 +1812,6 @@ export async function buildSongbookPdfDocument(
     const artY = 42;
 
     if (coverDataUrl) {
-      // Soft matte framing
       doc.setFillColor(...PDF_COLORS.paperTint);
       doc.setDrawColor(...PDF_COLORS.ruleLight);
       doc.setLineWidth(0.4);
@@ -1571,7 +1932,6 @@ export async function buildSongbookPdfDocument(
     doc.line(margin, cy, pageWidth - margin, cy);
     cy += 9;
 
-    // Summary specs box
     const uniqueTunings = Array.from(
       new Set(songs.map((s) => s.tuning?.trim() || 'Estándar (EADGBE)'))
     );
@@ -1584,7 +1944,15 @@ export async function buildSongbookPdfDocument(
       ],
       ['Duración estimada', totalDurationText || 'No especificada'],
       ['Afinaciones', sanitizePdfText(uniqueTunings.join(' · '))],
-      ['Cifrado', showChords ? (chordPosition === 'above' ? 'Acordes sobre la sílaba exacta' : 'Acordes en línea [Am]') : 'Solo letra']
+      ['Cifrado', showChords ? (chordPosition === 'above' ? 'Acordes sobre la sílaba exacta' : 'Acordes en línea [Am]') : 'Solo letra'],
+      [
+        'Disposición',
+        columnLayout === 1
+          ? 'Una columna'
+          : columnLayout === 2
+            ? 'Dos columnas para atril'
+            : 'Adaptativa (2 columnas si los versos caben para ahorrar hojas)'
+      ]
     ];
 
     doc.setFillColor(...PDF_COLORS.paperTint);
@@ -1609,7 +1977,6 @@ export async function buildSongbookPdfDocument(
     }
     cy += boxH + 10;
 
-    // Album Liner Notes (if present)
     if (album?.notes && album.notes.trim()) {
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(8.5);
@@ -1632,7 +1999,6 @@ export async function buildSongbookPdfDocument(
       cy += notesBoxH + 12;
     }
 
-    // Visual Notation & Chord Diagram Reading Guide
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(8.5);
     doc.setTextColor(...PDF_COLORS.ink);
@@ -1668,7 +2034,7 @@ export async function buildSongbookPdfDocument(
       cy = Math.max(cy + 30, gy + 6);
     } else {
       const guideItems = [
-        '• Formato optimizado para lectura en atril con secciones indivisibles por página.',
+        '• Formato optimizado para lectura en atril con estrofas indivisibles y disposición en dos columnas cuando los versos caben.',
         '• Cada canción comienza en página nueva para evitar pasos de página innecesarios en directo.'
       ];
       doc.setFont('times', 'normal');
@@ -1681,7 +2047,6 @@ export async function buildSongbookPdfDocument(
       cy += 6;
     }
 
-    // Note any missing tracks if an album track has no linked song sheet yet
     if (albumResolution && albumResolution.missingTracks.length > 0 && cy < bottomSafeY - 22) {
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(8);
@@ -1702,7 +2067,9 @@ export async function buildSongbookPdfDocument(
   // 3. RESERVE TABLE OF CONTENTS PAGES (Rendered in Pass 2 with Exact Page Numbers)
   // --------------------------------------------------------------------------
   const tocEntriesCount = albumResolution ? albumResolution.orderedTracks.length : songs.length;
-  const tocRowsPerPage = 21;
+  const tocUseTwoColumns = tocEntriesCount > 21;
+  const tocRowsPerCol = tocUseTwoColumns ? 26 : 21;
+  const tocRowsPerPage = tocUseTwoColumns ? tocRowsPerCol * 2 : tocRowsPerCol;
   const tocPageCount = includeIndex ? Math.max(1, Math.ceil(tocEntriesCount / tocRowsPerPage)) : 0;
   const tocPageNumbers: number[] = [];
 
@@ -1714,7 +2081,7 @@ export async function buildSongbookPdfDocument(
   }
 
   // --------------------------------------------------------------------------
-  // 4. RENDER SONG SHEETS (Recording exact start page for TOC links)
+  // 4. SHARED MEASUREMENT & RENDERING HELPERS FOR SONG SHEETS
   // --------------------------------------------------------------------------
   const songStartPageMap = new Map<string, number>();
 
@@ -1732,6 +2099,372 @@ export async function buildSongbookPdfDocument(
     doc.line(margin, topHeaderY + 2.5, pageWidth - margin, topHeaderY + 2.5);
   };
 
+  interface PdfRenderBlock {
+    title?: string;
+    isChorus: boolean;
+    lines: string[];
+  }
+
+  const buildRenderBlocks = (displayedLyrics: string): PdfRenderBlock[] => {
+    const sections = parseLyricsWithStanzas(displayedLyrics);
+    const blocks: PdfRenderBlock[] = [];
+    for (const sec of sections) {
+      if (sec.stanzas.length === 0) {
+        if (sec.title) {
+          blocks.push({ title: sec.title, isChorus: sec.isChorus, lines: [] });
+        }
+      } else {
+        sec.stanzas.forEach((stanza, idx) => {
+          blocks.push({
+            title: idx === 0 ? sec.title : undefined,
+            isChorus: sec.isChorus,
+            lines: stanza
+          });
+        });
+      }
+    }
+    return blocks;
+  };
+
+  const measureLyricLineWidth = (line: string, typo: PdfTypoParams): number => {
+    const trimmed = line.trim();
+    if (!trimmed) return 0;
+
+    if (showChords && /\[([A-G][#b]?[^\]]*)\]/.test(line)) {
+      if (chordPosition === 'above') {
+        const segments = parseLyricLine(line);
+        let w = 0;
+        for (const seg of segments) {
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(typo.chordFontPt);
+          const cText = sanitizePdfText(seg.chord || '');
+          const cW = cText ? doc.getTextWidth(cText) + 1.8 : 0;
+
+          doc.setFont('times', 'normal');
+          doc.setFontSize(typo.lyricFontPt);
+          const lText = sanitizePdfText(seg.text || '');
+          const lW = lText ? doc.getTextWidth(lText) : 0;
+          w += Math.max(cW, lW);
+        }
+        return w;
+      }
+
+      // Inline chords
+      const parts = line.split(/(\[[A-G][#b]?[^\]]*\])/g);
+      let w = 0;
+      for (const part of parts) {
+        if (part.startsWith('[') && part.endsWith(']')) {
+          const chord = sanitizePdfText(part.slice(1, -1));
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(typo.chordFontPt);
+          w += doc.getTextWidth(`[${chord}] `);
+        } else if (part) {
+          doc.setFont('times', 'normal');
+          doc.setFontSize(typo.lyricFontPt);
+          w += doc.getTextWidth(sanitizePdfText(part));
+        }
+      }
+      return w;
+    }
+
+    const cleanLine = sanitizePdfText(line.replace(/\[[^\]]+\]/g, ''));
+    doc.setFont('times', 'normal');
+    doc.setFontSize(typo.lyricFontPt);
+    return doc.getTextWidth(cleanLine);
+  };
+
+  const measureLineHeightInWidth = (
+    line: string,
+    effectiveWidth: number,
+    typo: PdfTypoParams
+  ): number => {
+    const trimmed = line.trim();
+    if (!trimmed) return 2.8;
+
+    if (showChords && /\[([A-G][#b]?[^\]]*)\]/.test(line)) {
+      if (isChordOnlyLine(line)) {
+        const chords = extractChordsInOrder(line);
+        let cx = 0;
+        let rows = 1;
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(typo.chordFontPt + 0.3);
+        chords.forEach((ch, idx) => {
+          const w = doc.getTextWidth(sanitizePdfText(ch)) + typo.chordPillPad;
+          if (cx + w > effectiveWidth && cx > 0) {
+            rows++;
+            cx = 0;
+          }
+          cx += w + (idx < chords.length - 1 ? 1.5 : 0);
+        });
+        return rows * typo.chordOnlyStep;
+      }
+
+      if (chordPosition === 'above') {
+        const segments = parseLyricLine(line);
+        let posX = 0;
+        let wraps = 1;
+        for (const seg of segments) {
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(typo.chordFontPt);
+          const cText = sanitizePdfText(seg.chord || '');
+          const cW = cText ? doc.getTextWidth(cText) + 1.8 : 0;
+
+          doc.setFont('times', 'normal');
+          doc.setFontSize(typo.lyricFontPt);
+          const lText = sanitizePdfText(seg.text || '');
+          const lW = lText ? doc.getTextWidth(lText) : 0;
+          const segW = Math.max(cW, lW);
+
+          if (posX + segW > effectiveWidth && posX > 0) {
+            wraps++;
+            posX = 0;
+          }
+          posX += segW;
+        }
+        return wraps * typo.stackedLineStep;
+      }
+
+      // Inline chords
+      const parts = line.split(/(\[[A-G][#b]?[^\]]*\])/g);
+      let posX = 0;
+      let wraps = 1;
+      for (const part of parts) {
+        if (part.startsWith('[') && part.endsWith(']')) {
+          const chord = sanitizePdfText(part.slice(1, -1));
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(typo.chordFontPt);
+          const chordW = doc.getTextWidth(`[${chord}] `);
+          if (posX + chordW > effectiveWidth && posX > 0) {
+            wraps++;
+            posX = 0;
+          }
+          posX += chordW;
+        } else if (part) {
+          doc.setFont('times', 'normal');
+          doc.setFontSize(typo.lyricFontPt);
+          const words = sanitizePdfText(part).split(' ');
+          words.forEach((word, wIdx) => {
+            const wText = wIdx === 0 ? word : ' ' + word;
+            if (!wText) return;
+            const wW = doc.getTextWidth(wText);
+            if (posX + wW > effectiveWidth && posX > 0) {
+              wraps++;
+              posX = 0;
+            }
+            posX += wW;
+          });
+        }
+      }
+      return wraps * (typo.plainLineStep + 0.5);
+    }
+
+    const cleanLine = sanitizePdfText(line.replace(/\[[^\]]+\]/g, ''));
+    doc.setFont('times', 'normal');
+    doc.setFontSize(typo.lyricFontPt);
+    const splitLines = doc.splitTextToSize(cleanLine, Math.max(20, effectiveWidth));
+    return Math.max(1, splitLines.length) * typo.plainLineStep;
+  };
+
+  const measureBlockHeight = (
+    block: PdfRenderBlock,
+    boxWidth: number,
+    typo: PdfTypoParams
+  ): number => {
+    const effectiveWidth = block.isChorus ? boxWidth - typo.chorusIndent : boxWidth;
+    const headerH = block.title ? 7.8 : 0;
+    const bodyH = block.lines.reduce(
+      (acc, line) => acc + measureLineHeightInWidth(line, effectiveWidth, typo),
+      0
+    );
+    return headerH + bodyH + typo.blockGap;
+  };
+
+  interface TwoColPagePlan {
+    leftBlocks: PdfRenderBlock[];
+    rightBlocks: PdfRenderBlock[];
+    leftHeight: number;
+    rightHeight: number;
+  }
+
+  interface TwoColLayoutPlan {
+    typo: PdfTypoParams;
+    pages: TwoColPagePlan[];
+    notesPlacement: 'none' | 'full-bottom' | 'right-col' | 'new-page';
+    totalPages: number;
+  }
+
+  const findBalancedSinglePageSplit = (
+    blocks: PdfRenderBlock[],
+    heights: number[],
+    colCap: number
+  ): number | null => {
+    const totalH = heights.reduce((a, b) => a + b, 0);
+    if (totalH > colCap * 2) return null;
+
+    let bestK: number | null = null;
+    let bestScore = Infinity;
+
+    let leftSum = 0;
+    for (let k = 1; k <= blocks.length; k++) {
+      leftSum += heights[k - 1];
+      if (leftSum > colCap) break;
+      const rightSum = totalH - leftSum;
+      if (rightSum <= colCap) {
+        // Favor balanced columns with left column >= right column slightly
+        const diff = Math.abs(leftSum - rightSum) + (leftSum < rightSum ? 2.5 : 0);
+        if (diff < bestScore) {
+          bestScore = diff;
+          bestK = k;
+        }
+      }
+    }
+    return bestK;
+  };
+
+  const simulateTwoColumnPlan = (
+    blocks: PdfRenderBlock[],
+    lyricsStartY: number,
+    notesText: string | null,
+    typo: PdfTypoParams
+  ): TwoColLayoutPlan => {
+    const heights = blocks.map((b) => measureBlockHeight(b, colWidth, typo));
+    const p1Cap = bottomSafeY - lyricsStartY;
+    const pNextCap = bottomSafeY - contentStartY;
+
+    const pages: TwoColPagePlan[] = [];
+    let idx = 0;
+    let pageIdx = 0;
+
+    while (idx < blocks.length) {
+      const cap = pageIdx === 0 ? p1Cap : pNextCap;
+      const remBlocks = blocks.slice(idx);
+      const remHeights = heights.slice(idx);
+
+      // If all remaining blocks fit on this single page in 2 columns, balance them cleanly!
+      const balancedK = findBalancedSinglePageSplit(remBlocks, remHeights, cap);
+      if (balancedK !== null) {
+        const leftBlocks = remBlocks.slice(0, balancedK);
+        const rightBlocks = remBlocks.slice(balancedK);
+        const leftHeight = remHeights.slice(0, balancedK).reduce((a, b) => a + b, 0);
+        const rightHeight = remHeights.slice(balancedK).reduce((a, b) => a + b, 0);
+        pages.push({ leftBlocks, rightBlocks, leftHeight, rightHeight });
+        idx = blocks.length;
+        break;
+      }
+
+      // Greedy fill Left column, then Right column
+      const leftBlocks: PdfRenderBlock[] = [];
+      let leftHeight = 0;
+      while (idx < blocks.length) {
+        const h = heights[idx];
+        if (leftBlocks.length === 0 || leftHeight + h <= cap) {
+          leftBlocks.push(blocks[idx]);
+          leftHeight += h;
+          idx++;
+        } else {
+          break;
+        }
+      }
+
+      const rightBlocks: PdfRenderBlock[] = [];
+      let rightHeight = 0;
+      while (idx < blocks.length) {
+        const h = heights[idx];
+        if (rightBlocks.length === 0 || rightHeight + h <= cap) {
+          rightBlocks.push(blocks[idx]);
+          rightHeight += h;
+          idx++;
+        } else {
+          break;
+        }
+      }
+
+      pages.push({ leftBlocks, rightBlocks, leftHeight, rightHeight });
+      pageIdx++;
+    }
+
+    if (pages.length === 0) {
+      pages.push({ leftBlocks: [], rightBlocks: [], leftHeight: 0, rightHeight: 0 });
+    }
+
+    let notesPlacement: TwoColLayoutPlan['notesPlacement'] = 'none';
+    let extraPages = 0;
+
+    if (notesText) {
+      const lastPageIdx = pages.length - 1;
+      const lastPage = pages[lastPageIdx];
+      const lastStartY = lastPageIdx === 0 ? lyricsStartY : contentStartY;
+
+      const fullNoteLines = doc.splitTextToSize(sanitizePdfText(notesText), contentWidth - 10);
+      const fullBoxH = fullNoteLines.length * 4.5 + 10;
+
+      const colNoteLines = doc.splitTextToSize(sanitizePdfText(notesText), colWidth - 8);
+      const colBoxH = colNoteLines.length * 4.3 + 9;
+
+      const maxLastY = lastStartY + Math.max(lastPage.leftHeight, lastPage.rightHeight);
+      const rightEndY = lastStartY + lastPage.rightHeight;
+
+      if (maxLastY + 3 + fullBoxH <= bottomSafeY) {
+        notesPlacement = 'full-bottom';
+      } else if (rightEndY + 3 + colBoxH <= bottomSafeY) {
+        notesPlacement = 'right-col';
+      } else {
+        notesPlacement = 'new-page';
+        extraPages = 1;
+      }
+    }
+
+    return {
+      typo,
+      pages,
+      notesPlacement,
+      totalPages: pages.length + extraPages
+    };
+  };
+
+  const simulateSingleColumnPages = (
+    blocks: PdfRenderBlock[],
+    lyricsStartY: number,
+    notesText: string | null,
+    typo: PdfTypoParams
+  ): { pageCount: number; totalHeight: number } => {
+    const heights = blocks.map((b) => measureBlockHeight(b, contentWidth, typo));
+    const totalHeight = heights.reduce((a, b) => a + b, 0);
+    const maxSinglePageHeight = bottomSafeY - contentStartY;
+
+    let cursorY = lyricsStartY;
+    let pageCount = 1;
+
+    blocks.forEach((_, idx) => {
+      const h = heights[idx];
+      if (h <= maxSinglePageHeight && cursorY + h > bottomSafeY) {
+        pageCount++;
+        cursorY = contentStartY;
+      }
+      cursorY += h;
+      if (cursorY > bottomSafeY) {
+        // Approximate overflow for giant unbreakable block
+        const overflow = cursorY - bottomSafeY;
+        const addedPages = Math.ceil(overflow / maxSinglePageHeight);
+        pageCount += addedPages;
+        cursorY = contentStartY + (overflow % maxSinglePageHeight);
+      }
+    });
+
+    if (notesText) {
+      const noteLines = doc.splitTextToSize(sanitizePdfText(notesText), contentWidth - 10);
+      const boxH = noteLines.length * 4.5 + 10;
+      if (cursorY + boxH + 6 > bottomSafeY) {
+        pageCount++;
+      }
+    }
+
+    return { pageCount, totalHeight };
+  };
+
+  // --------------------------------------------------------------------------
+  // 5. RENDER SONG SHEETS (Recording exact start page for TOC links)
+  // --------------------------------------------------------------------------
   songs.forEach((song, songIdx) => {
     addFreshPage();
     const startPage = doc.getCurrentPageInfo().pageNumber;
@@ -1766,13 +2499,13 @@ export async function buildSongbookPdfDocument(
 
     // Song Title
     doc.setFont('times', 'bold');
-    doc.setFontSize(22);
+    doc.setFontSize(21);
     doc.setTextColor(...PDF_COLORS.ink);
     const songTitleLines = doc.splitTextToSize(sanitizePdfText(song.title), contentWidth);
-    doc.text(songTitleLines, margin, cursorY + 2);
-    cursorY += songTitleLines.length * 8 + 2;
+    doc.text(songTitleLines, margin, cursorY + 1.8);
+    cursorY += songTitleLines.length * 7.6 + 1.8;
 
-    // Technical Metadata Strip (5 columns if duration exists, 4 otherwise)
+    // Technical Metadata Strip
     const albumTrackMeta = albumResolution?.orderedTracks.find((t) => t.song?.id === song.id);
     const effectiveDuration = albumTrackMeta?.duration || song.duration;
 
@@ -1793,20 +2526,18 @@ export async function buildSongbookPdfDocument(
       specs.push({ label: 'DURACIÓN', value: sanitizePdfText(effectiveDuration) });
     }
 
-    const specBoxH = 12.5;
+    const specBoxH = 12;
     doc.setFillColor(...PDF_COLORS.paperTint);
     doc.setDrawColor(...PDF_COLORS.ruleDark);
     doc.setLineWidth(0.35);
-    doc.line(margin, cursorY, pageWidth - margin, cursorY);
     doc.rect(margin, cursorY, contentWidth, specBoxH, 'F');
-    doc.setDrawColor(...PDF_COLORS.ruleDark);
     doc.line(margin, cursorY, pageWidth - margin, cursorY);
     doc.setDrawColor(...PDF_COLORS.ruleLight);
     doc.line(margin, cursorY + specBoxH, pageWidth - margin, cursorY + specBoxH);
 
-    const colW = contentWidth / specs.length;
+    const specColW = contentWidth / specs.length;
     specs.forEach((spec, idx) => {
-      const colX = margin + idx * colW;
+      const colX = margin + idx * specColW;
       if (idx > 0) {
         doc.setDrawColor(...PDF_COLORS.ruleLight);
         doc.setLineWidth(0.2);
@@ -1815,7 +2546,7 @@ export async function buildSongbookPdfDocument(
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(6.6);
       doc.setTextColor(...PDF_COLORS.slate);
-      doc.text(spec.label, colX + 2.8, cursorY + 4.3);
+      doc.text(spec.label, colX + 2.8, cursorY + 4.2);
 
       doc.setFont('helvetica', spec.highlight ? 'bold' : 'normal');
       doc.setFontSize(8.8);
@@ -1824,22 +2555,22 @@ export async function buildSongbookPdfDocument(
       } else {
         doc.setTextColor(...PDF_COLORS.ink);
       }
-      const maxVal = doc.splitTextToSize(spec.value, colW - 5)[0] || spec.value;
-      doc.text(maxVal, colX + 2.8, cursorY + 9.6);
+      const maxVal = doc.splitTextToSize(spec.value, specColW - 5)[0] || spec.value;
+      doc.text(maxVal, colX + 2.8, cursorY + 9.3);
     });
 
-    cursorY += specBoxH + 5;
+    cursorY += specBoxH + 4.5;
 
     // Chord Diagrams Vocabulary Strip (Guitar voicings used in this song)
     if (showChords && includeChordDiagrams) {
       const uniqueChords = extractUniqueChordsFromLyrics(displayedLyrics);
       if (uniqueChords.length > 0) {
         const maxDiagramsPerRow = 7;
-        const cellW = contentWidth / maxDiagramsPerRow; // ~25.1mm
-        const rowH = 20.5;
-        const cappedChords = uniqueChords.slice(0, 21); // up to 3 clean rows
+        const cellW = contentWidth / maxDiagramsPerRow;
+        const rowH = 19.5;
+        const cappedChords = uniqueChords.slice(0, 21);
         const numRows = Math.ceil(cappedChords.length / maxDiagramsPerRow);
-        const totalDiagramsH = 5.5 + numRows * rowH + 2;
+        const totalDiagramsH = 5.0 + numRows * rowH + 2;
 
         doc.setFont('helvetica', 'bold');
         doc.setFontSize(7.2);
@@ -1849,305 +2580,388 @@ export async function buildSongbookPdfDocument(
           margin,
           cursorY + 2
         );
-        cursorY += 4.5;
+        cursorY += 4.2;
 
         doc.setFillColor(253, 252, 250);
         doc.setDrawColor(...PDF_COLORS.ruleLight);
         doc.setLineWidth(0.25);
-        doc.roundedRect(margin, cursorY, contentWidth, numRows * rowH + 2.5, 1.2, 1.2, 'FD');
+        doc.roundedRect(margin, cursorY, contentWidth, numRows * rowH + 2.2, 1.2, 1.2, 'FD');
 
         cappedChords.forEach((chordSymbol, cIdx) => {
           const row = Math.floor(cIdx / maxDiagramsPerRow);
           const col = cIdx % maxDiagramsPerRow;
           const dx = margin + col * cellW;
-          const dy = cursorY + 1.5 + row * rowH;
+          const dy = cursorY + 1.3 + row * rowH;
           const voicing = getGuitarVoicing(chordSymbol, song.tuning);
           drawChordDiagramPdf(doc, voicing, dx, dy, cellW);
         });
 
-        cursorY += totalDiagramsH + 2;
+        cursorY += totalDiagramsH + 2.5;
       }
     }
 
-    const ensureSongSpace = (neededH: number) => {
-      if (cursorY + neededH > bottomSafeY) {
-        doc.addPage();
-        drawContinuationHeader(song.title, trackNum);
-        cursorY = contentStartY;
+    const lyricsStartY = cursorY;
+    const blocks = buildRenderBlocks(displayedLyrics);
+    const notesText = includeNotes && song.notes && song.notes.trim() ? song.notes.trim() : null;
+
+    // Evaluate verse lengths against 2-column width
+    const colEffectiveWidth = colWidth - twoColStandardTypo.chorusIndent;
+    let lyricLineCount = 0;
+    let longLineCount = 0;
+    let maxLineWidth = 0;
+
+    for (const block of blocks) {
+      for (const line of block.lines) {
+        const trimmed = line.trim();
+        if (!trimmed) continue;
+        if (showChords && isChordOnlyLine(line)) continue;
+        lyricLineCount++;
+        const lw = measureLyricLineWidth(line, twoColStandardTypo);
+        if (lw > maxLineWidth) maxLineWidth = lw;
+        if (lw > colEffectiveWidth) longLineCount++;
       }
-    };
+    }
 
-    // Estimate a lyric line's rendered height (accounting for wraps)
-    const measureLineHeight = (line: string): number => {
-      const trimmed = line.trim();
-      if (!trimmed) return 3.2;
+    const maxAllowedLongLines = Math.max(2, Math.floor(lyricLineCount * 0.12));
+    const versesFitTwoColumns =
+      longLineCount <= maxAllowedLongLines && maxLineWidth <= colEffectiveWidth * 1.16;
 
-      if (showChords && /\[([A-G][#b]?[^\]]*)\]/.test(line)) {
-        if (isChordOnlyLine(line)) {
-          return 7.5;
+    const singleSim = simulateSingleColumnPages(blocks, lyricsStartY, notesText, singleColTypo);
+
+    let chosenTwoPlan: TwoColLayoutPlan | null = null;
+    if (columnLayout === 2 || (columnLayout === 'auto' && versesFitTwoColumns)) {
+      const standardTwoPlan = simulateTwoColumnPlan(
+        blocks,
+        lyricsStartY,
+        notesText,
+        twoColStandardTypo
+      );
+      chosenTwoPlan = standardTwoPlan;
+
+      // Try gentle compaction ONLY if it strictly reduces the total printed pages
+      if (standardTwoPlan.totalPages > 1) {
+        const compactTwoPlan = simulateTwoColumnPlan(
+          blocks,
+          lyricsStartY,
+          notesText,
+          twoColCompactTypo
+        );
+        if (compactTwoPlan.totalPages < standardTwoPlan.totalPages) {
+          chosenTwoPlan = compactTwoPlan;
         }
-        if (chordPosition === 'above') {
-          const segments = parseLyricLine(line);
-          let posX = margin;
-          let wraps = 1;
-          for (const seg of segments) {
-            doc.setFont('helvetica', 'bold');
-            doc.setFontSize(chordFontPt);
-            const cText = sanitizePdfText(seg.chord || '');
-            const cW = cText ? doc.getTextWidth(cText) + 2.0 : 0;
+      }
+    }
 
-            doc.setFont('times', 'normal');
-            doc.setFontSize(lyricFontPt);
-            const lText = sanitizePdfText(seg.text || '');
-            const lW = lText ? doc.getTextWidth(lText) : 0;
-            const segW = Math.max(cW, lW);
-
-            if (posX + segW > pageWidth - margin && posX > margin) {
-              wraps++;
-              posX = margin;
-            }
-            posX += segW;
-          }
-          return wraps * stackedLineStep;
+    let useTwoColumns = false;
+    if (columnLayout === 1) {
+      useTwoColumns = false;
+    } else if (columnLayout === 2) {
+      useTwoColumns = true;
+    } else if (chosenTwoPlan) {
+      if (blocks.length < 2 && lyricLineCount < 10) {
+        useTwoColumns = false;
+      } else if (chosenTwoPlan.totalPages < singleSim.pageCount) {
+        useTwoColumns = true;
+      } else if (chosenTwoPlan.totalPages === singleSim.pageCount) {
+        const availP1 = bottomSafeY - lyricsStartY;
+        // For short 1-page songs (< 65% of page 1), 1 column is spacious and already 1 sheet;
+        // for medium/multi-page songs, 2 columns provides cleaner atril reading & room for notes.
+        if (singleSim.pageCount === 1 && singleSim.totalHeight < availP1 * 0.65) {
+          useTwoColumns = false;
+        } else {
+          useTwoColumns = true;
         }
-        // Inline
-        const plainApprox = sanitizePdfText(line.replace(/\[|\]/g, ' '));
-        doc.setFont('times', 'normal');
-        doc.setFontSize(lyricFontPt);
-        const wrapped = doc.splitTextToSize(plainApprox, contentWidth - 6);
-        return wrapped.length * (plainLineStep + 0.6);
       }
+    }
 
-      const cleanLine = sanitizePdfText(line.replace(/\[[^\]]+\]/g, ''));
-      doc.setFont('times', 'normal');
-      doc.setFontSize(lyricFontPt);
-      const splitLines = doc.splitTextToSize(cleanLine, contentWidth - 6);
-      return Math.max(1, splitLines.length) * plainLineStep;
-    };
+    const renderBlockAt = (
+      block: PdfRenderBlock,
+      boxX: number,
+      boxW: number,
+      startY: number,
+      typo: PdfTypoParams,
+      allowPageBreakInside: boolean
+    ): number => {
+      let y = startY;
+      const boxRight = boxX + boxW;
+      const indentX = block.isChorus ? boxX + typo.chorusIndent : boxX;
+      const effectiveW = boxRight - indentX;
 
-    // Parse into Sections and keep sections together when possible
-    const sections = parseLyricsIntoSections(displayedLyrics);
-    const maxSinglePageHeight = bottomSafeY - contentStartY;
+      const ensureBoxSpace = (neededH: number) => {
+        if (!allowPageBreakInside) return;
+        if (y + neededH > bottomSafeY) {
+          doc.addPage();
+          drawContinuationHeader(song.title, trackNum);
+          y = contentStartY;
+        }
+      };
 
-    sections.forEach((sec) => {
-      const headerH = sec.title ? 8.5 : 0;
-      const bodyH = sec.lines.reduce((acc, l) => acc + measureLineHeight(l), 0);
-      const totalSecH = headerH + bodyH + 4;
-
-      if (totalSecH <= maxSinglePageHeight && cursorY + totalSecH > bottomSafeY) {
-        doc.addPage();
-        drawContinuationHeader(song.title, trackNum);
-        cursorY = contentStartY;
-      }
-
-      const indentX = sec.isChorus ? margin + 3.8 : margin;
-      const effectiveRight = pageWidth - margin;
-      const effectiveWidth = effectiveRight - indentX;
-
-      if (sec.title) {
-        ensureSongSpace(13);
-        cursorY += 1.5;
-        const secLabel = sanitizePdfText(sec.title).toUpperCase();
+      if (block.title) {
+        ensureBoxSpace(11);
+        y += 1.2;
+        const secLabel = sanitizePdfText(block.title).toUpperCase();
         doc.setFont('helvetica', 'bold');
-        doc.setFontSize(8.2);
-        if (sec.isChorus) {
+        doc.setFontSize(typo.lyricFontPt <= 9.8 ? 7.8 : 8.2);
+        if (block.isChorus) {
           doc.setTextColor(...PDF_COLORS.accent);
-          doc.text(`[ ${secLabel} ]`, margin, cursorY);
-          cursorY += 1.6;
+          doc.text(`[ ${secLabel} ]`, boxX, y);
+          y += 1.5;
           doc.setDrawColor(...PDF_COLORS.accent);
           doc.setLineWidth(0.4);
-          doc.line(margin, cursorY, margin + doc.getTextWidth(`[ ${secLabel} ]`) + 4, cursorY);
+          doc.line(boxX, y, boxX + doc.getTextWidth(`[ ${secLabel} ]`) + 3.5, y);
         } else {
           doc.setTextColor(...PDF_COLORS.slate);
-          doc.text(secLabel, margin, cursorY);
-          cursorY += 1.6;
+          doc.text(secLabel, boxX, y);
+          y += 1.5;
           doc.setDrawColor(...PDF_COLORS.ruleLight);
           doc.setLineWidth(0.25);
-          doc.line(margin, cursorY, margin + Math.max(26, doc.getTextWidth(secLabel) + 4), cursorY);
+          doc.line(boxX, y, boxX + Math.max(22, doc.getTextWidth(secLabel) + 3.5), y);
         }
-        cursorY += 4.8;
+        y += 4.5;
       }
 
-      const sectionBodyStartY = cursorY;
+      const bodyStartY = y;
 
-      sec.lines.forEach((line) => {
+      block.lines.forEach((line) => {
         const trimmed = line.trim();
         if (!trimmed) {
-          cursorY += 3.2;
+          y += 2.8;
           return;
         }
 
         if (showChords && /\[([A-G][#b]?[^\]]*)\]/.test(line)) {
-          // Chord-only instrumental progression line (e.g. Intro / Solo / Outro)
           if (isChordOnlyLine(line)) {
             const chords = extractChordsInOrder(line);
-            ensureSongSpace(8);
-
+            ensureBoxSpace(typo.chordOnlyStep + 1);
             let cx = indentX;
-            const barY = cursorY + 1;
-            doc.setFillColor(...PDF_COLORS.paperTint);
-            doc.setDrawColor(...PDF_COLORS.ruleLight);
-            doc.setLineWidth(0.2);
-
-            // Render chord progression strip cleanly
             chords.forEach((ch, idx) => {
               const sanitized = sanitizePdfText(ch);
               doc.setFont('helvetica', 'bold');
-              doc.setFontSize(chordFontPt + 0.4);
-              const w = doc.getTextWidth(sanitized) + 5.5;
-              if (cx + w > effectiveRight && cx > indentX) {
-                cursorY += 7.2;
-                ensureSongSpace(7.5);
+              doc.setFontSize(typo.chordFontPt + 0.3);
+              const w = doc.getTextWidth(sanitized) + typo.chordPillPad;
+              if (cx + w > boxRight && cx > indentX) {
+                y += typo.chordOnlyStep;
+                ensureBoxSpace(typo.chordOnlyStep + 1);
                 cx = indentX;
               }
               doc.setFillColor(...PDF_COLORS.paperTint);
               doc.setDrawColor(...PDF_COLORS.ruleLight);
-              doc.roundedRect(cx, cursorY - 3.6, w, 5.4, 0.8, 0.8, 'FD');
+              doc.setLineWidth(0.2);
+              doc.roundedRect(cx, y - 3.5, w, 5.1, 0.8, 0.8, 'FD');
               doc.setTextColor(...PDF_COLORS.accent);
-              doc.text(sanitized, cx + w / 2, cursorY + 0.1, { align: 'center' });
-              cx += w + (idx < chords.length - 1 ? 1.8 : 0);
+              doc.text(sanitized, cx + w / 2, y + 0.1, { align: 'center' });
+              cx += w + (idx < chords.length - 1 ? 1.5 : 0);
             });
-            void barY;
-            cursorY += 7.2;
+            y += typo.chordOnlyStep;
             return;
           }
 
           if (chordPosition === 'above') {
             const segments = parseLyricLine(line);
-            ensureSongSpace(stackedLineStep + 2);
+            ensureBoxSpace(typo.stackedLineStep + 1.5);
             let posX = indentX;
 
             segments.forEach((seg) => {
               doc.setFont('helvetica', 'bold');
-              doc.setFontSize(chordFontPt);
+              doc.setFontSize(typo.chordFontPt);
               const chordText = sanitizePdfText(seg.chord || '');
-              const chordW = chordText ? doc.getTextWidth(chordText) + 2.0 : 0;
+              const chordW = chordText ? doc.getTextWidth(chordText) + 1.8 : 0;
 
               doc.setFont('times', 'normal');
-              doc.setFontSize(lyricFontPt);
+              doc.setFontSize(typo.lyricFontPt);
               const lyricText = sanitizePdfText(seg.text || '');
               const lyricW = lyricText ? doc.getTextWidth(lyricText) : 0;
               const segW = Math.max(chordW, lyricW);
 
-              if (posX + segW > effectiveRight && posX > indentX) {
-                cursorY += stackedLineStep;
-                ensureSongSpace(stackedLineStep + 2);
+              if (posX + segW > boxRight && posX > indentX) {
+                y += typo.stackedLineStep;
+                ensureBoxSpace(typo.stackedLineStep + 1.5);
                 posX = indentX;
               }
 
               if (chordText) {
                 doc.setFont('helvetica', 'bold');
-                doc.setFontSize(chordFontPt);
+                doc.setFontSize(typo.chordFontPt);
                 doc.setTextColor(...PDF_COLORS.accent);
-                doc.text(chordText, posX, cursorY - 0.8);
+                doc.text(chordText, posX, y - 0.8);
               }
 
               if (lyricText) {
                 doc.setFont('times', 'normal');
-                doc.setFontSize(lyricFontPt);
+                doc.setFontSize(typo.lyricFontPt);
                 doc.setTextColor(...PDF_COLORS.ink);
-                doc.text(lyricText, posX, cursorY + 3.6);
+                doc.text(lyricText, posX, y + 3.5);
               }
 
               posX += segW;
             });
 
-            cursorY += stackedLineStep;
+            y += typo.stackedLineStep;
           } else {
             // Inline chords
             const parts = line.split(/(\[[A-G][#b]?[^\]]*\])/g);
-            ensureSongSpace(plainLineStep + 1);
+            ensureBoxSpace(typo.plainLineStep + 1);
             let posX = indentX;
 
             parts.forEach((part) => {
               if (part.startsWith('[') && part.endsWith(']')) {
                 const chord = sanitizePdfText(part.slice(1, -1));
                 doc.setFont('helvetica', 'bold');
-                doc.setFontSize(chordFontPt);
+                doc.setFontSize(typo.chordFontPt);
                 const tagText = `[${chord}] `;
                 const chordW = doc.getTextWidth(tagText);
-                if (posX + chordW > effectiveRight && posX > indentX) {
-                  cursorY += plainLineStep + 0.6;
-                  ensureSongSpace(plainLineStep + 1);
+                if (posX + chordW > boxRight && posX > indentX) {
+                  y += typo.plainLineStep + 0.5;
+                  ensureBoxSpace(typo.plainLineStep + 1);
                   posX = indentX;
                 }
                 doc.setTextColor(...PDF_COLORS.accent);
-                doc.text(tagText, posX, cursorY);
+                doc.text(tagText, posX, y);
                 posX += chordW;
               } else if (part) {
                 doc.setFont('times', 'normal');
-                doc.setFontSize(lyricFontPt);
+                doc.setFontSize(typo.lyricFontPt);
                 doc.setTextColor(...PDF_COLORS.ink);
                 const words = sanitizePdfText(part).split(' ');
                 words.forEach((word, wIdx) => {
                   const wText = wIdx === 0 ? word : ' ' + word;
                   if (!wText) return;
                   const wW = doc.getTextWidth(wText);
-                  if (posX + wW > effectiveRight && posX > indentX) {
-                    cursorY += plainLineStep + 0.6;
-                    ensureSongSpace(plainLineStep + 1);
+                  if (posX + wW > boxRight && posX > indentX) {
+                    y += typo.plainLineStep + 0.5;
+                    ensureBoxSpace(typo.plainLineStep + 1);
                     posX = indentX;
                   }
-                  doc.text(wText, posX, cursorY);
+                  doc.text(wText, posX, y);
                   posX += wW;
                 });
               }
             });
-            cursorY += plainLineStep + 0.6;
+            y += typo.plainLineStep + 0.5;
           }
         } else {
-          // Plain lyric line
           const cleanLine = sanitizePdfText(line.replace(/\[[^\]]+\]/g, ''));
           doc.setFont('times', 'normal');
-          doc.setFontSize(lyricFontPt);
+          doc.setFontSize(typo.lyricFontPt);
           doc.setTextColor(...PDF_COLORS.ink);
-          const splitLines = doc.splitTextToSize(cleanLine, effectiveWidth);
+          const splitLines = doc.splitTextToSize(cleanLine, Math.max(20, effectiveW));
           splitLines.forEach((sLine: string) => {
-            ensureSongSpace(plainLineStep + 1);
-            doc.text(sLine, indentX, cursorY);
-            cursorY += plainLineStep;
+            ensureBoxSpace(typo.plainLineStep + 1);
+            doc.text(sLine, indentX, y);
+            y += typo.plainLineStep;
           });
         }
       });
 
-      // Draw Chorus left vertical accent stripe if section remained on same page
-      if (sec.isChorus && cursorY > sectionBodyStartY) {
+      if (block.isChorus && y > bodyStartY) {
         doc.setFillColor(...PDF_COLORS.accent);
-        doc.rect(margin + 0.5, sectionBodyStartY - 2.5, 0.85, cursorY - sectionBodyStartY + 0.5, 'F');
+        doc.rect(boxX + 0.4, bodyStartY - 2.3, 0.75, y - bodyStartY + 0.4, 'F');
       }
 
-      cursorY += 3.5;
-    });
+      return y + typo.blockGap;
+    };
 
-    // Performance & Arrangement Notes Box
-    if (includeNotes && song.notes && song.notes.trim()) {
-      const noteLines = doc.splitTextToSize(sanitizePdfText(song.notes.trim()), contentWidth - 10);
+    const drawNotesBox = (text: string, boxX: number, boxW: number, boxY: number) => {
+      const noteLines = doc.splitTextToSize(sanitizePdfText(text), boxW - 10);
       const boxH = noteLines.length * 4.5 + 10;
-      ensureSongSpace(boxH + 6);
-      cursorY += 3;
 
       doc.setFillColor(...PDF_COLORS.paperTint);
       doc.setDrawColor(...PDF_COLORS.ruleLight);
       doc.setLineWidth(0.25);
-      doc.rect(margin, cursorY, contentWidth, boxH, 'FD');
+      doc.rect(boxX, boxY, boxW, boxH, 'FD');
 
       doc.setFillColor(...PDF_COLORS.gold);
-      doc.rect(margin, cursorY, 1.2, boxH, 'F');
+      doc.rect(boxX, boxY, 1.2, boxH, 'F');
 
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(7.2);
       doc.setTextColor(...PDF_COLORS.slate);
-      doc.text('NOTAS DE INTERPRETACIÓN & ARREGLOS', margin + 4.5, cursorY + 4.8);
+      doc.text('NOTAS DE INTERPRETACIÓN & ARREGLOS', boxX + 4.5, boxY + 4.8);
 
       doc.setFont('times', 'italic');
-      doc.setFontSize(9.2);
+      doc.setFontSize(9.1);
       doc.setTextColor(...PDF_COLORS.ink);
-      doc.text(noteLines, margin + 4.5, cursorY + 9.5);
+      doc.text(noteLines, boxX + 4.5, boxY + 9.4);
+    };
+
+    if (useTwoColumns && chosenTwoPlan) {
+      const { typo, pages, notesPlacement } = chosenTwoPlan;
+
+      let lastPageMaxY = lyricsStartY;
+      let lastPageRightEndY = lyricsStartY;
+
+      pages.forEach((planPage, pIdx) => {
+        if (pIdx > 0) {
+          doc.addPage();
+          drawContinuationHeader(song.title, trackNum);
+        }
+
+        const pageStartY = pIdx === 0 ? lyricsStartY : contentStartY;
+
+        let leftY = pageStartY;
+        planPage.leftBlocks.forEach((b) => {
+          leftY = renderBlockAt(b, col0X, colWidth, leftY, typo, false);
+        });
+
+        let rightY = pageStartY;
+        planPage.rightBlocks.forEach((b) => {
+          rightY = renderBlockAt(b, col1X, colWidth, rightY, typo, false);
+        });
+
+        const pageMaxY = Math.max(leftY, rightY);
+        if (planPage.rightBlocks.length > 0 && pageMaxY > pageStartY) {
+          doc.setDrawColor(...PDF_COLORS.ruleLight);
+          doc.setLineWidth(0.2);
+          doc.line(dividerX, pageStartY - 1.5, dividerX, Math.min(bottomSafeY, pageMaxY - 1));
+        }
+
+        lastPageMaxY = pageMaxY;
+        lastPageRightEndY = rightY;
+      });
+
+      if (notesText) {
+        if (notesPlacement === 'full-bottom') {
+          drawNotesBox(notesText, margin, contentWidth, lastPageMaxY + 2.5);
+        } else if (notesPlacement === 'right-col') {
+          drawNotesBox(notesText, col1X, colWidth, lastPageRightEndY + 2.5);
+        } else if (notesPlacement === 'new-page') {
+          doc.addPage();
+          drawContinuationHeader(song.title, trackNum);
+          drawNotesBox(notesText, margin, contentWidth, contentStartY + 2);
+        }
+      }
+    } else {
+      // Single-column rendering (e.g., long-verse songs, very short songs, or explicit 1-col)
+      const typo = singleColTypo;
+      const maxSinglePageHeight = bottomSafeY - contentStartY;
+
+      blocks.forEach((block) => {
+        const blockH = measureBlockHeight(block, contentWidth, typo);
+        if (blockH <= maxSinglePageHeight && cursorY + blockH > bottomSafeY) {
+          doc.addPage();
+          drawContinuationHeader(song.title, trackNum);
+          cursorY = contentStartY;
+        }
+        cursorY = renderBlockAt(block, margin, contentWidth, cursorY, typo, true);
+      });
+
+      if (notesText) {
+        const noteLines = doc.splitTextToSize(sanitizePdfText(notesText), contentWidth - 10);
+        const boxH = noteLines.length * 4.5 + 10;
+        if (cursorY + boxH + 6 > bottomSafeY) {
+          doc.addPage();
+          drawContinuationHeader(song.title, trackNum);
+          cursorY = contentStartY;
+        } else {
+          cursorY += 3;
+        }
+        drawNotesBox(notesText, margin, contentWidth, cursorY);
+      }
     }
   });
 
   // --------------------------------------------------------------------------
-  // 5. POPULATE TABLE OF CONTENTS WITH EXACT PAGE NUMBERS & INTERNAL LINKS
+  // 6. POPULATE TABLE OF CONTENTS WITH EXACT PAGE NUMBERS & INTERNAL LINKS
   // --------------------------------------------------------------------------
   if (includeIndex && tocPageNumbers.length > 0) {
     const entries = albumResolution
@@ -2197,96 +3011,169 @@ export async function buildSongbookPdfDocument(
       doc.setDrawColor(...PDF_COLORS.ruleDark);
       doc.setLineWidth(0.5);
       doc.line(margin, cy, pageWidth - margin, cy);
-      cy += 9;
-
-      // Column headers
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(7.2);
-      doc.setTextColor(...PDF_COLORS.slate);
-      doc.text('PISTA', margin, cy);
-      doc.text('TÍTULO Y DATOS MUSICALES', margin + 12, cy);
-      doc.text('PÁG.', pageWidth - margin, cy, { align: 'right' });
-      cy += 3;
-
-      doc.setDrawColor(...PDF_COLORS.ruleLight);
-      doc.setLineWidth(0.2);
-      doc.line(margin, cy, pageWidth - margin, cy);
-      cy += 6;
+      cy += 8;
 
       const slice = entries.slice(
         pageSliceIdx * tocRowsPerPage,
         (pageSliceIdx + 1) * tocRowsPerPage
       );
 
-      slice.forEach((entry) => {
-        const song = entry.song;
-        const targetPage = song ? songStartPageMap.get(song.id) : undefined;
-        const semitones = song ? semitonesMap[song.id] ?? defaultSemitones : 0;
-        const currentKey = song ? transposeChord(song.key, semitones, accidentalPreference) : '';
+      if (tocUseTwoColumns) {
+        // 2-Column Compact TOC for large songbooks (> 21 songs)
+        const tocHeaderY = cy;
+        [col0X, col1X].forEach((cX) => {
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(6.6);
+          doc.setTextColor(...PDF_COLORS.slate);
+          doc.text('PISTA', cX, tocHeaderY);
+          doc.text('TÍTULO', cX + 8.5, tocHeaderY);
+          doc.text('PÁG.', cX + colWidth, tocHeaderY, { align: 'right' });
 
-        // Track Number
-        doc.setFont('helvetica', 'bold');
-        doc.setFontSize(9.5);
-        doc.setTextColor(...PDF_COLORS.accent);
-        doc.text(`${String(entry.order).padStart(2, '0')}`, margin + 4.5, cy, { align: 'right' });
-
-        // Song Title
-        doc.setFont('times', 'bold');
-        doc.setFontSize(11.5);
-        doc.setTextColor(...(song ? PDF_COLORS.ink : PDF_COLORS.muted));
-        const safeTitle = sanitizePdfText(entry.title);
-        doc.text(safeTitle, margin + 12, cy);
-        const titleW = doc.getTextWidth(safeTitle);
-
-        // Right-aligned Page Number
-        doc.setFont('helvetica', 'bold');
-        doc.setFontSize(10.5);
-        doc.setTextColor(...(targetPage ? PDF_COLORS.ink : PDF_COLORS.muted));
-        const pageStr = targetPage ? String(targetPage) : '—';
-        doc.text(pageStr, pageWidth - margin, cy, { align: 'right' });
-        const pageStrW = doc.getTextWidth(pageStr);
-
-        // Meta Info (placed before page number)
-        const metaItems: string[] = [];
-        if (song) {
-          if (currentKey) metaItems.push(currentKey);
-          metaItems.push(song.timeSignature || '4/4');
-          if (song.tempo) metaItems.push(`${song.tempo} BPM`);
-          if (entry.duration) metaItems.push(entry.duration);
-        } else {
-          metaItems.push('Sin ficha en catálogo');
-        }
-        const metaStr = sanitizePdfText(metaItems.join(' · '));
-        doc.setFont('helvetica', 'normal');
-        doc.setFontSize(8);
-        doc.setTextColor(...PDF_COLORS.slate);
-        const metaRightX = pageWidth - margin - pageStrW - 6;
-        doc.text(metaStr, metaRightX, cy, { align: 'right' });
-        const metaW = doc.getTextWidth(metaStr);
-
-        // Dotted leader between title and meta
-        const dotStartX = margin + 12 + titleW + 3;
-        const dotEndX = metaRightX - metaW - 3;
-        if (dotEndX > dotStartX + 4) {
           doc.setDrawColor(...PDF_COLORS.ruleLight);
-          doc.setLineWidth(0.25);
-          (doc as unknown as { setLineDashPattern?: (a: number[], p: number) => void }).setLineDashPattern?.([0.6, 1.5], 0);
-          doc.line(dotStartX, cy - 0.5, dotEndX, cy - 0.5);
-          (doc as unknown as { setLineDashPattern?: (a: number[], p: number) => void }).setLineDashPattern?.([], 0);
-        }
+          doc.setLineWidth(0.2);
+          doc.line(cX, tocHeaderY + 2.5, cX + colWidth, tocHeaderY + 2.5);
+        });
 
-        // Clickable PDF link to song page
-        if (targetPage) {
-          doc.link(margin, cy - 5, contentWidth, 8, { pageNumber: targetPage });
-        }
+        const rowsStartY = tocHeaderY + 7.5;
+        const rowStep = 8.1;
+        const leftCount = Math.min(tocRowsPerCol, slice.length);
+        const maxRowsInPage = Math.min(tocRowsPerCol, Math.max(leftCount, slice.length - leftCount));
 
-        cy += 9.8;
-      });
+        doc.setDrawColor(...PDF_COLORS.ruleLight);
+        doc.setLineWidth(0.2);
+        doc.line(dividerX, tocHeaderY, dividerX, rowsStartY + maxRowsInPage * rowStep - 3);
+
+        slice.forEach((entry, idxInSlice) => {
+          const isRightCol = idxInSlice >= tocRowsPerCol;
+          const rowInCol = isRightCol ? idxInSlice - tocRowsPerCol : idxInSlice;
+          const cX = isRightCol ? col1X : col0X;
+          const rowY = rowsStartY + rowInCol * rowStep;
+
+          const song = entry.song;
+          const targetPage = song ? songStartPageMap.get(song.id) : undefined;
+          const semitones = song ? semitonesMap[song.id] ?? defaultSemitones : 0;
+          const currentKey = song ? transposeChord(song.key, semitones, accidentalPreference) : '';
+
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(8.2);
+          doc.setTextColor(...PDF_COLORS.accent);
+          doc.text(`${String(entry.order).padStart(2, '0')}`, cX + 3.5, rowY, { align: 'right' });
+
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(9);
+          doc.setTextColor(...(targetPage ? PDF_COLORS.ink : PDF_COLORS.muted));
+          const pageStr = targetPage ? String(targetPage) : '—';
+          doc.text(pageStr, cX + colWidth, rowY, { align: 'right' });
+          const pageStrW = doc.getTextWidth(pageStr);
+
+          const metaLabel = song
+            ? sanitizePdfText([currentKey, song.timeSignature || '4/4'].filter(Boolean).join('·'))
+            : '';
+          doc.setFont('helvetica', 'normal');
+          doc.setFontSize(7.2);
+          doc.setTextColor(...PDF_COLORS.slate);
+          const metaRightX = cX + colWidth - pageStrW - 3.5;
+          if (metaLabel) {
+            doc.text(metaLabel, metaRightX, rowY, { align: 'right' });
+          }
+          const metaW = metaLabel ? doc.getTextWidth(metaLabel) : 0;
+
+          doc.setFont('times', 'bold');
+          doc.setFontSize(10);
+          doc.setTextColor(...(song ? PDF_COLORS.ink : PDF_COLORS.muted));
+          const titleMaxW = Math.max(25, colWidth - 8.5 - pageStrW - metaW - 7);
+          let safeTitle = sanitizePdfText(entry.title);
+          if (doc.getTextWidth(safeTitle) > titleMaxW) {
+            while (safeTitle.length > 3 && doc.getTextWidth(safeTitle + '…') > titleMaxW) {
+              safeTitle = safeTitle.slice(0, -1);
+            }
+            safeTitle = safeTitle.trimEnd() + '…';
+          }
+          doc.text(safeTitle, cX + 8.5, rowY);
+
+          if (targetPage) {
+            doc.link(cX, rowY - 4.5, colWidth, 7, { pageNumber: targetPage });
+          }
+        });
+      } else {
+        // Standard 1-Column TOC (<= 21 entries)
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(7.2);
+        doc.setTextColor(...PDF_COLORS.slate);
+        doc.text('PISTA', margin, cy);
+        doc.text('TÍTULO Y DATOS MUSICALES', margin + 12, cy);
+        doc.text('PÁG.', pageWidth - margin, cy, { align: 'right' });
+        cy += 3;
+
+        doc.setDrawColor(...PDF_COLORS.ruleLight);
+        doc.setLineWidth(0.2);
+        doc.line(margin, cy, pageWidth - margin, cy);
+        cy += 6;
+
+        slice.forEach((entry) => {
+          const song = entry.song;
+          const targetPage = song ? songStartPageMap.get(song.id) : undefined;
+          const semitones = song ? semitonesMap[song.id] ?? defaultSemitones : 0;
+          const currentKey = song ? transposeChord(song.key, semitones, accidentalPreference) : '';
+
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(9.5);
+          doc.setTextColor(...PDF_COLORS.accent);
+          doc.text(`${String(entry.order).padStart(2, '0')}`, margin + 4.5, cy, { align: 'right' });
+
+          doc.setFont('times', 'bold');
+          doc.setFontSize(11.5);
+          doc.setTextColor(...(song ? PDF_COLORS.ink : PDF_COLORS.muted));
+          const safeTitle = sanitizePdfText(entry.title);
+          doc.text(safeTitle, margin + 12, cy);
+          const titleW = doc.getTextWidth(safeTitle);
+
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(10.5);
+          doc.setTextColor(...(targetPage ? PDF_COLORS.ink : PDF_COLORS.muted));
+          const pageStr = targetPage ? String(targetPage) : '—';
+          doc.text(pageStr, pageWidth - margin, cy, { align: 'right' });
+          const pageStrW = doc.getTextWidth(pageStr);
+
+          const metaItems: string[] = [];
+          if (song) {
+            if (currentKey) metaItems.push(currentKey);
+            metaItems.push(song.timeSignature || '4/4');
+            if (song.tempo) metaItems.push(`${song.tempo} BPM`);
+            if (entry.duration) metaItems.push(entry.duration);
+          } else {
+            metaItems.push('Sin ficha en catálogo');
+          }
+          const metaStr = sanitizePdfText(metaItems.join(' · '));
+          doc.setFont('helvetica', 'normal');
+          doc.setFontSize(8);
+          doc.setTextColor(...PDF_COLORS.slate);
+          const metaRightX = pageWidth - margin - pageStrW - 6;
+          doc.text(metaStr, metaRightX, cy, { align: 'right' });
+          const metaW = doc.getTextWidth(metaStr);
+
+          const dotStartX = margin + 12 + titleW + 3;
+          const dotEndX = metaRightX - metaW - 3;
+          if (dotEndX > dotStartX + 4) {
+            doc.setDrawColor(...PDF_COLORS.ruleLight);
+            doc.setLineWidth(0.25);
+            (doc as unknown as { setLineDashPattern?: (a: number[], p: number) => void }).setLineDashPattern?.([0.6, 1.5], 0);
+            doc.line(dotStartX, cy - 0.5, dotEndX, cy - 0.5);
+            (doc as unknown as { setLineDashPattern?: (a: number[], p: number) => void }).setLineDashPattern?.([], 0);
+          }
+
+          if (targetPage) {
+            doc.link(margin, cy - 5, contentWidth, 8, { pageNumber: targetPage });
+          }
+
+          cy += 9.8;
+        });
+      }
     });
   }
 
   // --------------------------------------------------------------------------
-  // 6. RUNNING PAGE FOOTERS ACROSS ALL INTERIOR PAGES
+  // 7. RUNNING PAGE FOOTERS ACROSS ALL INTERIOR PAGES
   // --------------------------------------------------------------------------
   const totalPages = doc.internal.pages.length - 1;
   for (let p = 1; p <= totalPages; p++) {
@@ -2295,7 +3182,7 @@ export async function buildSongbookPdfDocument(
 
     doc.setDrawColor(...PDF_COLORS.ruleLight);
     doc.setLineWidth(0.22);
-    doc.line(margin, pageHeight - 14, pageWidth - margin, pageHeight - 14);
+    doc.line(margin, pageHeight - 13, pageWidth - margin, pageHeight - 13);
 
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(7.5);
@@ -2303,7 +3190,7 @@ export async function buildSongbookPdfDocument(
     doc.text(
       sanitizePdfText(`${title}  ·  ${author}`),
       margin,
-      pageHeight - 9.5
+      pageHeight - 8.8
     );
 
     doc.setFont('helvetica', 'bold');
@@ -2311,7 +3198,7 @@ export async function buildSongbookPdfDocument(
     doc.text(
       `Página ${p} de ${totalPages}`,
       pageWidth - margin,
-      pageHeight - 9.5,
+      pageHeight - 8.8,
       { align: 'right' }
     );
   }

@@ -551,11 +551,26 @@ body.keyboard-navigation *:focus-visible {
     padding: 1.5cm 0 !important;
   }
 
-  /* Control de saltos de página para secciones de estrofas y estribillos */
+  /* Control de saltos de página para secciones y estrofas */
+  .musician-lyrics-flow.is-two-columns {
+    column-count: 2 !important;
+    column-gap: 0.85cm !important;
+    column-rule: 1px solid #dddddd !important;
+    column-fill: balance !important;
+  }
+
+  .musician-lyrics-flow.is-two-columns.is-multi-page {
+    column-fill: auto !important;
+  }
+
   .musician-print-section {
+    margin-bottom: 1.4rem !important;
+  }
+
+  .musician-print-section.is-single-stanza,
+  .musician-stanza-block {
     break-inside: avoid !important;
     page-break-inside: avoid !important;
-    margin-bottom: 1.4rem !important;
   }
 
   .musician-print-section-header {

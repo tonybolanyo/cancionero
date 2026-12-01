@@ -31,6 +31,7 @@ import { isSafeExternalUrl } from '../utils/authConfig';
 import { ResponsiveAlbumCover } from '../components/ResponsiveAlbumCover';
 import { ALBUM_DETAIL_COVER_SIZES } from '../utils/albumCover';
 import {
+  SongbookColumnLayout,
   resolveAlbumSongsInOrder,
   exportAlbumSongbookToPdfFile,
   exportSongbookToAtrilPrint
@@ -65,6 +66,7 @@ export const AlbumDetailPage: React.FC<AlbumDetailPageProps> = ({
   const [accidentalPreference, setAccidentalPreference] = useState<AccidentalPreference>('sharps');
   const [includeChordDiagrams, setIncludeChordDiagrams] = useState(true);
   const [includeSongNotes, setIncludeSongNotes] = useState(true);
+  const [columnLayout, setColumnLayout] = useState<SongbookColumnLayout>('auto');
   const [songbookFeedback, setSongbookFeedback] = useState<{
     type: 'success' | 'error';
     message: string;
@@ -142,7 +144,8 @@ export const AlbumDetailPage: React.FC<AlbumDetailPageProps> = ({
         chordPosition,
         accidentalPreference,
         includeChordDiagrams,
-        includeNotes: includeSongNotes
+        includeNotes: includeSongNotes,
+        columnLayout
       });
       const missingNote =
         result.missingCount > 0
@@ -178,7 +181,8 @@ export const AlbumDetailPage: React.FC<AlbumDetailPageProps> = ({
       accidentalPreference,
       includeCover: true,
       includeIndex: true,
-      includeNotes: includeSongNotes
+      includeNotes: includeSongNotes,
+      columnLayout
     });
   };
 
@@ -429,6 +433,32 @@ export const AlbumDetailPage: React.FC<AlbumDetailPageProps> = ({
                     />
                     <span>Notas de interpretación</span>
                   </label>
+                </div>
+
+                <div className="pt-2 border-t border-[var(--border-subtle)]">
+                  <span className="block text-[11px] text-[var(--text-muted)] mb-1.5">
+                    Disposición en atril (para ahorrar hojas)
+                  </span>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {([
+                      { value: 'auto', label: 'Auto (2 col.)' },
+                      { value: 2, label: '2 columnas' },
+                      { value: 1, label: '1 columna' }
+                    ] as const).map((opt) => (
+                      <button
+                        key={String(opt.value)}
+                        type="button"
+                        onClick={() => setColumnLayout(opt.value)}
+                        className={`py-1.5 px-2 rounded-lg text-[11px] font-medium border transition-colors cursor-pointer ${
+                          columnLayout === opt.value
+                            ? 'bg-[var(--accent-subtle)] border-[var(--accent-border)] text-[var(--accent-primary)]'
+                            : 'bg-[var(--bg-surface-subtle)] border-[var(--border-subtle)] text-[var(--text-secondary)]'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
                 </div>
               </div>
             )}
