@@ -749,25 +749,27 @@ export function generateSongbookHtml(
     .musician-cover-page {
       break-after: page !important;
       page-break-after: always !important;
-      min-height: 85vh;
+      min-height: 26.2cm;
+      width: 100%;
       display: flex;
       flex-direction: column;
       justify-content: center;
       align-items: center;
       text-align: center;
-      padding: 4cm 1.5cm;
+      padding: 2.5cm 1.5cm;
       border: 4px double #111111;
-      margin-bottom: 2cm;
+      margin: 0 auto;
     }
 
     .musician-cover-kicker {
       font-family: var(--font-mono);
       font-size: 11px;
       letter-spacing: 0.25em;
+      padding-left: 0.25em;
       text-transform: uppercase;
       font-weight: 700;
       color: #555555;
-      margin-bottom: 1.2rem;
+      margin: 0 0 1.2rem 0;
     }
 
     .musician-cover-title {
@@ -777,7 +779,8 @@ export function generateSongbookHtml(
       line-height: 1.15;
       letter-spacing: -0.02em;
       color: #000000;
-      margin: 0 0 1rem 0;
+      margin: 0 0 0.9rem 0;
+      max-width: 15cm;
     }
 
     .musician-cover-subtitle {
@@ -785,7 +788,7 @@ export function generateSongbookHtml(
       font-size: 18px;
       font-style: italic;
       color: #444444;
-      margin: 0 0 2rem 0;
+      margin: 0 auto;
       max-width: 500px;
     }
 
@@ -793,14 +796,22 @@ export function generateSongbookHtml(
       width: 80px;
       height: 2px;
       background: #000000;
-      margin: 1.5rem 0;
+      margin: 1.6rem auto;
     }
 
     .musician-cover-meta {
       font-family: var(--font-sans);
       font-size: 14px;
       color: #222222;
-      line-height: 1.6;
+      line-height: 1.55;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.35rem;
+    }
+
+    .musician-cover-meta p {
+      margin: 0;
     }
 
     .musician-cover-author strong {
@@ -811,14 +822,15 @@ export function generateSongbookHtml(
       font-family: var(--font-mono);
       font-size: 12px;
       color: #666666;
-      margin-top: 0.8rem;
+      margin-top: 0.45rem !important;
     }
 
     .musician-cover-footer-note {
       font-family: var(--font-sans);
       font-size: 11px;
       color: #777777;
-      margin-top: 3rem;
+      margin-top: 2.5rem;
+      max-width: 460px;
       font-style: italic;
     }
 
@@ -1638,6 +1650,41 @@ async function loadAlbumCoverDataUrl(album?: Album): Promise<string | null> {
 }
 
 /**
+ * Draws text centered horizontally at `cx` while accurately compensating for `charSpace`,
+ * because jsPDF's `{ align: 'center', charSpace }` ignores inter-character spacing when
+ * computing the text origin and shifts tracked text to the right.
+ */
+function drawCenteredTrackedText(
+  doc: jsPDF,
+  text: string,
+  cx: number,
+  y: number,
+  charSpace: number,
+  maxWidth?: number
+): void {
+  const clean = text.trim();
+  if (!clean) return;
+
+  let effectiveCharSpace = Math.max(0, charSpace);
+  const baseWidth = doc.getTextWidth(clean);
+
+  if (maxWidth && clean.length > 1) {
+    const fullTrackedWidth = baseWidth + (clean.length - 1) * effectiveCharSpace;
+    if (fullTrackedWidth > maxWidth) {
+      effectiveCharSpace = Math.max(0, (maxWidth - baseWidth) / (clean.length - 1));
+    }
+  }
+
+  if (effectiveCharSpace <= 0.01 || clean.length <= 1) {
+    doc.text(clean, cx, y, { align: 'center' });
+    return;
+  }
+
+  const trackedWidth = baseWidth + (clean.length - 1) * effectiveCharSpace;
+  doc.text(clean, cx - trackedWidth / 2, y, { charSpace: effectiveCharSpace });
+}
+
+/**
  * Draws a crisp vector diamond ornament centered at (cx, cy).
  */
 function drawDiamondOrnament(doc: jsPDF, cx: number, cy: number, halfSpan: number): void {
@@ -1661,11 +1708,12 @@ function drawVectorVinylCoverEmblem(
   radius: number,
   labelText: string
 ): void {
-  // Subtle square matte frame
+  // Subtle square matte frame (matches photo matte padding)
+  const matteHalf = radius + 6;
   doc.setFillColor(...PDF_COLORS.paperTint);
   doc.setDrawColor(...PDF_COLORS.ruleLight);
   doc.setLineWidth(0.4);
-  doc.rect(cx - radius - 6, cy - radius - 6, (radius + 6) * 2, (radius + 6) * 2, 'FD');
+  doc.rect(cx - matteHalf, cy - matteHalf, matteHalf * 2, matteHalf * 2, 'FD');
 
   // Outer vinyl disc
   doc.setFillColor(28, 28, 32);
@@ -1683,20 +1731,29 @@ function drawVectorVinylCoverEmblem(
   doc.circle(cx, cy, radius * 0.34, 'F');
   doc.setDrawColor(255, 255, 255);
   doc.setLineWidth(0.25);
-  doc.circle(cx, cy, radius * 0.30, 'S');
+  doc.circle(cx, cy, radius * 0.3, 'S');
 
-  // Label text
+  // Label text cleanly wrapped/fitted inside the upper label arc
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(7.5);
+  doc.setFontSize(6.5);
   doc.setTextColor(255, 255, 255);
-  const shortLabel = sanitizePdfText(labelText).slice(0, 14).toUpperCase();
-  if (shortLabel) {
-    doc.text(shortLabel, cx, cy - 2.5, { align: 'center' });
+  const rawUpper = sanitizePdfText(labelText).trim().toUpperCase();
+  if (rawUpper) {
+    const labelLines = (doc.splitTextToSize(rawUpper, radius * 0.44) as string[])
+      .map((l) => l.trim())
+      .filter(Boolean)
+      .slice(0, 2);
+    if (labelLines.length === 1) {
+      doc.text(labelLines[0], cx, cy - 4.4, { align: 'center' });
+    } else if (labelLines.length === 2) {
+      doc.text(labelLines[0], cx, cy - 6.0, { align: 'center' });
+      doc.text(labelLines[1], cx, cy - 3.3, { align: 'center' });
+    }
   }
 
-  // Spindle hole
+  // Spindle hole centered on the disc
   doc.setFillColor(255, 255, 255);
-  doc.circle(cx, cy + 1.8, 1.5, 'F');
+  doc.circle(cx, cy + 1.5, 1.5, 'F');
 }
 
 /**
@@ -1929,6 +1986,7 @@ export async function buildSongbookPdfDocument(
   // --------------------------------------------------------------------------
   if (includeCover) {
     addFreshPage();
+    const centerX = pageWidth / 2;
 
     // Outer double border frame
     doc.setDrawColor(...PDF_COLORS.ruleDark);
@@ -1938,23 +1996,29 @@ export async function buildSongbookPdfDocument(
     doc.setDrawColor(...PDF_COLORS.gold);
     doc.rect(14.5, 14.5, pageWidth - 29, pageHeight - 29);
 
-    // Top edition kicker
+    // Top edition kicker (centered accurately with charSpace compensation)
+    const topRuleY = 31;
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(8.5);
     doc.setTextColor(...PDF_COLORS.accent);
-    doc.text(sanitizePdfText(editionLabel.toUpperCase()), pageWidth / 2, 27, {
-      align: 'center',
-      charSpace: 1.2
-    });
+    drawCenteredTrackedText(
+      doc,
+      sanitizePdfText(editionLabel.toUpperCase()),
+      centerX,
+      26.2,
+      1.2,
+      contentWidth - 34
+    );
 
     doc.setDrawColor(...PDF_COLORS.ruleLight);
     doc.setLineWidth(0.3);
-    doc.line(margin + 15, 31, pageWidth - margin - 15, 31);
+    doc.line(margin + 15, topRuleY, pageWidth - margin - 15, topRuleY);
 
-    // Artwork showcase (Album Cover or Vector Emblem)
+    // Artwork showcase (Album Cover or Vector Emblem, identical 92x92mm matte box)
     const artSize = 86;
     const artX = (pageWidth - artSize) / 2;
-    const artY = 42;
+    const artY = 43;
+    const matteBottomY = artY + artSize + 3;
 
     if (coverDataUrl) {
       doc.setFillColor(...PDF_COLORS.paperTint);
@@ -1968,39 +2032,86 @@ export async function buildSongbookPdfDocument(
       doc.setLineWidth(0.35);
       doc.rect(artX, artY, artSize, artSize, 'S');
     } else {
-      drawVectorVinylCoverEmblem(doc, pageWidth / 2, artY + artSize / 2, 37, title);
+      drawVectorVinylCoverEmblem(doc, centerX, artY + artSize / 2, 40, title);
     }
 
+    // Bottom Imprint geometry (computed before middle block so vertical spacing stays balanced)
+    const bottomRuleY = pageHeight - 34;
+
+    // Prepare Title & Subtitle lines to measure exact vertical span
+    doc.setFont('times', 'bold');
+    doc.setFontSize(28);
+    const titleLines = (doc.splitTextToSize(sanitizePdfText(title), contentWidth - 18) as string[])
+      .map((l) => l.trim())
+      .filter(Boolean);
+
+    doc.setFont('times', 'italic');
+    doc.setFontSize(12.5);
+    const subLines = (doc.splitTextToSize(sanitizePdfText(subtitle), contentWidth - 26) as string[])
+      .map((l) => l.trim())
+      .filter(Boolean);
+
+    const titleCapH = 6.8;
+    const titleLineStep = 10.8;
+    const subLineStep = 5.4;
+    const titleGapToSub = 12.5;
+    const subGapToOrnament = 10.5;
+    const ornamentGapToAuthor = 12.5;
+    const authorGapToMeta = 7.5;
+
+    const extraTitleH = Math.max(0, titleLines.length - 1) * titleLineStep;
+    const extraSubH = Math.max(0, subLines.length - 1) * subLineStep;
+    const middleVisualSpan =
+      titleCapH +
+      extraTitleH +
+      (subLines.length > 0 ? titleGapToSub + extraSubH : 0) +
+      subGapToOrnament +
+      ornamentGapToAuthor +
+      authorGapToMeta;
+
+    const availableMiddleH = bottomRuleY - matteBottomY;
+    const topSpace = Math.max(14, (availableMiddleH - middleVisualSpan) * 0.38);
+    let coverCursorY = matteBottomY + topSpace + titleCapH;
+
     // Album / Book Title
-    let coverCursorY = artY + artSize + 22;
     doc.setFont('times', 'bold');
     doc.setFontSize(28);
     doc.setTextColor(...PDF_COLORS.ink);
-    const titleLines = doc.splitTextToSize(sanitizePdfText(title), contentWidth - 18);
-    doc.text(titleLines, pageWidth / 2, coverCursorY, { align: 'center' });
-    coverCursorY += titleLines.length * 10.5 + 3;
+    titleLines.forEach((line, idx) => {
+      doc.text(line, centerX, coverCursorY + idx * titleLineStep, { align: 'center' });
+    });
+    coverCursorY += extraTitleH;
 
     // Subtitle
-    doc.setFont('times', 'italic');
-    doc.setFontSize(12.5);
-    doc.setTextColor(...PDF_COLORS.slate);
-    const subLines = doc.splitTextToSize(sanitizePdfText(subtitle), contentWidth - 26);
-    doc.text(subLines, pageWidth / 2, coverCursorY, { align: 'center' });
-    coverCursorY += subLines.length * 5.8 + 8;
+    if (subLines.length > 0) {
+      coverCursorY += titleGapToSub;
+      doc.setFont('times', 'italic');
+      doc.setFontSize(12.5);
+      doc.setTextColor(...PDF_COLORS.slate);
+      subLines.forEach((line, idx) => {
+        doc.text(line, centerX, coverCursorY + idx * subLineStep, { align: 'center' });
+      });
+      coverCursorY += extraSubH;
+    }
 
-    // Ornamental divider
-    drawDiamondOrnament(doc, pageWidth / 2, coverCursorY, 28);
-    coverCursorY += 13;
+    // Ornamental divider (equidistant visual spacing above and below)
+    coverCursorY += subGapToOrnament;
+    drawDiamondOrnament(doc, centerX, coverCursorY, 28);
+    coverCursorY += ornamentGapToAuthor;
 
-    // Artist & Metadata
+    // Artist & Metadata (author centered accurately with charSpace compensation)
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(12);
     doc.setTextColor(...PDF_COLORS.ink);
-    doc.text(sanitizePdfText(author).toUpperCase(), pageWidth / 2, coverCursorY, {
-      align: 'center',
-      charSpace: 0.9
-    });
-    coverCursorY += 7.5;
+    drawCenteredTrackedText(
+      doc,
+      sanitizePdfText(author).toUpperCase(),
+      centerX,
+      coverCursorY,
+      0.9,
+      contentWidth - 30
+    );
+    coverCursorY += authorGapToMeta;
 
     const metaParts: string[] = [];
     metaParts.push(`${songs.length} ${songs.length === 1 ? 'canción' : 'canciones'}`);
@@ -2011,23 +2122,25 @@ export async function buildSongbookPdfDocument(
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(9.5);
     doc.setTextColor(...PDF_COLORS.slate);
-    doc.text(sanitizePdfText(metaParts.join('  ·  ')), pageWidth / 2, coverCursorY, {
+    doc.text(sanitizePdfText(metaParts.join('  ·  ')), centerX, coverCursorY, {
       align: 'center'
     });
 
     // Bottom Imprint
     doc.setDrawColor(...PDF_COLORS.ruleLight);
     doc.setLineWidth(0.25);
-    doc.line(margin + 25, pageHeight - 36, pageWidth - margin - 25, pageHeight - 36);
+    doc.line(margin + 25, bottomRuleY, pageWidth - margin - 25, bottomRuleY);
 
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(8);
     doc.setTextColor(...PDF_COLORS.slate);
-    doc.text(
+    drawCenteredTrackedText(
+      doc,
       sanitizePdfText((siteMetadata.name || 'CANCIONERO DE VERSOS PERDIDOS').toUpperCase()),
-      pageWidth / 2,
-      pageHeight - 29,
-      { align: 'center', charSpace: 0.8 }
+      centerX,
+      pageHeight - 26.5,
+      0.8,
+      contentWidth - 40
     );
 
     doc.setFont('times', 'italic');
@@ -2037,8 +2150,8 @@ export async function buildSongbookPdfDocument(
       album
         ? 'Colección completa ordenada según la secuencia original del álbum · Formato Atril A4'
         : 'Edición optimizada para lectura en atril, ensayos en estudio y directo acústico',
-      pageWidth / 2,
-      pageHeight - 23.5,
+      centerX,
+      pageHeight - 21,
       { align: 'center' }
     );
   }

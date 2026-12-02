@@ -496,3 +496,66 @@ test('full catalog and album songbooks use two-column TOC when large and minimiz
   );
 });
 
+test('album songbook cover centers tracked texts accurately relative to lines in PDF and HTML', async () => {
+  const album: Album = {
+    id: 'el-lugar-al-que-volver',
+    title: 'El lugar al que volver',
+    artist: 'Tony Bolaño',
+    year: 2026,
+    tracks: [
+      { id: 't1', songId: 'noches-de-cristal', title: 'Noches de Cristal', order: 1 },
+      { id: 't2', songId: 'si-me-pierdo', title: 'Si Me Pierdo', order: 2 }
+    ]
+  };
+  const resolution = resolveAlbumSongsInOrder(album, MOCK_SONGS);
+
+  const doc = await buildSongbookPdfDocument(resolution.songs, {
+    album,
+    title: album.title,
+    author: album.artist,
+    trackNumbers: resolution.trackNumbers,
+    includeCover: true,
+    includeIndex: true
+  });
+
+  const coverStream = doc.internal.pages[1].join('\n');
+  const pageCenterPt = (210 / 2) * (72 / 25.4); // 297.6378 pt
+
+  // Verify top kicker, author, and bottom imprint all compute their origin with charSpace compensation
+  const checkTrackedCentered = (label: string, fontSizePt: number, charSpaceMm: number) => {
+    const escaped = label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const match = coverStream.match(
+      new RegExp(`([\\d.]+)\\s+Tc\\s*([\\d.]+)\\s+[\\d.]+\\s+Td\\s*\\(${escaped}\\)`)
+    );
+    assert.ok(match, `Expected tracked cover text "${label}" in PDF stream`);
+    const tcPt = parseFloat(match[1]);
+    const startXPt = parseFloat(match[2]);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(fontSizePt);
+    const unspacedWidthPt = doc.getTextWidth(label) * (72 / 25.4);
+    const visualWidthPt = unspacedWidthPt + (label.length - 1) * tcPt;
+    const visualCenterPt = startXPt + visualWidthPt / 2;
+    assert.ok(
+      Math.abs(visualCenterPt - pageCenterPt) < 0.25,
+      `Expected "${label}" center (${visualCenterPt.toFixed(2)}pt) to match page center (${pageCenterPt.toFixed(2)}pt) with charSpace=${charSpaceMm}mm`
+    );
+  };
+
+  checkTrackedCentered('EDICIÓN OFICIAL PARA ATRIL', 8.5, 1.2);
+  checkTrackedCentered('TONY BOLAÑO', 12, 0.9);
+  checkTrackedCentered('CANCIONERO DE VERSOS PERDIDOS', 8, 0.8);
+
+  // Verify HTML print cover compensates trailing letter-spacing and resets paragraph margins
+  const html = generateSongbookHtml(resolution.songs, {
+    album,
+    title: album.title,
+    author: album.artist,
+    includeCover: true,
+    includeIndex: true
+  });
+  assert.ok(html.includes('padding-left: 0.25em;'));
+  assert.ok(html.includes('margin: 1.6rem auto;'));
+  assert.ok(html.includes('.musician-cover-meta p'));
+});
+
+

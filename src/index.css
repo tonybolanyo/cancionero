@@ -539,6 +539,7 @@ body.keyboard-navigation *:focus-visible {
     display: flex !important;
     flex-direction: column !important;
     justify-content: center !important;
+    align-items: center !important;
     text-align: center !important;
     padding: 3.5cm 1cm !important;
   }
