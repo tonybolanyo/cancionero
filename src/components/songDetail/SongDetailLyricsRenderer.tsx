@@ -1,7 +1,13 @@
 import React from 'react';
 import { Square, Volume2 } from 'lucide-react';
-import { parseLyricLine } from '../../utils/markdownParser';
 import { SectionProgression } from '../../lib/music/midiExporter';
+import {
+  hasChordBrackets,
+  hasInlinePerformanceCues,
+  parseLyricLineWithCues,
+  parsePerformanceCueLine,
+  tokenizeLineWithChordsAndCues
+} from '../../lib/lyrics/performanceCues';
 
 export interface SongDetailLyricsRendererProps {
   transposedLyrics: string;
@@ -83,13 +89,40 @@ export const SongDetailLyricsRenderer: React.FC<SongDetailLyricsRendererProps> =
           return <div key={idx} className="h-4" />;
         }
 
-        if (showChords && /\[([A-G][#b]?[^\]]*)\]/.test(line)) {
-          if (chordPosition === 'above') {
-            const segments = parseLyricLine(line);
+        const cueLine = parsePerformanceCueLine(line);
+        if (cueLine) {
+          return (
+            <div
+              key={idx}
+              className={`my-2 px-3 py-1.5 rounded-lg border font-sans text-xs sm:text-sm inline-flex flex-wrap items-baseline gap-2 max-w-full ${
+                cueLine.variant === 'box'
+                  ? 'border-[var(--accent-border)] bg-[var(--accent-subtle)] text-[var(--text-primary)] font-medium'
+                  : 'border-[var(--border-subtle)] bg-[var(--bg-surface-subtle)] text-[var(--text-secondary)] italic'
+              }`}
+            >
+              {cueLine.variant === 'box' && (
+                <span className="font-mono text-[10px] uppercase tracking-wider font-bold text-[var(--accent-primary)] not-italic shrink-0">
+                  Indicación
+                </span>
+              )}
+              <span className={cueLine.variant === 'box' ? 'italic' : ''}>{cueLine.text}</span>
+            </div>
+          );
+        }
+
+        const lineHasChords = hasChordBrackets(line);
+        const lineHasCues = hasInlinePerformanceCues(line);
+
+        if ((showChords && lineHasChords) || lineHasCues) {
+          if (chordPosition === 'above' || !showChords) {
+            const segments = parseLyricLineWithCues(line, {
+              includeChords: showChords && lineHasChords
+            });
             return (
               <div key={idx} className="flex flex-wrap items-end my-1 font-mono leading-none">
                 {segments.map((segment, sIdx) => {
                   const chord = segment.chord;
+                  const cue = segment.cue;
                   const text = segment.text;
                   const displayChord = chord ? formatDisplayedChord(chord) : '';
                   let isStepActive = false;
@@ -103,19 +136,28 @@ export const SongDetailLyricsRenderer: React.FC<SongDetailLyricsRendererProps> =
                   }
                   return (
                     <span key={sIdx} className="inline-flex flex-col mr-1">
-                      {chord ? (
-                        <button
-                          type="button"
-                          onClick={() => onInlineChordClick(chord)}
-                          className={`text-left text-xs font-bold hover:underline select-none h-4 cursor-pointer rounded px-0.5 transition-colors ${
-                            isStepActive
-                              ? 'bg-[var(--accent-primary)] text-[var(--accent-text)]'
-                              : 'text-[var(--accent-primary)]'
-                          }`}
-                          title={`Oír y ver diagrama de ${chord}`}
-                        >
-                          {displayChord}
-                        </button>
+                      {chord || cue ? (
+                        <span className="inline-flex items-center gap-1 h-4 select-none">
+                          {chord && (
+                            <button
+                              type="button"
+                              onClick={() => onInlineChordClick(chord)}
+                              className={`text-left text-xs font-bold hover:underline select-none h-4 cursor-pointer rounded px-0.5 transition-colors ${
+                                isStepActive
+                                  ? 'bg-[var(--accent-primary)] text-[var(--accent-text)]'
+                                  : 'text-[var(--accent-primary)]'
+                              }`}
+                              title={`Oír y ver diagrama de ${chord}`}
+                            >
+                              {displayChord}
+                            </button>
+                          )}
+                          {cue && (
+                            <span className="px-1 rounded bg-[var(--state-warning-bg)] border border-[var(--state-warning-border)] text-[var(--state-warning-text)] font-sans italic font-medium text-[10px] leading-tight whitespace-nowrap">
+                              {cue}
+                            </span>
+                          )}
+                        </span>
                       ) : (
                         <span className="text-xs font-bold select-none h-4">{'\u00A0'}</span>
                       )}
@@ -133,15 +175,15 @@ export const SongDetailLyricsRenderer: React.FC<SongDetailLyricsRendererProps> =
             );
           }
 
-          const parts = line.split(/(\[[A-G][#b]?[^\]]*\])/g);
+          const tokens = tokenizeLineWithChordsAndCues(line, { includeChords: showChords });
           return (
             <p
               key={idx}
               className="leading-relaxed font-mono text-[var(--text-primary)] flex flex-wrap items-baseline gap-1 my-1"
             >
-              {parts.map((part, pIdx) => {
-                if (part.startsWith('[') && part.endsWith(']')) {
-                  const chordSymbol = part.slice(1, -1);
+              {tokens.map((token, pIdx) => {
+                if (token.type === 'chord') {
+                  const chordSymbol = token.value;
                   const thisChordIdx = chordIndexInSec;
                   chordIndexInSec++;
                   const isStepActive =
@@ -164,6 +206,16 @@ export const SongDetailLyricsRenderer: React.FC<SongDetailLyricsRendererProps> =
                     </button>
                   );
                 }
+                if (token.type === 'cue') {
+                  return (
+                    <span
+                      key={pIdx}
+                      className="inline-block px-1.5 py-0.5 rounded bg-[var(--state-warning-bg)] border border-[var(--state-warning-border)] text-[var(--state-warning-text)] font-sans italic font-medium text-[11px] -translate-y-0.5 mx-0.5 select-none"
+                    >
+                      {token.value}
+                    </span>
+                  );
+                }
                 return (
                   <span
                     key={pIdx}
@@ -171,7 +223,7 @@ export const SongDetailLyricsRenderer: React.FC<SongDetailLyricsRendererProps> =
                       fontSize === 'sm' ? 'text-sm' : fontSize === 'lg' ? 'text-lg' : 'text-base'
                     }`}
                   >
-                    {part}
+                    {token.value}
                   </span>
                 );
               })}
@@ -179,7 +231,6 @@ export const SongDetailLyricsRenderer: React.FC<SongDetailLyricsRendererProps> =
           );
         }
 
-        const cleanLine = line.replace(/\[[^\]]+\]/g, '');
         return (
           <p
             key={idx}
@@ -187,10 +238,11 @@ export const SongDetailLyricsRenderer: React.FC<SongDetailLyricsRendererProps> =
               fontSize === 'sm' ? 'text-sm' : fontSize === 'lg' ? 'text-lg' : 'text-base'
             }`}
           >
-            {cleanLine}
+            {line}
           </p>
         );
       })}
     </div>
   );
 };
+

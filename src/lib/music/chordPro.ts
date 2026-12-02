@@ -4,6 +4,7 @@ import {
   transposeChord,
   transposeLyrics
 } from '../../utils/markdownParser';
+import { parsePerformanceCueLine } from '../lyrics/performanceCues';
 
 export interface ChordProExportOptions {
   semitones?: number;
@@ -88,6 +89,16 @@ export function songToChordPro(
       continue;
     }
 
+    const cueLine = parsePerformanceCueLine(trimmed);
+    if (cueLine) {
+      if (cueLine.variant === 'box') {
+        bodyLines.push(`{cb: ${cueLine.text}}`);
+      } else {
+        bodyLines.push(`{ci: ${cueLine.text}}`);
+      }
+      continue;
+    }
+
     bodyLines.push(rawLine);
   }
 
@@ -113,6 +124,7 @@ export function chordProToSong(
   let capoNotes: string | null = null;
 
   const lines = (content || '').replace(/\r\n/g, '\n').split('\n');
+  let inOpenSectionBlock = false;
 
   for (const line of lines) {
     const trimmed = line.trim();
@@ -172,18 +184,22 @@ export function chordProToSong(
         }
         case 'start_of_chorus':
         case 'soc':
+          inOpenSectionBlock = true;
           lyricLines.push(`## ${val || 'Estribillo'}`);
           break;
         case 'start_of_verse':
         case 'sov':
+          inOpenSectionBlock = true;
           lyricLines.push(`## ${val || 'Estrofa'}`);
           break;
         case 'start_of_bridge':
         case 'sob':
+          inOpenSectionBlock = true;
           lyricLines.push(`## ${val || 'Puente'}`);
           break;
         case 'start_of_tab':
         case 'sot':
+          inOpenSectionBlock = true;
           lyricLines.push(`## ${val || 'Tablatura / Riff'}`);
           break;
         case 'end_of_chorus':
@@ -194,19 +210,29 @@ export function chordProToSong(
         case 'eob':
         case 'end_of_tab':
         case 'eot':
+          inOpenSectionBlock = false;
           if (lyricLines.length > 0 && lyricLines[lyricLines.length - 1] !== '') {
             lyricLines.push('');
           }
           break;
-        case 'comment':
-        case 'c':
-        case 'comment_italic':
-        case 'ci':
         case 'comment_box':
         case 'cb':
           if (val) {
-            // Heuristic: short section-like comments become ## headers, long ones become notes
-            if (val.length <= 36 && !val.includes('|')) {
+            lyricLines.push(`> ! ${val}`);
+          }
+          break;
+        case 'comment_italic':
+        case 'ci':
+          if (val) {
+            lyricLines.push(`> ${val}`);
+          }
+          break;
+        case 'comment':
+        case 'c':
+          if (val) {
+            if (inOpenSectionBlock) {
+              lyricLines.push(`> ${val}`);
+            } else if (val.length <= 36 && !val.includes('|')) {
               lyricLines.push(`## ${val}`);
             } else {
               noteParts.push(val);

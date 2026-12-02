@@ -602,8 +602,16 @@ export const SongExportActions: React.FC<SongExportActionsProps> = ({
                   <span>Atajos de Teclado</span>
                   <kbd className="font-mono text-[10px] opacity-70">?</kbd>
                 </button>
-                <div className="px-3 py-2 text-[11px] text-[var(--text-muted)] border-t border-[var(--border-subtle)] mt-1">
-                  Escribe acordes entre corchetes: <code>[Am] verso cantado...</code> para que se posicionen sobre la sílaba exacta en el atril.
+                <div className="px-3 py-2 text-[11px] text-[var(--text-muted)] border-t border-[var(--border-subtle)] mt-1 space-y-1">
+                  <p>
+                    Acordes sobre sílaba: <code>[Am] verso</code>
+                  </p>
+                  <p>
+                    Notas puntuales: <code>[*hablado]</code>, <code>[*sincopado]</code>, <code>[*pp]</code>
+                  </p>
+                  <p>
+                    Indicaciones de sección: <code>&gt; Dinámica: pp</code> o <code>&gt; ! Corte</code>
+                  </p>
                 </div>
               </div>
             )}

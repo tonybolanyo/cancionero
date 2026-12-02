@@ -29,7 +29,7 @@ import {
 import { isSafeExternalUrl } from '../utils/authConfig';
 import { exportSongToPdf } from '../utils/pdfGenerator';
 import { SyncedLyricLine, LrcMetadata } from '../types/lyrics';
-import { parseLrc, isLrcContent } from '../lib/lyrics/parseLrc';
+import { parseLrc, isLrcContent, stripChordsFromText } from '../lib/lyrics/parseLrc';
 import { SAMPLE_LRC_TEXT } from '../data/sampleLrc';
 import { StorageService } from '../services/storageService';
 import { useAuth } from '../context/AuthContext';
@@ -590,7 +590,7 @@ export const SongDetailPage: React.FC<SongDetailPageProps> = ({
 
   const handleCopyLyrics = () => {
     const transposed = transposeLyrics(song.lyrics, semitones, accidentalPreference);
-    const textToCopy = showChords ? transposed : transposed.replace(/\[[^\]]+\]/g, '');
+    const textToCopy = showChords ? transposed : stripChordsFromText(transposed);
     navigator.clipboard.writeText(textToCopy);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);

@@ -16,6 +16,7 @@ import {
   TimingDistributionStrategy
 } from './lrcSyncGenerator';
 import { syllabifyLine, SyllableizedLine, reconstructLineWithChords } from './syllableAnalysis';
+import { parsePerformanceCueLine, stripInlinePerformanceCues } from './performanceCues';
 
 export type ChordPerformanceRole = 'intro' | 'vocal' | 'instrumental';
 
@@ -362,7 +363,7 @@ function isInstrumentalCueLine(line: string): boolean {
 
 function isChordOnlyLine(line: string): boolean {
   const trimmed = line.trim();
-  if (!trimmed || trimmed.startsWith('#')) return false;
+  if (!trimmed || trimmed.startsWith('#') || parsePerformanceCueLine(trimmed)) return false;
   if (!/\[([A-G][#b]?[^\]]*)\]/.test(trimmed)) return false;
   const remainder = trimmed
     .replace(/\[[^\]]+\]/g, '')
@@ -812,6 +813,18 @@ export function insertChordsIntoSyllables(
       };
     }
 
+    if (parsePerformanceCueLine(trimmed)) {
+      return {
+        raw,
+        trimmed,
+        isHeader: false,
+        headerKind: runningKind,
+        isBlank: true,
+        isInstrumentalLine: false,
+        isSung: false
+      };
+    }
+
     const cue = isInstrumentalCueLine(trimmed);
     const chordBar = isChordOnlyLine(trimmed);
     const inNonVocalHeader =
@@ -979,8 +992,8 @@ export function insertChordsIntoSyllables(
     }
     sungCount++;
 
-    // Clean any existing chords in brackets from the line to re-position on exact syllables
-    const cleanLine = stripChordsFromText(meta.raw);
+    // Clean any existing chords and inline cues from the line to re-position on exact syllables
+    const cleanLine = stripInlinePerformanceCues(stripChordsFromText(meta.raw));
     const syllabized = syllabifyLine(cleanLine);
 
     if (syllabized.syllableCount === 0) {
@@ -1167,13 +1180,14 @@ export function analyzeLyricsStructure(lyrics: string): Array<{
     const lines = validated
       .split('\n')
       .map(l => l.trim())
-      .filter(l => l.length > 0 && !l.startsWith('#'));
+      .filter(l => l.length > 0 && !l.startsWith('#') && !parsePerformanceCueLine(l));
 
     return lines.map((text, idx) => {
-      const syllabized = syllabifyLine(stripChordsFromText(text));
+      const clean = stripInlinePerformanceCues(stripChordsFromText(text));
+      const syllabized = syllabifyLine(clean);
       return {
         lineNumber: idx + 1,
-        text: stripChordsFromText(text),
+        text: clean,
         syllables: syllabized,
         syllableCount: syllabized.syllableCount
       };
@@ -1200,7 +1214,7 @@ export function estimateLyricsTimings(
     const lines = validated
       .split('\n')
       .map(l => l.trim())
-      .filter(l => l.length > 0 && !l.startsWith('#'));
+      .filter(l => l.length > 0 && !l.startsWith('#') && !parsePerformanceCueLine(l));
 
     const secondsPerLine = 60 / (options?.linesPerMinute ?? 3);
 

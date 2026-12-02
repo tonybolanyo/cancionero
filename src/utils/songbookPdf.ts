@@ -4,9 +4,15 @@ import { Album, AlbumTrack } from '../types/album';
 import {
   transposeChord,
   transposeLyrics,
-  parseLyricLine,
   AccidentalPreference
 } from './markdownParser';
+import {
+  hasChordBrackets,
+  hasInlinePerformanceCues,
+  parseLyricLineWithCues,
+  parsePerformanceCueLine,
+  tokenizeLineWithChordsAndCues
+} from '../lib/lyrics/performanceCues';
 import { siteMetadata } from './siteConfig';
 import {
   extractUniqueChordsFromLyrics,
@@ -236,22 +242,38 @@ function estimateLineVisualUnits(
   const trimmed = line.trim();
   if (!trimmed) return 0;
 
-  if (showChords && /\[([A-G][#b]?[^\]]*)\]/.test(line)) {
-    if (chordPosition === 'above') {
-      const segments = parseLyricLine(line);
+  const cueLine = parsePerformanceCueLine(trimmed);
+  if (cueLine) {
+    return cueLine.text.length * 0.92 + (cueLine.variant === 'box' ? 6 : 2);
+  }
+
+  const lineHasChords = hasChordBrackets(line);
+  const lineHasCues = hasInlinePerformanceCues(line);
+
+  if ((showChords && lineHasChords) || lineHasCues) {
+    if (chordPosition === 'above' || !showChords) {
+      const segments = parseLyricLineWithCues(line, {
+        includeChords: showChords && lineHasChords
+      });
       let units = 0;
       for (const seg of segments) {
         const chordUnits = seg.chord ? seg.chord.length * 0.92 + 1.1 : 0;
+        const cueUnits = seg.cue ? seg.cue.length * 0.78 + 1.5 : 0;
+        const topUnits = chordUnits + (chordUnits > 0 && cueUnits > 0 ? 1.0 : 0) + cueUnits;
         const textUnits = seg.text.length;
-        units += Math.max(chordUnits, textUnits);
+        units += Math.max(topUnits, textUnits);
       }
       return units;
     }
-    // Inline chords: [Chord] adds visual bracket + padding
-    return line.replace(/\[([A-G][#b]?[^\]]*)\]/g, ' [$1] ').length;
+    // Inline chords & cues
+    const tokens = tokenizeLineWithChordsAndCues(line, { includeChords: showChords });
+    return tokens.reduce((acc, tok) => {
+      if (tok.type === 'chord' || tok.type === 'cue') return acc + tok.value.length + 3;
+      return acc + tok.value.length;
+    }, 0);
   }
 
-  return line.replace(/\[[^\]]+\]/g, '').trim().length;
+  return trimmed.length;
 }
 
 function evaluateTwoColumnForHtml(
@@ -291,6 +313,14 @@ function evaluateTwoColumnForHtml(
       for (const line of stanza) {
         const trimmed = line.trim();
         if (!trimmed) continue;
+        const cueLine = parsePerformanceCueLine(trimmed);
+        if (cueLine) {
+          const singleWraps = Math.max(1, Math.ceil(cueLine.text.length / (80 / fontScaleNum)));
+          const twoColWraps = Math.max(1, Math.ceil(cueLine.text.length / colCharLimit));
+          singleColUnits += singleWraps * 1.15 + 0.35;
+          twoColUnits += twoColWraps * 1.15 + 0.35;
+          continue;
+        }
         if (showChords && isChordOnlyLine(line)) {
           singleColUnits += 1.1;
           twoColUnits += 1.25;
@@ -303,7 +333,10 @@ function evaluateTwoColumnForHtml(
 
         const singleWraps = Math.max(1, Math.ceil(vUnits / (84 / fontScaleNum)));
         const twoColWraps = Math.max(1, Math.ceil(vUnits / colCharLimit));
-        const stepUnits = showChords && chordPosition === 'above' ? 1.45 : 1.0;
+        const hasTopTrack =
+          (showChords && chordPosition === 'above' && hasChordBrackets(line)) ||
+          hasInlinePerformanceCues(line);
+        const stepUnits = hasTopTrack ? 1.45 : 1.0;
         singleColUnits += singleWraps * stepUnits;
         twoColUnits += twoColWraps * stepUnits;
       }
@@ -456,18 +489,38 @@ export function generateSongbookHtml(
       return '<div class="musician-empty-gap"></div>';
     }
 
-    if (showChords && /\[([A-G][#b]?[^\]]*)\]/.test(line)) {
+    const cueLine = parsePerformanceCueLine(line);
+    if (cueLine) {
+      if (cueLine.variant === 'box') {
+        return `<div class="musician-cue-line is-box"><span class="musician-cue-kicker">IND.</span><span>${escapeHtml(cueLine.text)}</span></div>`;
+      }
+      return `<div class="musician-cue-line">${escapeHtml(cueLine.text)}</div>`;
+    }
+
+    const lineHasChords = hasChordBrackets(line);
+    const lineHasCues = hasInlinePerformanceCues(line);
+
+    if ((showChords && lineHasChords) || lineHasCues) {
       if (chordPosition === 'above') {
-        const segments = parseLyricLine(line);
+        const segments = parseLyricLineWithCues(line, {
+          includeChords: showChords && lineHasChords
+        });
         const segsHtml = segments
           .map((segment) => {
             const hasChord = !!segment.chord;
+            const hasCue = !!segment.cue;
+            let topHtml = `<span class="musician-chord-text is-spacer">&nbsp;</span>`;
+            if (hasChord && hasCue) {
+              topHtml = `<span class="musician-chord-text musician-seg-top-duo"><span>${escapeHtml(segment.chord!)}</span><span class="musician-cue-above">${escapeHtml(segment.cue!)}</span></span>`;
+            } else if (hasChord) {
+              topHtml = `<span class="musician-chord-text">${escapeHtml(segment.chord!)}</span>`;
+            } else if (hasCue) {
+              topHtml = `<span class="musician-cue-above">${escapeHtml(segment.cue!)}</span>`;
+            }
             return `
             <span class="musician-chord-segment">
-              <span class="musician-chord-text ${hasChord ? '' : 'is-spacer'}">
-                ${hasChord && segment.chord ? escapeHtml(segment.chord) : '&nbsp;'}
-              </span>
-              <span class="musician-lyric-text">${escapeHtml(segment.text || (hasChord ? '\u00A0' : ''))}</span>
+              ${topHtml}
+              <span class="musician-lyric-text">${escapeHtml(segment.text || (hasChord || hasCue ? '\u00A0' : ''))}</span>
             </span>
           `;
           })
@@ -476,22 +529,24 @@ export function generateSongbookHtml(
         return `<div class="musician-line-above">${segsHtml}</div>`;
       }
 
-      // Inline chords
-      const parts = line.split(/(\[[A-G][#b]?[^\]]*\])/g);
-      const inlinePartsHtml = parts
-        .map((part) => {
-          if (part.startsWith('[') && part.endsWith(']')) {
-            return `<strong class="musician-chord-inline">${escapeHtml(part.slice(1, -1))}</strong>`;
+      // Inline chords & cues
+      const tokens = tokenizeLineWithChordsAndCues(line, { includeChords: showChords });
+      const inlinePartsHtml = tokens
+        .map((token) => {
+          if (token.type === 'chord') {
+            return `<strong class="musician-chord-inline">${escapeHtml(token.value)}</strong>`;
           }
-          return `<span class="musician-lyric-text">${escapeHtml(part)}</span>`;
+          if (token.type === 'cue') {
+            return `<span class="musician-cue-inline">${escapeHtml(token.value)}</span>`;
+          }
+          return `<span class="musician-lyric-text">${escapeHtml(token.value)}</span>`;
         })
         .join('');
 
       return `<p class="musician-line-inline">${inlinePartsHtml}</p>`;
     }
 
-    const cleanLine = line.replace(/\[[^\]]+\]/g, '');
-    return `<p class="musician-line-plain">${escapeHtml(cleanLine)}</p>`;
+    return `<p class="musician-line-plain">${escapeHtml(line)}</p>`;
   };
 
   const songsHtml = songs
@@ -1146,6 +1201,95 @@ export function generateSongbookHtml(
       margin: 2px 0;
     }
 
+    /* Performance / Interpretation Cues (Atril Print) */
+    .musician-cue-line {
+      margin: 5px 0;
+      padding: 3px 8px;
+      border: 1px solid #d4d4d8;
+      border-radius: 5px;
+      background: #f6f5f2;
+      font-family: var(--font-sans);
+      font-style: italic;
+      font-size: calc(12.5px * ${fontScale});
+      line-height: 1.35;
+      color: #27272a;
+      display: inline-flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 4px;
+      max-width: 100%;
+      break-inside: avoid !important;
+      page-break-inside: avoid !important;
+    }
+
+    .musician-cue-line.is-box {
+      border: 1px solid #18181b;
+      background: #efede8;
+      font-weight: 600;
+      color: #09090b;
+    }
+
+    .musician-cue-kicker {
+      font-family: var(--font-mono);
+      font-style: normal;
+      font-size: 9.5px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #3f3f46;
+    }
+
+    .musician-seg-top-duo {
+      display: inline-flex;
+      align-items: baseline;
+      gap: 4px;
+    }
+
+    .musician-cue-above {
+      font-family: var(--font-sans);
+      font-style: italic;
+      font-weight: 600;
+      font-size: calc(10.5px * ${fontScale});
+      line-height: 1.1;
+      color: #3f3f46;
+      border: 1px solid #a1a1aa;
+      border-radius: 3px;
+      background: #f4f4f5;
+      padding: 0.5px 4px;
+      white-space: nowrap;
+    }
+
+    .musician-chord-segment > .musician-cue-above {
+      margin-bottom: 3px;
+      margin-right: 4px;
+      align-self: flex-start;
+    }
+
+    .musician-cue-inline {
+      font-family: var(--font-sans);
+      font-style: italic;
+      font-weight: 600;
+      font-size: calc(11.5px * ${fontScale});
+      border: 1px dashed #71717a;
+      border-radius: 3px;
+      padding: 0.5px 5px;
+      background: #f4f4f5;
+      color: #27272a;
+      margin: 0 3px;
+      display: inline-block;
+      vertical-align: 1px;
+    }
+
+    .musician-lyrics-flow.is-two-columns .musician-cue-line {
+      font-size: calc(11.5px * ${fontScale});
+      padding: 2px 6px;
+    }
+
+    .musician-lyrics-flow.is-two-columns .musician-cue-above {
+      font-size: calc(9.5px * ${fontScale});
+      padding: 0 3px;
+    }
+
     /* Composition Notes Box */
     .musician-notes-box {
       margin-top: 1.6rem;
@@ -1361,6 +1505,7 @@ function parseLyricsIntoSections(lyrics: string): ParsedSection[] {
  * Checks whether a line consists solely of bracketed chord tokens and spacing/bar symbols.
  */
 function isChordOnlyLine(line: string): boolean {
+  if (parsePerformanceCueLine(line)) return false;
   const hasChords = /\[([A-G][#b]?[^\]]*)\]/.test(line);
   if (!hasChords) return false;
   const remainder = line.replace(/\[([A-G][#b]?[^\]]*)\]/g, '').replace(/[\s|\-/·•]+/g, '');
@@ -2020,6 +2165,7 @@ export async function buildSongbookPdfDocument(
         '• Barra gruesa superior = cejuela (traste 1). Indicador lateral (ej. "3fr") = traste inicial.',
         '• Barra horizontal entre cuerdas = cejilla con el dedo índice.',
         '• Acordes sobre sílaba: el cambio armónico ocurre exactamente en la sílaba bajo el acorde.',
+        '• Notas en cursiva recuadradas (ej. hablado, sincopado, pp, cresc.) indican dinámica o matiz interpretativo.',
         '• Bloques con barra lateral destacada señalan Estribillos y secciones principales.'
       ];
       doc.setFont('times', 'normal');
@@ -2035,6 +2181,7 @@ export async function buildSongbookPdfDocument(
     } else {
       const guideItems = [
         '• Formato optimizado para lectura en atril con estrofas indivisibles y disposición en dos columnas cuando los versos caben.',
+        '• Las indicaciones en cursiva (sobre versos o en recuadro) señalan matices de voz, dinámica o ritmo.',
         '• Cada canción comienza en página nueva para evitar pasos de página innecesarios en directo.'
       ];
       doc.setFont('times', 'normal');
@@ -2130,9 +2277,21 @@ export async function buildSongbookPdfDocument(
     const trimmed = line.trim();
     if (!trimmed) return 0;
 
-    if (showChords && /\[([A-G][#b]?[^\]]*)\]/.test(line)) {
-      if (chordPosition === 'above') {
-        const segments = parseLyricLine(line);
+    const cueLine = parsePerformanceCueLine(trimmed);
+    if (cueLine) {
+      doc.setFont('helvetica', 'oblique');
+      doc.setFontSize(Math.max(6.8, typo.lyricFontPt - 1.3));
+      return doc.getTextWidth(sanitizePdfText(cueLine.text)) + 6;
+    }
+
+    const lineHasChords = hasChordBrackets(line);
+    const lineHasCues = hasInlinePerformanceCues(line);
+
+    if ((showChords && lineHasChords) || lineHasCues) {
+      if (chordPosition === 'above' || !showChords) {
+        const segments = parseLyricLineWithCues(line, {
+          includeChords: showChords && lineHasChords
+        });
         let w = 0;
         for (const seg of segments) {
           doc.setFont('helvetica', 'bold');
@@ -2140,34 +2299,45 @@ export async function buildSongbookPdfDocument(
           const cText = sanitizePdfText(seg.chord || '');
           const cW = cText ? doc.getTextWidth(cText) + 1.8 : 0;
 
+          doc.setFont('helvetica', 'oblique');
+          doc.setFontSize(Math.max(6.2, typo.chordFontPt - 0.7));
+          const cueText = sanitizePdfText(seg.cue || '');
+          const cueW = cueText ? doc.getTextWidth(cueText) + 2.6 : 0;
+
+          const topW = cW + (cW > 0 && cueW > 0 ? 1.0 : 0) + cueW;
+
           doc.setFont('times', 'normal');
           doc.setFontSize(typo.lyricFontPt);
           const lText = sanitizePdfText(seg.text || '');
           const lW = lText ? doc.getTextWidth(lText) : 0;
-          w += Math.max(cW, lW);
+          w += Math.max(topW, lW);
         }
         return w;
       }
 
-      // Inline chords
-      const parts = line.split(/(\[[A-G][#b]?[^\]]*\])/g);
+      // Inline chords & cues
+      const tokens = tokenizeLineWithChordsAndCues(line, { includeChords: showChords });
       let w = 0;
-      for (const part of parts) {
-        if (part.startsWith('[') && part.endsWith(']')) {
-          const chord = sanitizePdfText(part.slice(1, -1));
+      for (const token of tokens) {
+        if (token.type === 'chord') {
+          const chord = sanitizePdfText(token.value);
           doc.setFont('helvetica', 'bold');
           doc.setFontSize(typo.chordFontPt);
           w += doc.getTextWidth(`[${chord}] `);
-        } else if (part) {
+        } else if (token.type === 'cue') {
+          doc.setFont('helvetica', 'oblique');
+          doc.setFontSize(Math.max(6.2, typo.chordFontPt - 0.5));
+          w += doc.getTextWidth(`(${sanitizePdfText(token.value)}) `) + 1.5;
+        } else if (token.value) {
           doc.setFont('times', 'normal');
           doc.setFontSize(typo.lyricFontPt);
-          w += doc.getTextWidth(sanitizePdfText(part));
+          w += doc.getTextWidth(sanitizePdfText(token.value));
         }
       }
       return w;
     }
 
-    const cleanLine = sanitizePdfText(line.replace(/\[[^\]]+\]/g, ''));
+    const cleanLine = sanitizePdfText(line);
     doc.setFont('times', 'normal');
     doc.setFontSize(typo.lyricFontPt);
     return doc.getTextWidth(cleanLine);
@@ -2181,8 +2351,22 @@ export async function buildSongbookPdfDocument(
     const trimmed = line.trim();
     if (!trimmed) return 2.8;
 
-    if (showChords && /\[([A-G][#b]?[^\]]*)\]/.test(line)) {
-      if (isChordOnlyLine(line)) {
+    const cueLine = parsePerformanceCueLine(trimmed);
+    if (cueLine) {
+      const cueFontPt = Math.max(6.8, typo.lyricFontPt - 1.3);
+      doc.setFont('helvetica', 'oblique');
+      doc.setFontSize(cueFontPt);
+      const displayCue = cueLine.variant === 'box' ? `IND: ${cueLine.text}` : cueLine.text;
+      const splitCue = doc.splitTextToSize(sanitizePdfText(displayCue), Math.max(16, effectiveWidth - 6));
+      const rowH = Math.max(3.6, typo.plainLineStep - 0.6);
+      return Math.max(1, splitCue.length) * rowH + 3.4;
+    }
+
+    const lineHasChords = hasChordBrackets(line);
+    const lineHasCues = hasInlinePerformanceCues(line);
+
+    if ((showChords && lineHasChords) || lineHasCues) {
+      if (showChords && isChordOnlyLine(line)) {
         const chords = extractChordsInOrder(line);
         let cx = 0;
         let rows = 1;
@@ -2199,8 +2383,10 @@ export async function buildSongbookPdfDocument(
         return rows * typo.chordOnlyStep;
       }
 
-      if (chordPosition === 'above') {
-        const segments = parseLyricLine(line);
+      if (chordPosition === 'above' || !showChords) {
+        const segments = parseLyricLineWithCues(line, {
+          includeChords: showChords && lineHasChords
+        });
         let posX = 0;
         let wraps = 1;
         for (const seg of segments) {
@@ -2209,11 +2395,18 @@ export async function buildSongbookPdfDocument(
           const cText = sanitizePdfText(seg.chord || '');
           const cW = cText ? doc.getTextWidth(cText) + 1.8 : 0;
 
+          doc.setFont('helvetica', 'oblique');
+          doc.setFontSize(Math.max(6.2, typo.chordFontPt - 0.7));
+          const cueText = sanitizePdfText(seg.cue || '');
+          const cueW = cueText ? doc.getTextWidth(cueText) + 2.6 : 0;
+
+          const topW = cW + (cW > 0 && cueW > 0 ? 1.0 : 0) + cueW;
+
           doc.setFont('times', 'normal');
           doc.setFontSize(typo.lyricFontPt);
           const lText = sanitizePdfText(seg.text || '');
           const lW = lText ? doc.getTextWidth(lText) : 0;
-          const segW = Math.max(cW, lW);
+          const segW = Math.max(topW, lW);
 
           if (posX + segW > effectiveWidth && posX > 0) {
             wraps++;
@@ -2224,13 +2417,13 @@ export async function buildSongbookPdfDocument(
         return wraps * typo.stackedLineStep;
       }
 
-      // Inline chords
-      const parts = line.split(/(\[[A-G][#b]?[^\]]*\])/g);
+      // Inline chords & cues
+      const tokens = tokenizeLineWithChordsAndCues(line, { includeChords: showChords });
       let posX = 0;
       let wraps = 1;
-      for (const part of parts) {
-        if (part.startsWith('[') && part.endsWith(']')) {
-          const chord = sanitizePdfText(part.slice(1, -1));
+      for (const token of tokens) {
+        if (token.type === 'chord') {
+          const chord = sanitizePdfText(token.value);
           doc.setFont('helvetica', 'bold');
           doc.setFontSize(typo.chordFontPt);
           const chordW = doc.getTextWidth(`[${chord}] `);
@@ -2239,10 +2432,19 @@ export async function buildSongbookPdfDocument(
             posX = 0;
           }
           posX += chordW;
-        } else if (part) {
+        } else if (token.type === 'cue') {
+          doc.setFont('helvetica', 'oblique');
+          doc.setFontSize(Math.max(6.2, typo.chordFontPt - 0.5));
+          const cueW = doc.getTextWidth(`(${sanitizePdfText(token.value)}) `) + 1.5;
+          if (posX + cueW > effectiveWidth && posX > 0) {
+            wraps++;
+            posX = 0;
+          }
+          posX += cueW;
+        } else if (token.value) {
           doc.setFont('times', 'normal');
           doc.setFontSize(typo.lyricFontPt);
-          const words = sanitizePdfText(part).split(' ');
+          const words = sanitizePdfText(token.value).split(' ');
           words.forEach((word, wIdx) => {
             const wText = wIdx === 0 ? word : ' ' + word;
             if (!wText) return;
@@ -2258,7 +2460,7 @@ export async function buildSongbookPdfDocument(
       return wraps * (typo.plainLineStep + 0.5);
     }
 
-    const cleanLine = sanitizePdfText(line.replace(/\[[^\]]+\]/g, ''));
+    const cleanLine = sanitizePdfText(line);
     doc.setFont('times', 'normal');
     doc.setFontSize(typo.lyricFontPt);
     const splitLines = doc.splitTextToSize(cleanLine, Math.max(20, effectiveWidth));
@@ -2614,6 +2816,7 @@ export async function buildSongbookPdfDocument(
       for (const line of block.lines) {
         const trimmed = line.trim();
         if (!trimmed) continue;
+        if (parsePerformanceCueLine(trimmed)) continue;
         if (showChords && isChordOnlyLine(line)) continue;
         lyricLineCount++;
         const lw = measureLyricLineWidth(line, twoColStandardTypo);
@@ -2729,8 +2932,44 @@ export async function buildSongbookPdfDocument(
           return;
         }
 
-        if (showChords && /\[([A-G][#b]?[^\]]*)\]/.test(line)) {
-          if (isChordOnlyLine(line)) {
+        const cueLine = parsePerformanceCueLine(trimmed);
+        if (cueLine) {
+          const cueFontPt = Math.max(6.8, typo.lyricFontPt - 1.3);
+          doc.setFont('helvetica', 'oblique');
+          doc.setFontSize(cueFontPt);
+          const displayCue = cueLine.variant === 'box' ? `IND: ${cueLine.text}` : cueLine.text;
+          const wrapWidth = Math.max(16, effectiveW - 6);
+          const splitCue: string[] = doc.splitTextToSize(sanitizePdfText(displayCue), wrapWidth);
+          const rowH = Math.max(3.6, typo.plainLineStep - 0.6);
+          const boxH = Math.max(1, splitCue.length) * rowH + 1.8;
+          ensureBoxSpace(boxH + 2);
+
+          if (cueLine.variant === 'box') {
+            doc.setFillColor(...PDF_COLORS.accentSoft);
+            doc.setDrawColor(...PDF_COLORS.accent);
+            doc.setLineWidth(0.32);
+          } else {
+            doc.setFillColor(...PDF_COLORS.paperTint);
+            doc.setDrawColor(...PDF_COLORS.ruleLight);
+            doc.setLineWidth(0.22);
+          }
+          doc.roundedRect(indentX, y - 2.6, Math.max(20, effectiveW), boxH, 0.9, 0.9, 'FD');
+
+          doc.setTextColor(...(cueLine.variant === 'box' ? PDF_COLORS.ink : PDF_COLORS.slate));
+          doc.setFont('helvetica', 'oblique');
+          doc.setFontSize(cueFontPt);
+          splitCue.forEach((cLine: string, cIdx: number) => {
+            doc.text(cLine, indentX + 2.8, y + 0.5 + cIdx * rowH);
+          });
+          y += boxH + 1.6;
+          return;
+        }
+
+        const lineHasChords = hasChordBrackets(line);
+        const lineHasCues = hasInlinePerformanceCues(line);
+
+        if ((showChords && lineHasChords) || lineHasCues) {
+          if (showChords && isChordOnlyLine(line)) {
             const chords = extractChordsInOrder(line);
             ensureBoxSpace(typo.chordOnlyStep + 1);
             let cx = indentX;
@@ -2756,8 +2995,10 @@ export async function buildSongbookPdfDocument(
             return;
           }
 
-          if (chordPosition === 'above') {
-            const segments = parseLyricLine(line);
+          if (chordPosition === 'above' || !showChords) {
+            const segments = parseLyricLineWithCues(line, {
+              includeChords: showChords && lineHasChords
+            });
             ensureBoxSpace(typo.stackedLineStep + 1.5);
             let posX = indentX;
 
@@ -2767,11 +3008,19 @@ export async function buildSongbookPdfDocument(
               const chordText = sanitizePdfText(seg.chord || '');
               const chordW = chordText ? doc.getTextWidth(chordText) + 1.8 : 0;
 
+              const cueFontPt = Math.max(6.2, typo.chordFontPt - 0.7);
+              doc.setFont('helvetica', 'oblique');
+              doc.setFontSize(cueFontPt);
+              const cueText = sanitizePdfText(seg.cue || '');
+              const cueW = cueText ? doc.getTextWidth(cueText) + 2.6 : 0;
+
+              const topW = chordW + (chordW > 0 && cueW > 0 ? 1.0 : 0) + cueW;
+
               doc.setFont('times', 'normal');
               doc.setFontSize(typo.lyricFontPt);
               const lyricText = sanitizePdfText(seg.text || '');
               const lyricW = lyricText ? doc.getTextWidth(lyricText) : 0;
-              const segW = Math.max(chordW, lyricW);
+              const segW = Math.max(topW, lyricW);
 
               if (posX + segW > boxRight && posX > indentX) {
                 y += typo.stackedLineStep;
@@ -2779,11 +3028,24 @@ export async function buildSongbookPdfDocument(
                 posX = indentX;
               }
 
+              let topX = posX;
               if (chordText) {
                 doc.setFont('helvetica', 'bold');
                 doc.setFontSize(typo.chordFontPt);
                 doc.setTextColor(...PDF_COLORS.accent);
-                doc.text(chordText, posX, y - 0.8);
+                doc.text(chordText, topX, y - 0.8);
+                topX += chordW + (cueW > 0 ? 1.0 : 0);
+              }
+
+              if (cueText) {
+                doc.setFillColor(...PDF_COLORS.paperTint);
+                doc.setDrawColor(...PDF_COLORS.ruleLight);
+                doc.setLineWidth(0.18);
+                doc.roundedRect(topX, y - 3.6, cueW - 0.4, 3.6, 0.6, 0.6, 'FD');
+                doc.setFont('helvetica', 'oblique');
+                doc.setFontSize(cueFontPt);
+                doc.setTextColor(...PDF_COLORS.slate);
+                doc.text(cueText, topX + 1.1, y - 0.9);
               }
 
               if (lyricText) {
@@ -2798,14 +3060,14 @@ export async function buildSongbookPdfDocument(
 
             y += typo.stackedLineStep;
           } else {
-            // Inline chords
-            const parts = line.split(/(\[[A-G][#b]?[^\]]*\])/g);
+            // Inline chords & cues
+            const tokens = tokenizeLineWithChordsAndCues(line, { includeChords: showChords });
             ensureBoxSpace(typo.plainLineStep + 1);
             let posX = indentX;
 
-            parts.forEach((part) => {
-              if (part.startsWith('[') && part.endsWith(']')) {
-                const chord = sanitizePdfText(part.slice(1, -1));
+            tokens.forEach((token) => {
+              if (token.type === 'chord') {
+                const chord = sanitizePdfText(token.value);
                 doc.setFont('helvetica', 'bold');
                 doc.setFontSize(typo.chordFontPt);
                 const tagText = `[${chord}] `;
@@ -2818,11 +3080,25 @@ export async function buildSongbookPdfDocument(
                 doc.setTextColor(...PDF_COLORS.accent);
                 doc.text(tagText, posX, y);
                 posX += chordW;
-              } else if (part) {
+              } else if (token.type === 'cue') {
+                const cueFontPt = Math.max(6.2, typo.chordFontPt - 0.5);
+                doc.setFont('helvetica', 'oblique');
+                doc.setFontSize(cueFontPt);
+                const cueLabel = `(${sanitizePdfText(token.value)}) `;
+                const cueW = doc.getTextWidth(cueLabel) + 1.5;
+                if (posX + cueW > boxRight && posX > indentX) {
+                  y += typo.plainLineStep + 0.5;
+                  ensureBoxSpace(typo.plainLineStep + 1);
+                  posX = indentX;
+                }
+                doc.setTextColor(...PDF_COLORS.slate);
+                doc.text(cueLabel, posX, y);
+                posX += cueW;
+              } else if (token.value) {
                 doc.setFont('times', 'normal');
                 doc.setFontSize(typo.lyricFontPt);
                 doc.setTextColor(...PDF_COLORS.ink);
-                const words = sanitizePdfText(part).split(' ');
+                const words = sanitizePdfText(token.value).split(' ');
                 words.forEach((word, wIdx) => {
                   const wText = wIdx === 0 ? word : ' ' + word;
                   if (!wText) return;
@@ -2840,7 +3116,7 @@ export async function buildSongbookPdfDocument(
             y += typo.plainLineStep + 0.5;
           }
         } else {
-          const cleanLine = sanitizePdfText(line.replace(/\[[^\]]+\]/g, ''));
+          const cleanLine = sanitizePdfText(line);
           doc.setFont('times', 'normal');
           doc.setFontSize(typo.lyricFontPt);
           doc.setTextColor(...PDF_COLORS.ink);

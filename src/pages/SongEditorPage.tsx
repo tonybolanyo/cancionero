@@ -68,6 +68,7 @@ import {
   SONGWRITING_TEMPLATES,
   insertSectionHeaderAtCursor
 } from '../utils/songwriterHelper';
+import { insertCueAtCursor } from '../lib/lyrics/performanceCues';
 import { exportSongToPdf } from '../utils/pdfGenerator';
 import {
   MusicalMode,
@@ -1178,6 +1179,38 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
     }, 0);
   };
 
+  const handleInsertCue = (cueText: string, mode: 'inline' | 'block' | 'box') => {
+    const textarea = lyricsTextareaRef.current;
+
+    if (!textarea) {
+      const result = insertCueAtCursor(lyrics, cueText, mode, lyrics.length, lyrics.length);
+      setLyrics(result.text);
+      showFeedback(mode === 'inline' ? `Nota [*${cueText}] añadida` : `Indicación "${cueText}" añadida`);
+      return;
+    }
+
+    const start = textarea.selectionStart;
+    const end = textarea.selectionEnd;
+    const prevScrollTop = textarea.scrollTop;
+    const { text: nextText, cursorOffset: nextCursorPos } = insertCueAtCursor(
+      lyrics,
+      cueText,
+      mode,
+      start,
+      end
+    );
+
+    setLyrics(nextText);
+    showFeedback(mode === 'inline' ? `Nota [*${cueText}] insertada` : `Indicación "${cueText}" insertada`);
+
+    setTimeout(() => {
+      textarea.scrollTop = prevScrollTop;
+      textarea.setSelectionRange(nextCursorPos, nextCursorPos);
+      textarea.focus();
+      updateCursorPosition();
+    }, 0);
+  };
+
   const handleApplyTemplate = (templateKey: string) => {
     const tpl = SONGWRITING_TEMPLATES.find((t) => t.id === templateKey);
     if (!tpl) return;
@@ -2188,6 +2221,7 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
                 onCustomChordInputChange={setCustomChordInput}
                 onAddCustomChord={handleAddCustomChord}
                 onInsertSection={handleInsertSection}
+                onInsertCue={handleInsertCue}
                 onApplyTemplate={handleApplyTemplate}
                 hasDetectedChords={hasDetectedChords}
                 detectedChordsCount={detectedChordsCount}

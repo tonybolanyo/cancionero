@@ -1,4 +1,5 @@
 import { LrcMetadata, ParsedLrc, SyncedLyricLine, formatLrcTimestamp } from '../../types/lyrics';
+import { parsePerformanceCueLine, stripInlinePerformanceCues } from './performanceCues';
 
 /**
  * Expresión regular para metadatos LRC estándar: [tag:valor]
@@ -274,7 +275,12 @@ export function stripChordsFromText(text: string, options?: { cleanMarkdownHeade
       return line;
     }
 
-    // Quitar acordes
+    // Preservar notas de interpretación (> nota o {c: ...}) al limpiar solo acordes
+    if (parsePerformanceCueLine(trimmed)) {
+      return line;
+    }
+
+    // Quitar acordes (preserva anotaciones [*nota])
     const stripped = line.replace(CHORD_BRACKET_REGEX, '');
     // Si la línea solo tenía acordes, devolver línea vacía
     if (!stripped.trim()) {
@@ -352,11 +358,12 @@ export function copyLyricsToLrcFormat(
   for (const line of rawLines) {
     const trimmed = line.trim();
     if (!trimmed) continue;
-    // Omitir cabeceras markdown (## Intro, ## Estrofa 1, etc.) ya que no son versos cantados
-    if (trimmed.startsWith('#')) continue;
+    // Omitir cabeceras markdown (## Intro, ## Estrofa 1, etc.) y notas de interpretación (> ...) ya que no son versos cantados
+    if (trimmed.startsWith('#') || parsePerformanceCueLine(trimmed)) continue;
 
-    // Quitar acordes
-    const stripped = trimmed.replace(CHORD_BRACKET_REGEX, '').trim().replace(/[ \t]{2,}/g, ' ');
+    // Quitar acordes y notas inline [*nota]
+    const withoutChords = trimmed.replace(CHORD_BRACKET_REGEX, '');
+    const stripped = stripInlinePerformanceCues(withoutChords).trim().replace(/[ \t]{2,}/g, ' ');
     if (stripped.length > 0) {
       rawLyricLines.push(stripped);
     }

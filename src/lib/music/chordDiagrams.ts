@@ -1,4 +1,5 @@
 import { AccidentalPreference, transposeChord } from '../../utils/markdownParser';
+import { parsePerformanceCueLine } from '../lyrics/performanceCues';
 
 export type InstrumentType = 'guitar' | 'ukulele' | 'piano';
 
@@ -702,7 +703,11 @@ export function getChordVoicing(
  */
 export function extractUniqueChordsFromLyrics(lyrics: string): string[] {
   if (!lyrics) return [];
-  const matches = lyrics.match(/\[([A-G][#b]?[^\]]*)\]/g);
+  const filteredLyrics = lyrics
+    .split('\n')
+    .filter((line) => !parsePerformanceCueLine(line))
+    .join('\n');
+  const matches = filteredLyrics.match(/\[([A-G][#b]?[^\]]*)\]/g);
   if (!matches) return [];
   const seen = new Set<string>();
   const ordered: string[] = [];

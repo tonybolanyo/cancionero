@@ -13,6 +13,7 @@ import {
   stripChordsFromText
 } from './parseLrc';
 import { reconstructLineWithChords, syllabifyLine } from './syllableAnalysis';
+import { INLINE_CUE_REGEX, parsePerformanceCueLine, stripInlinePerformanceCues } from './performanceCues';
 
 export interface EditorVerseLine {
   rawLineIndex: number;
@@ -57,7 +58,7 @@ function normalizeForMatch(text: string): string {
 
 function isChordOnlyLine(line: string): boolean {
   const trimmed = line.trim();
-  if (!trimmed || trimmed.startsWith('#')) return false;
+  if (!trimmed || trimmed.startsWith('#') || parsePerformanceCueLine(trimmed)) return false;
   if (!CHORD_BRACKET_REGEX.test(trimmed)) {
     CHORD_BRACKET_REGEX.lastIndex = 0;
     return false;
@@ -92,11 +93,11 @@ export function parseEditorVerseLines(lyrics: string, lrc?: string): EditorVerse
       continue;
     }
 
-    if (isChordOnlyLine(trimmed)) {
+    if (parsePerformanceCueLine(trimmed) || isChordOnlyLine(trimmed)) {
       continue;
     }
 
-    const clean = stripChordsFromText(trimmed)
+    const clean = stripInlinePerformanceCues(stripChordsFromText(trimmed))
       .replace(/^\[\d{1,2}:[0-5]?\d(?:\.\d{1,3})?\]\s*/, '')
       .trim();
 
@@ -227,6 +228,33 @@ export function getSuggestedChordsForTime(params: {
   return options.slice(0, Math.max(1, maxOptions));
 }
 
+function maskInlineCues(line: string): {
+  masked: string;
+  placeholders: Map<string, string>;
+} {
+  const placeholders = new Map<string, string>();
+  let nextCode = 0xe100;
+  INLINE_CUE_REGEX.lastIndex = 0;
+  const masked = line.replace(INLINE_CUE_REGEX, (match) => {
+    let token = String.fromCharCode(nextCode++);
+    while (line.includes(token)) {
+      token = String.fromCharCode(nextCode++);
+    }
+    placeholders.set(token, match);
+    return token;
+  });
+  return { masked, placeholders };
+}
+
+function unmaskInlineCues(line: string, placeholders: Map<string, string>): string {
+  if (placeholders.size === 0) return line;
+  let result = line;
+  for (const [token, original] of placeholders.entries()) {
+    result = result.replace(token, original);
+  }
+  return result;
+}
+
 /**
  * Parses existing [Chord] tags in a line into character offsets relative to the
  * chord-free lyric text.
@@ -281,18 +309,19 @@ export function placeChordInLyricLine(
   if (!cleanChord) return rawLine;
 
   const trimmed = rawLine.trim();
-  if (!trimmed || trimmed.startsWith('#')) {
+  if (!trimmed || trimmed.startsWith('#') || parsePerformanceCueLine(trimmed)) {
     return rawLine;
   }
 
-  const { cleanLine, leadingSpaces, chordsByOffset } = extractPositionedChords(rawLine);
+  const { masked: maskedRawLine, placeholders } = maskInlineCues(rawLine);
+  const { cleanLine, leadingSpaces, chordsByOffset } = extractPositionedChords(maskedRawLine);
   if (!cleanLine) {
     return `${leadingSpaces}[${cleanChord}]`;
   }
 
   const syllabized = syllabifyLine(cleanLine);
   if (syllabized.syllableCount === 0) {
-    return `${leadingSpaces}[${cleanChord}] ${cleanLine}`;
+    return `${leadingSpaces}[${cleanChord}] ${unmaskInlineCues(cleanLine, placeholders)}`;
   }
 
   const positionMode = options?.position ?? 'auto';
@@ -309,7 +338,7 @@ export function placeChordInLyricLine(
       }
     }
     chordMap.set(0, cleanChord);
-    return `${leadingSpaces}${reconstructLineWithChords(syllabized, chordMap)}`;
+    return `${leadingSpaces}${unmaskInlineCues(reconstructLineWithChords(syllabized, chordMap), placeholders)}`;
   }
 
   // Line already has >= 1 chord: reconstruct chordMap by syllable index and find next slot
@@ -353,7 +382,7 @@ export function placeChordInLyricLine(
   }
   chordMap.set(targetSylIdx, cleanChord);
 
-  return `${leadingSpaces}${reconstructLineWithChords(syllabized, chordMap)}`;
+  return `${leadingSpaces}${unmaskInlineCues(reconstructLineWithChords(syllabized, chordMap), placeholders)}`;
 }
 
 export function updateLyricLineAtRawIndex(

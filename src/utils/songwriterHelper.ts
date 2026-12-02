@@ -1,6 +1,7 @@
 import { Song } from '../types/song';
 import { transposeChord } from './markdownParser';
 import { buildHarmonicPalette, MusicalMode } from '../lib/music/harmonyEngine';
+import { parsePerformanceCueLine } from '../lib/lyrics/performanceCues';
 
 /**
  * Returns the most natural chord palette for any musical key and optional mode
@@ -61,10 +62,13 @@ export function calculateSongCompleteness(song: {
   const hasTitle = Boolean(song.title && song.title.trim().length > 0 && !song.title.includes('Nueva Composición') && !song.title.includes('Sin título'));
   
   const rawLyrics = song.lyrics || '';
-  const lines = rawLyrics.split('\n').filter(l => l.trim().length > 0);
+  const nonCueLines = rawLyrics
+    .split('\n')
+    .filter((l) => l.trim().length > 0 && !parsePerformanceCueLine(l));
+  const lines = nonCueLines.filter((l) => !l.trim().startsWith('#'));
   const hasLyrics = lines.length >= 4 && !rawLyrics.includes('Escribe aquí el primer verso');
-  
-  const hasChords = /\[[A-G][#b]?[^\]]*\]/.test(rawLyrics);
+
+  const hasChords = /\[[A-G][#b]?[^\]]*\]/.test(nonCueLines.join('\n'));
   const hasKey = Boolean(song.key && song.key.trim().length > 0);
   const hasTempo = Boolean(song.tempo && Number(song.tempo) > 0);
   const hasMusical = hasKey && hasTempo;

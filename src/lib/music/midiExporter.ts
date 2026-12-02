@@ -1,6 +1,7 @@
 import { getChordVoicing, InstrumentType } from './chordDiagrams';
 import type { ChordSegment } from '../audio/chords';
 import type { Song } from '../../types/song';
+import { parsePerformanceCueLine } from '../lyrics/performanceCues';
 
 export interface MidiChordEvent {
   chord: string;
@@ -104,7 +105,7 @@ export function extractSectionProgressions(lyrics: string): SectionProgression[]
       return;
     }
 
-    if (!trimmed) return;
+    if (!trimmed || parsePerformanceCueLine(trimmed)) return;
     current.lineCount++;
 
     const matches = trimmed.match(/\[([A-G][#b]?[^\]]*)\]/g);
@@ -144,7 +145,7 @@ export function buildTimedChordEventsFromSong(
 
   for (const rawLine of lines) {
     const line = rawLine.trim();
-    if (!line) continue;
+    if (!line || parsePerformanceCueLine(line)) continue;
 
     if (/^#{1,3}\s+/.test(line)) {
       currentSection = line.replace(/^#+\s*/, '').trim();

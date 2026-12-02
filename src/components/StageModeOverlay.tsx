@@ -18,10 +18,15 @@ import {
 import { Song } from '../types/song';
 import {
   AccidentalPreference,
-  parseLyricLine,
   transposeChord,
   transposeLyrics
 } from '../utils/markdownParser';
+import {
+  hasChordBrackets,
+  hasInlinePerformanceCues,
+  parseLyricLineWithCues,
+  parsePerformanceCueLine
+} from '../lib/lyrics/performanceCues';
 import {
   InstrumentType,
   chordShapeWithCapo,
@@ -661,24 +666,55 @@ export const StageModeOverlay: React.FC<StageModeOverlayProps> = ({
             }
             if (!line.trim()) return <div key={idx} className="h-4" />;
 
-            if (/\[([A-G][#b]?[^\]]*)\]/.test(line)) {
-              const segments = parseLyricLine(line);
+            const cueLine = parsePerformanceCueLine(line);
+            if (cueLine) {
+              return (
+                <div
+                  key={idx}
+                  className={`my-2 px-3.5 py-2 rounded-lg border font-sans text-sm sm:text-base inline-flex flex-wrap items-baseline gap-2 max-w-full ${
+                    cueLine.variant === 'box'
+                      ? 'border-[var(--accent-border)] bg-[var(--accent-subtle)] text-[var(--text-primary)] font-medium'
+                      : 'border-[var(--border-subtle)] bg-[var(--bg-surface-subtle)] text-[var(--text-secondary)] italic'
+                  }`}
+                >
+                  {cueLine.variant === 'box' && (
+                    <span className="font-mono text-xs uppercase tracking-wider font-bold text-[var(--accent-primary)] not-italic shrink-0">
+                      Indicación
+                    </span>
+                  )}
+                  <span className={cueLine.variant === 'box' ? 'italic' : ''}>{cueLine.text}</span>
+                </div>
+              );
+            }
+
+            if (hasChordBrackets(line) || hasInlinePerformanceCues(line)) {
+              const segments = parseLyricLineWithCues(line, { includeChords: true });
               return (
                 <div key={idx} className="flex flex-wrap items-end my-1.5">
                   {segments.map((seg, sIdx) => {
                     const displayChord = seg.chord ? formatChordForStage(seg.chord) : '';
                     return (
                       <span key={sIdx} className="inline-flex flex-col mr-1.5">
-                        <button
-                          type="button"
-                          disabled={!seg.chord}
-                          onClick={() => seg.chord && playChordPreview(seg.chord, instrument, song.tuning)}
-                          className={`text-left font-mono font-bold text-[var(--accent-primary)] select-none ${chordSizeClass} ${
-                            seg.chord ? 'cursor-pointer hover:underline' : 'cursor-default'
-                          }`}
-                        >
-                          {displayChord || '\u00A0'}
-                        </button>
+                        {seg.chord || seg.cue ? (
+                          <span className="inline-flex items-center gap-1.5 select-none">
+                            {seg.chord && (
+                              <button
+                                type="button"
+                                onClick={() => seg.chord && playChordPreview(seg.chord, instrument, song.tuning)}
+                                className={`text-left font-mono font-bold text-[var(--accent-primary)] select-none ${chordSizeClass} cursor-pointer hover:underline`}
+                              >
+                                {displayChord}
+                              </button>
+                            )}
+                            {seg.cue && (
+                              <span className="px-1.5 py-0.5 rounded bg-[var(--state-warning-bg)] border border-[var(--state-warning-border)] text-[var(--state-warning-text)] font-sans italic font-medium text-xs leading-tight whitespace-nowrap">
+                                {seg.cue}
+                              </span>
+                            )}
+                          </span>
+                        ) : (
+                          <span className={`font-mono font-bold select-none ${chordSizeClass}`}>{'\u00A0'}</span>
+                        )}
                         <span className={`font-serif text-[var(--text-primary)] ${lyricSizeClass}`}>
                           {seg.text || '\u00A0'}
                         </span>
@@ -691,7 +727,7 @@ export const StageModeOverlay: React.FC<StageModeOverlayProps> = ({
 
             return (
               <p key={idx} className={`font-serif text-[var(--text-secondary)] ${lyricSizeClass}`}>
-                {line.replace(/\[[^\]]+\]/g, '')}
+                {line}
               </p>
             );
           })}

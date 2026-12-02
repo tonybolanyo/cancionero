@@ -1,4 +1,5 @@
 import { syllabifyWord } from './syllableAnalysis';
+import { parsePerformanceCueLine } from './performanceCues';
 
 export type SpanishStressType = 'aguda' | 'llana' | 'esdrujula';
 export type RhymeType = 'consonante' | 'asonante' | 'libre';
@@ -274,7 +275,29 @@ export function analyzePoeticMetrics(rawLyrics: string): PoeticAnalysisSummary {
       continue;
     }
 
-    // Strip [Chords]
+    if (parsePerformanceCueLine(trimmed)) {
+      results.push({
+        lineNumber: i + 1,
+        rawLine,
+        cleanText: '',
+        isSectionHeader: false,
+        isEmpty: true,
+        grammaticalSyllables: 0,
+        sinalefas: 0,
+        stressType: 'llana',
+        stressAdjustment: 0,
+        metricSyllables: 0,
+        verseName: '',
+        rhymeLetter: '',
+        rhymeType: 'libre',
+        rhymeTailConsonant: '',
+        rhymeTailAssonant: '',
+        stanzaIndex: currentStanza
+      });
+      continue;
+    }
+
+    // Strip [Chords] and [*cues]
     const cleanText = trimmed.replace(/\[[^\]]+\]/g, '').replace(/\s+/g, ' ').trim();
     if (!cleanText) {
       if (stanzaMeta.has(currentStanza) && (stanzaMeta.get(currentStanza)?.indices.length ?? 0) > 0) {

@@ -23,7 +23,12 @@ import { LrcMetadata, SyncedLyricLine, formatLrcTimestamp, downloadFile } from '
 import { parseLrc, createLrcBlob, serializeToLrc } from '../lib/lyrics/parseLrc';
 import { createVttBlob } from '../lib/lyrics/toVtt';
 import { useSyncedLyrics } from '../hooks/useSyncedLyrics';
-import { parseLyricLine } from '../utils/markdownParser';
+import {
+  hasChordBrackets,
+  hasInlinePerformanceCues,
+  parseLyricLineWithCues,
+  parsePerformanceCueLine
+} from '../lib/lyrics/performanceCues';
 import { LrcSyncAssistant } from './LrcSyncAssistant';
 import { LyricsTranscriptionService } from '../services/lyricsTranscriptionService';
 import { LocalTranscriptionSupport, LyricsTranscriptionResult } from '../types/transcription';
@@ -337,13 +342,26 @@ export const SyncedLyrics: React.FC<SyncedLyricsProps> = ({
   const renderLineTextWithChords = (text: string, isCurrent: boolean) => {
     if (!text.trim()) return <span className="text-[var(--text-muted)] italic">···</span>;
 
-    // Si tiene acordes y está activado showChords
-    if (showChords && /\[([A-G][#b]?[^\]]*)\]/.test(text)) {
-      const segments = parseLyricLine(text);
+    const cueLine = parsePerformanceCueLine(text);
+    if (cueLine) {
+      return (
+        <span className="inline-block px-2 py-0.5 rounded border border-[var(--border-subtle)] bg-[var(--bg-surface-subtle)] font-sans italic text-xs sm:text-sm text-[var(--text-secondary)]">
+          {cueLine.text}
+        </span>
+      );
+    }
+
+    const lineHasChords = hasChordBrackets(text);
+    const lineHasCues = hasInlinePerformanceCues(text);
+
+    if ((showChords && lineHasChords) || lineHasCues) {
+      const segments = parseLyricLineWithCues(text, {
+        includeChords: showChords && lineHasChords
+      });
       return (
         <span className="inline-flex flex-wrap items-baseline gap-1">
           {segments.map((seg, sIdx) => (
-            <span key={sIdx} className="inline-flex items-baseline gap-0.5">
+            <span key={sIdx} className="inline-flex items-baseline gap-1">
               {seg.chord && (
                 <span className={`font-mono text-xs font-bold px-1 py-0.5 rounded ${
                   isCurrent
@@ -353,6 +371,11 @@ export const SyncedLyrics: React.FC<SyncedLyricsProps> = ({
                   {seg.chord}
                 </span>
               )}
+              {seg.cue && (
+                <span className="font-sans italic text-[11px] font-medium px-1.5 py-0.5 rounded bg-[var(--state-warning-bg)] border border-[var(--state-warning-border)] text-[var(--state-warning-text)]">
+                  {seg.cue}
+                </span>
+              )}
               {seg.text && <span>{seg.text}</span>}
             </span>
           ))}
@@ -360,9 +383,7 @@ export const SyncedLyrics: React.FC<SyncedLyricsProps> = ({
       );
     }
 
-    // Limpiar corchetes si showChords está desactivado
-    const clean = showChords ? text : text.replace(/\[[^\]]+\]/g, '');
-    return <span>{clean}</span>;
+    return <span>{text}</span>;
   };
 
   return (
