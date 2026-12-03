@@ -5,6 +5,29 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.13.0] - 2026-12-03
+
+### 🎉 Features
+
+- enhance harmonic and rhythmic analysis accuracy ([ef5f7f0](../../commit/ef5f7f0)) - Tony G. Bolaño
+
+### ♻️ Code Refactoring
+
+- update default sorting and catalog utilities ([07b6937](../../commit/07b6937)) - Tony G. Bolaño
+
+### 📚 Documentation
+
+- update documentation and feature summaries ([b93e7b8](../../commit/b93e7b8)) - Tony G. Bolaño
+
+### 🔄 Other Changes
+
+- build: optimize SEO and URL structure ([e23ff47](../../commit/e23ff47)) - Tony G. Bolaño
+
+---
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
 ## [2.12.0] - 2026-12-03
 
 ### 🎉 Features
