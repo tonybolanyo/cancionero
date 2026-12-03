@@ -42,7 +42,8 @@ Documentation is kept synchronized with code changes. These guides help maintain
 
 | Role | Get Started | Documentation |
 |------|-------------|----------------|
-| **User** | [Quick Start](getting-started/QUICKSTART.md) | [Getting Started](getting-started/) |
+| **User** | [Manual de Usuario](getting-started/MANUAL_USUARIO.md) | [Getting Started](getting-started/) |
+| **Video Creator** | [Estudio de Vídeo](features/VIDEO_VISUALIZER.md) | [Plantillas JSON](features/VIDEO_TEMPLATES.md) |
 | **Developer** | [Development Setup](development/README.md) | [Development](development/) |
 | **Designer** | [CSS Variables](styling/CSS_VARIABLES_QUICK_START.md) | [Styling](styling/) |
 | **DevOps** | [GitHub Pages](deployment/README_DEPLOYMENT.md) | [Deployment](deployment/) |
@@ -85,6 +86,12 @@ Gestión de contenido, metadatos y estructura de canciones.
 ---
 
 ## ❓ No Sé Por Dónde Empezar
+
+**¿Cómo se usa la aplicación?**
+→ Lee el [Manual de Usuario completo](getting-started/MANUAL_USUARIO.md)
+
+**¿Quiero crear vídeos o diseñar plantillas JSON?**
+→ Lee [Estudio de Vídeo Musical](features/VIDEO_VISUALIZER.md) y la [Guía de Plantillas JSON](features/VIDEO_TEMPLATES.md)
 
 **¿Primera vez o instalando desde cero?**
 → Ve a [Configuración desde Cero](getting-started/CONFIGURACION_DESDE_CERO.md) o [Quick Start (Cloudflare & SEO)](getting-started/QUICKSTART.md)

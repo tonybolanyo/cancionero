@@ -6,6 +6,9 @@ Quick reference for finding specific documentation topics in Cancionero.
 
 ### User Questions
 
+- "How do I use the app (catalog, chords, stage mode, author tools)?" → [Getting Started / MANUAL_USUARIO.md](getting-started/MANUAL_USUARIO.md)
+- "How do I generate music videos?" → [Features / VIDEO_VISUALIZER.md](features/VIDEO_VISUALIZER.md)
+- "How do I create or edit JSON video templates?" → [Features / VIDEO_TEMPLATES.md](features/VIDEO_TEMPLATES.md)
 - "How do I get started?" → [Getting Started / QUICKSTART.md](getting-started/QUICKSTART.md)
 - "What keyboard shortcuts are available?" → [Getting Started / KEYBOARD_SHORTCUTS_GUIDE.md](getting-started/KEYBOARD_SHORTCUTS_GUIDE.md)
 - "How do I use feature X?" → [Features / README.md](features/README.md)
@@ -111,6 +114,7 @@ See [assets/SCREENSHOTS_AND_VIDEOS_GUIDE.md](assets/SCREENSHOTS_AND_VIDEOS_GUIDE
 | File | Purpose |
 |------|---------|
 | `README.md` | Getting started overview |
+| `MANUAL_USUARIO.md` | Full application user manual (catalog, song detail, stage mode, author & video tools) |
 | `CONFIGURACION_DESDE_CERO.md` | Complete setup from scratch (accounts, GitHub, secrets, Gemini, Spotify, Drive) |
 | `QUICKSTART.md` | Setup in 5 minutes (Pages + Cloudflare + SEO) |
 | `KEYBOARD_SHORTCUTS_GUIDE.md` | All keyboard shortcuts |
@@ -122,7 +126,8 @@ See [assets/SCREENSHOTS_AND_VIDEOS_GUIDE.md](assets/SCREENSHOTS_AND_VIDEOS_GUIDE
 |------|---------|
 | `README.md` | Features overview |
 | `FOOTER_PREVIEW.md` | Footer preview and usage guide |
-| `VIDEO_VISUALIZER.md` | YouTube video generator and Canvas audio visualizer |
+| `VIDEO_VISUALIZER.md` | Multi-format Music Video Studio (16:9, 16:10, 4:3, 1:1, 4:5, 9:16), karaoke, chords & Drive export |
+| `VIDEO_TEMPLATES.md` | JSON template specification (`cancionero-video-template/v1`), creation and editing guide |
 
 ### Development `/docs/development`
 
@@ -205,6 +210,8 @@ See [assets/SCREENSHOTS_AND_VIDEOS_GUIDE.md](assets/SCREENSHOTS_AND_VIDEOS_GUIDE
 
 ### Finding Documentation by Topic
 
+- **User Manual & Workflows:** [MANUAL_USUARIO.md](getting-started/MANUAL_USUARIO.md)
+- **Video Generation & Templates:** [VIDEO_VISUALIZER.md](features/VIDEO_VISUALIZER.md) and [VIDEO_TEMPLATES.md](features/VIDEO_TEMPLATES.md)
 - **Chords & Transposition:** Features or Getting Started
 - **Search functionality:** Features or Getting Started
 - **Git/Version Control:** Development or Changelog

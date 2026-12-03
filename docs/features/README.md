@@ -5,7 +5,8 @@ Características detalladas del proyecto y previsualizaciones.
 ## 📖 Contenidos
 
 - **[FOOTER_PREVIEW.md](FOOTER_PREVIEW.md)** - Previsualización y guía del footer
-- **[VIDEO_VISUALIZER.md](VIDEO_VISUALIZER.md)** - Generador de vídeo para YouTube y visualizador de audio Canvas
+- **[VIDEO_VISUALIZER.md](VIDEO_VISUALIZER.md)** - Estudio de Vídeo Musical multiformato (`16:9`, `16:10`, `4:3`, `1:1`, `4:5`, `9:16`) y visualizador Canvas
+- **[VIDEO_TEMPLATES.md](VIDEO_TEMPLATES.md)** - Guía para crear y modificar plantillas declarativas de vídeo en JSON (`cancionero-video-template/v1`)
 
 ## 🎯 Características Principales
 
@@ -60,9 +61,19 @@ Características detalladas del proyecto y previsualizaciones.
 - Tokens en sessionStorage o localStorage
 - Repositorio 100% publico y seguro
 
+### Estudio de Video Musical y Plantillas JSON
+- Formatos `16:9`, `16:10`, `4:3`, `1:1`, `4:5` y `9:16` (YouTube, TikTok, Reels, Shorts) en 1080p, 720p y 360p
+- 6 plantillas JSON predefinidas y sistema extensible agregando archivos `.json` o importando desde la UI
+- Portada del disco y paleta cromatica extraida automaticamente, metadatos configurables, karaoke LRC con ajuste fino y acordes simultaneos para guitarra, ukelele o teclado
+- Forma de onda real desde `AudioBuffer` y 7 algoritmos de visualizacion reactiva
+- Exportacion WebM/MP4 y subida directa a Google Drive
+
 ## Documentacion Detallada
 
 Para mas informacion sobre cada caracteristica:
+- [MANUAL_USUARIO.md](../getting-started/MANUAL_USUARIO.md) - Manual completo de uso de la aplicacion
+- [VIDEO_VISUALIZER.md](VIDEO_VISUALIZER.md) - Guia completa del Estudio de Video Musical
+- [VIDEO_TEMPLATES.md](VIDEO_TEMPLATES.md) - Especificacion para crear o modificar plantillas JSON de video
 - [LYRICS_SYNC_USER_GUIDE.md](../LYRICS_SYNC_USER_GUIDE.md) - Guia de usuario para insercion de acordes en silabas y sincronizacion
 - [LYRICS_SYNC_TECHNICAL.md](../LYRICS_SYNC_TECHNICAL.md) - Arquitectura tecnica y persistencia SavedAudioAnalysis
 - [../getting-started/](../getting-started/) - Guias de uso y atajos

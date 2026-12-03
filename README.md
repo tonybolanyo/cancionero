@@ -9,8 +9,10 @@ Aplicación web moderna desarrollada en **React 19**, **Vite** y **Tailwind CSS*
 
 ## 🚀 Comienza Aquí
 
+* **📖 Manual de Usuario**: Lee el [Manual de Usuario de la Aplicación](docs/getting-started/MANUAL_USUARIO.md) (catálogo, ficha de canción, acordes, herramientas de autor y vídeo)
+* **🎬 Estudio de Vídeo Musical**: Consulta la [Guía del Generador de Vídeo](docs/features/VIDEO_VISUALIZER.md) y cómo crear [Plantillas JSON de Vídeo](docs/features/VIDEO_TEMPLATES.md)
 * **🛠️ Instalar desde cero**: Lee la [Guía Rápida de Configuración desde Cero](docs/getting-started/CONFIGURACION_DESDE_CERO.md) (GitHub, secretos, Gemini, Spotify, Google Drive)
-* **👤 Nuevo en el proyecto**: Lee la [Guía de Inicio Rápido (Despliegue & SEO)](docs/getting-started/QUICKSTART.md)
+* **👤 Despliegue rápido**: Lee la [Guía de Inicio Rápido (Despliegue & SEO)](docs/getting-started/QUICKSTART.md)
 * **⌨️ Atajos útiles**: Consulta los [Atajos de Teclado](docs/getting-started/KEYBOARD_SHORTCUTS_GUIDE.md)
 * **🔗 Despliegue**: Ve a [Despliegue en GitHub Pages](docs/deployment/README_DEPLOYMENT.md)
 
@@ -18,13 +20,14 @@ Aplicación web moderna desarrollada en **React 19**, **Vite** y **Tailwind CSS*
 
 ## ✨ Características Principales
 
-* 🎼 **Visor interactivo de acordes y letras** con transposición en tiempo real y modo atril.
-* 🔍 **Búsqueda instantánea** por título, versos, tonalidad, género, y más.
+* 🎼 **Visor interactivo de acordes y letras** con transposición en tiempo real, cejilla, diagramas (guitarra/ukelele/piano), metrónomo, afinador y modo escenario.
+* 🔍 **Búsqueda instantánea y filtros avanzados** por título, versos, tonalidad, rango BPM, audio/LRC, etiquetas y plataforma.
 * 🎛️ **Tres modos de visualización**: Tarjetas, Lista ampliada y Tabla de atril.
-* 🎧 **Integración multimedia** con Spotify, YouTube, SoundCloud.
+* 🎬 **Estudio de Vídeo Musical multiformato** (`16:9`, `16:10`, `4:3`, `1:1`, `4:5`, `9:16`) basado en plantillas JSON extensibles, portada del disco, karaoke LRC, acordes *play-along*, forma de onda y 7 visualizaciones reactivas.
+* 🎧 **Integración multimedia** con Spotify, Apple Music, YouTube, SoundCloud, Google Drive y múltiples tomas de audio.
 * 📦 **Sincronización Git** con commits y push automáticos.
-* 🏷️ **Renombrado de archivos Markdown** con control de versiones.
-* 🎙️ **Detector automático de audio** (IA + DSP) para BPM, tonalidad y acordes.
+* 🏷️ **Renombrado de archivos Markdown** con control de versiones y exportación Cancionero PDF / ChordPro / MIDI.
+* 🎙️ **Detector automático de audio** (IA + DSP) para BPM, tonalidad, acordes y sincronización LRC por sílabas.
 * 🔐 **Seguridad sin secretos**: Autenticación de autor segura sin credenciales en el código.
 
 ---
@@ -37,13 +40,16 @@ La documentación está organizada por categorías en el directorio `/docs`:
 
 | Rol | Documentación |
 |-----|---------------|
-| **Usuario** | [Getting Started](docs/getting-started/) → Guías rápidas, atajos y cheatsheets |
+| **Usuario** | [Manual de Usuario](docs/getting-started/MANUAL_USUARIO.md) y [Getting Started](docs/getting-started/) |
+| **Vídeo y Plantillas** | [Estudio de Vídeo](docs/features/VIDEO_VISUALIZER.md) y [Plantillas JSON](docs/features/VIDEO_TEMPLATES.md) |
 | **Desarrollador** | [Development](docs/development/) → Configuración, commits, implementación |
 | **Diseñador** | [Styling](docs/styling/) → Sistema CSS, variables, arquitectura visual |
 | **DevOps** | [Deployment](docs/deployment/) → GitHub Pages, Cloudflare, SEO |
 
 ### 📖 Índice de Documentación
 
+- **[Manual de Usuario](docs/getting-started/MANUAL_USUARIO.md)** - Guía completa de uso de la aplicación
+- **[Estudio de Vídeo y Plantillas JSON](docs/features/VIDEO_VISUALIZER.md)** - Generación de vídeo multiformato y [creación de plantillas JSON](docs/features/VIDEO_TEMPLATES.md)
 - **[Getting Started](docs/getting-started/)** - Inicio rápido, atajos, cheatsheets
 - **[Features](docs/features/)** - Características detalladas y previsualizaciones
 - **[Development](docs/development/)** - Configuración, secretos, guía de commits
@@ -62,7 +68,7 @@ La documentación está organizada por categorías en el directorio `/docs`:
 # Instalar dependencias
 npm install
 
-# Ejecutar tests unitarios (109 tests)
+# Ejecutar tests unitarios
 npm test
 
 # Desarrollo local
@@ -102,9 +108,11 @@ El servidor estará en `http://localhost:3000`.
 │   │   ├── catalog/            # Catálogo, filtros, vistas en cuadrícula/atril
 │   │   ├── modals/             # Diálogos y modales globales (AppModals)
 │   │   ├── audio/              # Reproductores, DSP, métrica y sincronización LRC
+│   │   ├── video/              # Estudio de Vídeo Musical e inspector de plantillas
 │   │   ├── routing/            # Enrutador de vistas (AppRouter)
 │   │   ├── auth/               # Guardias de acceso para autor
 │   │   └── seo/                # Metadatos dinámicos y OpenGraph
+│   ├── lib/video/              # Motor de vídeo Canvas, timeline y plantillas JSON (*.json)
 │   ├── hooks/                  # Custom hooks desacoplados (useSongCatalog, etc.)
 │   ├── pages/                  # Vistas y páginas completas independientes
 │   ├── context/                # Contextos de React (Theme, Auth, Navigation)

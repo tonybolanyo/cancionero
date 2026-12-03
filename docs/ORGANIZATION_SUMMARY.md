@@ -14,13 +14,17 @@ docs/
 │
 ├── getting-started/                           # User onboarding and quick reference
 │   ├── README.md                              # Getting started overview
-│   ├── QUICKSTART.md                          # First-time user setup
+│   ├── MANUAL_USUARIO.md                      # Complete application user manual
+│   ├── CONFIGURACION_DESDE_CERO.md            # Setup from scratch (tokens, APIs, Drive)
+│   ├── QUICKSTART.md                          # First-time deployment & SEO setup
 │   ├── KEYBOARD_SHORTCUTS_GUIDE.md            # All keyboard shortcuts
 │   └── CHEATSHEET.md                          # Quick reference card
 │
 ├── features/                                  # Feature descriptions and use cases
 │   ├── README.md                              # Features overview
-│   └── FOOTER_PREVIEW.md                      # Specific feature documentation
+│   ├── FOOTER_PREVIEW.md                      # Specific feature documentation
+│   ├── VIDEO_VISUALIZER.md                    # Multi-format Music Video Studio guide
+│   └── VIDEO_TEMPLATES.md                     # JSON video template schema & authoring guide
 │
 ├── development/                               # Developer documentation
 │   ├── README.md                              # Development overview and setup
@@ -87,6 +91,7 @@ For new users and quick reference:
 - Troubleshooting
 
 **Key Files:**
+- `MANUAL_USUARIO.md` - Complete application user manual
 - `QUICKSTART.md` - Setup in 5 minutes
 - `KEYBOARD_SHORTCUTS_GUIDE.md` - All available shortcuts
 - `CHEATSHEET.md` - Quick reference
@@ -103,6 +108,8 @@ Describes what the application can do:
 
 **Key Files:**
 - `README.md` - Features overview
+- `VIDEO_VISUALIZER.md` - Music Video Studio guide
+- `VIDEO_TEMPLATES.md` - JSON template authoring guide
 - Individual feature files with demonstrations
 
 ### 3. Development (Developer-Facing)
@@ -309,9 +316,10 @@ Short video demonstrations:
 ## Quick Reference by Role
 
 ### For New Users
-1. Start: [docs/getting-started/QUICKSTART.md](getting-started/QUICKSTART.md)
-2. Reference: [docs/getting-started/KEYBOARD_SHORTCUTS_GUIDE.md](getting-started/KEYBOARD_SHORTCUTS_GUIDE.md)
-3. Explore: [docs/features/README.md](features/README.md)
+1. User Manual: [docs/getting-started/MANUAL_USUARIO.md](getting-started/MANUAL_USUARIO.md)
+2. Start: [docs/getting-started/QUICKSTART.md](getting-started/QUICKSTART.md)
+3. Reference: [docs/getting-started/KEYBOARD_SHORTCUTS_GUIDE.md](getting-started/KEYBOARD_SHORTCUTS_GUIDE.md)
+4. Explore: [docs/features/README.md](features/README.md) (including [VIDEO_VISUALIZER.md](features/VIDEO_VISUALIZER.md) and [VIDEO_TEMPLATES.md](features/VIDEO_TEMPLATES.md))
 
 ### For Developers
 1. Setup: [docs/development/README.md](development/README.md)
