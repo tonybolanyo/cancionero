@@ -72,6 +72,7 @@ export interface AppModalsProps {
   isVisualizerModalOpen: boolean;
   visualizerSong: Song | null;
   songs: Song[];
+  albums?: Album[];
   onSelectOtherSong: (song: Song) => void;
   onCloseVisualizer: () => void;
 
@@ -116,6 +117,7 @@ export const AppModals: React.FC<AppModalsProps> = ({
   isVisualizerModalOpen,
   visualizerSong,
   songs,
+  albums,
   onSelectOtherSong,
   onCloseVisualizer,
 
@@ -181,6 +183,7 @@ export const AppModals: React.FC<AppModalsProps> = ({
         {isVisualizerModalOpen && visualizerSong && (
           <SongVideoVisualizerModal
             song={visualizerSong}
+            albums={albums}
             allSongs={songs}
             onSelectOtherSong={onSelectOtherSong}
             onClose={onCloseVisualizer}

@@ -1180,6 +1180,8 @@ export const SongDetailPage: React.FC<SongDetailPageProps> = ({
         <Suspense fallback={null}>
           <SongVideoVisualizerModal
             song={song}
+            albums={albums}
+            allSongs={songs}
             onClose={() => setIsVisualizerOpen(false)}
           />
         </Suspense>

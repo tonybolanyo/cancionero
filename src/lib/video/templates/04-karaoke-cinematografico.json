@@ -1,0 +1,102 @@
+{
+  "$schema": "cancionero-video-template/v1",
+  "id": "karaoke-cinematografico",
+  "name": "Karaoke Cinematográfico",
+  "description": "Protagonismo absoluto de la letra sincronizada a toda pantalla sobre atmósfera suave de portada y onda sutil inferior.",
+  "version": "1.0.0",
+  "supportedAspects": ["16:9", "16:10", "4:3", "1:1", "4:5", "9:16"],
+  "defaults": {
+    "themeId": "midnight",
+    "effect": "acoustic-minimal",
+    "fontStyle": "cormorant",
+    "align": "center",
+    "coverShape": "rounded",
+    "showCover": true,
+    "showMetadata": true,
+    "showChords": true,
+    "showChordDiagram": false,
+    "showWaveform": false,
+    "showProgress": true,
+    "showSectionBadge": true
+  },
+  "background": {
+    "mode": "cover-blur",
+    "coverBlurPx": 64,
+    "scrimOpacity": 0.72,
+    "particles": true,
+    "vignette": true
+  },
+  "layers": [
+    {
+      "id": "mini-cover",
+      "type": "cover",
+      "zIndex": 3,
+      "frame": { "x": 0.05, "y": 0.06, "w": 0.075, "h": 0.133 },
+      "align": "center",
+      "valign": "middle",
+      "visibleIf": { "requiresCover": true },
+      "config": { "shape": "rounded", "radius": 10, "shadow": true },
+      "aspectOverrides": {
+        "square": { "x": 0.06, "y": 0.06, "w": 0.12, "h": 0.12 },
+        "portrait": { "x": 0.07, "y": 0.11, "w": 0.15, "h": 0.085 }
+      }
+    },
+    {
+      "id": "header-meta",
+      "type": "metadata",
+      "zIndex": 4,
+      "frame": { "x": 0.14, "y": 0.06, "w": 0.81, "h": 0.13 },
+      "align": "left",
+      "valign": "middle",
+      "config": { "layout": "editorial-header", "showWatermark": true },
+      "aspectOverrides": {
+        "square": { "x": 0.21, "y": 0.06, "w": 0.73, "h": 0.12 },
+        "portrait": { "x": 0.25, "y": 0.11, "w": 0.68, "h": 0.09 }
+      }
+    },
+    {
+      "id": "karaoke-hero",
+      "type": "lyrics",
+      "zIndex": 5,
+      "frame": { "x": 0.07, "y": 0.24, "w": 0.86, "h": 0.48 },
+      "align": "center",
+      "valign": "middle",
+      "config": { "mode": "karaoke-line", "contextLines": 1, "fontScale": 1.24, "showInlineChords": true },
+      "aspectOverrides": {
+        "portrait": { "x": 0.07, "y": 0.26, "w": 0.86, "h": 0.44, "config": { "fontScale": 1.15 } }
+      }
+    },
+    {
+      "id": "subtle-chords",
+      "type": "chords",
+      "zIndex": 5,
+      "frame": { "x": 0.32, "y": 0.73, "w": 0.36, "h": 0.08 },
+      "align": "center",
+      "valign": "middle",
+      "visibleIf": { "requiresChords": true },
+      "config": { "showDiagram": false, "showNextChord": true, "showTransitionBar": true },
+      "aspectOverrides": {
+        "portrait": { "x": 0.18, "y": 0.72, "w": 0.64, "h": 0.07 }
+      }
+    },
+    {
+      "id": "ambient-visualizer",
+      "type": "visualizer",
+      "zIndex": 2,
+      "frame": { "x": 0.08, "y": 0.76, "w": 0.84, "h": 0.14 },
+      "aspectOverrides": {
+        "portrait": { "x": 0.08, "y": 0.80, "w": 0.84, "h": 0.10 }
+      }
+    },
+    {
+      "id": "playback-progress",
+      "type": "progress",
+      "zIndex": 6,
+      "frame": { "x": 0.05, "y": 0.92, "w": 0.90, "h": 0.05 },
+      "config": { "showTime": true, "showSection": true, "style": "bar" },
+      "aspectOverrides": {
+        "portrait": { "x": 0.08, "y": 0.91, "w": 0.84, "h": 0.04 }
+      }
+    }
+  ]
+}

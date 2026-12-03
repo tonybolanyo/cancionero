@@ -1,0 +1,108 @@
+{
+  "$schema": "cancionero-video-template/v1",
+  "id": "estudio-musico",
+  "name": "Estudio Play-Along (Acordes + Onda)",
+  "description": "Pensado para tocar la canción a la vez: diagrama grande de guitarra/ukelele/piano, acorde siguiente, letra y forma de onda completa.",
+  "version": "1.0.0",
+  "supportedAspects": ["16:9", "16:10", "4:3", "1:1", "4:5", "9:16"],
+  "defaults": {
+    "themeId": "emerald-folk",
+    "effect": "dual-mirror-bars",
+    "fontStyle": "sans",
+    "align": "left",
+    "coverShape": "rounded",
+    "showCover": true,
+    "showMetadata": true,
+    "showChords": true,
+    "showChordDiagram": true,
+    "showWaveform": true,
+    "showProgress": true,
+    "showSectionBadge": true
+  },
+  "background": {
+    "mode": "theme",
+    "particles": false,
+    "vignette": true
+  },
+  "layers": [
+    {
+      "id": "header-meta",
+      "type": "metadata",
+      "zIndex": 4,
+      "frame": { "x": 0.15, "y": 0.06, "w": 0.80, "h": 0.13 },
+      "align": "left",
+      "valign": "middle",
+      "config": { "layout": "editorial-header", "showWatermark": true },
+      "aspectOverrides": {
+        "portrait": { "x": 0.24, "y": 0.10, "w": 0.69, "h": 0.09 }
+      }
+    },
+    {
+      "id": "small-cover",
+      "type": "cover",
+      "zIndex": 3,
+      "frame": { "x": 0.05, "y": 0.06, "w": 0.08, "h": 0.14 },
+      "config": { "shape": "rounded", "radius": 10, "shadow": true },
+      "aspectOverrides": {
+        "square": { "x": 0.05, "y": 0.06, "w": 0.09, "h": 0.09 },
+        "portrait": { "x": 0.07, "y": 0.10, "w": 0.14, "h": 0.08 }
+      }
+    },
+    {
+      "id": "chords-workstation",
+      "type": "chords",
+      "zIndex": 5,
+      "frame": { "x": 0.05, "y": 0.23, "w": 0.28, "h": 0.56 },
+      "align": "center",
+      "valign": "middle",
+      "config": { "showDiagram": true, "showNextChord": true, "showTransitionBar": true, "layout": "vertical" },
+      "aspectOverrides": {
+        "square": { "x": 0.05, "y": 0.22, "w": 0.34, "h": 0.55 },
+        "portrait": { "x": 0.08, "y": 0.21, "w": 0.84, "h": 0.27, "layout": "horizontal" }
+      }
+    },
+    {
+      "id": "lyrics-panel",
+      "type": "lyrics",
+      "zIndex": 4,
+      "frame": { "x": 0.36, "y": 0.23, "w": 0.59, "h": 0.42 },
+      "align": "left",
+      "valign": "middle",
+      "config": { "mode": "karaoke-line", "contextLines": 1, "fontScale": 0.96, "showInlineChords": true },
+      "aspectOverrides": {
+        "square": { "x": 0.42, "y": 0.22, "w": 0.53, "h": 0.40 },
+        "portrait": { "x": 0.08, "y": 0.50, "w": 0.84, "h": 0.24, "align": "center" }
+      }
+    },
+    {
+      "id": "mirror-visualizer",
+      "type": "visualizer",
+      "zIndex": 3,
+      "frame": { "x": 0.36, "y": 0.66, "w": 0.59, "h": 0.13 },
+      "aspectOverrides": {
+        "square": { "x": 0.42, "y": 0.64, "w": 0.53, "h": 0.13 },
+        "portrait": { "x": 0.08, "y": 0.76, "w": 0.84, "h": 0.08 }
+      }
+    },
+    {
+      "id": "full-waveform",
+      "type": "waveform",
+      "zIndex": 5,
+      "frame": { "x": 0.05, "y": 0.815, "w": 0.90, "h": 0.085 },
+      "config": { "barWidth": 3, "gap": 2, "mirror": true },
+      "aspectOverrides": {
+        "portrait": { "x": 0.08, "y": 0.855, "w": 0.84, "h": 0.055 }
+      }
+    },
+    {
+      "id": "playback-progress",
+      "type": "progress",
+      "zIndex": 6,
+      "frame": { "x": 0.05, "y": 0.92, "w": 0.90, "h": 0.05 },
+      "config": { "showTime": true, "showSection": true, "style": "bar" },
+      "aspectOverrides": {
+        "portrait": { "x": 0.08, "y": 0.92, "w": 0.84, "h": 0.04 }
+      }
+    }
+  ]
+}

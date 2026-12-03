@@ -1,37 +1,53 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   X,
   Play,
   Pause,
   RotateCcw,
-  Video,
   Film,
   Sliders,
   Volume2,
   VolumeX,
   Upload,
   Music,
-  Youtube
+  ShieldCheck,
+  Video
 } from 'lucide-react';
 import { Song } from '../types/song';
+import { Album } from '../types/album';
 import { useAuth } from '../context/AuthContext';
 import { useKeyboardShortcuts, SHORTCUT_PRIORITY } from '../hooks/useKeyboardShortcuts';
+import { StorageService } from '../services/storageService';
 import {
+  ASPECT_RATIO_LIST,
+  ASPECT_RATIO_PRESETS,
+  DEFAULT_VIDEO_STUDIO_SETTINGS,
+  EFFECT_OPTIONS,
+  RESOLUTION_PRESETS,
+  THEME_OPTIONS,
   formatFileSize,
   formatVideoTime,
-  RESOLUTION_PRESETS,
-  EFFECT_OPTIONS,
-  THEME_OPTIONS
+  getVideoDimensions
 } from '../lib/video/presets';
+import {
+  deleteCustomVideoTemplate,
+  getAllVideoTemplates,
+  loadCustomVideoTemplates,
+  saveCustomVideoTemplate,
+  validateTemplateSpec
+} from '../lib/video/templateRegistry';
 import { useVideoVisualizerRecorder } from '../lib/video/useVideoVisualizerRecorder';
 import type {
-  VideoResolution,
-  ResolutionConfig,
-  VisualizerEffect,
-  EffectOption,
+  AspectRatioId,
   BackgroundTheme,
+  EffectOption,
+  LyricFontStyle,
+  ResolutionConfig,
   ThemeOption,
-  LyricFontStyle
+  VideoResolution,
+  VideoStudioSettings,
+  VideoTemplateSpec,
+  VisualizerEffect
 } from '../lib/video/types';
 import { VisualizerSettingsTab } from './video/VisualizerSettingsTab';
 import { VisualizerExportTab } from './video/VisualizerExportTab';
@@ -48,8 +64,28 @@ export type {
   LyricFontStyle
 };
 
+const STUDIO_SETTINGS_STORAGE_KEY = 'cancionero_video_studio_settings_v1';
+
+function loadSavedStudioSettings(): VideoStudioSettings {
+  try {
+    const raw = localStorage.getItem(STUDIO_SETTINGS_STORAGE_KEY);
+    if (!raw) return DEFAULT_VIDEO_STUDIO_SETTINGS;
+    const parsed = JSON.parse(raw) as Partial<VideoStudioSettings>;
+    return {
+      ...DEFAULT_VIDEO_STUDIO_SETTINGS,
+      ...parsed,
+      metadataFields: Array.isArray(parsed.metadataFields)
+        ? parsed.metadataFields
+        : DEFAULT_VIDEO_STUDIO_SETTINGS.metadataFields
+    };
+  } catch {
+    return DEFAULT_VIDEO_STUDIO_SETTINGS;
+  }
+}
+
 export interface SongVideoVisualizerWorkspaceProps {
   song: Song;
+  albums?: Album[];
   onClose?: () => void;
   allSongs?: Song[];
   onSelectOtherSong?: (song: Song) => void;
@@ -58,6 +94,7 @@ export interface SongVideoVisualizerWorkspaceProps {
 
 interface SongVideoVisualizerModalProps {
   song: Song;
+  albums?: Album[];
   onClose: () => void;
   allSongs?: Song[];
   onSelectOtherSong?: (song: Song) => void;
@@ -65,6 +102,7 @@ interface SongVideoVisualizerModalProps {
 
 export const SongVideoVisualizerWorkspace: React.FC<SongVideoVisualizerWorkspaceProps> = ({
   song,
+  albums,
   onClose,
   allSongs = [],
   onSelectOtherSong,
@@ -73,31 +111,103 @@ export const SongVideoVisualizerWorkspace: React.FC<SongVideoVisualizerWorkspace
   const { isAuthor } = useAuth();
   const { register, unregister } = useKeyboardShortcuts();
 
-  // Configuration States
-  const [resolution, setResolution] = useState<VideoResolution>('1080p');
-  const [effect, setEffect] = useState<VisualizerEffect>('spectrum-bars');
-  const [theme, setTheme] = useState<BackgroundTheme>('warm-amber');
-  const [fontStyle, setFontStyle] = useState<LyricFontStyle>('serif');
-  const [showChords, setShowChords] = useState<boolean>(false);
-  const [showMetadataBadge, setShowMetadataBadge] = useState<boolean>(true);
-  const [showProgressBar, setShowProgressBar] = useState<boolean>(true);
-  const [watermarkText, setWatermarkText] = useState<string>('Tony GB · Cancionero de autor');
+  const resolvedAlbums = useMemo<Album[]>(() => {
+    if (albums && albums.length > 0) return albums;
+    return StorageService.getAlbums();
+  }, [albums]);
+
+  const [templates, setTemplates] = useState<VideoTemplateSpec[]>(() => getAllVideoTemplates());
+  const [customTemplateIds, setCustomTemplateIds] = useState<Set<string>>(
+    () => new Set(loadCustomVideoTemplates().map((t) => t.id))
+  );
+  const [settings, setSettings] = useState<VideoStudioSettings>(() => loadSavedStudioSettings());
   const [customBgUrl, setCustomBgUrl] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<'preview' | 'settings' | 'export'>('preview');
+  const [selectedAudioTakeId, setSelectedAudioTakeId] = useState<string>(
+    () => song.primaryAudioTakeId || 'primary'
+  );
+  const [rightPanelTab, setRightPanelTab] = useState<'studio' | 'export'>('studio');
+
+  // Reset selected take when switching song
+  useEffect(() => {
+    setSelectedAudioTakeId(song.primaryAudioTakeId || 'primary');
+  }, [song.id, song.primaryAudioTakeId]);
+
+  // Persist studio settings
+  useEffect(() => {
+    try {
+      localStorage.setItem(STUDIO_SETTINGS_STORAGE_KEY, JSON.stringify(settings));
+    } catch {
+      // ignore storage errors
+    }
+  }, [settings]);
+
+  const activeTemplate = useMemo<VideoTemplateSpec>(() => {
+    return (
+      templates.find((t) => t.id === settings.templateId) ||
+      templates[0]
+    );
+  }, [templates, settings.templateId]);
+
+  const updateSettings = (patch: Partial<VideoStudioSettings>) => {
+    setSettings((prev) => ({ ...prev, ...patch }));
+  };
+
+  const handleSelectTemplate = (tpl: VideoTemplateSpec) => {
+    const d = tpl.defaults || {};
+    setSettings((prev) => ({
+      ...prev,
+      templateId: tpl.id,
+      theme: d.themeId || prev.theme,
+      effect: d.effect || prev.effect,
+      fontStyle: d.fontStyle || prev.fontStyle,
+      lyricAlign: d.align || prev.lyricAlign,
+      coverShape: d.coverShape || prev.coverShape,
+      showCover: d.showCover !== undefined ? d.showCover : prev.showCover,
+      showMetadataBadge: d.showMetadata !== undefined ? d.showMetadata : prev.showMetadataBadge,
+      showChords: d.showChords !== undefined ? d.showChords : prev.showChords,
+      showChordDiagram: d.showChordDiagram !== undefined ? d.showChordDiagram : prev.showChordDiagram,
+      showWaveform: d.showWaveform !== undefined ? d.showWaveform : prev.showWaveform,
+      showProgressBar: d.showProgress !== undefined ? d.showProgress : prev.showProgressBar,
+      showSectionBadge: d.showSectionBadge !== undefined ? d.showSectionBadge : prev.showSectionBadge
+    }));
+  };
+
+  const handleImportTemplateJson = (jsonText: string): { ok: boolean; error?: string } => {
+    try {
+      const parsed = JSON.parse(jsonText);
+      const result = validateTemplateSpec(parsed);
+      if (!result.valid || !result.template) {
+        return { ok: false, error: result.errors.join(' ') };
+      }
+      saveCustomVideoTemplate(result.template);
+      setTemplates(getAllVideoTemplates());
+      setCustomTemplateIds(new Set(loadCustomVideoTemplates().map((t) => t.id)));
+      handleSelectTemplate(result.template);
+      return { ok: true };
+    } catch {
+      return { ok: false, error: 'El texto del archivo no es un JSON sintácticamente válido.' };
+    }
+  };
+
+  const handleDeleteCustomTemplate = (templateId: string) => {
+    deleteCustomVideoTemplate(templateId);
+    const updated = getAllVideoTemplates();
+    setTemplates(updated);
+    setCustomTemplateIds(new Set(loadCustomVideoTemplates().map((t) => t.id)));
+    if (settings.templateId === templateId && updated[0]) {
+      handleSelectTemplate(updated[0]);
+    }
+  };
 
   const recorder = useVideoVisualizerRecorder({
     song,
+    albums: resolvedAlbums,
     isAuthor,
-    resolution,
-    effect,
-    theme,
-    fontStyle,
-    showChords,
-    showMetadataBadge,
-    showProgressBar,
-    watermarkText,
+    settings,
+    template: activeTemplate,
     customBgUrl,
-    onRecordingComplete: () => setActiveTab('export')
+    selectedAudioTakeId,
+    onRecordingComplete: () => setRightPanelTab('export')
   });
 
   // Register Escape only when rendered as a modal overlay
@@ -107,7 +217,7 @@ export const SongVideoVisualizerWorkspace: React.FC<SongVideoVisualizerWorkspace
     register('video-visualizer-escape', {
       key: 'Escape',
       priority: SHORTCUT_PRIORITY.MODAL + 1,
-      description: 'Cerrar visualizador de vídeo',
+      description: 'Cerrar estudio de vídeo',
       when: () => isAuthor && mode === 'modal',
       callback: () => {
         onClose();
@@ -123,14 +233,15 @@ export const SongVideoVisualizerWorkspace: React.FC<SongVideoVisualizerWorkspace
     if (file) {
       const url = URL.createObjectURL(file);
       setCustomBgUrl(url);
-      setTheme('custom-image');
+      updateSettings({ theme: 'custom-image' });
     }
   };
 
-  const selectedResConfig = RESOLUTION_PRESETS[resolution];
+  const activeDim = getVideoDimensions(settings.aspectRatio, settings.quality);
+  const ratioPreset = ASPECT_RATIO_PRESETS[settings.aspectRatio] || ASPECT_RATIO_PRESETS['16:9'];
   const isModal = mode === 'modal';
+  const audioTakes = song.audioTakes || [];
 
-  // If not author, prevent rendering video generator (after all hooks to obey Rules of Hooks)
   if (!isAuthor) {
     return null;
   }
@@ -139,7 +250,7 @@ export const SongVideoVisualizerWorkspace: React.FC<SongVideoVisualizerWorkspace
     <div
       className={
         isModal
-          ? 'relative w-full max-w-6xl max-h-[96vh] bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-3xl shadow-2xl flex flex-col overflow-hidden text-[var(--text-primary)]'
+          ? 'relative w-full max-w-[1380px] max-h-[96vh] bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-2xl shadow-2xl flex flex-col overflow-hidden text-[var(--text-primary)]'
           : 'w-full bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-2xl shadow-sm flex flex-col overflow-hidden text-[var(--text-primary)]'
       }
     >
@@ -161,326 +272,320 @@ export const SongVideoVisualizerWorkspace: React.FC<SongVideoVisualizerWorkspace
         />
       )}
 
-        {/* Modal Top Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-[var(--border-subtle)] bg-[var(--bg-surface-subtle)]">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-red-600/10 border border-red-500/20 text-red-500 flex items-center justify-center">
-              <Youtube className="w-5 h-5" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-            {isModal ? (
-              <h2 id="video-visualizer-title" className="font-serif text-lg font-bold text-[var(--text-primary)]">
-                Generador de Vídeo para YouTube
-              </h2>
-            ) : (
-              <h1 id="video-visualizer-title" className="font-serif text-xl sm:text-2xl font-bold text-[var(--text-primary)]">
-                Generador de Vídeo para YouTube
-              </h1>
-            )}
-            <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-[var(--accent-subtle)] text-[var(--accent-primary)] border border-[var(--accent-border)]">
-              {resolution} (16:9)
-            </span>
+      {/* Top Studio Header */}
+      <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 border-b border-[var(--border-subtle)] bg-[var(--bg-surface-subtle)]">
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="w-9 h-9 rounded-xl bg-[var(--accent-subtle)] border border-[var(--accent-border)] text-[var(--accent-primary)] flex items-center justify-center shrink-0">
+            <Video className="w-4 h-4" />
           </div>
-          <p className="text-xs text-[var(--text-muted)]">
-            Visualización sincronizada de letra, espectro de audio y efectos · <strong>{song.title}</strong>
-          </p>
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              {isModal ? (
+                <h2 id="video-visualizer-title" className="font-serif text-lg font-bold text-[var(--text-primary)] truncate">
+                  Estudio de Vídeo Musical
+                </h2>
+              ) : (
+                <h1 id="video-visualizer-title" className="font-serif text-xl font-bold text-[var(--text-primary)] truncate">
+                  Estudio de Vídeo Musical
+                </h1>
+              )}
+            </div>
+            <p className="text-xs text-[var(--text-muted)] truncate font-mono tabular-nums">
+              {song.title} · {ratioPreset.shortLabel} ({activeDim.width}×{activeDim.height}) · {activeTemplate?.name}
+            </p>
+          </div>
+        </div>
+
+        {/* Song / Take / Close Controls */}
+        <div className="flex flex-wrap items-center gap-2">
+          {allSongs.length > 1 && onSelectOtherSong && (
+            <select
+              value={song.id}
+              onChange={(e) => {
+                const target = allSongs.find((s) => s.id === e.target.value);
+                if (target) onSelectOtherSong(target);
+              }}
+              aria-label="Seleccionar canción"
+              className="text-xs px-2.5 py-1.5 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-secondary)] focus:outline-none cursor-pointer max-w-[190px]"
+            >
+              {allSongs.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.title}
+                </option>
+              ))}
+            </select>
+          )}
+
+          {audioTakes.length > 0 && (
+            <select
+              value={selectedAudioTakeId}
+              onChange={(e) => setSelectedAudioTakeId(e.target.value)}
+              aria-label="Seleccionar toma de audio"
+              className="text-xs px-2.5 py-1.5 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-secondary)] focus:outline-none cursor-pointer max-w-[180px]"
+            >
+              <option value="primary">Audio principal</option>
+              {audioTakes.map((take) => (
+                <option key={take.id} value={take.id}>
+                  {take.label}{take.category ? ` (${take.category})` : ''}
+                </option>
+              ))}
+            </select>
+          )}
+
+          {isModal && onClose && (
+            <button
+              type="button"
+              onClick={onClose}
+              className="p-2 text-[var(--text-muted)] hover:text-[var(--text-primary)] rounded-xl hover:bg-[var(--bg-surface)] transition-colors cursor-pointer"
+              title="Cerrar estudio"
+              aria-label="Cerrar"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          )}
         </div>
       </div>
 
-      {/* Close & Navigation */}
-      <div className="flex items-center gap-2">
-        {allSongs.length > 1 && onSelectOtherSong && (
-          <select
-            value={song.id}
-            onChange={(e) => {
-              const target = allSongs.find(s => s.id === e.target.value);
-              if (target) onSelectOtherSong(target);
-            }}
-            className="text-xs px-2.5 py-1.5 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-secondary)] focus:outline-none cursor-pointer"
-          >
-            {allSongs.map(s => (
-              <option key={s.id} value={s.id}>
-                {s.title}
-              </option>
-            ))}
-          </select>
-        )}
+      {/* Main Split Studio Workspace */}
+      <div className="flex-1 overflow-y-auto grid grid-cols-1 lg:grid-cols-12">
+        {/* Left/Center: Live Canvas Stage & Transport */}
+        <div className="lg:col-span-7 p-4 sm:p-5 flex flex-col gap-3.5 border-b lg:border-b-0 lg:border-r border-[var(--border-subtle)] bg-[var(--bg-canvas)]">
+          {/* Quick Aspect Ratio Switcher Strip */}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-1 p-1 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] overflow-x-auto">
+              {ASPECT_RATIO_LIST.map((preset) => {
+                const active = settings.aspectRatio === preset.id;
+                return (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    disabled={recorder.isRecording}
+                    onClick={() => updateSettings({ aspectRatio: preset.id as AspectRatioId })}
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-mono transition-colors cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-50 ${
+                      active
+                        ? 'bg-[var(--accent-primary)] text-[var(--accent-text)] font-bold'
+                        : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                    }`}
+                  >
+                    {preset.shortLabel}
+                  </button>
+                );
+              })}
+            </div>
 
-        {isModal && onClose && (
-          <button
-            onClick={onClose}
-            className="p-2 text-[var(--text-muted)] hover:text-[var(--text-primary)] rounded-xl hover:bg-[var(--bg-surface)] transition-colors cursor-pointer"
-            title="Cerrar modal"
-            aria-label="Cerrar"
-          >
-            <X className="w-5 h-5" />
-          </button>
-        )}
-      </div>
-    </div>
-
-        {/* Tabs Bar */}
-        <div className="flex items-center justify-between px-6 py-2 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] text-xs">
-          <div className="flex items-center gap-1.5">
             <button
-              onClick={() => setActiveTab('preview')}
-              className={`px-3 py-1.5 rounded-lg font-medium transition-colors cursor-pointer flex items-center gap-1.5 ${
-                activeTab === 'preview'
-                  ? 'bg-[var(--accent-primary)] text-[var(--accent-text)] font-semibold shadow-xs'
-                  : 'text-[var(--text-secondary)] hover:bg-[var(--bg-surface-subtle)]'
+              type="button"
+              onClick={() => updateSettings({ showSafeZones: !settings.showSafeZones })}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-medium border transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                settings.showSafeZones
+                  ? 'bg-[var(--accent-subtle)] border-[var(--accent-primary)] text-[var(--accent-primary)]'
+                  : 'bg-[var(--bg-surface)] border-[var(--border-subtle)] text-[var(--text-secondary)]'
               }`}
+              title="Mostrar guías de zona segura para TikTok, Reels y Shorts"
             >
-              <Video className="w-3.5 h-3.5" />
-              <span>Lienzo y Previsualización</span>
+              <ShieldCheck className="w-3.5 h-3.5" />
+              <span>Zonas seguras</span>
             </button>
+          </div>
 
+          {/* Responsive Aspect-Adaptive Canvas Viewport */}
+          <div className="relative w-full min-h-[280px] sm:min-h-[380px] flex-1 bg-zinc-950 rounded-2xl border border-[var(--border-subtle)] p-3 flex items-center justify-center overflow-hidden">
+            <div
+              className="relative w-full h-full flex items-center justify-center"
+              style={{ maxHeight: isModal ? '48vh' : '560px' }}
+            >
+              <canvas
+                ref={recorder.canvasRef}
+                width={activeDim.width}
+                height={activeDim.height}
+                style={{
+                  aspectRatio: `${activeDim.width} / ${activeDim.height}`,
+                  maxHeight: isModal ? '48vh' : '540px',
+                  maxWidth: '100%'
+                }}
+                className="w-auto h-auto max-w-full max-h-full rounded-xl shadow-2xl object-contain bg-black"
+              />
+            </div>
+
+            {recorder.isRecording && (
+              <div className="absolute top-4 left-4 flex items-center gap-2 px-3 py-1 rounded-lg bg-red-600/95 text-white font-mono text-xs font-bold shadow-lg">
+                <span>GRABANDO ({recorder.recordingProgress}%)</span>
+              </div>
+            )}
+          </div>
+
+          {/* Playback Transport Bar */}
+          <div className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-xl p-3 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              <button
+                type="button"
+                onClick={recorder.togglePlay}
+                className="w-10 h-10 rounded-full bg-[var(--accent-primary)] hover:bg-[var(--accent-hover)] text-[var(--accent-text)] flex items-center justify-center transition-colors cursor-pointer shrink-0"
+                title={recorder.isPlaying ? 'Pausar' : 'Reproducir'}
+                aria-label={recorder.isPlaying ? 'Pausar' : 'Reproducir'}
+              >
+                {recorder.isPlaying ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4 ml-0.5" />}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => recorder.handleSeek(0)}
+                className="p-2 text-[var(--text-secondary)] hover:text-[var(--text-primary)] rounded-lg hover:bg-[var(--bg-surface-subtle)] transition-colors cursor-pointer shrink-0"
+                title="Reiniciar"
+                aria-label="Reiniciar desde el inicio"
+              >
+                <RotateCcw className="w-4 h-4" />
+              </button>
+
+              <div className="font-mono text-xs text-[var(--text-muted)] tabular-nums whitespace-nowrap">
+                <span className="text-[var(--text-primary)] font-bold">{formatVideoTime(recorder.currentTime)}</span>
+                <span> / {formatVideoTime(recorder.duration)}</span>
+              </div>
+            </div>
+
+            <div className="flex-1 min-w-[140px] flex items-center">
+              <input
+                type="range"
+                min="0"
+                max={recorder.duration || 100}
+                step="0.25"
+                value={recorder.currentTime}
+                onChange={(e) => recorder.handleSeek(parseFloat(e.target.value))}
+                aria-label="Posición de reproducción"
+                className="w-full accent-[var(--accent-primary)] cursor-pointer"
+              />
+            </div>
+
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => recorder.setIsMuted(!recorder.isMuted)}
+                className="p-2 text-[var(--text-secondary)] hover:text-[var(--text-primary)] rounded-lg hover:bg-[var(--bg-surface-subtle)] transition-colors cursor-pointer"
+                title={recorder.isMuted ? 'Activar sonido' : 'Silenciar'}
+                aria-label={recorder.isMuted ? 'Activar sonido' : 'Silenciar'}
+              >
+                {recorder.isMuted ? <VolumeX className="w-4 h-4 text-red-400" /> : <Volume2 className="w-4 h-4" />}
+              </button>
+
+              {!recorder.isRecording ? (
+                <button
+                  type="button"
+                  onClick={recorder.startRecording}
+                  className="px-4 py-2 rounded-xl text-xs font-bold text-white bg-red-600 hover:bg-red-700 flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                >
+                  <Film className="w-3.5 h-3.5" />
+                  <span>Grabar Vídeo</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={recorder.stopRecording}
+                  className="px-4 py-2 rounded-xl text-xs font-bold text-white bg-zinc-800 hover:bg-zinc-700 flex items-center gap-1.5 transition-colors cursor-pointer border border-zinc-600 whitespace-nowrap shrink-0"
+                >
+                  <Pause className="w-3.5 h-3.5" />
+                  <span>Detener ({recorder.recordingProgress}%)</span>
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* Audio Source Bar */}
+          <div className="px-3.5 py-2.5 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-3 text-xs">
+            <div className="flex items-center gap-2 min-w-0">
+              <Music className="w-4 h-4 text-[var(--accent-primary)] shrink-0" />
+              <span className="text-[var(--text-secondary)] truncate">
+                {recorder.isLoadingAudio && 'Cargando pista de audio y forma de onda...'}
+                {!recorder.isLoadingAudio && recorder.audioError && recorder.audioError}
+                {!recorder.isLoadingAudio && !recorder.audioError && recorder.audioSourceType === 'drive' && 'Maqueta privada desde Google Drive'}
+                {!recorder.isLoadingAudio && !recorder.audioError && recorder.audioSourceType === 'take' && 'Toma de audio seleccionada'}
+                {!recorder.isLoadingAudio && !recorder.audioError && recorder.audioSourceType === 'custom' && `Archivo local: ${recorder.customAudioFile?.name}`}
+                {!recorder.isLoadingAudio && !recorder.audioError && recorder.audioSourceType === 'url' && 'Pista de audio vinculada a la canción'}
+                {!recorder.isLoadingAudio && !recorder.audioError && recorder.audioSourceType === 'synthetic' && 'Modo acústico procedimental (sin archivo adjunto)'}
+              </span>
+            </div>
+
+            <label className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-semibold text-[var(--accent-primary)] hover:bg-[var(--accent-subtle)] rounded-lg border border-[var(--accent-border)] cursor-pointer transition-colors whitespace-nowrap shrink-0">
+              <Upload className="w-3.5 h-3.5" />
+              <span>Cargar otro audio</span>
+              <input
+                type="file"
+                accept="audio/*"
+                onChange={recorder.handleCustomAudioUpload}
+                className="hidden"
+              />
+            </label>
+          </div>
+        </div>
+
+        {/* Right Studio Inspector & Export Panel */}
+        <div className="lg:col-span-5 flex flex-col bg-[var(--bg-surface)]">
+          <div className="flex items-center gap-1.5 px-4 py-2.5 border-b border-[var(--border-subtle)] bg-[var(--bg-surface-subtle)]">
             <button
-              onClick={() => setActiveTab('settings')}
-              className={`px-3 py-1.5 rounded-lg font-medium transition-colors cursor-pointer flex items-center gap-1.5 ${
-                activeTab === 'settings'
-                  ? 'bg-[var(--accent-primary)] text-[var(--accent-text)] font-semibold shadow-xs'
-                  : 'text-[var(--text-secondary)] hover:bg-[var(--bg-surface-subtle)]'
+              type="button"
+              onClick={() => setRightPanelTab('studio')}
+              className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
+                rightPanelTab === 'studio'
+                  ? 'bg-[var(--accent-primary)] text-[var(--accent-text)] font-semibold'
+                  : 'text-[var(--text-secondary)] hover:bg-[var(--bg-surface)]'
               }`}
             >
               <Sliders className="w-3.5 h-3.5" />
-              <span>Configuración y Parámetros</span>
+              <span>Diseño y Capas</span>
             </button>
 
             <button
-              onClick={() => setActiveTab('export')}
-              className={`px-3 py-1.5 rounded-lg font-medium transition-colors cursor-pointer flex items-center gap-1.5 ${
-                activeTab === 'export'
-                  ? 'bg-[var(--accent-primary)] text-[var(--accent-text)] font-semibold shadow-xs'
-                  : 'text-[var(--text-secondary)] hover:bg-[var(--bg-surface-subtle)]'
+              type="button"
+              onClick={() => setRightPanelTab('export')}
+              className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
+                rightPanelTab === 'export'
+                  ? 'bg-[var(--accent-primary)] text-[var(--accent-text)] font-semibold'
+                  : 'text-[var(--text-secondary)] hover:bg-[var(--bg-surface)]'
               }`}
             >
               <Film className="w-3.5 h-3.5" />
-              <span>Exportar y Guardar {recorder.recordedBlob && '✓'}</span>
+              <span>Exportar {recorder.recordedBlob ? '· Listo' : ''}</span>
             </button>
           </div>
 
-          <div className="hidden sm:flex items-center gap-1 bg-[var(--bg-surface-subtle)] p-1 rounded-lg border border-[var(--border-subtle)]">
-            <span className="text-[11px] text-[var(--text-muted)] font-mono px-1.5">Resolución:</span>
-            {(['1080p', '720p', '360p'] as VideoResolution[]).map(res => (
-              <button
-                key={res}
-                onClick={() => setResolution(res)}
-                className={`px-2 py-0.5 rounded text-[11px] font-mono transition-colors cursor-pointer ${
-                  resolution === res
-                    ? 'bg-[var(--accent-primary)] text-[var(--accent-text)] font-bold'
-                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                }`}
-              >
-                {res}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* Modal Main Body */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-6">
-          {activeTab === 'preview' && (
-            <div className="space-y-4">
-              <div className="relative w-full aspect-video bg-black rounded-2xl overflow-hidden shadow-2xl border border-[var(--border-subtle)] flex items-center justify-center group">
-                <canvas
-                  ref={recorder.canvasRef}
-                  width={selectedResConfig.width}
-                  height={selectedResConfig.height}
-                  className="w-full h-full object-contain"
-                />
-
-                {recorder.isRecording && (
-                  <div className="absolute top-4 left-4 flex items-center gap-2 px-3 py-1 rounded-full bg-red-600/90 text-white font-mono text-xs font-bold shadow-lg animate-pulse backdrop-blur-md">
-                    <span className="w-2.5 h-2.5 rounded-full bg-white" />
-                    <span>GRABANDO VÍDEO ({recorder.recordingProgress}%)</span>
-                  </div>
-                )}
-
-                {!recorder.isRecording && (
-                  <button
-                    onClick={recorder.togglePlay}
-                    className="absolute inset-0 flex items-center justify-center bg-black/20 opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
-                    aria-label={recorder.isPlaying ? 'Pausar' : 'Reproducir'}
-                  >
-                    <div className="w-16 h-16 rounded-full bg-white/90 text-black flex items-center justify-center shadow-xl hover:scale-105 transition-transform">
-                      {recorder.isPlaying ? <Pause className="w-7 h-7" /> : <Play className="w-7 h-7 ml-1" />}
-                    </div>
-                  </button>
-                )}
-              </div>
-
-              <div className="bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)] rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div className="flex items-center gap-3">
-                  <button
-                    onClick={recorder.togglePlay}
-                    className="w-11 h-11 rounded-full bg-[var(--accent-primary)] hover:bg-[var(--accent-hover)] text-[var(--accent-text)] flex items-center justify-center transition-all shadow-md cursor-pointer shrink-0"
-                    title={recorder.isPlaying ? 'Pausar' : 'Reproducir'}
-                  >
-                    {recorder.isPlaying ? <Pause className="w-5 h-5" /> : <Play className="w-5 h-5 ml-0.5" />}
-                  </button>
-
-                  <button
-                    onClick={() => recorder.handleSeek(0)}
-                    className="p-2 text-[var(--text-secondary)] hover:text-[var(--text-primary)] rounded-lg hover:bg-[var(--bg-surface)] transition-colors cursor-pointer shrink-0"
-                    title="Reiniciar desde el inicio"
-                  >
-                    <RotateCcw className="w-4 h-4" />
-                  </button>
-
-                  <div className="font-mono text-xs text-[var(--text-muted)] tabular-nums">
-                    <span className="text-[var(--text-primary)] font-bold">{formatVideoTime(recorder.currentTime)}</span>
-                    <span> / {formatVideoTime(recorder.duration)}</span>
-                  </div>
-                </div>
-
-                <div className="flex-1 max-w-xl flex items-center gap-3">
-                  <input
-                    type="range"
-                    min="0"
-                    max={recorder.duration || 100}
-                    step="0.5"
-                    value={recorder.currentTime}
-                    onChange={(e) => recorder.handleSeek(parseFloat(e.target.value))}
-                    className="w-full accent-[var(--accent-primary)] cursor-pointer"
-                  />
-                </div>
-
-                <div className="flex items-center gap-2">
-                  <button
-                    onClick={() => recorder.setIsMuted(!recorder.isMuted)}
-                    className="p-2 text-[var(--text-secondary)] hover:text-[var(--text-primary)] rounded-lg hover:bg-[var(--bg-surface)] transition-colors cursor-pointer"
-                    title={recorder.isMuted ? 'Activar sonido' : 'Silenciar altavoz'}
-                  >
-                    {recorder.isMuted ? <VolumeX className="w-4 h-4 text-red-400" /> : <Volume2 className="w-4 h-4" />}
-                  </button>
-
-                  {!recorder.isRecording ? (
-                    <button
-                      onClick={recorder.startRecording}
-                      className="px-4 py-2 rounded-xl text-xs font-bold text-white bg-red-600 hover:bg-red-700 shadow-md flex items-center gap-2 transition-all cursor-pointer"
-                    >
-                      <Film className="w-4 h-4" />
-                      <span>Grabar Vídeo</span>
-                    </button>
-                  ) : (
-                    <button
-                      onClick={recorder.stopRecording}
-                      className="px-4 py-2 rounded-xl text-xs font-bold text-white bg-zinc-800 hover:bg-zinc-700 shadow-md flex items-center gap-2 transition-all cursor-pointer border border-zinc-600 animate-pulse"
-                    >
-                      <Pause className="w-4 h-4" />
-                      <span>Detener Grabación</span>
-                    </button>
-                  )}
-                </div>
-              </div>
-
-              <div className="p-3.5 rounded-xl bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-3 text-xs">
-                <div className="flex items-center gap-2.5">
-                  <Music className="w-4 h-4 text-[var(--accent-primary)] shrink-0" />
-                  <span className="text-[var(--text-secondary)]">
-                    {recorder.isLoadingAudio && 'Cargando pista de audio...'}
-                    {!recorder.isLoadingAudio && recorder.audioError && recorder.audioError}
-                    {!recorder.isLoadingAudio && !recorder.audioError && recorder.audioSourceType === 'drive' && 'Maqueta privada sincronizada desde Google Drive'}
-                    {!recorder.isLoadingAudio && !recorder.audioError && recorder.audioSourceType === 'custom' && `Pista de audio personalizada: ${recorder.customAudioFile?.name}`}
-                    {!recorder.isLoadingAudio && !recorder.audioError && recorder.audioSourceType === 'url' && 'Pista de audio vinculada a la canción'}
-                    {!recorder.isLoadingAudio && !recorder.audioError && recorder.audioSourceType === 'synthetic' && 'Generador acústico procedimental (no hay archivo de audio adjunto)'}
-                  </span>
-                </div>
-
-                <label className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-semibold text-[var(--accent-primary)] hover:bg-[var(--accent-subtle)] rounded-lg border border-[var(--accent-border)] cursor-pointer transition-colors">
-                  <Upload className="w-3.5 h-3.5" />
-                  <span>Subir otra pista de audio</span>
-                  <input
-                    type="file"
-                    accept="audio/*"
-                    onChange={recorder.handleCustomAudioUpload}
-                    className="hidden"
-                  />
-                </label>
-              </div>
-            </div>
-          )}
-
-          {activeTab === 'settings' && (
-            <VisualizerSettingsTab
-              resolution={resolution}
-              onChangeResolution={setResolution}
-              effect={effect}
-              onChangeEffect={setEffect}
-              theme={theme}
-              onChangeTheme={setTheme}
-              onCustomImageUpload={handleCustomImageUpload}
-              fontStyle={fontStyle}
-              onChangeFontStyle={setFontStyle}
-              watermarkText={watermarkText}
-              onChangeWatermarkText={setWatermarkText}
-              showChords={showChords}
-              onChangeShowChords={setShowChords}
-              showMetadataBadge={showMetadataBadge}
-              onChangeShowMetadataBadge={setShowMetadataBadge}
-              showProgressBar={showProgressBar}
-              onChangeShowProgressBar={setShowProgressBar}
-            />
-          )}
-
-          {activeTab === 'export' && (
-            <VisualizerExportTab
-              resolution={resolution}
-              recordedBlob={recorder.recordedBlob}
-              recordedVideoUrl={recorder.recordedVideoUrl}
-              isUploadingToDrive={recorder.isUploadingToDrive}
-              driveUploadSuccess={recorder.driveUploadSuccess}
-              driveUploadError={recorder.driveUploadError}
-              onDownloadVideo={recorder.handleDownloadVideo}
-              onSaveToDrive={recorder.handleSaveToDrive}
-              onGoToPreview={() => setActiveTab('preview')}
-            />
-          )}
-        </div>
-
-        {/* Modal Bottom Footer */}
-        <div className="px-6 py-3.5 border-t border-[var(--border-subtle)] bg-[var(--bg-surface-subtle)] flex flex-wrap items-center justify-between gap-3 text-xs">
-          <div className="flex items-center gap-2 text-[var(--text-muted)]">
-            <Youtube className="w-4 h-4 text-red-500 shrink-0" />
-            <span>Formato 16:9 optimizado para subida directa a YouTube Studio.</span>
-          </div>
-
-          <div className="flex items-center gap-2.5">
-            {isModal && onClose && (
-              <button
-                onClick={onClose}
-                className="px-4 py-2 rounded-xl text-xs font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-surface)] transition-colors cursor-pointer"
-              >
-                Cerrar
-              </button>
+          <div className="flex-1 overflow-y-auto p-4 sm:p-5 max-h-[68vh] lg:max-h-[700px]">
+            {rightPanelTab === 'studio' ? (
+              <VisualizerSettingsTab
+                settings={settings}
+                onUpdateSettings={updateSettings}
+                templates={templates}
+                customTemplateIds={customTemplateIds}
+                onSelectTemplate={handleSelectTemplate}
+                onImportTemplateJson={handleImportTemplateJson}
+                onDeleteCustomTemplate={handleDeleteCustomTemplate}
+                onCustomImageUpload={handleCustomImageUpload}
+                extractedPalette={recorder.extractedPalette}
+                hasAlbumCover={recorder.hasAlbumCover}
+                isRecording={recorder.isRecording}
+              />
+            ) : (
+              <VisualizerExportTab
+                aspectRatio={settings.aspectRatio}
+                quality={settings.quality}
+                recordedBlob={recorder.recordedBlob}
+                recordedVideoUrl={recorder.recordedVideoUrl}
+                isUploadingToDrive={recorder.isUploadingToDrive}
+                driveUploadSuccess={recorder.driveUploadSuccess}
+                driveUploadError={recorder.driveUploadError}
+                onDownloadVideo={recorder.handleDownloadVideo}
+                onSaveToDrive={recorder.handleSaveToDrive}
+                onGoToPreview={() => setRightPanelTab('studio')}
+              />
             )}
-            <button
-              onClick={() => {
-                setActiveTab('preview');
-                if (!recorder.isRecording) {
-                  void recorder.startRecording();
-                } else {
-                  recorder.stopRecording();
-                }
-              }}
-              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all shadow-sm cursor-pointer flex items-center gap-1.5 ${
-                recorder.isRecording
-                  ? 'bg-zinc-800 text-white hover:bg-zinc-700'
-                  : 'bg-red-600 text-white hover:bg-red-700'
-              }`}
-            >
-              <Film className="w-3.5 h-3.5" />
-              <span>{recorder.isRecording ? 'Detener Grabación' : `Grabar Vídeo YouTube (${resolution})`}</span>
-            </button>
           </div>
         </div>
+      </div>
     </div>
   );
 };
 
 export const SongVideoVisualizerModal: React.FC<SongVideoVisualizerModalProps> = ({
   song,
+  albums,
   onClose,
   allSongs = [],
   onSelectOtherSong
@@ -494,10 +599,11 @@ export const SongVideoVisualizerModal: React.FC<SongVideoVisualizerModalProps> =
       titleId="video-visualizer-title"
       zIndexClass="z-50"
       backdropClassName="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/85 backdrop-blur-md animate-fadeIn overflow-y-auto"
-      panelClassName="relative w-full max-w-6xl flex items-center justify-center focus:outline-none"
+      panelClassName="relative w-full max-w-[1380px] flex items-center justify-center focus:outline-none"
     >
       <SongVideoVisualizerWorkspace
         song={song}
+        albums={albums}
         onClose={onClose}
         allSongs={allSongs}
         onSelectOtherSong={onSelectOtherSong}

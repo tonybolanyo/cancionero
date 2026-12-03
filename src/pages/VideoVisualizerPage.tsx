@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react';
 import { ArrowLeft, Youtube } from 'lucide-react';
 import { Song } from '../types/song';
+import { Album } from '../types/album';
 import { SongVideoVisualizerWorkspace } from '../components/SongVideoVisualizerModal';
 import { useAppNavigation } from '../context/NavigationContext';
 import { useAuth } from '../context/AuthContext';
@@ -8,12 +9,14 @@ import { AuthorAccessGuard } from '../components/AuthorAccessGuard';
 
 export interface VideoVisualizerPageProps {
   songs: Song[];
+  albums?: Album[];
   initialSongId?: string;
   onOpenAuthModal?: () => void;
 }
 
 export const VideoVisualizerPage: React.FC<VideoVisualizerPageProps> = ({
   songs,
+  albums = [],
   initialSongId,
   onOpenAuthModal
 }) => {
@@ -33,15 +36,15 @@ export const VideoVisualizerPage: React.FC<VideoVisualizerPageProps> = ({
     return (
       <AuthorAccessGuard
         title="Generador de Vídeo Protegido"
-        description="La creación de vídeos para YouTube con letra sincronizada está reservada únicamente para el autor propietario."
+        description="La creación de vídeos musicales con letra sincronizada está reservada únicamente para el autor propietario."
         onOpenAuthModal={onOpenAuthModal}
       />
     );
   }
 
   return (
-    <div className="max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 animate-fade-in">
-      <div className="flex items-center justify-between gap-4 mb-6 pb-4 border-b border-[var(--border-subtle)]">
+    <div className="max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 animate-fade-in">
+      <div className="flex items-center justify-between gap-4 mb-5 pb-3 border-b border-[var(--border-subtle)]">
         <button
           onClick={() => goBack({ name: 'catalog' })}
           className="inline-flex items-center gap-2 text-xs sm:text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--accent-primary)] transition-colors cursor-pointer group"
@@ -54,6 +57,7 @@ export const VideoVisualizerPage: React.FC<VideoVisualizerPageProps> = ({
       {activeSong ? (
         <SongVideoVisualizerWorkspace
           song={activeSong}
+          albums={albums}
           allSongs={songs}
           onSelectOtherSong={(targetSong) =>
             navigate({ name: 'video-visualizer', songId: targetSong.id })

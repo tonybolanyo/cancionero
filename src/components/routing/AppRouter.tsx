@@ -266,6 +266,7 @@ export const AppRouter: React.FC<AppRouterProps> = ({
         return isAuthor ? (
           <VideoVisualizerPage
             songs={songs}
+            albums={albums}
             initialSongId={currentRoute.songId}
             onOpenAuthModal={onOpenAuthModal}
           />

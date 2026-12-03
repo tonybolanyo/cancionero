@@ -452,6 +452,7 @@ function CancioneroApp() {
         isVisualizerModalOpen={modals.isVisualizerModalOpen}
         visualizerSong={modals.visualizerSong}
         songs={songsManager.songs}
+        albums={albumsManager.albums}
         onSelectOtherSong={(newSong) => modals.setVisualizerSong(newSong)}
         onCloseVisualizer={modals.closeVisualizer}
         pendingDeleteAlbum={albumsManager.pendingDeleteAlbum?.album || null}

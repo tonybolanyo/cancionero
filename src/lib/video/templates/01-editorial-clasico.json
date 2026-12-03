@@ -1,0 +1,117 @@
+{
+  "$schema": "cancionero-video-template/v1",
+  "id": "editorial-clasico",
+  "name": "Editorial Clásico",
+  "description": "Composición equilibrada con portada de disco, metadatos de autor, karaoke central, espectro y forma de onda.",
+  "version": "1.0.0",
+  "supportedAspects": ["16:9", "16:10", "4:3", "1:1", "4:5", "9:16"],
+  "defaults": {
+    "themeId": "warm-amber",
+    "effect": "spectrum-bars",
+    "fontStyle": "serif",
+    "align": "center",
+    "coverShape": "rounded",
+    "showCover": true,
+    "showMetadata": true,
+    "showChords": true,
+    "showChordDiagram": true,
+    "showWaveform": true,
+    "showProgress": true,
+    "showSectionBadge": true
+  },
+  "background": {
+    "mode": "theme-or-cover-blur",
+    "coverBlurPx": 48,
+    "scrimOpacity": 0.68,
+    "particles": true,
+    "vignette": true
+  },
+  "layers": [
+    {
+      "id": "album-cover",
+      "type": "cover",
+      "zIndex": 2,
+      "frame": { "x": 0.05, "y": 0.09, "w": 0.21, "h": 0.37 },
+      "align": "center",
+      "valign": "middle",
+      "visibleIf": { "requiresCover": true },
+      "config": { "shape": "rounded", "radius": 18, "shadow": true, "border": true },
+      "aspectOverrides": {
+        "4:3": { "x": 0.05, "y": 0.08, "w": 0.24, "h": 0.32 },
+        "square": { "x": 0.06, "y": 0.06, "w": 0.26, "h": 0.26 },
+        "portrait": { "x": 0.26, "y": 0.11, "w": 0.48, "h": 0.24 }
+      }
+    },
+    {
+      "id": "song-metadata",
+      "type": "metadata",
+      "zIndex": 3,
+      "frame": { "x": 0.29, "y": 0.09, "w": 0.66, "h": 0.16 },
+      "align": "left",
+      "valign": "top",
+      "config": { "layout": "editorial-header", "showWatermark": true },
+      "aspectOverrides": {
+        "square": { "x": 0.36, "y": 0.07, "w": 0.58, "h": 0.24 },
+        "portrait": { "x": 0.08, "y": 0.37, "w": 0.84, "h": 0.11, "align": "center" }
+      }
+    },
+    {
+      "id": "karaoke-lyrics",
+      "type": "lyrics",
+      "zIndex": 4,
+      "frame": { "x": 0.29, "y": 0.27, "w": 0.66, "h": 0.36 },
+      "align": "center",
+      "valign": "middle",
+      "config": { "mode": "karaoke-line", "contextLines": 1, "fontScale": 1.0 },
+      "aspectOverrides": {
+        "square": { "x": 0.07, "y": 0.36, "w": 0.86, "h": 0.28 },
+        "portrait": { "x": 0.07, "y": 0.50, "w": 0.86, "h": 0.22 }
+      }
+    },
+    {
+      "id": "live-chords",
+      "type": "chords",
+      "zIndex": 5,
+      "frame": { "x": 0.05, "y": 0.50, "w": 0.21, "h": 0.31 },
+      "align": "center",
+      "valign": "middle",
+      "visibleIf": { "requiresChords": true },
+      "config": { "showDiagram": true, "showNextChord": true, "showTransitionBar": true },
+      "aspectOverrides": {
+        "square": { "x": 0.06, "y": 0.66, "w": 0.34, "h": 0.18 },
+        "portrait": { "x": 0.08, "y": 0.73, "w": 0.38, "h": 0.13 }
+      }
+    },
+    {
+      "id": "audio-visualizer",
+      "type": "visualizer",
+      "zIndex": 3,
+      "frame": { "x": 0.29, "y": 0.64, "w": 0.66, "h": 0.17 },
+      "aspectOverrides": {
+        "square": { "x": 0.43, "y": 0.66, "w": 0.51, "h": 0.18 },
+        "portrait": { "x": 0.49, "y": 0.73, "w": 0.43, "h": 0.13 }
+      }
+    },
+    {
+      "id": "track-waveform",
+      "type": "waveform",
+      "zIndex": 4,
+      "frame": { "x": 0.05, "y": 0.84, "w": 0.90, "h": 0.065 },
+      "visibleIf": { "requiresWaveform": true },
+      "config": { "barWidth": 3, "gap": 2, "mirror": true },
+      "aspectOverrides": {
+        "portrait": { "x": 0.08, "y": 0.875, "w": 0.84, "h": 0.04 }
+      }
+    },
+    {
+      "id": "playback-progress",
+      "type": "progress",
+      "zIndex": 6,
+      "frame": { "x": 0.05, "y": 0.92, "w": 0.90, "h": 0.05 },
+      "config": { "showTime": true, "showSection": true, "style": "bar" },
+      "aspectOverrides": {
+        "portrait": { "x": 0.08, "y": 0.92, "w": 0.84, "h": 0.04 }
+      }
+    }
+  ]
+}

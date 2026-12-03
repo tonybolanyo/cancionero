@@ -1,0 +1,116 @@
+{
+  "$schema": "cancionero-video-template/v1",
+  "id": "cuadrado-album",
+  "name": "Portada y Anillo Armónico",
+  "description": "Diseño limpio centrado en la carátula del álbum rodeada de un anillo reactivo, ideal para 1:1 de Instagram y lanzamientos.",
+  "version": "1.0.0",
+  "supportedAspects": ["1:1", "4:5", "9:16", "16:9", "16:10", "4:3"],
+  "defaults": {
+    "themeId": "album-palette",
+    "effect": "pulse-ring",
+    "fontStyle": "sans",
+    "align": "center",
+    "coverShape": "circle",
+    "showCover": true,
+    "showMetadata": true,
+    "showChords": true,
+    "showChordDiagram": false,
+    "showWaveform": true,
+    "showProgress": true,
+    "showSectionBadge": true
+  },
+  "background": {
+    "mode": "theme-or-cover-blur",
+    "coverBlurPx": 54,
+    "scrimOpacity": 0.70,
+    "particles": true,
+    "vignette": true
+  },
+  "layers": [
+    {
+      "id": "top-metadata",
+      "type": "metadata",
+      "zIndex": 4,
+      "frame": { "x": 0.08, "y": 0.06, "w": 0.84, "h": 0.12 },
+      "align": "center",
+      "valign": "top",
+      "config": { "layout": "compact-center", "showWatermark": true },
+      "aspectOverrides": {
+        "portrait": { "x": 0.08, "y": 0.11, "w": 0.84, "h": 0.11 }
+      }
+    },
+    {
+      "id": "ring-visualizer",
+      "type": "visualizer",
+      "zIndex": 2,
+      "frame": { "x": 0.24, "y": 0.19, "w": 0.52, "h": 0.42 },
+      "aspectOverrides": {
+        "landscape": { "x": 0.08, "y": 0.21, "w": 0.30, "h": 0.54 },
+        "portrait": { "x": 0.18, "y": 0.23, "w": 0.64, "h": 0.30 }
+      }
+    },
+    {
+      "id": "circle-cover",
+      "type": "cover",
+      "zIndex": 3,
+      "frame": { "x": 0.32, "y": 0.24, "w": 0.36, "h": 0.32 },
+      "align": "center",
+      "valign": "middle",
+      "config": { "shape": "circle", "spinWhenPlaying": true, "shadow": true, "border": true },
+      "aspectOverrides": {
+        "landscape": { "x": 0.13, "y": 0.27, "w": 0.20, "h": 0.42 },
+        "portrait": { "x": 0.28, "y": 0.26, "w": 0.44, "h": 0.24 }
+      }
+    },
+    {
+      "id": "karaoke-lyrics",
+      "type": "lyrics",
+      "zIndex": 5,
+      "frame": { "x": 0.08, "y": 0.62, "w": 0.84, "h": 0.19 },
+      "align": "center",
+      "valign": "middle",
+      "config": { "mode": "karaoke-line", "contextLines": 1, "fontScale": 0.94 },
+      "aspectOverrides": {
+        "landscape": { "x": 0.42, "y": 0.24, "w": 0.52, "h": 0.44 },
+        "portrait": { "x": 0.08, "y": 0.54, "w": 0.84, "h": 0.22 }
+      }
+    },
+    {
+      "id": "chord-strip",
+      "type": "chords",
+      "zIndex": 5,
+      "frame": { "x": 0.32, "y": 0.80, "w": 0.36, "h": 0.06 },
+      "align": "center",
+      "valign": "middle",
+      "visibleIf": { "requiresChords": true },
+      "config": { "showDiagram": false, "showNextChord": true, "showTransitionBar": true },
+      "aspectOverrides": {
+        "landscape": { "x": 0.42, "y": 0.69, "w": 0.52, "h": 0.11 },
+        "portrait": { "x": 0.20, "y": 0.77, "w": 0.60, "h": 0.06 }
+      }
+    },
+    {
+      "id": "track-waveform",
+      "type": "waveform",
+      "zIndex": 4,
+      "frame": { "x": 0.08, "y": 0.87, "w": 0.84, "h": 0.045 },
+      "visibleIf": { "requiresWaveform": true },
+      "config": { "barWidth": 3, "gap": 2, "mirror": true },
+      "aspectOverrides": {
+        "landscape": { "x": 0.06, "y": 0.84, "w": 0.88, "h": 0.06 },
+        "portrait": { "x": 0.08, "y": 0.845, "w": 0.84, "h": 0.045 }
+      }
+    },
+    {
+      "id": "playback-progress",
+      "type": "progress",
+      "zIndex": 6,
+      "frame": { "x": 0.08, "y": 0.925, "w": 0.84, "h": 0.045 },
+      "config": { "showTime": true, "showSection": true, "style": "bar" },
+      "aspectOverrides": {
+        "landscape": { "x": 0.06, "y": 0.915, "w": 0.88, "h": 0.05 },
+        "portrait": { "x": 0.08, "y": 0.90, "w": 0.84, "h": 0.04 }
+      }
+    }
+  ]
+}

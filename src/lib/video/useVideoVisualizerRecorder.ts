@@ -1,67 +1,79 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { Song } from '../../types/song';
+import { Album } from '../../types/album';
 import { GoogleDriveService } from '../../services/googleDriveService';
 import { getDiatonicChordsForKey } from '../../utils/songwriterHelper';
 import {
-  deriveVisualizerLyrics,
-  parseSongDurationSeconds,
-  RESOLUTION_PRESETS,
-  sanitizeVideoFilename
-} from './presets';
+  extractPaletteFromCoverImage,
+  resolveSongAlbumContext
+} from './albumResolver';
 import { createInitialParticles, renderVisualizerFrame } from './canvasRenderer';
 import {
-  BackgroundTheme,
-  LyricFontStyle,
-  LyricFrameState,
+  getVideoDimensions,
+  parseSongDurationSeconds,
+  resolveEffectivePalette,
+  sanitizeVideoFilename
+} from './presets';
+import {
+  computeChordFrameState,
+  computeLyricFrameState,
+  deriveChordTimeline,
+  deriveTimelineLyrics,
+  getSectionAtTime
+} from './timelineEngine';
+import { buildFallbackWaveformPeaks, extractAudioWaveformPeaks } from './waveformExtractor';
+import {
   Particle,
-  VideoResolution,
-  VisualizerEffect
+  VideoColorPalette,
+  VideoStudioSettings,
+  VideoTemplateSpec
 } from './types';
 
 export interface UseVideoVisualizerRecorderParams {
   song: Song;
+  albums?: Album[];
   isAuthor: boolean;
-  resolution: VideoResolution;
-  effect: VisualizerEffect;
-  theme: BackgroundTheme;
-  fontStyle: LyricFontStyle;
-  showChords: boolean;
-  showMetadataBadge: boolean;
-  showProgressBar: boolean;
-  watermarkText: string;
+  settings: VideoStudioSettings;
+  template: VideoTemplateSpec;
   customBgUrl: string | null;
+  selectedAudioTakeId: string;
   onRecordingComplete: () => void;
 }
 
 export function useVideoVisualizerRecorder({
   song,
+  albums = [],
   isAuthor,
-  resolution,
-  effect,
-  theme,
-  fontStyle,
-  showChords,
-  showMetadataBadge,
-  showProgressBar,
-  watermarkText,
+  settings,
+  template,
   customBgUrl,
+  selectedAudioTakeId,
   onRecordingComplete
 }: UseVideoVisualizerRecorderParams) {
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
   const [currentTime, setCurrentTime] = useState<number>(0);
 
+  const selectedTake = useMemo(() => {
+    if (!selectedAudioTakeId || selectedAudioTakeId === 'primary') return null;
+    return (song.audioTakes || []).find((t) => t.id === selectedAudioTakeId) || null;
+  }, [song.audioTakes, selectedAudioTakeId]);
+
   const parsedSongDuration = useMemo<number>(
-    () => parseSongDurationSeconds(song.duration),
-    [song.duration]
+    () => selectedTake?.durationSeconds || parseSongDurationSeconds(song.duration),
+    [selectedTake?.durationSeconds, song.duration]
   );
 
   const [duration, setDuration] = useState<number>(parsedSongDuration);
   const [isMuted, setIsMuted] = useState<boolean>(false);
   const [resolvedAudioUrl, setResolvedAudioUrl] = useState<string>('');
-  const [audioSourceType, setAudioSourceType] = useState<'url' | 'drive' | 'custom' | 'synthetic'>('url');
+  const [audioSourceType, setAudioSourceType] = useState<'url' | 'drive' | 'take' | 'custom' | 'synthetic'>('url');
   const [customAudioFile, setCustomAudioFile] = useState<File | null>(null);
   const [isLoadingAudio, setIsLoadingAudio] = useState<boolean>(false);
   const [audioError, setAudioError] = useState<string | null>(null);
+  const [waveformPeaks, setWaveformPeaks] = useState<number[]>(() =>
+    buildFallbackWaveformPeaks(220, song.title)
+  );
+  const [extractedPalette, setExtractedPalette] = useState<VideoColorPalette | null>(null);
 
   // Recording & Export States
   const [isRecording, setIsRecording] = useState<boolean>(false);
@@ -87,6 +99,7 @@ export function useVideoVisualizerRecorder({
   const particlesRef = useRef<Particle[]>([]);
   const peakCapsRef = useRef<number[]>([]);
   const customImgElementRef = useRef<HTMLImageElement | null>(null);
+  const albumCoverImgRef = useRef<HTMLImageElement | null>(null);
   const isRecordingRef = useRef<boolean>(false);
   const durationRef = useRef<number>(parsedSongDuration);
   const currentTimeRef = useRef<number>(0);
@@ -110,17 +123,79 @@ export function useVideoVisualizerRecorder({
     }
   }, [parsedSongDuration]);
 
-  const syncedLyrics = useMemo(
-    () => deriveVisualizerLyrics(song, showChords),
-    [song, showChords]
+  // Reset playback state when song changes
+  useEffect(() => {
+    setIsPlaying(false);
+    setCurrentTime(0);
+    setCustomAudioFile(null);
+    setRecordedBlob(null);
+    setRecordedVideoUrl(null);
+  }, [song.id]);
+
+  const albumContext = useMemo(
+    () => resolveSongAlbumContext(song, albums),
+    [song, albums]
   );
 
-  // Resolve Audio Source
+  // Load album cover image & extract palette
+  useEffect(() => {
+    albumCoverImgRef.current = null;
+    setExtractedPalette(null);
+
+    if (!albumContext.coverUrl) return;
+
+    let cancelled = false;
+    const loadImg = (url: string, allowFallback: boolean) => {
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      img.onload = () => {
+        if (cancelled) return;
+        albumCoverImgRef.current = img;
+        const pal = extractPaletteFromCoverImage(img);
+        if (pal) setExtractedPalette(pal);
+      };
+      img.onerror = () => {
+        if (cancelled) return;
+        if (allowFallback && albumContext.fallbackCoverUrl) {
+          loadImg(albumContext.fallbackCoverUrl, false);
+        }
+      };
+      img.src = url;
+    };
+
+    loadImg(albumContext.coverUrl, true);
+    return () => {
+      cancelled = true;
+    };
+  }, [albumContext.coverUrl, albumContext.fallbackCoverUrl]);
+
+  // Load custom background image
+  useEffect(() => {
+    if (!customBgUrl) {
+      customImgElementRef.current = null;
+      return;
+    }
+
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      customImgElementRef.current = img;
+    };
+    img.src = customBgUrl;
+
+    return () => {
+      if (customBgUrl.startsWith('blob:')) {
+        URL.revokeObjectURL(customBgUrl);
+      }
+    };
+  }, [customBgUrl]);
+
+  // Resolve Audio Source (Custom upload > Selected Take > Song Drive > Song URL > Synthetic)
   useEffect(() => {
     if (!isAuthor) return;
 
     let isCancelled = false;
-    let driveObjUrl: string | null = null;
+    let objUrlToRevoke: string | null = null;
 
     const resolveAudio = async () => {
       setIsLoadingAudio(true);
@@ -129,7 +204,7 @@ export function useVideoVisualizerRecorder({
       try {
         if (customAudioFile) {
           const url = URL.createObjectURL(customAudioFile);
-          driveObjUrl = url;
+          objUrlToRevoke = url;
           if (!isCancelled) {
             setResolvedAudioUrl(url);
             setAudioSourceType('custom');
@@ -137,14 +212,23 @@ export function useVideoVisualizerRecorder({
           return;
         }
 
-        const fileId = song.driveFileId || (song.audioUrl?.startsWith('gdrive://') ? song.audioUrl.replace('gdrive://', '') : null);
-        if (fileId) {
+        const activeDriveId = selectedTake
+          ? selectedTake.driveFileId ||
+            (selectedTake.audioUrl?.startsWith('gdrive://')
+              ? selectedTake.audioUrl.replace('gdrive://', '')
+              : null)
+          : song.driveFileId ||
+            (song.audioUrl?.startsWith('gdrive://')
+              ? song.audioUrl.replace('gdrive://', '')
+              : null);
+
+        if (activeDriveId) {
           try {
-            const url = await GoogleDriveService.createAudioObjectUrl(fileId);
-            driveObjUrl = url;
+            const url = await GoogleDriveService.createAudioObjectUrl(activeDriveId);
+            objUrlToRevoke = url;
             if (!isCancelled) {
               setResolvedAudioUrl(url);
-              setAudioSourceType('drive');
+              setAudioSourceType(selectedTake ? 'take' : 'drive');
             }
             return;
           } catch (driveErr) {
@@ -152,10 +236,11 @@ export function useVideoVisualizerRecorder({
           }
         }
 
-        if (song.audioUrl && !song.audioUrl.startsWith('gdrive://') && !song.audioUrl.startsWith('blob:')) {
+        const directUrl = selectedTake?.audioUrl || song.audioUrl;
+        if (directUrl && !directUrl.startsWith('gdrive://') && !directUrl.startsWith('blob:')) {
           if (!isCancelled) {
-            setResolvedAudioUrl(song.audioUrl);
-            setAudioSourceType('url');
+            setResolvedAudioUrl(directUrl);
+            setAudioSourceType(selectedTake ? 'take' : 'url');
           }
           return;
         }
@@ -177,43 +262,37 @@ export function useVideoVisualizerRecorder({
 
     return () => {
       isCancelled = true;
-      if (driveObjUrl) {
-        URL.revokeObjectURL(driveObjUrl);
+      if (objUrlToRevoke) {
+        URL.revokeObjectURL(objUrlToRevoke);
       }
     };
-  }, [song.audioUrl, song.driveFileId, customAudioFile, isAuthor]);
+  }, [song.audioUrl, song.driveFileId, selectedTake, customAudioFile, isAuthor]);
 
-  // Load custom background image
+  // Extract real waveform peaks when audio URL resolves
   useEffect(() => {
-    if (!customBgUrl) {
-      customImgElementRef.current = null;
-      return;
-    }
-
-    const img = new Image();
-    img.crossOrigin = 'anonymous';
-    img.src = customBgUrl;
-    img.onload = () => {
-      customImgElementRef.current = img;
-    };
-
+    let cancelled = false;
+    void extractAudioWaveformPeaks(resolvedAudioUrl, 240, song.title).then((peaks) => {
+      if (!cancelled) {
+        setWaveformPeaks(peaks);
+      }
+    });
     return () => {
-      if (customBgUrl.startsWith('blob:')) {
-        URL.revokeObjectURL(customBgUrl);
-      }
+      cancelled = true;
     };
-  }, [customBgUrl]);
+  }, [resolvedAudioUrl, song.title]);
 
-  // Initialize Particles
+  // Initialize particles when aspect ratio or quality changes
   useEffect(() => {
-    particlesRef.current = createInitialParticles(resolution, 90);
-    peakCapsRef.current = new Array(64).fill(0);
-  }, [resolution]);
+    particlesRef.current = createInitialParticles(settings.aspectRatio, settings.quality, 85);
+    peakCapsRef.current = new Array(72).fill(0);
+  }, [settings.aspectRatio, settings.quality]);
 
-  // Web Audio Context & Analyser Node Setup
+  // Web Audio Graph Setup
   const setupAudioGraph = useCallback(() => {
     try {
-      const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      const AudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       if (!audioContextRef.current) {
         audioContextRef.current = new AudioCtx();
       }
@@ -303,9 +382,9 @@ export function useVideoVisualizerRecorder({
 
   const getChordFrequencies = useCallback((chordName: string): number[] => {
     const noteFreqs: Record<string, number> = {
-      'C': 130.81, 'C#': 138.59, 'Db': 138.59, 'D': 146.83, 'D#': 155.56, 'Eb': 155.56,
-      'E': 164.81, 'F': 174.61, 'F#': 185.00, 'Gb': 185.00, 'G': 196.00, 'G#': 207.65,
-      'Ab': 207.65, 'A': 220.00, 'A#': 233.08, 'Bb': 233.08, 'B': 246.94
+      C: 130.81, 'C#': 138.59, Db: 138.59, D: 146.83, 'D#': 155.56, Eb: 155.56,
+      E: 164.81, F: 174.61, 'F#': 185.0, Gb: 185.0, G: 196.0, 'G#': 207.65,
+      Ab: 207.65, A: 220.0, 'A#': 233.08, Bb: 233.08, B: 246.94
     };
 
     const match = chordName.match(/^([A-G][#b]?)(.*)$/);
@@ -330,60 +409,64 @@ export function useVideoVisualizerRecorder({
     ];
   }, []);
 
-  const playProceduralAcousticBeat = useCallback((timeSeconds: number) => {
-    const ctx = audioContextRef.current;
-    if (!ctx || ctx.state !== 'running') return;
+  const playProceduralAcousticBeat = useCallback(
+    (timeSeconds: number) => {
+      const ctx = audioContextRef.current;
+      if (!ctx || ctx.state !== 'running') return;
 
-    const tempo = song.tempo || 96;
-    const secondsPerBeat = 60 / tempo;
-    const currentBeat = Math.floor(timeSeconds / secondsPerBeat);
+      const tempo = song.tempo || 96;
+      const secondsPerBeat = 60 / tempo;
+      const currentBeat = Math.floor(timeSeconds / secondsPerBeat);
 
-    if (currentBeat === beatIndexRef.current) return;
-    beatIndexRef.current = currentBeat;
+      if (currentBeat === beatIndexRef.current) return;
+      beatIndexRef.current = currentBeat;
 
-    const diatonic = getDiatonicChordsForKey(song.key);
-    const progression = diatonic.length >= 4
-      ? [diatonic[0], diatonic[4] || diatonic[1], diatonic[5] || diatonic[2], diatonic[3] || diatonic[1]]
-      : ['Am', 'F', 'C', 'G'];
+      const diatonic = getDiatonicChordsForKey(song.key);
+      const progression =
+        diatonic.length >= 4
+          ? [diatonic[0], diatonic[4] || diatonic[1], diatonic[5] || diatonic[2], diatonic[3] || diatonic[1]]
+          : ['Am', 'F', 'C', 'G'];
 
-    const chordIndex = Math.floor(currentBeat / 4) % progression.length;
-    const currentChord = progression[chordIndex];
-    const freqs = getChordFrequencies(currentChord);
+      const chordIndex = Math.floor(currentBeat / 4) % progression.length;
+      const currentChord = progression[chordIndex];
+      const freqs = getChordFrequencies(currentChord);
 
-    const stepInBar = currentBeat % 4;
-    const noteFreq = freqs[stepInBar % freqs.length];
+      const stepInBar = currentBeat % 4;
+      const noteFreq = freqs[stepInBar % freqs.length];
 
-    try {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      const filter = ctx.createBiquadFilter();
+      try {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        const filter = ctx.createBiquadFilter();
 
-      osc.type = stepInBar === 0 ? 'sine' : 'triangle';
-      osc.frequency.setValueAtTime(noteFreq, ctx.currentTime);
+        osc.type = stepInBar === 0 ? 'sine' : 'triangle';
+        osc.frequency.setValueAtTime(noteFreq, ctx.currentTime);
 
-      filter.type = 'lowpass';
-      filter.frequency.setValueAtTime(1400, ctx.currentTime);
-      filter.frequency.exponentialRampToValueAtTime(350, ctx.currentTime + 0.45);
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(1400, ctx.currentTime);
+        filter.frequency.exponentialRampToValueAtTime(350, ctx.currentTime + 0.45);
 
-      const now = ctx.currentTime;
-      const noteGain = stepInBar === 0 ? 0.16 : 0.10;
-      gain.gain.setValueAtTime(0.001, now);
-      gain.gain.linearRampToValueAtTime(noteGain, now + 0.012);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.45);
+        const now = ctx.currentTime;
+        const noteGain = stepInBar === 0 ? 0.16 : 0.1;
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(noteGain, now + 0.012);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.45);
 
-      osc.connect(filter);
-      filter.connect(gain);
+        osc.connect(filter);
+        filter.connect(gain);
 
-      if (analyserRef.current) gain.connect(analyserRef.current);
-      if (mediaStreamDestRef.current) gain.connect(mediaStreamDestRef.current);
-      if (monitorGainNodeRef.current) gain.connect(monitorGainNodeRef.current);
+        if (analyserRef.current) gain.connect(analyserRef.current);
+        if (mediaStreamDestRef.current) gain.connect(mediaStreamDestRef.current);
+        if (monitorGainNodeRef.current) gain.connect(monitorGainNodeRef.current);
 
-      osc.start(now);
-      osc.stop(now + 0.5);
-    } catch {
-      // Audio scheduling guard
-    }
-  }, [song.tempo, song.key, getChordFrequencies]);
+        osc.start(now);
+        osc.stop(now + 0.5);
+      } catch {
+        // Audio scheduling guard
+      }
+    },
+    [song.tempo, song.key, getChordFrequencies]
+  );
 
   const stopRecording = useCallback(() => {
     isRecordingRef.current = false;
@@ -434,20 +517,20 @@ export function useVideoVisualizerRecorder({
         }
       }
     } else {
-      setIsPlaying(prev => !prev);
+      setIsPlaying((prev) => !prev);
     }
   };
 
   useEffect(() => {
     if (!isPlaying) return;
 
-    const intervalMs = 100;
+    const intervalMs = 50;
     const timer = window.setInterval(() => {
       const dur = durationRef.current || 180;
 
       if (!audioRef.current || !resolvedAudioUrl) {
-        setCurrentTime(prevTime => {
-          const nextTime = Math.round((prevTime + intervalMs / 1000) * 10) / 10;
+        setCurrentTime((prevTime) => {
+          const nextTime = Math.round((prevTime + intervalMs / 1000) * 100) / 100;
           playProceduralAcousticBeat(nextTime);
 
           if (isRecordingRef.current && dur > 0) {
@@ -468,6 +551,7 @@ export function useVideoVisualizerRecorder({
         });
       } else {
         const cur = audioRef.current.currentTime;
+        setCurrentTime(cur);
         if (isRecordingRef.current && dur > 0) {
           const prog = Math.min(100, Math.max(0, Math.round((cur / dur) * 100)));
           setRecordingProgress(prog);
@@ -492,27 +576,36 @@ export function useVideoVisualizerRecorder({
     }
   };
 
-  const currentLyricState = useMemo<LyricFrameState>(() => {
-    if (syncedLyrics.length === 0) {
-      return { active: null, next: null, prev: null, activeIndex: -1 };
-    }
+  // Timeline derivations
+  const syncedLyrics = useMemo(
+    () => deriveTimelineLyrics(song, settings.lrcOffsetMs),
+    [song, settings.lrcOffsetMs]
+  );
 
-    let activeIdx = -1;
-    for (let i = 0; i < syncedLyrics.length; i++) {
-      if (syncedLyrics[i].time <= currentTime) {
-        activeIdx = i;
-      } else {
-        break;
-      }
-    }
+  const chordTimeline = useMemo(
+    () => deriveChordTimeline(song, syncedLyrics, duration, settings.lrcOffsetMs),
+    [song, syncedLyrics, duration, settings.lrcOffsetMs]
+  );
 
-    return {
-      active: activeIdx >= 0 ? syncedLyrics[activeIdx] : null,
-      prev: activeIdx > 0 ? syncedLyrics[activeIdx - 1] : null,
-      next: activeIdx + 1 < syncedLyrics.length ? syncedLyrics[activeIdx + 1] : null,
-      activeIndex: activeIdx
-    };
-  }, [syncedLyrics, currentTime]);
+  const currentLyricState = useMemo(
+    () => computeLyricFrameState(syncedLyrics, currentTime, duration),
+    [syncedLyrics, currentTime, duration]
+  );
+
+  const chordState = useMemo(
+    () => computeChordFrameState(chordTimeline, currentTime),
+    [chordTimeline, currentTime]
+  );
+
+  const sectionState = useMemo(
+    () => getSectionAtTime(song, currentTime),
+    [song, currentTime]
+  );
+
+  const effectivePalette = useMemo(
+    () => resolveEffectivePalette(settings.theme, extractedPalette, settings.customAccentColor),
+    [settings.theme, extractedPalette, settings.customAccentColor]
+  );
 
   const renderFrame = useCallback(() => {
     const canvas = canvasRef.current;
@@ -521,36 +614,39 @@ export function useVideoVisualizerRecorder({
       canvas,
       analyser: analyserRef.current,
       customImage: customImgElementRef.current,
+      albumCoverImage: albumCoverImgRef.current,
       particles: particlesRef.current,
       peakCaps: peakCapsRef.current,
       isPlaying,
+      isRecording,
       hasRealAudio: Boolean(resolvedAudioUrl),
       currentTime,
       duration,
-      effect,
-      theme,
-      fontStyle,
-      showChords,
-      showMetadataBadge,
-      showProgressBar,
-      watermarkText,
+      template,
+      settings,
+      palette: effectivePalette,
       currentLyricState,
-      song
+      chordState,
+      sectionState,
+      waveformPeaks,
+      song,
+      albumContext
     });
   }, [
+    isPlaying,
+    isRecording,
+    resolvedAudioUrl,
     currentTime,
     duration,
-    effect,
-    theme,
-    fontStyle,
-    showChords,
-    showMetadataBadge,
-    showProgressBar,
-    watermarkText,
+    template,
+    settings,
+    effectivePalette,
     currentLyricState,
+    chordState,
+    sectionState,
+    waveformPeaks,
     song,
-    isPlaying,
-    resolvedAudioUrl
+    albumContext
   ]);
 
   // Animation Loop
@@ -587,7 +683,7 @@ export function useVideoVisualizerRecorder({
         try {
           mediaRecorderRef.current.stop();
         } catch {
-          // ignore cleanup stop failure
+          // ignore
         }
       }
       if (keepAliveSourceRef.current) {
@@ -606,7 +702,12 @@ export function useVideoVisualizerRecorder({
   }, []);
 
   const handleLoadedMetadata = () => {
-    if (audioRef.current && audioRef.current.duration && !isNaN(audioRef.current.duration) && audioRef.current.duration > 0) {
+    if (
+      audioRef.current &&
+      audioRef.current.duration &&
+      !isNaN(audioRef.current.duration) &&
+      audioRef.current.duration > 0
+    ) {
       setDuration(Math.round(audioRef.current.duration * 10) / 10);
     }
   };
@@ -656,16 +757,14 @@ export function useVideoVisualizerRecorder({
     setRecordingProgress(0);
 
     try {
+      const dim = getVideoDimensions(settings.aspectRatio, settings.quality);
       renderFrame();
       const canvasStream = canvas.captureStream(30);
 
       let combinedStream: MediaStream;
       const audioTracks = mediaStreamDestRef.current?.stream.getAudioTracks() || [];
       if (audioTracks.length > 0) {
-        combinedStream = new MediaStream([
-          ...canvasStream.getVideoTracks(),
-          ...audioTracks
-        ]);
+        combinedStream = new MediaStream([...canvasStream.getVideoTracks(), ...audioTracks]);
       } else {
         combinedStream = canvasStream;
       }
@@ -687,7 +786,7 @@ export function useVideoVisualizerRecorder({
       }
 
       const options: MediaRecorderOptions = {
-        videoBitsPerSecond: RESOLUTION_PRESETS[resolution].bitrate
+        videoBitsPerSecond: dim.bitrate
       };
       if (selectedMime) {
         options.mimeType = selectedMime;
@@ -737,7 +836,12 @@ export function useVideoVisualizerRecorder({
 
   const handleDownloadVideo = () => {
     if (!recordedBlob) return;
-    const filename = sanitizeVideoFilename(song.title, resolution, recordedBlob.type);
+    const filename = sanitizeVideoFilename(
+      song.title,
+      settings.quality,
+      recordedBlob.type,
+      settings.aspectRatio
+    );
     const a = document.createElement('a');
     const url = URL.createObjectURL(recordedBlob);
     a.href = url;
@@ -760,11 +864,16 @@ export function useVideoVisualizerRecorder({
         await GoogleDriveService.signInWithGoogle();
       }
 
-      const filename = sanitizeVideoFilename(song.title, resolution, recordedBlob.type);
+      const filename = sanitizeVideoFilename(
+        song.title,
+        settings.quality,
+        recordedBlob.type,
+        settings.aspectRatio
+      );
 
       const result = await GoogleDriveService.uploadVideo(recordedBlob, filename, {
         songTitle: song.title,
-        description: `Vídeo oficial para YouTube de "${song.title}" (${resolution}) generado con Cancionero de versos perdidos`
+        description: `Vídeo (${settings.aspectRatio} · ${settings.quality}) de "${song.title}" generado con Cancionero de versos perdidos`
       });
 
       setDriveUploadSuccess(`Vídeo guardado con éxito en Google Drive: "${result.name}"`);
@@ -805,6 +914,11 @@ export function useVideoVisualizerRecorder({
     isUploadingToDrive,
     driveUploadSuccess,
     driveUploadError,
+    albumContext,
+    extractedPalette,
+    effectivePalette,
+    hasChordTimeline: chordTimeline.length > 0,
+    hasAlbumCover: Boolean(albumContext.coverUrl),
     togglePlay,
     handleSeek,
     startRecording,
