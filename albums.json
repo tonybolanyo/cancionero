@@ -172,6 +172,77 @@
     "updatedAt": "2026-12-01T21:07:13.977Z"
   },
   {
+    "id": "sesiones-acusticas-ineditas",
+    "title": "Sesiones Acústicas & Inéditas",
+    "artist": "Tony Bolaño",
+    "year": 2025,
+    "spotifyUrl": "",
+    "youtubeUrl": "https://www.youtube.com",
+    "appleMusicUrl": "",
+    "soundcloudUrl": "https://soundcloud.com",
+    "notes": "Grabaciones directas a micrófono abierto. Temas en proceso, composiciones recientes y arreglos desnudos en afinación estándar y compases compuestos.",
+    "tracks": [
+      {
+        "id": "track-s1",
+        "songId": "algo-quiere-salir",
+        "title": "Algo quiere salir",
+        "order": 1,
+        "duration": "3:12"
+      },
+      {
+        "id": "track-s2",
+        "songId": "mapas-de-papel",
+        "title": "Mapas de papel",
+        "order": 2,
+        "duration": "3:44"
+      },
+      {
+        "id": "track-s3",
+        "songId": "deja-de-quejarte",
+        "title": "Deja de quejarte",
+        "order": 3,
+        "duration": "3:28"
+      },
+      {
+        "id": "track-s4",
+        "songId": "lunes-en-zubrowka",
+        "title": "Lunes en Zubrowka",
+        "order": 4,
+        "duration": "4:02"
+      },
+      {
+        "id": "track-s5",
+        "songId": "emilio-y-dolores",
+        "title": "Emilio y Dolores",
+        "order": 5,
+        "duration": "3:50"
+      },
+      {
+        "id": "track-s6",
+        "songId": "derecho-a-olvidar",
+        "title": "Derecho a olvidar",
+        "order": 6,
+        "duration": "2:45"
+      },
+      {
+        "id": "track-s7",
+        "songId": "si-me-pierdo",
+        "title": "Si me pierdo",
+        "order": 7,
+        "duration": "3:05"
+      },
+      {
+        "id": "track-s8",
+        "songId": "cuerdas-que-no-callan",
+        "title": "Cuerdas que no callan",
+        "order": 8,
+        "duration": "3:34"
+      }
+    ],
+    "createdAt": "2025-01-15T10:00:00.000Z",
+    "updatedAt": "2026-10-30T16:00:00.000Z"
+  },
+  {
     "id": "cartas-sin-sello",
     "title": "Cartas sin sello",
     "artist": "Tony Bolaño",
@@ -291,76 +362,5 @@
     ],
     "createdAt": "2024-05-10T12:00:00.000Z",
     "updatedAt": "2026-11-01T16:00:00.000Z"
-  },
-  {
-    "id": "sesiones-acusticas-ineditas",
-    "title": "Sesiones Acústicas & Inéditas",
-    "artist": "Tony Bolaño",
-    "year": 2025,
-    "spotifyUrl": "",
-    "youtubeUrl": "https://www.youtube.com",
-    "appleMusicUrl": "",
-    "soundcloudUrl": "https://soundcloud.com",
-    "notes": "Grabaciones directas a micrófono abierto. Temas en proceso, composiciones recientes y arreglos desnudos en afinación estándar y compases compuestos.",
-    "tracks": [
-      {
-        "id": "track-s1",
-        "songId": "algo-quiere-salir",
-        "title": "Algo quiere salir",
-        "order": 1,
-        "duration": "3:12"
-      },
-      {
-        "id": "track-s2",
-        "songId": "mapas-de-papel",
-        "title": "Mapas de papel",
-        "order": 2,
-        "duration": "3:44"
-      },
-      {
-        "id": "track-s3",
-        "songId": "deja-de-quejarte",
-        "title": "Deja de quejarte",
-        "order": 3,
-        "duration": "3:28"
-      },
-      {
-        "id": "track-s4",
-        "songId": "lunes-en-zubrowka",
-        "title": "Lunes en Zubrowka",
-        "order": 4,
-        "duration": "4:02"
-      },
-      {
-        "id": "track-s5",
-        "songId": "emilio-y-dolores",
-        "title": "Emilio y Dolores",
-        "order": 5,
-        "duration": "3:50"
-      },
-      {
-        "id": "track-s6",
-        "songId": "derecho-a-olvidar",
-        "title": "Derecho a olvidar",
-        "order": 6,
-        "duration": "2:45"
-      },
-      {
-        "id": "track-s7",
-        "songId": "si-me-pierdo",
-        "title": "Si me pierdo",
-        "order": 7,
-        "duration": "3:05"
-      },
-      {
-        "id": "track-s8",
-        "songId": "cuerdas-que-no-callan",
-        "title": "Cuerdas que no callan",
-        "order": 8,
-        "duration": "3:34"
-      }
-    ],
-    "createdAt": "2025-01-15T10:00:00.000Z",
-    "updatedAt": "2026-10-30T16:00:00.000Z"
   }
 ]
