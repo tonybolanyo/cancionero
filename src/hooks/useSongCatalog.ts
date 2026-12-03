@@ -16,6 +16,7 @@ export type CatalogSortOption =
   | 'title-desc'
   | 'tempo-asc'
   | 'tempo-desc';
+export const DEFAULT_CATALOG_SORT: CatalogSortOption = 'title-asc';
 export type NavTab = 'all' | 'published' | 'drafts' | 'private' | 'dashboard';
 export type CatalogScrollTarget = 'catalog' | 'dashboard';
 
@@ -120,7 +121,7 @@ export function filterSongsList(
     selectedTags = [],
     bpmRange = 'all',
     mediaFilter = 'all',
-    sortBy = 'default'
+    sortBy = DEFAULT_CATALOG_SORT
   } = filters;
 
   const normalize = (text: string) =>
@@ -269,7 +270,7 @@ export function useSongCatalog({
     } catch {
       // Ignore
     }
-    return 'updated-desc';
+    return DEFAULT_CATALOG_SORT;
   });
   const [activeNavTab, setActiveNavTab] = useState<NavTab>('all');
   const [scrollRequest, setScrollRequest] = useState<CatalogScrollRequest | null>(null);

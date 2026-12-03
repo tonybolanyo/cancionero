@@ -1,7 +1,8 @@
-import React, { Suspense, lazy, useEffect, useRef } from 'react';
+import React, { Suspense, lazy, useEffect, useMemo, useRef } from 'react';
 import { Song } from '../types/song';
 import { Album } from '../types/album';
 import { useSongCatalog, CatalogScrollTarget } from '../hooks/useSongCatalog';
+import { sortAlbumsByPublishedDesc } from '../utils/catalogSorting';
 import { HeroSection } from '../components/HeroSection';
 import { AlbumCard } from '../components/AlbumCard';
 import { SongFilters } from '../components/SongFilters';
@@ -92,6 +93,11 @@ export const CatalogPage: React.FC<CatalogPageProps> = ({
     availableTags,
     counts
   } = catalog;
+
+  const orderedAlbums = useMemo(
+    () => sortAlbumsByPublishedDesc(albums),
+    [albums]
+  );
 
   const lastHandledScrollKeyRef = useRef<string | null>(null);
 
@@ -205,7 +211,7 @@ export const CatalogPage: React.FC<CatalogPageProps> = ({
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
-              {albums.slice(0, 4).map(album => (
+              {orderedAlbums.slice(0, 4).map(album => (
                 <AlbumCard
                   key={album.id}
                   album={album}

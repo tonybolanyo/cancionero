@@ -2,6 +2,7 @@ import React from 'react';
 import { Play, FolderGit2, Lock, Disc, Plus } from 'lucide-react';
 import { Song } from '../types/song';
 import { siteMetadata } from '../utils/siteConfig';
+import { getLatestPublishedSong } from '../utils/catalogSorting';
 import bannerImage from '../assets/images/songwriter_studio_banner_1792313088629.jpg';
 
 interface HeroSectionProps {
@@ -32,11 +33,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
   const privateCount = songs.filter(s => s.status === 'private').length;
   const audioCount = songs.filter(s => s.spotifyUrl || s.youtubeUrl || s.soundcloudUrl || s.audioUrl).length;
 
-  const featuredSong = songs.find(s => s.id === 'algo-quiere-salir' && s.status === 'published') 
-    || songs.find(s => s.status === 'published' && (s.spotifyUrl || s.youtubeUrl || s.audioUrl))
-    || songs.find(s => s.status === 'published') 
-    || songs[0] 
-    || null;
+  const featuredSong = getLatestPublishedSong(songs);
 
   return (
     <section className="relative pt-8 pb-12 overflow-hidden border-b border-[var(--border-subtle)] transition-colors duration-200">

@@ -60,10 +60,16 @@ export const SongbookPage: React.FC<SongbookPageProps> = ({
   const { token, user, isAuthor: isAuthContextAuthor } = useAuth();
   const isAuthor = isAuthorProp ?? isAuthContextAuthor;
 
+  const alphabeticalSongs = useMemo(
+    () => [...songs].sort((a, b) => a.title.localeCompare(b.title, 'es', { sensitivity: 'base' })),
+    [songs]
+  );
+
   // Ordered selection state (preserves setlist sequence)
   const [orderedIds, setOrderedIds] = useState<string[]>(() => {
-    const published = songs.filter(s => s.status === 'published').map(s => s.id);
-    return published.length > 0 ? published : songs.map(s => s.id);
+    const sorted = [...songs].sort((a, b) => a.title.localeCompare(b.title, 'es', { sensitivity: 'base' }));
+    const published = sorted.filter(s => s.status === 'published').map(s => s.id);
+    return published.length > 0 ? published : sorted.map(s => s.id);
   });
 
   // Per-song stage cues (e.g. "Subir cejilla traste 2", "Cambiar a Drop D")
@@ -140,7 +146,7 @@ export const SongbookPage: React.FC<SongbookPageProps> = ({
   }, [orderedSelectedSongs]);
 
   const handleSelectAll = () => {
-    setOrderedIds(songs.map(s => s.id));
+    setOrderedIds(alphabeticalSongs.map(s => s.id));
   };
 
   const handleDeselectAll = () => {
@@ -476,7 +482,7 @@ export const SongbookPage: React.FC<SongbookPageProps> = ({
             </div>
 
             <div className="divide-y divide-[var(--border-subtle)] max-h-[380px] overflow-y-auto pr-2">
-              {songs.map(song => {
+              {alphabeticalSongs.map(song => {
                 const isSelected = orderedIds.includes(song.id);
                 return (
                   <label

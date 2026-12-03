@@ -1,5 +1,6 @@
 import { Album } from '../types/album';
 import bundledAlbumsJson from '../../albums.json';
+import { sortAlbumsByPublishedDesc } from '../utils/catalogSorting';
 
 /**
  * Dynamically load every album from the canonical root albums.json file.
@@ -25,7 +26,7 @@ export function loadAlbumsFromBundledJson(): Album[] {
     });
   }
 
-  return albums;
+  return sortAlbumsByPublishedDesc(albums);
 }
 
 export const INITIAL_ALBUMS: Album[] = loadAlbumsFromBundledJson();

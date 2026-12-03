@@ -220,12 +220,12 @@ export const SongFilters: React.FC<SongFiltersProps> = ({
             aria-label="Ordenar canciones"
             className="bg-transparent text-xs font-medium text-[var(--text-primary)] focus:outline-none cursor-pointer pr-1"
           >
+            <option value="title-asc">Título: A–Z</option>
+            <option value="title-desc">Título: Z–A</option>
             <option value="updated-desc">Orden: Más recientes</option>
             <option value="updated-asc">Orden: Más antiguas</option>
             <option value="year-desc">Año: Reciente a antiguo</option>
             <option value="year-asc">Año: Antiguo a reciente</option>
-            <option value="title-asc">Título: A–Z</option>
-            <option value="title-desc">Título: Z–A</option>
             <option value="tempo-asc">BPM: Lento a rápido</option>
             <option value="tempo-desc">BPM: Rápido a lento</option>
             <option value="default">Orden original</option>

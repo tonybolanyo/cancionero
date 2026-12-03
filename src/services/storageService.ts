@@ -5,6 +5,7 @@ import { INITIAL_ALBUMS } from '../data/initialAlbums';
 import { songToMarkdown, markdownToSong, isValidPlayableAudioUrl } from '../utils/markdownParser';
 import { isStoredSessionAuthorized, AUTHORIZED_GITHUB_USER } from '../utils/authConfig';
 import { IndexedDbStore, KV_KEYS, MigrationBundle } from './indexedDbStore';
+import { sortAlbumsByPublishedDesc } from '../utils/catalogSorting';
 import {
   MAX_BACKUP_POINTS,
   SongBackupPoint,
@@ -710,9 +711,11 @@ export class StorageService {
     this.assertAuthorAuthorized('crear o modificar canciones');
     const songs = this.getSongs();
     const existingIndex = songs.findIndex(s => s.id === song.id);
+    const now = new Date().toISOString();
     const [sanitizedSong] = sanitizeSongsList([{
       ...song,
-      updatedAt: new Date().toISOString()
+      createdAt: song.createdAt || (existingIndex >= 0 ? songs[existingIndex].createdAt : now),
+      updatedAt: now
     }]);
 
     let updatedList: Song[];
@@ -1460,14 +1463,14 @@ export class StorageService {
       if (this.cache.albums !== null) {
         return this.cache.albums;
       }
-      return [...INITIAL_ALBUMS];
+      return sortAlbumsByPublishedDesc(INITIAL_ALBUMS);
     }
 
     const stored = safeReadLocalStorageJson<Album[]>(STORAGE_KEY_ALBUMS);
     if (Array.isArray(stored) && stored.length > 0) {
-      return stored;
+      return sortAlbumsByPublishedDesc(stored);
     }
-    const seeded = [...INITIAL_ALBUMS];
+    const seeded = sortAlbumsByPublishedDesc(INITIAL_ALBUMS);
     this.saveAlbums(seeded);
     return seeded;
   }
@@ -1476,11 +1479,12 @@ export class StorageService {
    * Save full albums list to IndexedDB (or fallback storage)
    */
   static saveAlbums(albums: Album[]): void {
-    this.cache.albums = albums;
+    const sorted = sortAlbumsByPublishedDesc(albums);
+    this.cache.albums = sorted;
     if (IndexedDbStore.isAvailable()) {
-      this.enqueueDbWrite(() => IndexedDbStore.replaceAllAlbums(albums));
+      this.enqueueDbWrite(() => IndexedDbStore.replaceAllAlbums(sorted));
     } else {
-      safeWriteLocalStorageJson(STORAGE_KEY_ALBUMS, albums);
+      safeWriteLocalStorageJson(STORAGE_KEY_ALBUMS, sorted);
     }
   }
 
@@ -1514,6 +1518,7 @@ export class StorageService {
     } else {
       updatedList = [updatedAlbum, ...albums];
     }
+    updatedList = sortAlbumsByPublishedDesc(updatedList);
 
     this.cache.albums = updatedList;
     if (IndexedDbStore.isAvailable()) {
@@ -1550,7 +1555,8 @@ export class StorageService {
     incomingAlbums: Album[]
   ): { albums: Album[]; hasChanges: boolean } {
     if (!Array.isArray(incomingAlbums) || incomingAlbums.length === 0) {
-      return { albums: localAlbums, hasChanges: false };
+      const sortedLocal = sortAlbumsByPublishedDesc(localAlbums || []);
+      return { albums: sortedLocal, hasChanges: false };
     }
 
     const albumMap = new Map<string, Album>();
@@ -1578,7 +1584,7 @@ export class StorageService {
       }
     }
 
-    const merged = [...newAdditions, ...Array.from(albumMap.values())];
+    const merged = sortAlbumsByPublishedDesc([...newAdditions, ...Array.from(albumMap.values())]);
     if (hasChanges) {
       this.saveAlbums(merged);
     }

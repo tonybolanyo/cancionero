@@ -1,10 +1,11 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Disc, Plus, Music, ArrowLeft, Search } from 'lucide-react';
 import { Album } from '../types/album';
 import { Song } from '../types/song';
 import { AlbumCard } from '../components/AlbumCard';
 import { useAppNavigation } from '../context/NavigationContext';
 import { useAuth } from '../context/AuthContext';
+import { sortAlbumsByPublishedDesc } from '../utils/catalogSorting';
 
 interface AlbumsPageProps {
   albums: Album[];
@@ -23,14 +24,23 @@ export const AlbumsPage: React.FC<AlbumsPageProps> = ({
   const { isAuthor } = useAuth();
   const [searchQuery, setSearchQuery] = useState('');
 
-  const filteredAlbums = albums.filter(album => {
-    if (!searchQuery.trim()) return true;
-    const q = searchQuery.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-    const titleMatch = album.title.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').includes(q);
-    const artistMatch = album.artist?.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').includes(q);
-    const notesMatch = album.notes?.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').includes(q);
-    return titleMatch || artistMatch || notesMatch;
-  });
+  const orderedAlbums = useMemo(
+    () => sortAlbumsByPublishedDesc(albums),
+    [albums]
+  );
+
+  const filteredAlbums = useMemo(
+    () =>
+      orderedAlbums.filter(album => {
+        if (!searchQuery.trim()) return true;
+        const q = searchQuery.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+        const titleMatch = album.title.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').includes(q);
+        const artistMatch = album.artist?.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').includes(q);
+        const notesMatch = album.notes?.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').includes(q);
+        return titleMatch || artistMatch || notesMatch;
+      }),
+    [orderedAlbums, searchQuery]
+  );
 
   return (
     <div className="max-w-[1920px] 3xl:max-w-[2560px] 4xl:max-w-[3200px] w-full mx-auto px-4 sm:px-6 lg:px-8 xl:px-12 py-8 sm:py-12 animate-fade-in">
