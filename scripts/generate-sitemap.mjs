@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 /**
  * Script para generar sitemap.xml de canciones, álbumes y vistas públicas
- * Lee los archivos markdown en /songs y /albums.json y genera URLs limpias
- * Se ejecuta durante el build
+ * Lee las canciones publicadas desde catalog.json y los álbumes desde albums.json
+ * y genera dist/sitemap.xml con URLs limpias con barra final (/) para GitHub Pages.
+ * Se ejecuta durante el build.
  */
 
 import fs from 'fs';
@@ -11,7 +12,7 @@ import { fileURLToPath } from 'url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const projectRoot = path.resolve(__dirname, '..');
-const songsDir = path.join(projectRoot, 'songs');
+const catalogFile = path.join(projectRoot, 'catalog.json');
 const albumsFile = path.join(projectRoot, 'albums.json');
 const distDir = path.join(projectRoot, 'dist');
 const domain = process.env.DOMAIN || 'tonygb.com';
@@ -35,60 +36,52 @@ function sanitizeUrl(url) {
   }
 }
 
-function extractMetadata(content) {
-  const frontmatterMatch = content.match(/^---\n([\s\S]*?)\n---/);
-  if (!frontmatterMatch) return null;
+function escapeXml(str) {
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;');
+}
 
-  const frontmatter = frontmatterMatch[1];
-  const metadata = {};
-
-  frontmatter.split('\n').forEach((line) => {
-    if (!line.trim()) return;
-    const colonIdx = line.indexOf(':');
-    if (colonIdx === -1) return;
-    const key = line.slice(0, colonIdx).trim();
-    let value = line.slice(colonIdx + 1).trim();
-    value = value.replace(/^["']|["']$/g, '');
-    metadata[key] = value;
-  });
-
-  return metadata;
+function formatLastMod(rawDate, fallback) {
+  if (!rawDate) return fallback;
+  const parsed = new Date(rawDate);
+  if (Number.isNaN(parsed.getTime())) return fallback;
+  return parsed.toISOString().split('T')[0];
 }
 
 function getSongs() {
-  const songs = [];
-  if (!fs.existsSync(songsDir)) {
-    console.warn(`⚠️  Directorio de canciones no encontrado: ${songsDir}`);
-    return songs;
+  if (!fs.existsSync(catalogFile)) {
+    console.warn(`⚠️  Catálogo no encontrado: ${catalogFile}`);
+    return [];
   }
 
-  for (const file of fs.readdirSync(songsDir)) {
-    if (!file.endsWith('.md')) continue;
-    const filePath = path.join(songsDir, file);
-    const content = fs.readFileSync(filePath, 'utf-8');
-    const metadata = extractMetadata(content);
-    if (!metadata || metadata.status !== 'published') continue;
+  try {
+    const parsed = JSON.parse(fs.readFileSync(catalogFile, 'utf-8'));
+    if (!Array.isArray(parsed)) return [];
+    const today = new Date().toISOString().split('T')[0];
 
-    const id = metadata.id || file.replace('.md', '');
-    const safeId = encodeURIComponent(id.toLowerCase().replace(/\s+/g, '-'));
-    const lastmod = metadata.updatedAt
-      ? new Date(metadata.updatedAt).toISOString().split('T')[0]
-      : new Date(fs.statSync(filePath).mtime).toISOString().split('T')[0];
-
-    const url = `https://${domain}${basePath}/cancion/${safeId}`;
-    if (!sanitizeUrl(url)) continue;
-
-    songs.push({
-      id,
-      title: metadata.title || id,
-      url,
-      lastmod,
-      priority: 0.8,
-      changefreq: 'monthly'
-    });
+    return parsed
+      .filter((song) => song && song.id && song.status === 'published')
+      .map((song) => {
+        const safeId = encodeURIComponent(String(song.id));
+        const url = `https://${domain}${basePath}/cancion/${safeId}/`;
+        return {
+          id: song.id,
+          title: song.title || song.id,
+          url,
+          lastmod: formatLastMod(song.updatedAt, today),
+          priority: 0.8,
+          changefreq: 'monthly'
+        };
+      })
+      .filter((s) => sanitizeUrl(s.url));
+  } catch (error) {
+    console.warn(`⚠️  Error leyendo catalog.json: ${error.message}`);
+    return [];
   }
-
-  return songs;
 }
 
 function getAlbums() {
@@ -97,15 +90,16 @@ function getAlbums() {
     const parsed = JSON.parse(fs.readFileSync(albumsFile, 'utf-8'));
     if (!Array.isArray(parsed)) return [];
     const today = new Date().toISOString().split('T')[0];
+
     return parsed
       .filter((a) => a && a.id)
       .map((album) => {
         const safeId = encodeURIComponent(String(album.id));
-        const url = `https://${domain}${basePath}/album/${safeId}`;
+        const url = `https://${domain}${basePath}/album/${safeId}/`;
         return {
           id: album.id,
           url,
-          lastmod: album.updatedAt ? String(album.updatedAt).split('T')[0] : today,
+          lastmod: formatLastMod(album.updatedAt, today),
           priority: 0.8,
           changefreq: 'monthly'
         };
@@ -120,12 +114,11 @@ function generateSitemap(songs, albums) {
   const today = new Date().toISOString().split('T')[0];
   const staticPages = [
     { url: `https://${domain}${basePath}/`, lastmod: today, priority: 0.95, changefreq: 'weekly' },
-    { url: `https://${domain}${basePath}/albumes`, lastmod: today, priority: 0.85, changefreq: 'weekly' },
-    { url: `https://${domain}${basePath}/cancionero-atril`, lastmod: today, priority: 0.75, changefreq: 'monthly' },
-    { url: `https://${domain}${basePath}/analizador-audio`, lastmod: today, priority: 0.75, changefreq: 'monthly' },
-    { url: `https://${domain}${basePath}/diccionario-acordes`, lastmod: today, priority: 0.75, changefreq: 'monthly' },
-    { url: `https://${domain}${basePath}/diccionario-escalas`, lastmod: today, priority: 0.75, changefreq: 'monthly' },
-    { url: `https://${domain}${basePath}/acerca-de`, lastmod: today, priority: 0.7, changefreq: 'monthly' }
+    { url: `https://${domain}${basePath}/albumes/`, lastmod: today, priority: 0.85, changefreq: 'weekly' },
+    { url: `https://${domain}${basePath}/cancionero-atril/`, lastmod: today, priority: 0.75, changefreq: 'monthly' },
+    { url: `https://${domain}${basePath}/diccionario-acordes/`, lastmod: today, priority: 0.75, changefreq: 'monthly' },
+    { url: `https://${domain}${basePath}/diccionario-escalas/`, lastmod: today, priority: 0.75, changefreq: 'monthly' },
+    { url: `https://${domain}${basePath}/acerca-de/`, lastmod: today, priority: 0.7, changefreq: 'monthly' }
   ];
 
   const allUrls = [...staticPages, ...albums, ...songs];
@@ -133,10 +126,12 @@ function generateSitemap(songs, albums) {
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 `;
 
+  let validCount = 0;
   for (const entry of allUrls) {
     if (!sanitizeUrl(entry.url)) continue;
+    validCount++;
     xml += `  <url>
-    <loc>${entry.url}</loc>
+    <loc>${escapeXml(entry.url)}</loc>
     <lastmod>${entry.lastmod}</lastmod>
     <priority>${entry.priority}</priority>
     <changefreq>${entry.changefreq}</changefreq>
@@ -145,7 +140,7 @@ function generateSitemap(songs, albums) {
   }
 
   xml += `</urlset>`;
-  return { xml, count: allUrls.length };
+  return { xml, count: validCount };
 }
 
 try {
@@ -153,13 +148,8 @@ try {
   const albums = getAlbums();
   const { xml, count } = generateSitemap(songs, albums);
 
-  const cancioneroDir = path.join(distDir, 'cancionero');
-  if (!fs.existsSync(cancioneroDir)) {
-    fs.mkdirSync(cancioneroDir, { recursive: true });
-  }
-
-  fs.writeFileSync(path.join(cancioneroDir, 'sitemap.xml'), xml);
-  console.log(`✅ sitemap.xml generado en /cancionero/ (${count} URLs limpias válidas: ${songs.length} canciones, ${albums.length} álbumes)`);
+  fs.writeFileSync(path.join(distDir, 'sitemap.xml'), xml);
+  console.log(`✅ sitemap.xml generado en dist/sitemap.xml (${count} URLs limpias válidas: ${songs.length} canciones, ${albums.length} álbumes)`);
 } catch (error) {
   console.error(`❌ Error generando sitemap:`, error.message);
   process.exit(1);

@@ -16,7 +16,7 @@
     "copy-chord-dictionary": "node scripts/copy-chord-dictionary.mjs",
     "copy-dictionaries": "node scripts/copy-chord-dictionary.mjs",
     "prerender-seo": "node scripts/prerender-seo.mjs",
-    "build": "npm run generate-version && npm run generate-catalog && npm run copy-dictionaries && vite build && npm run prerender-seo && npm run generate-robots && npm run generate-sitemap && npm run generate-sitemap-index",
+    "build": "npm run generate-version && npm run generate-catalog && npm run copy-dictionaries && vite build && npm run prerender-seo && npm run generate-robots && npm run generate-sitemap",
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit"

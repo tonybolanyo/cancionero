@@ -139,7 +139,7 @@ export function generateSongSchema(song: {
   spotifyUrl?: string;
   youtubeUrl?: string;
 }) {
-  const songUrl = getCanonicalUrl(`/cancion/${encodeURIComponent(song.id)}`);
+  const songUrl = getCanonicalUrl(`/cancion/${encodeURIComponent(song.id)}/`);
   
   return {
     '@context': 'https://schema.org',

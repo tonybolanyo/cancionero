@@ -16,7 +16,7 @@ interface SeoHelperProps {
 }
 
 const ROUTE_SEO_META: Partial<
-  Record<AppRoute['name'], { title: string; description: string; path: string }>
+  Record<AppRoute['name'], { title: string; description: string; path: string; robots?: string }>
 > = {
   catalog: {
     title: SEO_CONFIG.site.name,
@@ -26,32 +26,33 @@ const ROUTE_SEO_META: Partial<
   albums: {
     title: `Discografía y Álbumes - ${SEO_CONFIG.site.name}`,
     description: 'Explora los álbumes, discos conceptuales y repertorio completo de canciones originales.',
-    path: '/albumes',
+    path: '/albumes/',
   },
   songbook: {
     title: `Atril / Cancionero en Vivo - ${SEO_CONFIG.site.name}`,
     description: 'Modo atril para ensayo y escenario con setlists, transporte de acordes y letras listas para tocar.',
-    path: '/cancionero-atril',
+    path: '/cancionero-atril/',
   },
   'audio-analyzer': {
     title: `Analizador Armónico y Rítmico - ${SEO_CONFIG.site.name}`,
     description: 'Detección local de BPM, tonalidad, cromagrama y acordes en el navegador mediante Web Audio API y WASM.',
-    path: '/analizador-audio',
+    path: '/analizador-audio/',
+    robots: SEO_CONFIG.robots.noIndex,
   },
   'chord-dictionary': {
     title: `Diccionario de Acordes - ${SEO_CONFIG.site.name}`,
     description: 'Biblioteca interactiva de digitaciones de acordes para guitarra, ukelele y teclado.',
-    path: '/diccionario-acordes',
+    path: '/diccionario-acordes/',
   },
   'scale-dictionary': {
     title: `Diccionario de Escalas - ${SEO_CONFIG.site.name}`,
     description: 'Guía visual de escalas musicales, modos y digitaciones en mástil para improvisación y composición.',
-    path: '/diccionario-escalas',
+    path: '/diccionario-escalas/',
   },
   about: {
     title: `Acerca del Cancionero - ${SEO_CONFIG.site.name}`,
     description: 'Manifiesto, historia y proceso artesanal detrás del Cancionero de versos perdidos.',
-    path: '/acerca-de',
+    path: '/acerca-de/',
   },
 };
 
@@ -77,7 +78,7 @@ export function SeoHelper({
         `Canción en ${song.key} por ${SEO_CONFIG.artist.name}. ${
           song.genre ? `Género: ${song.genre}. ` : ''
         }${song.year ? `Año: ${song.year}. ` : ''}`;
-      const songUrl = getCanonicalUrl(`/cancion/${encodeURIComponent(song.id)}`);
+      const songUrl = getCanonicalUrl(`/cancion/${encodeURIComponent(song.id)}/`);
 
       return {
         title: songTitle,
@@ -97,6 +98,7 @@ export function SeoHelper({
         twitterTitle: songTitle,
         twitterDescription: songDescription,
         canonicalUrl: songUrl,
+        robots: SEO_CONFIG.robots.default,
         structuredData: generateSongSchema({
           id: song.id,
           title: song.title,
@@ -123,6 +125,7 @@ export function SeoHelper({
         ogImage,
         ogUrl: resolvedUrl,
         canonicalUrl: resolvedUrl,
+        robots: routeMeta?.robots || SEO_CONFIG.robots.default,
         structuredData: generateBreadcrumbSchema(breadcrumbs),
       };
     }
@@ -134,6 +137,7 @@ export function SeoHelper({
       ogImage,
       ogUrl: resolvedUrl,
       canonicalUrl: resolvedUrl,
+      robots: routeMeta?.robots || SEO_CONFIG.robots.default,
     };
   }, [song, routeName, breadcrumbs, title, description, keywords, ogImage, ogUrl]);
 

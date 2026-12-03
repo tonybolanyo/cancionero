@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
- * Script para generar archivos SEO (robots.txt y sitemap.xml)
+ * Script para generar robots.txt e inyectar Google Analytics en index.html
  * Se ejecuta durante el build en GitHub Actions
- * 
+ *
  * Ambiente:
  * - DOMAIN: Dominio del sitio (ej: tonygb.com)
  * - GOOGLE_ANALYTICS_ID: ID de Google Analytics (opcional)
@@ -17,7 +17,7 @@ const distDir = path.join(__dirname, '../dist');
 const domain = process.env.DOMAIN || 'tonygb.com';
 const gaId = process.env.GOOGLE_ANALYTICS_ID || '';
 
-console.log(`📝 Generando archivos SEO...`);
+console.log(`📝 Generando robots.txt e inyectando Analytics...`);
 console.log(`   Dominio: ${domain}`);
 console.log(`   Google Analytics: ${gaId ? '✅ Configurado' : '⏭️ No configurado'}`);
 
@@ -27,7 +27,7 @@ if (!fs.existsSync(distDir)) {
 }
 
 // ============================================================================
-// 1. Generar robots.txt mejorado
+// 1. Generar robots.txt
 // ============================================================================
 const robotsTxt = `# Robots.txt - ${domain}
 # Generado automáticamente durante el build
@@ -45,7 +45,7 @@ Disallow: /*?*page=
 Crawl-delay: 2
 
 # Sitemaps para facilitar indexación
-Sitemap: https://${domain}/sitemap-index.xml
+Sitemap: https://${domain}/sitemap_index.xml
 Sitemap: https://${domain}/sitemap.xml
 Sitemap: https://${domain}/cancionero/sitemap.xml
 
@@ -78,70 +78,7 @@ fs.writeFileSync(path.join(distDir, 'robots.txt'), robotsTxt);
 console.log('✅ robots.txt generado');
 
 // ============================================================================
-// 2. Generar sitemap.xml de páginas principales (homepage)
-// ============================================================================
-
-function generateMainSitemap() {
-  // URLs principales que siempre deben estar indexadas
-  const mainPages = [
-    {
-      url: `https://${domain}/`,
-      priority: 1.0,
-      changefreq: 'daily',
-      description: 'Homepage'
-    },
-    {
-      url: `https://${domain}/cancionero/`,
-      priority: 0.95,
-      changefreq: 'daily',
-      description: 'Cancionero'
-    },
-    {
-      url: `https://${domain}/cancionero/albumes`,
-      priority: 0.85,
-      changefreq: 'weekly',
-      description: 'Álbumes'
-    },
-    {
-      url: `https://${domain}/cancionero/acerca-de`,
-      priority: 0.7,
-      changefreq: 'monthly',
-      description: 'Acerca de'
-    }
-  ];
-
-  let xml = `<?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-`;
-
-  const now = new Date().toISOString().split('T')[0];
-
-  mainPages.forEach(page => {
-    // Validar que la URL sea válida
-    try {
-      new URL(page.url);
-      xml += `  <url>
-    <loc>${page.url}</loc>
-    <lastmod>${now}</lastmod>
-    <priority>${page.priority}</priority>
-    <changefreq>${page.changefreq}</changefreq>
-  </url>
-`;
-    } catch (e) {
-      console.warn(`⚠️  URL inválida ignorada: ${page.url}`);
-    }
-  });
-
-  xml += `</urlset>`;
-  return xml;
-}
-
-const mainSitemapXml = generateMainSitemap();
-fs.writeFileSync(path.join(distDir, 'sitemap.xml'), mainSitemapXml);
-console.log('✅ sitemap.xml (páginas principales) generado');
-
-// ============================================================================
-// 3. Inyectar Google Analytics en index.html con validaciones
+// 2. Inyectar Google Analytics en index.html con validaciones
 // ============================================================================
 
 const indexPath = path.join(distDir, 'index.html');
@@ -189,7 +126,7 @@ if (fs.existsSync(indexPath)) {
 }
 
 // ============================================================================
-// 4. Generar archivo de configuración JSON (útil para inspección)
+// 3. Generar archivo de configuración JSON (útil para inspección)
 // ============================================================================
 
 const seoConfig = {
@@ -197,7 +134,7 @@ const seoConfig = {
   buildDate: new Date().toISOString(),
   googleAnalyticsId: gaId ? gaId : null,
   sitemaps: [
-    `https://${domain}/sitemap-index.xml`,
+    `https://${domain}/sitemap_index.xml`,
     `https://${domain}/sitemap.xml`,
     `https://${domain}/cancionero/sitemap.xml`
   ],
@@ -211,4 +148,3 @@ fs.writeFileSync(
 console.log('✅ .seo-config.json generado (archivo interno)');
 
 console.log('\n🎉 Archivos SEO generados exitosamente!');
-

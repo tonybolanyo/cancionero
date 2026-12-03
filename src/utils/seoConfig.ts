@@ -96,7 +96,11 @@ export function getSiteUrl(path: string = '') {
  * Función para generar URL canónica
  */
 export function getCanonicalUrl(path: string = '') {
-  return getSiteUrl(path);
+  const url = getSiteUrl(path);
+  if (!url.endsWith('/') && !url.includes('?') && !url.includes('#')) {
+    return `${url}/`;
+  }
+  return url;
 }
 
 /**

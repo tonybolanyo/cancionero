@@ -121,7 +121,7 @@ export function prerenderSeoPages() {
   for (const song of Array.isArray(songs) ? songs : []) {
     if (!song || !song.id || song.status !== 'published') continue;
     const safeId = encodeURIComponent(song.id);
-    const canonicalUrl = `${siteUrl}/cancion/${safeId}`;
+    const canonicalUrl = `${siteUrl}/cancion/${safeId}/`;
     const title = `${song.title} - ${siteName}`;
     const description =
       song.notes ||
@@ -170,7 +170,7 @@ export function prerenderSeoPages() {
   // 2. Pre-render albums under dist/album/<id>/index.html
   for (const album of Array.isArray(albums) ? albums : []) {
     if (!album || !album.id) continue;
-    const canonicalUrl = `${siteUrl}/album/${encodeURIComponent(album.id)}`;
+    const canonicalUrl = `${siteUrl}/album/${encodeURIComponent(album.id)}/`;
     const title = `${album.title} - Discografía - ${siteName}`;
     const description = album.notes || `Álbum "${album.title}" (${album.year || ''}) de ${album.artist || artistName}.`.trim();
     const tracksHtml = Array.isArray(album.tracks)
@@ -209,7 +209,7 @@ export function prerenderSeoPages() {
     count++;
   }
 
-  // 3. Pre-render core static views
+  // 3. Pre-render core static views (public routes only)
   const staticViews = [
     {
       relDir: 'albumes',
@@ -220,11 +220,6 @@ export function prerenderSeoPages() {
       relDir: 'cancionero-atril',
       title: `Atril / Cancionero en Vivo - ${siteName}`,
       description: 'Modo atril para ensayo y escenario con setlists, transporte de acordes y letras completas.'
-    },
-    {
-      relDir: 'analizador-audio',
-      title: `Analizador Armónico y Rítmico - ${siteName}`,
-      description: 'Detección local de BPM, tonalidad y acordes directamente en el navegador sin subir archivos.'
     },
     {
       relDir: 'diccionario-acordes',
@@ -244,7 +239,7 @@ export function prerenderSeoPages() {
   ];
 
   for (const view of staticViews) {
-    const canonicalUrl = `${siteUrl}/${view.relDir}`;
+    const canonicalUrl = `${siteUrl}/${view.relDir}/`;
     const html = renderHtmlPage(template, {
       title: view.title,
       description: view.description,
