@@ -1,16 +1,22 @@
 import type { KeyWorkerRequest, KeyWorkerResponse, KeyAnalysis, ChordSegment } from '../../workers/keyAnalysis.worker';
 import { extractMonoChannelData } from './bufferUtils';
-import { computeWindowedChromagrams, WindowedChroma } from './chroma';
-import { alignChordsToBeats, detectChordsFromChromagram, defaultChordRecognizer } from './chords';
+import { computeBeatSynchronousChromagrams, computeWindowedChromagrams, WindowedChroma } from './chroma';
+import { detectChordsFromChromagram, defaultChordRecognizer } from './chords';
 import { averageWindowedChroma, detectKeyFromChroma } from './keyDetection';
 import { estimateDetuningCents } from './tuning';
 
 export type { KeyAnalysis, ChordSegment };
 
+export interface KeyAnalysisOptions {
+  tempo?: number;
+  downbeats?: number[];
+  meter?: string;
+}
+
 const DEFAULT_KEY_WORKER_TIMEOUT_MS = 120_000;
 
 /**
- * Synchronous chromagram + Krumhansl-Schmuckler + Viterbi key & chord analysis fallback.
+ * Synchronous chromagram + Krumhansl-Schmuckler + Beat-Sync Metric Viterbi key & chord analysis fallback.
  * Reuses pre-computed windowedChroma when provided to avoid duplicate DSP work.
  */
 export function analyzeKeyFromChromagram(
@@ -22,6 +28,8 @@ export function analyzeKeyFromChromagram(
     detuningCents?: number;
     referenceA4Hz?: number;
     detectedTempo?: number;
+    downbeats?: number[];
+    meter?: string;
   }
 ): KeyAnalysis {
   const channelData = options?.channelData ?? extractMonoChannelData(audioBuffer);
@@ -36,35 +44,41 @@ export function analyzeKeyFromChromagram(
     referenceA4Hz = detuning.confidence >= 0.35 ? detuning.referenceA4Hz : 440;
   }
 
+  const hasBeatGrid = Boolean(options?.beats && options.beats.length >= 4);
   const windows =
     options?.windowedChroma ??
-    computeWindowedChromagrams(channelData, sampleRate, {
-      windowDurationSec: 1.5,
-      hopDurationSec: 0.75,
-      dualBand: true,
-      tripleBand: true,
-      referenceA4Hz,
-      suppressOnsets: true,
-      onsetSilenceWindowMs: 80
-    });
+    (hasBeatGrid
+      ? computeBeatSynchronousChromagrams(channelData, sampleRate, options!.beats!, {
+          downbeats: options?.downbeats,
+          referenceA4Hz,
+          suppressOnsets: true,
+          onsetSilenceWindowMs: 70
+        })
+      : computeWindowedChromagrams(channelData, sampleRate, {
+          windowDurationSec: 1.5,
+          hopDurationSec: 0.75,
+          dualBand: true,
+          tripleBand: true,
+          referenceA4Hz,
+          suppressOnsets: true,
+          onsetSilenceWindowMs: 80
+        }));
 
   const avgChroma = averageWindowedChroma(windows);
   const detected = detectKeyFromChroma(avgChroma);
   const scale: 'major' | 'minor' = detected.scale === 'Menor' ? 'minor' : 'major';
   const rootKey = detected.key.replace(/m$/, '');
 
-  const rawChords = detectChordsFromChromagram(windows, defaultChordRecognizer, undefined, {
+  const alignedChords = detectChordsFromChromagram(windows, defaultChordRecognizer, options?.beats, {
     keyContext: {
       key: rootKey,
       scale,
       confidence: 0.75
     },
-    detectedTempo: options?.detectedTempo
+    detectedTempo: options?.detectedTempo,
+    downbeats: options?.downbeats,
+    meter: options?.meter
   });
-
-  const alignedChords = options?.beats && options.beats.length > 0
-    ? alignChordsToBeats(rawChords, options.beats, 0.35)
-    : rawChords;
 
   const chords: ChordSegment[] = alignedChords.map(seg => ({
     startTime: seg.startTime,
@@ -79,7 +93,7 @@ export function analyzeKeyFromChromagram(
     scale,
     confidence: 0.75,
     chroma: avgChroma,
-    algorithm: 'Goertzel Chromagram + Krumhansl-Schmuckler + Viterbi',
+    algorithm: 'Goertzel Chromagram + Krumhansl-Schmuckler + Metric Viterbi',
     chords,
     detuningCents,
     referenceA4Hz
@@ -94,9 +108,18 @@ export function analyzeKeyFromChromagram(
  * @param audioBuffer The decoded AudioBuffer from the user's audio file
  * @returns Promise<KeyAnalysis> containing key, scale ('major' | 'minor'), confidence, chroma, and algorithm
  */
-export async function analyzeKeyWithEssentia(audioBuffer: AudioBuffer, beats?: number[]): Promise<KeyAnalysis> {
+export async function analyzeKeyWithEssentia(
+  audioBuffer: AudioBuffer,
+  beats?: number[],
+  options?: KeyAnalysisOptions
+): Promise<KeyAnalysis> {
   if (typeof Worker === 'undefined') {
-    return analyzeKeyFromChromagram(audioBuffer, { beats });
+    return analyzeKeyFromChromagram(audioBuffer, {
+      beats,
+      detectedTempo: options?.tempo,
+      downbeats: options?.downbeats,
+      meter: options?.meter
+    });
   }
 
   const { default: KeyWorker } = await import('../../workers/keyAnalysis.worker?worker');
@@ -162,7 +185,10 @@ export async function analyzeKeyWithEssentia(audioBuffer: AudioBuffer, beats?: n
         id: requestId,
         channelData,
         sampleRate: audioBuffer.sampleRate,
-        beats
+        beats,
+        tempo: options?.tempo,
+        downbeats: options?.downbeats,
+        meter: options?.meter
       };
 
       // Transfer Float32Array buffer for zero-copy memory performance

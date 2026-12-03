@@ -135,12 +135,13 @@ export function generateSyllableLrcLine(
     timingStrategy
   );
 
-  // Map chords to syllables based on timing
+  // Map chords to syllables based on calculated syllable timing
   const chordMap = mapChordsToSyllablesInWindow(
     syllabized,
     lineStartTime,
     lineEndTime,
-    chordsInWindow
+    chordsInWindow,
+    syllableTiming
   );
 
   // Use the first syllable's time as the line's primary timestamp
@@ -157,14 +158,16 @@ export function generateSyllableLrcLine(
 }
 
 /**
- * Maps chord segments to syllable positions within a time window
- * Finds the closest syllable for each chord transition
+ * Maps chord segments to syllable positions within a time window.
+ * Uses phonetic/proportional syllable timing when supplied, skips tiny tail overlaps
+ * from previous lines, and avoids repeating identical consecutive chords.
  */
 export function mapChordsToSyllablesInWindow(
   syllabized: SyllableizedLine,
   windowStart: number,
   windowEnd: number,
-  chords: ChordSegment[]
+  chords: ChordSegment[],
+  syllableTiming?: Map<number, number>
 ): Map<number, string> {
   const chordMap = new Map<number, string>();
 
@@ -172,26 +175,63 @@ export function mapChordsToSyllablesInWindow(
     return chordMap;
   }
 
-  const windowDuration = windowEnd - windowStart;
+  const windowDuration = Math.max(0.05, windowEnd - windowStart);
+  const overlapping = chords
+    .filter(c => c.endTime > windowStart && c.startTime < windowEnd && c.chord && c.chord !== 'N.C.')
+    .slice()
+    .sort((a, b) => a.startTime - b.startTime);
 
-  for (const chordSegment of chords) {
-    // Use the start time of the chord segment
+  if (overlapping.length === 0) {
+    return chordMap;
+  }
+
+  // Skip tiny < 0.25s tail bleed from an outgoing chord if a fresh chord enters right at the line start
+  let startIdx = 0;
+  if (
+    overlapping[0].startTime < windowStart &&
+    overlapping[0].endTime - windowStart < 0.25 &&
+    overlapping.length > 1 &&
+    overlapping[1].startTime <= windowStart + 0.45
+  ) {
+    startIdx = 1;
+  }
+
+  let lastAssignedChord: string | null = null;
+  for (let cIdx = startIdx; cIdx < overlapping.length; cIdx++) {
+    const chordSegment = overlapping[cIdx];
+    const cleanChord = chordSegment.chord.trim();
+    if (!cleanChord || cleanChord === lastAssignedChord) continue;
+
     const chordTime = Math.max(windowStart, Math.min(windowEnd, chordSegment.startTime));
 
-    if (chordTime < windowStart || chordTime > windowEnd) {
-      continue;
+    let syllableIndex = 0;
+    if (syllableTiming && syllableTiming.size > 0) {
+      let minDiff = Infinity;
+      for (let i = 0; i < syllabized.syllables.length; i++) {
+        const sylStart =
+          syllableTiming.get(i) ??
+          windowStart + (i / syllabized.syllables.length) * windowDuration;
+        const sylEnd =
+          i + 1 < syllabized.syllables.length
+            ? (syllableTiming.get(i + 1) ??
+               windowStart + ((i + 1) / syllabized.syllables.length) * windowDuration)
+            : windowEnd;
+        const sylCenter = sylStart + (sylEnd - sylStart) * 0.35;
+        const diff = Math.abs(sylCenter - chordTime);
+        if (diff < minDiff) {
+          minDiff = diff;
+          syllableIndex = i;
+        }
+      }
+    } else {
+      const proportion = (chordTime - windowStart) / windowDuration;
+      const targetSyllable = Math.floor(proportion * syllabized.syllables.length);
+      syllableIndex = Math.min(targetSyllable, syllabized.syllables.length - 1);
     }
 
-    // Map time to proportion within the line
-    const proportion = (chordTime - windowStart) / windowDuration;
-
-    // Find the syllable at this proportion
-    const targetSyllable = Math.floor(proportion * syllabized.syllables.length);
-    const syllableIndex = Math.min(targetSyllable, syllabized.syllables.length - 1);
-
-    // Only override if this is a new chord (no chord yet at this position)
     if (!chordMap.has(syllableIndex)) {
-      chordMap.set(syllableIndex, chordSegment.chord);
+      chordMap.set(syllableIndex, cleanChord);
+      lastAssignedChord = cleanChord;
     }
   }
 

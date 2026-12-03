@@ -1,11 +1,11 @@
 import { useState, useCallback, useRef, useEffect } from 'react';
-import { KeyAnalysis, analyzeKeyWithEssentia } from '../lib/audio/keyAnalysis';
+import { KeyAnalysis, KeyAnalysisOptions, analyzeKeyWithEssentia } from '../lib/audio/keyAnalysis';
 
 export interface UseKeyAnalysisReturn {
   keyAnalysis: KeyAnalysis | null;
   isAnalyzingKey: boolean;
   keyError: string | null;
-  analyzeKey: (audioBuffer: AudioBuffer, beats?: number[]) => Promise<KeyAnalysis | null>;
+  analyzeKey: (audioBuffer: AudioBuffer, beats?: number[], options?: KeyAnalysisOptions) => Promise<KeyAnalysis | null>;
   resetKeyAnalysis: () => void;
 }
 
@@ -32,12 +32,16 @@ export function useKeyAnalysis(): UseKeyAnalysisReturn {
     setKeyError(null);
   }, []);
 
-  const analyzeKey = useCallback(async (audioBuffer: AudioBuffer, beats?: number[]): Promise<KeyAnalysis | null> => {
+  const analyzeKey = useCallback(async (
+    audioBuffer: AudioBuffer,
+    beats?: number[],
+    options?: KeyAnalysisOptions
+  ): Promise<KeyAnalysis | null> => {
     setIsAnalyzingKey(true);
     setKeyError(null);
 
     try {
-      const result = await analyzeKeyWithEssentia(audioBuffer, beats);
+      const result = await analyzeKeyWithEssentia(audioBuffer, beats, options);
       if (isMountedRef.current) {
         setKeyAnalysis(result);
         setIsAnalyzingKey(false);

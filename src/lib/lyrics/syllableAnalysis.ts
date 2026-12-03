@@ -508,3 +508,102 @@ export function reconstructLineWithChords(
   return result.join('');
 }
 
+export interface SyllableProsody {
+  index: number;
+  isWordStart: boolean;
+  isStressed: boolean;
+  wordLengthSyllables: number;
+}
+
+const UNSTRESSED_FUNCTION_WORDS = new Set([
+  'el', 'la', 'los', 'las', 'un', 'una', 'unos', 'unas', 'de', 'del', 'al',
+  'que', 'y', 'o', 'u', 'en', 'con', 'sin', 'por', 'para', 'a', 'me', 'te',
+  'se', 'le', 'lo', 'les', 'nos', 'os', 'mi', 'mis', 'tu', 'tus', 'su', 'sus',
+  'ni', 'si', 'mas',
+  'the', 'an', 'and', 'or', 'of', 'to', 'in', 'on', 'at', 'by', 'for', 'with',
+  'from', 'as', 'is', 'are', 'was', 'were', 'be', 'my', 'your', 'his', 'her',
+  'its', 'our', 'their'
+]);
+
+/**
+ * Annotates every syllable in a syllabized line with prosodic cues:
+ * - isWordStart: true if the syllable begins a word token
+ * - isStressed: true if the syllable carries primary lexical stress (Spanish/English rules)
+ * - wordLengthSyllables: number of syllables in the parent word
+ */
+export function annotateLineSyllableProsody(syllabized: SyllableizedLine): SyllableProsody[] {
+  const count = syllabized.syllables.length;
+  if (count === 0) return [];
+
+  const result: SyllableProsody[] = syllabized.syllables.map((s) => ({
+    index: s.index,
+    isWordStart: false,
+    isStressed: false,
+    wordLengthSyllables: 1
+  }));
+
+  const text = syllabized.text;
+  const lineLang = detectLanguage(text);
+  const wordRegex = /[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)*/gu;
+
+  let sylCursor = 0;
+  for (const match of text.matchAll(wordRegex)) {
+    const token = match[0];
+    const tokenStart = match.index ?? 0;
+    const tokenEnd = tokenStart + token.length;
+
+    const wordSylIndices: number[] = [];
+    while (sylCursor < count && syllabized.syllables[sylCursor].startChar < tokenEnd) {
+      if (syllabized.syllables[sylCursor].endChar > tokenStart) {
+        wordSylIndices.push(sylCursor);
+      }
+      sylCursor++;
+    }
+
+    const k = wordSylIndices.length;
+    if (k === 0) continue;
+
+    result[wordSylIndices[0]].isWordStart = true;
+    for (const idx of wordSylIndices) {
+      result[idx].wordLengthSyllables = k;
+    }
+
+    const lowerToken = token.toLowerCase();
+    if (k === 1) {
+      result[wordSylIndices[0]].isStressed = !UNSTRESSED_FUNCTION_WORDS.has(lowerToken);
+      continue;
+    }
+
+    const lang = detectWordLanguage(token, lineLang);
+    if (lang === 'es' || /[áéíóú]/i.test(token)) {
+      // Explicit orthographic accent wins immediately
+      let accentedLocalIdx = -1;
+      for (let j = 0; j < k; j++) {
+        if (/[áéíóú]/i.test(syllabized.syllables[wordSylIndices[j]].text)) {
+          accentedLocalIdx = j;
+          break;
+        }
+      }
+      if (accentedLocalIdx >= 0) {
+        result[wordSylIndices[accentedLocalIdx]].isStressed = true;
+      } else if (/[aeiouns]$/i.test(lowerToken)) {
+        // Spanish llana rule: penultimate syllable
+        result[wordSylIndices[k - 2]].isStressed = true;
+      } else {
+        // Spanish aguda rule: final syllable
+        result[wordSylIndices[k - 1]].isStressed = true;
+      }
+    } else {
+      // English lexical stress heuristic
+      if (/(?:tion|sion|ic|ical|ity)$/i.test(lowerToken) && k >= 2) {
+        result[wordSylIndices[k - 2]].isStressed = true;
+      } else if (/(?:ing|ed|er|est|ly|ness|ment|less|ful)$/i.test(lowerToken) && k >= 2) {
+        result[wordSylIndices[0]].isStressed = true;
+      } else {
+        result[wordSylIndices[0]].isStressed = true;
+      }
+    }
+  }
+
+  return result;
+}

@@ -528,4 +528,64 @@ test('analyzeChordsDSP detects full songwriter progression with slash chords and
   assert.ok(sequence.includes('Am/G'), `Expected Am/G in ${sequence.join(' -> ')}`);
 });
 
+test('computeBeatSynchronousChromagrams & metric Viterbi quantize chords cleanly to bars and downbeats', async () => {
+  const { computeBeatSynchronousChromagrams } = await import('../src/lib/audio/chroma');
+  const { detectChordsFromChromagram, defaultChordRecognizer, smoothChordsWithViterbi, alignChordsToBeats } = await import('../src/lib/audio/chords');
+  const sampleRate = 44100;
 
+  // 8 beats at 120 BPM (0.5s per beat = 2 bars of 4/4): Bar 1 = Am (0..2s), Bar 2 = F (2..4s)
+  const beats = [0.0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5];
+  const downbeats = [0.0, 2.0];
+  const bar1 = synthesizeChordSignal([110.0, 220.0, 261.63, 329.63], 2.0, sampleRate, [0.35, 0.3, 0.28, 0.26]);
+  const bar2 = synthesizeChordSignal([87.31, 174.61, 220.0, 261.63], 2.0, sampleRate, [0.35, 0.3, 0.28, 0.26]);
+  const fullSignal = new Float32Array(bar1.length + bar2.length);
+  fullSignal.set(bar1, 0);
+  fullSignal.set(bar2, bar1.length);
+
+  const beatWindows = computeBeatSynchronousChromagrams(fullSignal, sampleRate, beats, {
+    downbeats,
+    suppressOnsets: false
+  });
+  assert.ok(beatWindows.length >= 7);
+  assert.strictEqual(beatWindows[0].startTime, 0);
+
+  const detected = detectChordsFromChromagram(beatWindows, defaultChordRecognizer, beats, {
+    keyContext: { key: 'A', scale: 'minor', confidence: 0.9 },
+    detectedTempo: 120,
+    downbeats,
+    meter: '4/4'
+  });
+
+  assert.deepStrictEqual(detected.map(c => c.chord), ['Am', 'F']);
+  assert.strictEqual(detected[0].endTime, 2);
+  assert.strictEqual(detected[1].startTime, 2);
+
+  // Metric Viterbi resists brief off-beat glitches and collapses 0.5s slash-chord chatter
+  const noisyFrames = Array.from({ length: 16 }, (_, i) => ({
+    startTime: i * 0.5,
+    endTime: (i + 1) * 0.5,
+    chord: i < 8 ? (i === 3 ? 'C/G' : i === 5 ? 'D#m' : 'C') : 'G',
+    confidence: i === 3 || i === 5 ? 0.55 : 0.9
+  }));
+  const smoothed = smoothChordsWithViterbi(noisyFrames, {
+    keyContext: { key: 'C', scale: 'major', confidence: 0.9 },
+    beats: Array.from({ length: 16 }, (_, i) => i * 0.5),
+    downbeats: [0, 2, 4, 6],
+    meter: '4/4',
+    detectedTempo: 120
+  });
+  assert.deepStrictEqual(smoothed.map(s => s.chord), ['C', 'G']);
+
+  // alignChordsToBeats biases snapping onto nearby downbeats
+  const aligned = alignChordsToBeats(
+    [
+      { startTime: 0, endTime: 1.88, chord: 'C' },
+      { startTime: 1.88, endTime: 4.0, chord: 'G' }
+    ],
+    [0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0],
+    undefined,
+    [0, 2.0, 4.0]
+  );
+  assert.strictEqual(aligned[0].endTime, 2);
+  assert.strictEqual(aligned[1].startTime, 2);
+});

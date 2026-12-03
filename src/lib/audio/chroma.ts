@@ -397,14 +397,31 @@ export function computeTripleBandFrameChroma(
   // Compute high-frequency band (600–2000 Hz) for guitar harmonics
   const highRes = computeMidiBandPowers(frameData, sampleRate, highMin, highMax, 2048, options.referenceA4Hz ?? DEFAULT_A4_HZ);
   const highRaw = new Float64Array(12);
+  let totalHighPower = 0;
 
   for (let i = 0; i < highRes.midiNotes.length; i++) {
     const pc = ((highRes.midiNotes[i] % 12) + 12) % 12;
     const p = highRes.powers[i];
     highRaw[pc] += p;
+    totalHighPower += p;
   }
 
-  const highChroma = normalizeChromaVector(highRaw);
+  let frameMeanSq = 0;
+  for (let i = 0; i < frameData.length; i++) {
+    frameMeanSq += frameData[i] * frameData[i];
+  }
+  frameMeanSq /= Math.max(1, frameData.length);
+
+  const meanHighPower = totalHighPower / Math.max(1, highRes.midiNotes.length);
+  const highPeakToMean = highRes.maxPower / Math.max(1e-12, meanHighPower);
+  const hasRealHighContent =
+    highRes.maxPower > 1e-8 &&
+    highRes.maxPower >= frameMeanSq * 0.002 &&
+    highPeakToMean >= 2.2;
+
+  const highChroma = hasRealHighContent
+    ? normalizeChromaVector(highRaw)
+    : new Array(12).fill(0);
 
   return {
     chroma: dual.chroma,
@@ -690,3 +707,125 @@ export function computeWindowedChromagrams(
 
   return results;
 }
+
+export interface BeatSyncOptions {
+  /** Skip initial percussive attack transient of each beat (default: true) */
+  skipTransientAttack?: boolean;
+  /** Maximum transient skip in seconds (default: 0.045s) */
+  transientSkipSec?: number;
+  /** Optional downbeat timestamps (beat 1 of each measure) */
+  downbeats?: number[];
+  /** Reference A4 frequency in Hz (default: 440) */
+  referenceA4Hz?: number;
+  /** Suppress percussion onsets inside each beat (default: true) */
+  suppressOnsets?: boolean;
+  onsetSilenceWindowMs?: number;
+}
+
+/**
+ * Computes beat-synchronous triple-band chromagrams aligned to the detected beat grid.
+ * Instead of arbitrary fixed-clock windows that straddle bar/beat boundaries, each frame
+ * covers exactly one musical beat [beat[i], beat[i+1]] (excluding the initial percussive
+ * attack transient), yielding cleaner triads and naturally beat-quantized chord transitions.
+ */
+export function computeBeatSynchronousChromagrams(
+  channelData: Float32Array,
+  sampleRate: number,
+  beats: number[],
+  options: BeatSyncOptions = {}
+): WindowedChroma[] {
+  if (!channelData || channelData.length === 0 || sampleRate <= 0 || !beats || beats.length < 2) {
+    return computeWindowedChromagrams(channelData, sampleRate, {
+      windowDurationSec: 1.5,
+      hopDurationSec: 0.75,
+      dualBand: true,
+      tripleBand: true,
+      referenceA4Hz: options.referenceA4Hz,
+      suppressOnsets: options.suppressOnsets ?? true,
+      onsetSilenceWindowMs: options.onsetSilenceWindowMs ?? 70
+    });
+  }
+
+  const totalDuration = channelData.length / sampleRate;
+  const skipTransient = options.skipTransientAttack ?? true;
+  const maxSkipSec = options.transientSkipSec ?? 0.045;
+  const suppressOnsets = options.suppressOnsets ?? true;
+  const onsetSilenceWindowMs = options.onsetSilenceWindowMs ?? 70;
+  const refA4 = options.referenceA4Hz ?? DEFAULT_A4_HZ;
+
+  const sortedBeats = beats
+    .filter(b => Number.isFinite(b) && b >= 0 && b < totalDuration)
+    .slice()
+    .sort((a, b) => a - b);
+
+  if (sortedBeats.length < 2) {
+    return computeWindowedChromagrams(channelData, sampleRate, {
+      windowDurationSec: 1.5,
+      hopDurationSec: 0.75,
+      dualBand: true,
+      tripleBand: true,
+      referenceA4Hz: refA4,
+      suppressOnsets,
+      onsetSilenceWindowMs
+    });
+  }
+
+  // Build contiguous beat intervals covering [0, totalDuration]
+  const intervals: Array<{ startTime: number; endTime: number }> = [];
+  if (sortedBeats[0] >= 0.35) {
+    intervals.push({ startTime: 0, endTime: sortedBeats[0] });
+  }
+  for (let i = 0; i < sortedBeats.length - 1; i++) {
+    const startTime = i === 0 && sortedBeats[0] < 0.35 ? 0 : sortedBeats[i];
+    const endTime = sortedBeats[i + 1];
+    if (endTime - startTime >= 0.12) {
+      intervals.push({ startTime, endTime });
+    }
+  }
+  const lastBeat = sortedBeats[sortedBeats.length - 1];
+  if (totalDuration - lastBeat >= 0.25) {
+    intervals.push({ startTime: lastBeat, endTime: totalDuration });
+  } else if (intervals.length > 0) {
+    intervals[intervals.length - 1].endTime = totalDuration;
+  }
+
+  const onsets = suppressOnsets ? detectOnsets(channelData, sampleRate) : [];
+
+  return intervals.map(({ startTime, endTime }) => {
+    const dur = endTime - startTime;
+    // Trim initial percussive attack transient on sufficiently long beats so kick/snare/strum
+    // transients do not pollute the harmonic chroma vector.
+    const attackTrim = skipTransient && dur >= 0.28 ? Math.min(maxSkipSec, dur * 0.14) : 0;
+    const analysisStart = startTime + attackTrim;
+    const startSample = Math.max(0, Math.floor(analysisStart * sampleRate));
+    const endSample = Math.min(channelData.length, Math.floor(endTime * sampleRate));
+    const slice =
+      endSample > startSample + 64
+        ? channelData.subarray(startSample, endSample)
+        : channelData.subarray(
+            Math.max(0, Math.floor(startTime * sampleRate)),
+            Math.min(channelData.length, Math.floor(endTime * sampleRate))
+          );
+
+    const processedSlice = suppressOnsets
+      ? applyOnsetMask(slice, onsets, analysisStart, endTime, onsetSilenceWindowMs)
+      : slice;
+
+    const rmsEnergy = computeRmsEnergy(processedSlice);
+    const triple = computeTripleBandFrameChroma(processedSlice, sampleRate, {
+      referenceA4Hz: refA4
+    });
+
+    return {
+      startTime: Number(startTime.toFixed(3)),
+      endTime: Number(endTime.toFixed(3)),
+      chroma: triple.chroma,
+      bassChroma: triple.bassChroma,
+      midChroma: triple.midChroma,
+      highChroma: triple.highChroma,
+      bassEstimate: triple.bassEstimate,
+      rmsEnergy
+    };
+  });
+}
+

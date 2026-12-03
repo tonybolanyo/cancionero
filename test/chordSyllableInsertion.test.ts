@@ -336,5 +336,37 @@ y el viento empezó a silbar`;
       '[Am] ¿Dónde es[G]tá el sol?'
     );
   });
-});
 
+  it('skips tiny tail overlaps, prevents over-dense chords per line, and aligns to stressed syllables', async () => {
+    const { annotateLineSyllableProsody, syllabifyLine } = await import('../src/lib/lyrics/syllableAnalysis');
+
+    const prosody = annotateLineSyllableProsody(syllabifyLine('Caminando por el corazón'));
+    // "Caminando" -> Ca-mi-nan-do -> "nan" (index 2) is stressed
+    assert.equal(prosody[0].isWordStart, true);
+    assert.equal(prosody[2].isStressed, true);
+    assert.equal(prosody[3].isStressed, false);
+    // "corazón" -> co-ra-zón -> "zón" (index 7) is explicitly accented
+    assert.equal(prosody[prosody.length - 1].isStressed, true);
+
+    const lrcText = `[00:00.00]Primera línea de prueba\n[00:04.00]Segunda línea en el alba`;
+    const plain = `Primera línea de prueba\nSegunda línea en el alba`;
+    const chords: ChordSegment[] = [
+      { startTime: 0.0, endTime: 4.12, chord: 'Am' }, // tiny 0.12s bleed into line 2
+      { startTime: 4.12, endTime: 6.2, chord: 'F' },  // actual chord starting right at line 2
+      { startTime: 4.35, endTime: 4.6, chord: 'Dm' }, // too close micro-chatter inside line 2
+      { startTime: 6.2, endTime: 8.5, chord: 'G' }    // legitimate second chord in line 2
+    ];
+
+    const out = insertChordsIntoSyllables(plain, chords, {
+      lrcText,
+      audioDuration: 8.5,
+      tempo: 100
+    });
+    const outLines = out.split('\n');
+    // Line 2 must start with [F] rather than the tiny 0.12s decaying tail of [Am]
+    assert.ok(outLines[1].startsWith('[F] Segunda'), `Expected line 2 to start with [F], got: ${outLines[1]}`);
+    // Should suppress cluttered micro-chatter [Dm] while keeping [G]
+    assert.ok(!outLines[1].includes('[Dm]'), `Did not expect over-dense [Dm] in: ${outLines[1]}`);
+    assert.ok(outLines[1].includes('[G]'), `Expected [G] in line 2: ${outLines[1]}`);
+  });
+});

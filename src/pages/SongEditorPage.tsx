@@ -1512,6 +1512,7 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
       audioDuration: audioDuration || savedAudioAnalysis?.durationSeconds,
       tempo: tempo ? parseInt(tempo, 10) : savedAudioAnalysis?.tempo || 96,
       tempoOffset: savedAudioAnalysis?.tempoOffset,
+      timeSignature: timeSignature || savedAudioAnalysis?.timeSignature,
       sections: sectionsOverride || savedAudioAnalysis?.sections
     });
 

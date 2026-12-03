@@ -2,7 +2,8 @@ import {
   PITCH_CLASSES,
   BassPitchEstimate,
   WindowedChroma,
-  computeWindowedChromagrams
+  computeWindowedChromagrams,
+  computeBeatSynchronousChromagrams
 } from './chroma';
 import { extractMonoChannelData } from './bufferUtils';
 import { insertChordsIntoSyllables, InsertChordsOptions } from '../lyrics/lyricsChordIntegration';
@@ -51,14 +52,22 @@ export interface ViterbiOptions {
   emissionTemperature?: number;
   /** Weight of the detected key prior in log-probability space (default: 1.0) */
   keyWeight?: number;
-  /** Minimum segment duration in seconds after decoding (default: 0.75) */
+  /** Minimum segment duration in seconds after decoding */
   minDurationSec?: number;
   /** Hop duration in seconds between consecutive frames (auto-detected if omitted) */
   hopDurationSec?: number;
   /** Whether to resolve 40–180 Hz bass inversions into slash chords (default: true) */
   enableSlashChords?: boolean;
-  /** NEW: Detected BPM for tempo-adaptive templating (Mejora D) */
+  /** Detected BPM for tempo-adaptive templating */
   detectedTempo?: number;
+  /** Detected beat timestamps for metric-aware Viterbi & alignment */
+  beats?: number[];
+  /** Detected downbeat timestamps (beat 1 of each measure) */
+  downbeats?: number[];
+  /** Musical meter / time signature (e.g. '4/4', '3/4', '6/8') */
+  meter?: string;
+  /** Minimum duration (s) for a distinct slash-chord inversion before collapsing into parent chord */
+  minSlashDurationSec?: number;
 }
 
 export interface RawChordFrame {
@@ -588,6 +597,183 @@ function computeHarmonicAffinity(
 }
 
 /**
+ * Harmonic parsimony prior by chord quality.
+ * Prevents overtones and passing vocal melody notes from spuriously picking
+ * rare/ambiguous qualities (power, aug, dim, m7b5, sus) over clean triads.
+ */
+function getChordQualityParsimonyPrior(
+  chord: string,
+  keyContext?: KeyContext
+): number {
+  const parsed = parseChordSymbol(chord);
+  if (parsed.isNoChord) return -0.4;
+
+  const parsedKey = parseKeyContext(keyContext);
+  let isDiatonicDim = false;
+  if (parsedKey) {
+    const degree = (parsed.rootIndex - parsedKey.tonicIndex + 12) % 12;
+    if (
+      (parsedKey.scale === 'major' && degree === 11) ||
+      (parsedKey.scale === 'minor' && degree === 2)
+    ) {
+      isDiatonicDim = true;
+    }
+  }
+
+  switch (parsed.type) {
+    case 'major':
+    case 'minor':
+      return 0.36;
+    case 'dom7':
+      return 0.12;
+    case 'min7':
+    case 'maj7':
+      return 0.02;
+    case 'sus2':
+    case 'sus4':
+      return -0.24;
+    case 'power':
+      return -0.35;
+    case 'dim':
+    case 'm7b5':
+      return isDiatonicDim ? -0.10 : -0.62;
+    case 'aug':
+      return -0.65;
+    default:
+      return 0;
+  }
+}
+
+/**
+ * Computes per-frame metric transition multipliers when beat/downbeat grids are known:
+ * - Downbeat (beat 1 of bar): 0.62x penalty (favors harmonic changes on bar boundaries)
+ * - Secondary strong beat (e.g. beat 3 in 4/4, beat 4 in 6/8): 0.88x penalty
+ * - Weak beat (beat 2, beat 4): 1.45x penalty (resists off-beat passing glitches)
+ * - Non-beat / mid-beat frame: 1.75x penalty
+ */
+function computeMetricTransitionMultipliers(
+  frameStartTimes: number[],
+  beats?: number[],
+  downbeats?: number[],
+  meter?: string
+): Float64Array | null {
+  const T = frameStartTimes.length;
+  if (T === 0 || (!beats?.length && !downbeats?.length)) {
+    return null;
+  }
+
+  const mults = new Float64Array(T);
+  mults.fill(1.0);
+
+  const sortedBeats = (beats || []).slice().sort((a, b) => a - b);
+  let beatIOI = 0.55;
+  if (sortedBeats.length >= 2) {
+    const diffs: number[] = [];
+    for (let i = 1; i < sortedBeats.length; i++) {
+      const d = sortedBeats[i] - sortedBeats[i - 1];
+      if (d > 0.15 && d < 2.0) diffs.push(d);
+    }
+    if (diffs.length > 0) {
+      diffs.sort((a, b) => a - b);
+      beatIOI = diffs[Math.floor(diffs.length / 2)];
+    }
+  }
+
+  const tol = Math.min(0.18, Math.max(0.06, beatIOI * 0.28));
+  const parsedMeterNum = parseInt((meter || '4/4').split('/')[0], 10);
+  const meterBeats = Number.isFinite(parsedMeterNum) && parsedMeterNum > 0 ? parsedMeterNum : 4;
+
+  // Derive effective downbeats if only beats + meter were supplied
+  const effectiveDownbeats =
+    downbeats && downbeats.length > 0
+      ? downbeats.slice().sort((a, b) => a - b)
+      : sortedBeats.filter((_, idx) => idx % meterBeats === 0);
+
+  // Secondary strong beats (beat 3 in 4/4, beat 4 in 6/8)
+  const secondaryStrongBeats: number[] = [];
+  if (sortedBeats.length >= 4 && (meterBeats === 4 || meterBeats === 6 || meterBeats === 12)) {
+    const halfStep = meterBeats === 4 ? 2 : meterBeats === 6 ? 3 : 6;
+    for (const db of effectiveDownbeats) {
+      const bIdx = sortedBeats.findIndex(b => Math.abs(b - db) <= tol);
+      if (bIdx >= 0 && bIdx + halfStep < sortedBeats.length) {
+        secondaryStrongBeats.push(sortedBeats[bIdx + halfStep]);
+      }
+    }
+  }
+
+  const isNearAny = (t: number, list: number[]): boolean => {
+    for (let i = 0; i < list.length; i++) {
+      if (Math.abs(list[i] - t) <= tol) return true;
+      if (list[i] > t + tol) break;
+    }
+    return false;
+  };
+
+  for (let t = 0; t < T; t++) {
+    const time = frameStartTimes[t];
+    if (effectiveDownbeats.length > 0 && isNearAny(time, effectiveDownbeats)) {
+      mults[t] = 0.62;
+    } else if (secondaryStrongBeats.length > 0 && isNearAny(time, secondaryStrongBeats)) {
+      mults[t] = 0.88;
+    } else if (sortedBeats.length > 0 && isNearAny(time, sortedBeats)) {
+      mults[t] = 1.45;
+    } else {
+      mults[t] = 1.75;
+    }
+  }
+
+  return mults;
+}
+
+/**
+ * Collapses brief transient slash-chord fluctuations (e.g. alternating-bass C -> C/G (0.5s) -> C)
+ * back into their adjacent parent chord while preserving genuine sustained inversions (>= minSlashDurationSec).
+ */
+function consolidateTransientSlashChords(
+  segments: ChordSegment[],
+  minSlashDurationSec: number
+): ChordSegment[] {
+  if (segments.length <= 1 || minSlashDurationSec <= 0) return segments;
+
+  const working = segments.map(s => ({ ...s }));
+  let changed = true;
+
+  while (changed) {
+    changed = false;
+    for (let i = 0; i < working.length; i++) {
+      const curr = working[i];
+      if (!curr.chord.includes('/')) continue;
+      const dur = curr.endTime - curr.startTime;
+      if (dur >= minSlashDurationSec) continue;
+
+      const currBase = parseChordSymbol(curr.chord).baseChord;
+      const prev = i > 0 ? working[i - 1] : null;
+      const next = i < working.length - 1 ? working[i + 1] : null;
+      const prevMatches = prev && parseChordSymbol(prev.chord).baseChord === currBase;
+      const nextMatches = next && parseChordSymbol(next.chord).baseChord === currBase;
+
+      if (prevMatches || nextMatches) {
+        if (prevMatches && prev) {
+          prev.endTime = curr.endTime;
+          working.splice(i, 1);
+          if (i < working.length && working[i].chord === prev.chord) {
+            prev.endTime = working[i].endTime;
+            working.splice(i, 1);
+          }
+        } else if (nextMatches && next) {
+          next.startTime = curr.startTime;
+          working.splice(i, 1);
+        }
+        changed = true;
+        break;
+      }
+    }
+  }
+
+  return working;
+}
+
+/**
  * Resolves a chord + 40–180 Hz bass estimate into a slash chord (e.g. C/G, D/F#, Am/G)
  * when the lowest bass pitch is clear, musically valid, and differs from the chord root.
  */
@@ -819,7 +1005,26 @@ function aggregateAndMergeSegments(
     }
   }
 
-  return finalSegments;
+  // Also absorb a short leading micro-segment at index 0 into the following chord
+  while (
+    finalSegments.length > 1 &&
+    finalSegments[0].endTime - finalSegments[0].startTime < minDurationSec
+  ) {
+    finalSegments[1].startTime = finalSegments[0].startTime;
+    finalSegments.shift();
+  }
+
+  // Merge any adjacent identical chords that resulted from absorbing micro-segments
+  const merged: ChordSegment[] = [];
+  for (const seg of finalSegments) {
+    if (merged.length > 0 && merged[merged.length - 1].chord === seg.chord) {
+      merged[merged.length - 1].endTime = seg.endTime;
+    } else {
+      merged.push(seg);
+    }
+  }
+
+  return merged;
 }
 
 /**
@@ -847,48 +1052,60 @@ export function smoothChordsWithViterbi(
     }
   }
 
-  // NEW: Tempo-adaptive templating (Mejora D)
-  // Auto-adjust Viterbi parameters (minDurationSec, switchPenalty) based on detected BPM
-  let minDurationSec = options.minDurationSec ?? 0.5;
+  // Tempo-adaptive templating
+  let minDurationSec = options.minDurationSec ?? 0.75;
   let switchPenalty: number;
 
   if (options.detectedTempo && options.detectedTempo > 0) {
     const bpm = options.detectedTempo;
-    // Slow (BPM < 70): Longer segments, higher switch penalty (resist chord changes)
+    const beatSec = 60 / bpm;
     if (bpm < 70) {
-      minDurationSec = 1.0; // Expect longer chord segments in slow music
-      switchPenalty = options.switchPenalty ?? 4.5; // Higher penalty to resist changes
-    }
-    // Fast (BPM > 130): Shorter segments, lower switch penalty (allow rapid changes)
-    else if (bpm > 130) {
-      minDurationSec = 0.3; // Allow shorter chord segments in fast music
-      switchPenalty = options.switchPenalty ?? 1.8; // Lower penalty to allow changes
-    }
-    // Normal (70 ≤ BPM ≤ 130): default behavior
-    else {
-      minDurationSec = options.minDurationSec ?? 0.5;
+      minDurationSec = options.minDurationSec ?? Math.min(1.5, Math.max(1.0, beatSec * 1.4));
       switchPenalty =
         options.switchPenalty ??
-        Math.max(1.8, Math.min(5.8, 2.2 * Math.pow(0.5 / Math.max(0.03, hopDurationSec), 0.35)));
+        Math.max(3.6, Math.min(6.4, 3.8 * Math.pow(0.5 / Math.max(0.05, hopDurationSec), 0.30)));
+    } else if (bpm > 130) {
+      minDurationSec = options.minDurationSec ?? Math.max(0.55, beatSec * 1.3);
+      switchPenalty =
+        options.switchPenalty ??
+        Math.max(2.0, Math.min(4.8, 2.2 * Math.pow(0.5 / Math.max(0.05, hopDurationSec), 0.30)));
+    } else {
+      minDurationSec = options.minDurationSec ?? Math.min(1.25, Math.max(0.75, beatSec * 1.45));
+      switchPenalty =
+        options.switchPenalty ??
+        Math.max(2.4, Math.min(6.2, 2.65 * Math.pow(0.5 / Math.max(0.03, hopDurationSec), 0.35)));
     }
   } else {
-    // Default behavior if no tempo provided
-    minDurationSec = options.minDurationSec ?? 0.5;
+    minDurationSec = options.minDurationSec ?? 0.65;
     switchPenalty =
       options.switchPenalty ??
-      Math.max(1.8, Math.min(5.8, 2.2 * Math.pow(0.5 / Math.max(0.03, hopDurationSec), 0.35)));
+      Math.max(2.2, Math.min(6.2, 2.5 * Math.pow(0.5 / Math.max(0.03, hopDurationSec), 0.35)));
   }
 
-  // Build state vocabulary: 24 standard Major & Minor triads + any extra observed chords
+  // Build state vocabulary: 24 standard Major & Minor triads + genuinely supported observed chords
+  const obsCounts = new Map<string, { count: number; maxConf: number }>();
+  for (const f of rawFrames) {
+    const parsed = parseChordSymbol(f.chord);
+    if (!parsed.isNoChord) {
+      const prev = obsCounts.get(parsed.baseChord);
+      obsCounts.set(parsed.baseChord, {
+        count: (prev?.count ?? 0) + 1,
+        maxConf: Math.max(prev?.maxConf ?? 0, f.confidence || 0)
+      });
+    }
+  }
+
   const stateSet = new Set<string>();
   for (let pc = 0; pc < 12; pc++) {
     stateSet.add(PITCH_CLASSES[pc]);
     stateSet.add(`${PITCH_CLASSES[pc]}m`);
   }
-  for (const f of rawFrames) {
-    const parsed = parseChordSymbol(f.chord);
-    if (!parsed.isNoChord) {
-      stateSet.add(parsed.baseChord);
+  const minObsForExotic = rawFrames.length <= 6 ? 1 : 2;
+  for (const [chordName, stats] of obsCounts.entries()) {
+    const parsed = parseChordSymbol(chordName);
+    const isBasicTriad = parsed.type === 'major' || parsed.type === 'minor';
+    if (isBasicTriad || stats.count >= minObsForExotic || stats.maxConf >= 0.78) {
+      stateSet.add(chordName);
     }
   }
 
@@ -913,27 +1130,33 @@ export function smoothChordsWithViterbi(
       rootIndex: parsed.rootIndex,
       pitchMask: parsed.pitchMask,
       vector: tmplVec,
-      keyPrior: getKeyPriorLogProb(s, options.keyContext, keyWeight)
+      keyPrior:
+        getKeyPriorLogProb(s, options.keyContext, keyWeight) +
+        getChordQualityParsimonyPrior(s, options.keyContext)
     };
   });
 
-  // Precompute transition matrix trans[i * N + j]
-  const trans = new Float64Array(N * N);
+  // Precompute base harmonic affinity matrix; scale penalty per frame with metric weights
+  const affinityMatrix = new Float64Array(N * N);
   for (let i = 0; i < N; i++) {
     for (let j = 0; j < N; j++) {
-      if (i === j) {
-        trans[i * N + j] = 0;
-      } else {
-        const affinity = computeHarmonicAffinity(
+      if (i !== j) {
+        affinityMatrix[i * N + j] = computeHarmonicAffinity(
           stateMeta[i].rootIndex,
           stateMeta[i].pitchMask,
           stateMeta[j].rootIndex,
           stateMeta[j].pitchMask
         );
-        trans[i * N + j] = -switchPenalty + affinity;
       }
     }
   }
+
+  const metricMultipliers = computeMetricTransitionMultipliers(
+    rawFrames.map(f => f.startTime),
+    options.beats,
+    options.downbeats,
+    options.meter
+  );
 
   // Viterbi DP tables
   let prevDp = new Float64Array(N);
@@ -945,20 +1168,17 @@ export function smoothChordsWithViterbi(
     const obsParsed = parseChordSymbol(frame.chord);
     const conf = Math.max(0.05, Math.min(1, frame.confidence || 0.65));
 
-    // Check if dual-band midChroma (180–1200 Hz) is available to help disambiguate inversions
     const hasMidChroma =
       Array.isArray(frame.midChroma) &&
       frame.midChroma.length === 12 &&
       frame.midChroma.some(v => v > 0.05);
 
-    // NEW: Check for high-frequency chroma (600–2000 Hz) for guitar harmonics validation
     const hasHighChroma =
       Array.isArray(frame.highChroma) &&
       frame.highChroma.length === 12 &&
       frame.highChroma.some(v => v > 0.05);
 
     if (obsParsed.isNoChord) {
-      // Unpitched / silence frame: flat emission so Viterbi holds current chord
       out.fill(0);
       if (hasMidChroma && frame.midChroma) {
         for (let s = 0; s < N; s++) {
@@ -976,7 +1196,6 @@ export function smoothChordsWithViterbi(
       if (s === obsIdx) {
         score = matchScore;
       } else {
-        // Partial credit if candidate shares pitch classes with observed chord (e.g. C vs Am)
         const shared = countBits(obsParsed.pitchMask & stateMeta[s].pitchMask);
         if (shared >= 2) {
           score = 0.85 * conf;
@@ -987,19 +1206,15 @@ export function smoothChordsWithViterbi(
 
       if (hasMidChroma && frame.midChroma) {
         const midSim = cosineSimilarity(frame.midChroma, stateMeta[s].vector);
-        score = 0.62 * score + 0.38 * (6.5 * midSim);
+        score = 0.56 * score + 0.44 * (6.5 * midSim);
       }
 
-      // NEW: High-chroma weighting (Mejora B)
-      // If high-chroma is available, use it as secondary validator:
-      // 60% mid-band + 40% high-band weighting for guitar harmonic confirmation
       if (hasHighChroma && frame.highChroma) {
         const highSim = cosineSimilarity(frame.highChroma, stateMeta[s].vector);
         if (hasMidChroma && frame.midChroma) {
-          const midSim = cosineSimilarity(frame.midChroma, stateMeta[s].vector);
-          score = 0.6 * score + 0.4 * (6.5 * highSim);
+          score = 0.72 * score + 0.28 * (6.5 * highSim);
         } else {
-          score = 0.5 * score + 0.5 * (6.5 * highSim);
+          score = 0.55 * score + 0.45 * (6.5 * highSim);
         }
       }
 
@@ -1018,13 +1233,14 @@ export function smoothChordsWithViterbi(
   for (let t = 1; t < T; t++) {
     computeFrameLogEmission(rawFrames[t], frameEmission);
     const rowOffset = t * N;
+    const effectivePenalty = switchPenalty * (metricMultipliers ? metricMultipliers[t] : 1.0);
 
     for (let j = 0; j < N; j++) {
       let bestVal = -Infinity;
       let bestPrev = 0;
-      const transOffset = j; // trans[i * N + j]
       for (let i = 0; i < N; i++) {
-        const candidate = prevDp[i] + trans[i * N + transOffset];
+        const transCost = i === j ? 0 : -effectivePenalty + affinityMatrix[i * N + j];
+        const candidate = prevDp[i] + transCost;
         if (candidate > bestVal) {
           bestVal = candidate;
           bestPrev = i;
@@ -1034,7 +1250,6 @@ export function smoothChordsWithViterbi(
       backptr[rowOffset + j] = bestPrev;
     }
 
-    // Normalize DP scores to prevent numerical drift on long audio
     let maxDp = -Infinity;
     for (let j = 0; j < N; j++) {
       if (currDp[j] > maxDp) maxDp = currDp[j];
@@ -1081,7 +1296,10 @@ export function smoothChordsWithViterbi(
     };
   });
 
-  return aggregateAndMergeSegments(decodedFrames, minDurationSec);
+  const merged = aggregateAndMergeSegments(decodedFrames, minDurationSec);
+  const beatSec = options.detectedTempo && options.detectedTempo > 0 ? 60 / options.detectedTempo : 0.625;
+  const minSlashDurationSec = options.minSlashDurationSec ?? Math.max(minDurationSec, Math.min(1.6, beatSec * 1.8));
+  return enableSlashChords ? consolidateTransientSlashChords(merged, minSlashDurationSec) : merged;
 }
 
 /**
@@ -1113,29 +1331,30 @@ export function recognizeChordsWithViterbi(
         : Math.max(0.5, windowedChroma[0].endTime - windowedChroma[0].startTime);
   }
 
-  // NEW: Tempo-adaptive templating (Mejora D)
-  let minDurationSec = options.minDurationSec ?? 0.75;
+  // Tempo-adaptive templating
+  let minDurationSec = options.minDurationSec ?? 0.85;
   let switchPenalty: number;
 
   if (options.detectedTempo && options.detectedTempo > 0) {
     const bpm = options.detectedTempo;
+    const beatSec = 60 / bpm;
     if (bpm < 70) {
-      minDurationSec = 1.0;
-      switchPenalty = options.switchPenalty ?? 3.5;
+      minDurationSec = options.minDurationSec ?? Math.min(1.5, Math.max(1.0, beatSec * 1.4));
+      switchPenalty = options.switchPenalty ?? 3.6;
     } else if (bpm > 130) {
-      minDurationSec = 0.4;
-      switchPenalty = options.switchPenalty ?? 1.4;
+      minDurationSec = options.minDurationSec ?? Math.max(0.55, beatSec * 1.3);
+      switchPenalty = options.switchPenalty ?? 1.9;
     } else {
-      minDurationSec = options.minDurationSec ?? 0.75;
+      minDurationSec = options.minDurationSec ?? Math.min(1.25, Math.max(0.75, beatSec * 1.45));
       switchPenalty =
         options.switchPenalty ??
-        Math.max(1.4, Math.min(4.5, 1.85 * Math.pow(0.75 / Math.max(0.05, hopDurationSec), 0.35)));
+        Math.max(1.8, Math.min(4.8, 2.15 * Math.pow(0.75 / Math.max(0.05, hopDurationSec), 0.35)));
     }
   } else {
-    minDurationSec = options.minDurationSec ?? 0.75;
+    minDurationSec = options.minDurationSec ?? 0.85;
     switchPenalty =
       options.switchPenalty ??
-      Math.max(1.4, Math.min(4.5, 1.85 * Math.pow(0.75 / Math.max(0.05, hopDurationSec), 0.35)));
+      Math.max(1.8, Math.min(4.8, 2.15 * Math.pow(0.75 / Math.max(0.05, hopDurationSec), 0.35)));
   }
 
   const stateMeta = templates.map(tmpl => {
@@ -1144,27 +1363,33 @@ export function recognizeChordsWithViterbi(
       chord: tmpl.chord,
       rootIndex: tmpl.rootIndex,
       pitchMask: parsed.pitchMask,
-      keyPrior: getKeyPriorLogProb(tmpl.chord, options.keyContext, keyWeight)
+      keyPrior:
+        getKeyPriorLogProb(tmpl.chord, options.keyContext, keyWeight) +
+        getChordQualityParsimonyPrior(tmpl.chord, options.keyContext)
     };
   });
 
-  // Precompute transition matrix
-  const trans = new Float64Array(N * N);
+  // Precompute harmonic affinity matrix
+  const affinityMatrix = new Float64Array(N * N);
   for (let i = 0; i < N; i++) {
     for (let j = 0; j < N; j++) {
-      if (i === j) {
-        trans[i * N + j] = 0;
-      } else {
-        const affinity = computeHarmonicAffinity(
+      if (i !== j) {
+        affinityMatrix[i * N + j] = computeHarmonicAffinity(
           stateMeta[i].rootIndex,
           stateMeta[i].pitchMask,
           stateMeta[j].rootIndex,
           stateMeta[j].pitchMask
         );
-        trans[i * N + j] = -switchPenalty + affinity;
       }
     }
   }
+
+  const metricMultipliers = computeMetricTransitionMultipliers(
+    windowedChroma.map(w => w.startTime),
+    options.beats,
+    options.downbeats,
+    options.meter
+  );
 
   const selectTriadVector = (w: WindowedChroma): number[] => {
     if (w.midChroma && w.midChroma.length === 12) {
@@ -1173,7 +1398,12 @@ export function recognizeChordsWithViterbi(
         if (w.midChroma[i] > maxMid) maxMid = w.midChroma[i];
       }
       if (maxMid > 0.05) {
-        return w.midChroma;
+        // Retain 30% full-band chroma so lower guitar/piano roots (C3–F3 < 180 Hz) are still represented
+        const blended = new Array<number>(12);
+        for (let i = 0; i < 12; i++) {
+          blended[i] = 0.7 * w.midChroma[i] + 0.3 * (w.chroma[i] ?? 0);
+        }
+        return blended;
       }
     }
     return w.chroma;
@@ -1187,10 +1417,20 @@ export function recognizeChordsWithViterbi(
   const frameConfidences = new Float64Array(T);
 
   const computeEmissions = (t: number) => {
-    const vec = selectTriadVector(windowedChroma[t]);
+    const w = windowedChroma[t];
+    const vec = selectTriadVector(w);
+    const hasHighChroma =
+      Array.isArray(w.highChroma) &&
+      w.highChroma.length === 12 &&
+      w.highChroma.some(v => v > 0.05);
+
     let maxSim = 0;
     for (let s = 0; s < N; s++) {
-      const sim = cosineSimilarity(vec, templates[s].vector);
+      let sim = cosineSimilarity(vec, templates[s].vector);
+      if (hasHighChroma && w.highChroma) {
+        const highSim = cosineSimilarity(w.highChroma, templates[s].vector);
+        sim = 0.78 * sim + 0.22 * highSim;
+      }
       simScores[s] = sim;
       if (sim > maxSim) maxSim = sim;
     }
@@ -1230,12 +1470,14 @@ export function recognizeChordsWithViterbi(
   for (let t = 1; t < T; t++) {
     computeEmissions(t);
     const rowOffset = t * N;
+    const effectivePenalty = switchPenalty * (metricMultipliers ? metricMultipliers[t] : 1.0);
 
     for (let j = 0; j < N; j++) {
       let bestVal = -Infinity;
       let bestPrev = 0;
       for (let i = 0; i < N; i++) {
-        const candidate = prevDp[i] + trans[i * N + j];
+        const transCost = i === j ? 0 : -effectivePenalty + affinityMatrix[i * N + j];
+        const candidate = prevDp[i] + transCost;
         if (candidate > bestVal) {
           bestVal = candidate;
           bestPrev = i;
@@ -1291,7 +1533,10 @@ export function recognizeChordsWithViterbi(
     };
   });
 
-  return aggregateAndMergeSegments(decodedFrames, minDurationSec);
+  const merged = aggregateAndMergeSegments(decodedFrames, minDurationSec);
+  const beatSec = options.detectedTempo && options.detectedTempo > 0 ? 60 / options.detectedTempo : 0.625;
+  const minSlashDurationSec = options.minSlashDurationSec ?? Math.max(minDurationSec, Math.min(1.6, beatSec * 1.8));
+  return enableSlashChords ? consolidateTransientSlashChords(merged, minSlashDurationSec) : merged;
 }
 
 /**
@@ -1328,52 +1573,111 @@ export function smoothChordWindows(
 }
 
 /**
- * Aligns chord segment transitions to the beat timeline if beats are available.
- * Snaps chord change boundaries to the nearest beat within tolerance.
+ * Aligns chord segment transitions to the beat/downbeat timeline if beats are available.
+ * Snaps chord change boundaries to the closest beat (preferring measure downbeats when close)
+ * and prevents collapsed zero-duration segments.
  */
 export function alignChordsToBeats(
   segments: ChordSegment[],
   beats?: number[],
-  toleranceSec: number = 0.35
+  toleranceSec?: number,
+  downbeats?: number[]
 ): ChordSegment[] {
   if (!beats || beats.length === 0 || segments.length === 0) {
     return segments;
   }
 
+  const sortedBeats = beats.filter(b => Number.isFinite(b)).slice().sort((a, b) => a - b);
+  if (sortedBeats.length === 0) return segments;
+
+  // Dynamic tolerance based on beat spacing when not explicitly supplied
+  let effectiveTol = toleranceSec;
+  if (effectiveTol === undefined) {
+    let beatIOI = 0.55;
+    if (sortedBeats.length >= 2) {
+      const diffs: number[] = [];
+      for (let i = 1; i < sortedBeats.length; i++) {
+        const d = sortedBeats[i] - sortedBeats[i - 1];
+        if (d > 0.15 && d < 2.0) diffs.push(d);
+      }
+      if (diffs.length > 0) {
+        diffs.sort((a, b) => a - b);
+        beatIOI = diffs[Math.floor(diffs.length / 2)];
+      }
+    }
+    effectiveTol = Math.min(0.42, Math.max(0.18, beatIOI * 0.45));
+  }
+
+  const sortedDownbeats = (downbeats || []).filter(b => Number.isFinite(b)).slice().sort((a, b) => a - b);
+
   const findClosestBeat = (targetTime: number): number => {
     let closest = targetTime;
-    let minDiff = toleranceSec;
-    for (const b of beats) {
+    let minDiff = effectiveTol!;
+    for (const b of sortedBeats) {
       const diff = Math.abs(b - targetTime);
       if (diff < minDiff) {
         minDiff = diff;
         closest = b;
       }
     }
+
+    // Bias toward measure downbeats (beat 1) when a downbeat is within tolerance and within 140ms of the closest beat
+    if (sortedDownbeats.length > 0) {
+      let bestDb = closest;
+      let minDbDiff = effectiveTol!;
+      for (const db of sortedDownbeats) {
+        const diff = Math.abs(db - targetTime);
+        if (diff < minDbDiff) {
+          minDbDiff = diff;
+          bestDb = db;
+        }
+      }
+      if (minDbDiff <= effectiveTol! && minDbDiff <= minDiff + 0.14) {
+        return bestDb;
+      }
+    }
+
     return closest;
   };
 
   const aligned = segments.map(s => ({ ...s }));
   for (let i = 0; i < aligned.length; i++) {
     if (i === 0) {
-      aligned[i].startTime = 0;
+      aligned[i].startTime = Math.max(0, aligned[i].startTime === 0 ? 0 : aligned[i].startTime);
     } else {
       aligned[i].startTime = aligned[i - 1].endTime;
     }
 
     if (i < aligned.length - 1) {
       const snapped = findClosestBeat(aligned[i].endTime);
-      aligned[i].endTime = Number(snapped.toFixed(3));
+      // Never allow snapping backward past current segment's startTime or forward past next segment's endTime
+      const minAllowed = aligned[i].startTime + 0.12;
+      const maxAllowed = aligned[i + 1].endTime - 0.12;
+      if (snapped >= minAllowed && snapped <= maxAllowed) {
+        aligned[i].endTime = Number(snapped.toFixed(3));
+      } else {
+        aligned[i].endTime = Number(Math.max(aligned[i].startTime, aligned[i].endTime).toFixed(3));
+      }
     }
   }
 
-  return aligned;
+  // Drop degenerate segments and merge any consecutive duplicates that emerged
+  const cleaned: ChordSegment[] = [];
+  for (const seg of aligned) {
+    if (seg.endTime <= seg.startTime + 0.05) continue;
+    if (cleaned.length > 0 && cleaned[cleaned.length - 1].chord === seg.chord) {
+      cleaned[cleaned.length - 1].endTime = seg.endTime;
+    } else {
+      cleaned.push(seg);
+    }
+  }
+
+  return cleaned.length > 0 ? cleaned : aligned;
 }
 
 /**
  * Detects chord progression from a temporal sequence of windowed chromagrams.
- * Uses Key-Weighted Viterbi smoothing and dual-band slash-chord detection by default
- * when using the built-in recognizer.
+ * Uses Key-Weighted, Metric-Aware Viterbi smoothing and dual-band slash-chord detection.
  */
 export function detectChordsFromChromagram(
   windowedChroma: WindowedChroma[],
@@ -1384,7 +1688,9 @@ export function detectChordsFromChromagram(
     enableViterbi?: boolean;
     enableSlashChords?: boolean;
     minDurationSec?: number;
-    detectedTempo?: number; // NEW: Tempo for adaptive templating
+    detectedTempo?: number;
+    downbeats?: number[];
+    meter?: string;
   } = {}
 ): ChordSegment[] {
   if (windowedChroma.length === 0) return [];
@@ -1396,8 +1702,11 @@ export function detectChordsFromChromagram(
     smoothed = recognizeChordsWithViterbi(windowedChroma, {
       keyContext: options.keyContext,
       enableSlashChords: options.enableSlashChords ?? true,
-      minDurationSec: options.minDurationSec ?? 0.75,
-      detectedTempo: options.detectedTempo // NEW: Pass tempo
+      minDurationSec: options.minDurationSec,
+      detectedTempo: options.detectedTempo,
+      beats,
+      downbeats: options.downbeats,
+      meter: options.meter
     });
   } else if (useViterbi) {
     const rawFrames: RawChordFrame[] = windowedChroma.map(w => {
@@ -1410,14 +1719,17 @@ export function detectChordsFromChromagram(
         confidence: res.confidence,
         bassEstimate: w.bassEstimate,
         midChroma: w.midChroma,
-        highChroma: w.highChroma // NEW: Include triple-band high chroma
+        highChroma: w.highChroma
       };
     });
     smoothed = smoothChordsWithViterbi(rawFrames, {
       keyContext: options.keyContext,
       enableSlashChords: options.enableSlashChords ?? true,
-      minDurationSec: options.minDurationSec ?? 0.75,
-      detectedTempo: options.detectedTempo // NEW: Pass tempo
+      minDurationSec: options.minDurationSec,
+      detectedTempo: options.detectedTempo,
+      beats,
+      downbeats: options.downbeats,
+      meter: options.meter
     });
   } else {
     const windowPredictions = windowedChroma.map(w => {
@@ -1432,18 +1744,21 @@ export function detectChordsFromChromagram(
     smoothed = smoothChordWindows(windowPredictions, options.minDurationSec ?? 0.75);
   }
 
-  return alignChordsToBeats(smoothed, beats);
+  return alignChordsToBeats(smoothed, beats, undefined, options.downbeats);
 }
 
 /**
- * Analyzes chords for an AudioBuffer by slicing into 1-2s windows with overlap,
- * computing dual-band chromagrams (40–180 Hz bass & 180–1200 Hz mid),
- * applying Key-Weighted Viterbi smoothing + slash chord detection, and aligning with beats.
+ * Analyzes chords for an AudioBuffer. Uses beat-synchronous triple-band chromagrams
+ * when >= 4 beats are provided, or overlapping 1.5s windows otherwise, followed by
+ * Key-Weighted, Metric-Aware Viterbi smoothing and slash-chord stabilization.
  */
 export function analyzeChordsDSP(
   audioBuffer: AudioBuffer,
   options: {
     beats?: number[];
+    downbeats?: number[];
+    meter?: string;
+    detectedTempo?: number;
     windowDurationSec?: number;
     hopDurationSec?: number;
     recognizer?: ChordRecognizer;
@@ -1456,12 +1771,19 @@ export function analyzeChordsDSP(
   const channelData = extractMonoChannelData(audioBuffer);
   const sampleRate = audioBuffer.sampleRate;
 
-  // Windowing: 1.5s with 50% overlap (0.75s hop) & dual-band extraction
-  const windowedChroma = computeWindowedChromagrams(channelData, sampleRate, {
-    windowDurationSec: options.windowDurationSec ?? 1.5,
-    hopDurationSec: options.hopDurationSec ?? 0.75,
-    dualBand: true
-  });
+  const windowedChroma =
+    options.beats && options.beats.length >= 4 && !options.windowDurationSec
+      ? computeBeatSynchronousChromagrams(channelData, sampleRate, options.beats, {
+          downbeats: options.downbeats,
+          suppressOnsets: true
+        })
+      : computeWindowedChromagrams(channelData, sampleRate, {
+          windowDurationSec: options.windowDurationSec ?? 1.5,
+          hopDurationSec: options.hopDurationSec ?? 0.75,
+          dualBand: true,
+          tripleBand: true,
+          suppressOnsets: true
+        });
 
   return detectChordsFromChromagram(
     windowedChroma,
@@ -1471,7 +1793,10 @@ export function analyzeChordsDSP(
       keyContext: options.keyContext,
       enableViterbi: options.enableViterbi,
       enableSlashChords: options.enableSlashChords,
-      minDurationSec: options.minDurationSec
+      minDurationSec: options.minDurationSec,
+      detectedTempo: options.detectedTempo,
+      downbeats: options.downbeats,
+      meter: options.meter
     }
   );
 }

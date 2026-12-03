@@ -14,7 +14,11 @@ if (typeof workerCtx.window === 'undefined') {
 
 import EssentiaWASM from 'essentia.js/dist/essentia-wasm.web.js';
 import Essentia from 'essentia.js/dist/essentia.js-core.es.js';
-import { computeWindowedChromagrams } from '../lib/audio/chroma';
+import {
+  computeBeatSynchronousChromagrams,
+  computeWindowedChromagrams,
+  WindowedChroma
+} from '../lib/audio/chroma';
 import {
   KeyContext,
   RawChordFrame,
@@ -49,6 +53,9 @@ export interface KeyWorkerRequest {
   channelData: Float32Array;
   sampleRate: number;
   beats?: number[];
+  tempo?: number;
+  downbeats?: number[];
+  meter?: string;
 }
 
 export interface KeyWorkerResponse {
@@ -190,9 +197,79 @@ function computeAverageHpcp(essentia: any, signal: Float32Array): number[] {
 }
 
 /**
- * Detects frame-by-frame continuous chords using Essentia's TonalExtractor
- * combined with dual-band chromagrams (40–180 Hz bass & 180–1200 Hz mid),
- * then applies Key-Weighted Viterbi smoothing and slash-chord resolution (C/G, D/F#, Am/G).
+ * Pools fine-grained Essentia TonalExtractor predictions onto beat intervals
+ * using confidence-weighted voting while skipping initial percussive attacks.
+ */
+function poolEssentiaFramesToBeatWindows(
+  beatWindows: WindowedChroma[],
+  progression: any,
+  strengthVec: any,
+  numFrames: number,
+  hopDurationSec: number
+): RawChordFrame[] {
+  const pooled: RawChordFrame[] = [];
+
+  for (const w of beatWindows) {
+    const dur = w.endTime - w.startTime;
+    const attackTrim = dur >= 0.28 ? Math.min(0.035, dur * 0.12) : 0;
+    const activeStart = w.startTime + attackTrim;
+
+    let firstFrame = Math.max(0, Math.floor(activeStart / hopDurationSec));
+    let lastFrame = Math.min(numFrames - 1, Math.floor(w.endTime / hopDurationSec));
+    if (lastFrame < firstFrame) {
+      firstFrame = Math.max(0, Math.floor(w.startTime / hopDurationSec));
+      lastFrame = Math.min(numFrames - 1, Math.floor(w.endTime / hopDurationSec));
+    }
+
+    const votes = new Map<string, { weight: number; count: number; confSum: number }>();
+    for (let idx = firstFrame; idx <= lastFrame; idx++) {
+      const midTime = (idx + 0.5) * hopDurationSec;
+      if (midTime < w.startTime || midTime > w.endTime) continue;
+
+      const chord = String(progression.get(idx) || 'N.C.');
+      const rawStrength = strengthVec ? Number(strengthVec.get(idx)) : 0.7;
+      const conf = Number.isFinite(rawStrength) ? Math.max(0.05, Math.min(1, rawStrength)) : 0.7;
+      const weight = chord === 'N.C.' ? conf * 0.35 : conf;
+
+      const entry = votes.get(chord);
+      if (entry) {
+        entry.weight += weight;
+        entry.count += 1;
+        entry.confSum += conf;
+      } else {
+        votes.set(chord, { weight, count: 1, confSum: conf });
+      }
+    }
+
+    let bestChord = 'N.C.';
+    let bestWeight = -1;
+    let bestConf = 0.6;
+    for (const [chord, stats] of votes.entries()) {
+      if (stats.weight > bestWeight) {
+        bestWeight = stats.weight;
+        bestChord = chord;
+        bestConf = stats.confSum / stats.count;
+      }
+    }
+
+    pooled.push({
+      startTime: w.startTime,
+      endTime: w.endTime,
+      chord: bestChord,
+      confidence: Number(Math.max(0, Math.min(1, bestConf)).toFixed(3)),
+      bassEstimate: w.bassEstimate,
+      midChroma: w.midChroma,
+      highChroma: w.highChroma
+    });
+  }
+
+  return pooled;
+}
+
+/**
+ * Detects frame-by-frame or beat-synchronous chords using Essentia's TonalExtractor
+ * combined with triple-band chromagrams (bass 40–180 Hz, mid 180–1200 Hz, high 600–2000 Hz),
+ * then applies Key-Weighted, Metric-Aware Viterbi smoothing and slash-chord stabilization.
  */
 function extractChordProgression(
   essentia: any,
@@ -200,26 +277,40 @@ function extractChordProgression(
   sampleRate: number,
   beats?: number[],
   keyContext?: KeyContext,
-  referenceA4Hz: number = 440
+  referenceA4Hz: number = 440,
+  tempo?: number,
+  downbeats?: number[],
+  meter?: string
 ): ChordSegment[] {
   const hopSize = signal.length > sampleRate * 75 ? 4096 : 2048;
   const frameSize = 4096;
   const hopDurationSec = hopSize / sampleRate;
+  const hasBeatGrid = Boolean(beats && beats.length >= 4);
 
-  // Dual-band windows: 40–180 Hz bass (slash chords) & 180–1200 Hz mid (triad disambiguation)
-  const dualWindowSec = 0.8;
-  const dualHopSec = 0.4;
-  const dualWindows = computeWindowedChromagrams(signal, sampleRate, {
-    windowDurationSec: dualWindowSec,
-    hopDurationSec: dualHopSec,
-    dualBand: true,
-    referenceA4Hz
-  });
+  // Use beat-synchronous triple-band chromagrams when beat grid is available;
+  // otherwise use onset-masked 1.5s windows (0.75s hop).
+  const chromaHopSec = 0.75;
+  const syncWindows: WindowedChroma[] = hasBeatGrid
+    ? computeBeatSynchronousChromagrams(signal, sampleRate, beats!, {
+        downbeats,
+        referenceA4Hz,
+        suppressOnsets: true,
+        onsetSilenceWindowMs: 70
+      })
+    : computeWindowedChromagrams(signal, sampleRate, {
+        windowDurationSec: 1.5,
+        hopDurationSec: chromaHopSec,
+        dualBand: true,
+        tripleBand: true,
+        suppressOnsets: true,
+        onsetSilenceWindowMs: 70,
+        referenceA4Hz
+      });
 
-  const lookupDualWindow = (timeSec: number) => {
-    if (dualWindows.length === 0) return undefined;
-    const idx = Math.max(0, Math.min(dualWindows.length - 1, Math.round(timeSec / dualHopSec)));
-    return dualWindows[idx];
+  const lookupChromaWindow = (timeSec: number) => {
+    if (syncWindows.length === 0) return undefined;
+    const idx = Math.max(0, Math.min(syncWindows.length - 1, Math.round(timeSec / chromaHopSec)));
+    return syncWindows[idx];
   };
 
   let audioVec: any = null;
@@ -234,12 +325,16 @@ function extractChordProgression(
     const numFrames = progression && progression.size ? progression.size() : 0;
 
     if (numFrames === 0) {
-      const fallback = recognizeChordsWithViterbi(dualWindows, {
+      const fallback = recognizeChordsWithViterbi(syncWindows, {
         keyContext,
-        minDurationSec: 0.5,
+        minDurationSec: tempo ? undefined : 0.9,
+        detectedTempo: tempo,
+        beats,
+        downbeats,
+        meter,
         enableSlashChords: true
       });
-      return alignChordsToBeats(fallback, beats, 0.35).map(s => ({
+      return alignChordsToBeats(fallback, beats, undefined, downbeats).map(s => ({
         startTime: s.startTime,
         endTime: s.endTime,
         chord: s.chord,
@@ -248,33 +343,49 @@ function extractChordProgression(
       }));
     }
 
-    const rawFrames: RawChordFrame[] = [];
-    for (let i = 0; i < numFrames; i++) {
-      const chord = String(progression.get(i) || 'N.C.');
-      const strength = strengthVec ? Number(strengthVec.get(i)) : 0.7;
-      const startTime = Number((i * hopDurationSec).toFixed(3));
-      const endTime = Number(((i + 1) * hopDurationSec).toFixed(3));
-      const dual = lookupDualWindow(startTime + hopDurationSec * 0.5);
+    let rawFrames: RawChordFrame[];
+    if (hasBeatGrid && syncWindows.length >= 4) {
+      rawFrames = poolEssentiaFramesToBeatWindows(
+        syncWindows,
+        progression,
+        strengthVec,
+        numFrames,
+        hopDurationSec
+      );
+    } else {
+      rawFrames = [];
+      for (let i = 0; i < numFrames; i++) {
+        const chord = String(progression.get(i) || 'N.C.');
+        const strength = strengthVec ? Number(strengthVec.get(i)) : 0.7;
+        const startTime = Number((i * hopDurationSec).toFixed(3));
+        const endTime = Number(((i + 1) * hopDurationSec).toFixed(3));
+        const win = lookupChromaWindow(startTime + hopDurationSec * 0.5);
 
-      rawFrames.push({
-        startTime,
-        endTime,
-        chord,
-        confidence: Number.isFinite(strength) ? Math.max(0, Math.min(1, strength)) : 0.7,
-        bassEstimate: dual?.bassEstimate,
-        midChroma: dual?.midChroma
-      });
+        rawFrames.push({
+          startTime,
+          endTime,
+          chord,
+          confidence: Number.isFinite(strength) ? Math.max(0, Math.min(1, strength)) : 0.7,
+          bassEstimate: win?.bassEstimate,
+          midChroma: win?.midChroma,
+          highChroma: win?.highChroma
+        });
+      }
     }
 
-    // Contextual Key-Weighted Viterbi smoothing + 40–180 Hz slash chord resolution
+    // Contextual Key-Weighted & Metric-Aware Viterbi smoothing + slash chord stabilization
     const viterbiSegments = smoothChordsWithViterbi(rawFrames, {
       keyContext,
-      hopDurationSec,
-      minDurationSec: 0.45,
+      hopDurationSec: hasBeatGrid ? undefined : hopDurationSec,
+      minDurationSec: tempo ? undefined : 0.9,
+      detectedTempo: tempo,
+      beats,
+      downbeats,
+      meter,
       enableSlashChords: true
     });
 
-    const aligned = alignChordsToBeats(viterbiSegments, beats, 0.35);
+    const aligned = alignChordsToBeats(viterbiSegments, beats, undefined, downbeats);
     return aligned.map(seg => ({
       startTime: seg.startTime,
       endTime: seg.endTime,
@@ -284,13 +395,17 @@ function extractChordProgression(
     }));
   } catch (err) {
     console.warn('Essentia continuous chord detection warning:', err);
-    if (dualWindows.length > 0) {
-      const fallback = recognizeChordsWithViterbi(dualWindows, {
+    if (syncWindows.length > 0) {
+      const fallback = recognizeChordsWithViterbi(syncWindows, {
         keyContext,
-        minDurationSec: 0.5,
+        minDurationSec: tempo ? undefined : 0.9,
+        detectedTempo: tempo,
+        beats,
+        downbeats,
+        meter,
         enableSlashChords: true
       });
-      return alignChordsToBeats(fallback, beats, 0.35).map(s => ({
+      return alignChordsToBeats(fallback, beats, undefined, downbeats).map(s => ({
         startTime: s.startTime,
         endTime: s.endTime,
         chord: s.chord,
@@ -312,7 +427,7 @@ function extractChordProgression(
 }
 
 self.onmessage = async (e: MessageEvent<KeyWorkerRequest>) => {
-  const { id, channelData, sampleRate, beats } = e.data;
+  const { id, channelData, sampleRate, beats, tempo, downbeats, meter } = e.data;
 
   try {
     const essentia = await getEssentia();
@@ -360,13 +475,23 @@ self.onmessage = async (e: MessageEvent<KeyWorkerRequest>) => {
     const detuning = estimateDetuningCents(processedSignal, sampleRate);
     const calibratedA4 = detuning.confidence >= 0.35 ? detuning.referenceA4Hz : 440;
 
-    // 2. Continuous chord progression with Key-Weighted Viterbi & Dual-Band Slash Chords
+    // 2. Continuous chord progression with Beat-Synchronous / Metric-Aware Viterbi & Slash Chords
     const keyContext: KeyContext = {
       key: keyResult.key,
       scale,
       confidence: keyConfidence
     };
-    const chords = extractChordProgression(essentia, channelData, sampleRate, beats, keyContext, calibratedA4);
+    const chords = extractChordProgression(
+      essentia,
+      channelData,
+      sampleRate,
+      beats,
+      keyContext,
+      calibratedA4,
+      tempo,
+      downbeats,
+      meter
+    );
 
     // 3. Compute averaged 12-bin chromagram profile
     const chroma = computeAverageHpcp(essentia, processedSignal);
@@ -376,7 +501,7 @@ self.onmessage = async (e: MessageEvent<KeyWorkerRequest>) => {
       scale,
       confidence: keyConfidence,
       chroma,
-      algorithm: 'Essentia.js (KeyExtractor + Viterbi + Dual-Band Slash Chords)',
+      algorithm: 'Essentia.js (KeyExtractor + Beat-Sync Metric Viterbi + Dual-Band Slash Chords)',
       chords,
       detuningCents: detuning.cents,
       referenceA4Hz: calibratedA4

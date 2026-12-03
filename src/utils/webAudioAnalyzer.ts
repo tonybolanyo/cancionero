@@ -12,7 +12,11 @@ import {
   defaultChordRecognizer,
   getCleanChordSequence
 } from '../lib/audio/chords';
-import { computeWindowedChromagrams, WindowedChroma } from '../lib/audio/chroma';
+import {
+  computeBeatSynchronousChromagrams,
+  computeWindowedChromagrams,
+  WindowedChroma
+} from '../lib/audio/chroma';
 import { extractMonoChannelData } from '../lib/audio/bufferUtils';
 import { MusicalSection } from '../lib/audio/structure';
 import { analyzeStructureWithWorker } from '../lib/audio/structureWorkerClient';
@@ -187,10 +191,30 @@ export async function analyzeAudioBufferWithWebAudio(
     }
   }
 
+  // Initial meter / downbeat estimation before chord decoding so Viterbi aligns to musical bars
+  let preMeter: ReturnType<typeof estimateMeter> | null = null;
+  if (detectedBeats.length >= 4) {
+    try {
+      preMeter = estimateMeter({
+        beats: detectedBeats,
+        onsets: detectedOnsets,
+        channelData,
+        sampleRate: audioBuffer.sampleRate,
+        bpm
+      });
+    } catch {
+      preMeter = null;
+    }
+  }
+
   // Unified Key + HPCP Chromagram + Chord Detection via Essentia.js WASM (with chromagram fallback)
   let essentiaResult: KeyAnalysis | null = null;
   try {
-    essentiaResult = await analyzeKeyWithEssentia(audioBuffer, detectedBeats);
+    essentiaResult = await analyzeKeyWithEssentia(audioBuffer, detectedBeats, {
+      tempo: bpm,
+      downbeats: preMeter?.downbeats,
+      meter: preMeter?.meter
+    });
   } catch (essentiaErr) {
     console.warn('Essentia key/HPCP analysis unavailable, using Goertzel chromagram fallback:', essentiaErr);
   }
@@ -240,21 +264,35 @@ export async function analyzeAudioBufferWithWebAudio(
     chroma = averageWindowedChroma(windowedChroma);
   }
 
-  // Reuse Essentia TonalExtractor+Viterbi chords when available, otherwise decode from windowedChroma
+  // Reuse Essentia TonalExtractor+Viterbi chords when available, otherwise decode from beat-sync/windowed chroma
+  const chordInputWindows =
+    essentiaResult?.chords && essentiaResult.chords.length > 0
+      ? null
+      : detectedBeats.length >= 4
+        ? computeBeatSynchronousChromagrams(channelData, audioBuffer.sampleRate, detectedBeats, {
+            downbeats: preMeter?.downbeats,
+            referenceA4Hz: calibratedA4,
+            suppressOnsets: true,
+            onsetSilenceWindowMs: 70
+          })
+        : windowedChroma;
+
   const dspSegments: ChordSegment[] =
     essentiaResult?.chords && essentiaResult.chords.length > 0
       ? essentiaResult.chords
       : detectChordsFromChromagram(
-          windowedChroma,
+          chordInputWindows || windowedChroma,
           defaultChordRecognizer,
-          undefined,
+          detectedBeats,
           {
             keyContext: {
               key,
               scale: scale === 'Menor' ? 'minor' : 'major',
               confidence: keyConfidence
             },
-            detectedTempo: bpm
+            detectedTempo: bpm,
+            downbeats: preMeter?.downbeats,
+            meter: preMeter?.meter
           }
         );
 

@@ -15,7 +15,12 @@ import {
   calculateSyllableTiming,
   TimingDistributionStrategy
 } from './lrcSyncGenerator';
-import { syllabifyLine, SyllableizedLine, reconstructLineWithChords } from './syllableAnalysis';
+import {
+  annotateLineSyllableProsody,
+  syllabifyLine,
+  SyllableizedLine,
+  reconstructLineWithChords
+} from './syllableAnalysis';
 import { parsePerformanceCueLine, stripInlinePerformanceCues } from './performanceCues';
 
 export type ChordPerformanceRole = 'intro' | 'vocal' | 'instrumental';
@@ -337,6 +342,9 @@ export interface InsertChordsOptions {
   timingStrategy?: TimingDistributionStrategy;
   sections?: MusicalSection[];
   onsets?: number[];
+  beats?: number[];
+  downbeats?: number[];
+  timeSignature?: string;
 }
 
 type ParsedChordInput = ChordSegment & {
@@ -904,6 +912,20 @@ export function insertChordsIntoSyllables(
       ? options.audioDuration
       : normalizedSegments[normalizedSegments.length - 1].endTime || totalSung * 4.0;
 
+  const activeTempo = options?.tempo || options?.bpm || 96;
+  const beatSec = 60 / Math.max(45, activeTempo);
+  const sylUnitSec = Math.max(0.22, Math.min(0.45, 32 / Math.max(50, activeTempo)));
+
+  // Pre-syllabify sung lines and compute per-line weights for syllable-proportional timing
+  const preSyllabized = new Map<number, SyllableizedLine>();
+  const lineWeight = new Map<number, number>();
+  for (const idx of sungLineIndices) {
+    const clean = stripInlinePerformanceCues(stripChordsFromText(lineMetas[idx].raw));
+    const syl = syllabifyLine(clean);
+    preSyllabized.set(idx, syl);
+    lineWeight.set(idx, Math.max(4, syl.syllableCount + 2));
+  }
+
   // Start vocal line estimation AFTER introEndTime (when no LRC is given) so intro chords don't shift verse 1
   const vocalStartBase = Math.max(options?.tempoOffset || 0, classification.introEndTime);
   const vocalEndTarget =
@@ -914,12 +936,82 @@ export function insertChordsIntoSyllables(
         )
       : audioDur;
   const availableSingingDuration = Math.max(10, Math.min(audioDur, vocalEndTarget) - vocalStartBase);
-  const estimatedSecondsPerLine =
-    totalSung > 0
-      ? Math.max(2.5, Math.min(10.0, availableSingingDuration / totalSung))
-      : 4.0;
+
+  // Build section-aware & syllable-proportional line windows when LRC is absent
+  const nonLrcLineWindows = new Map<number, { startTime: number; endTime: number }>();
+  if (totalSung > 0 && lrcLineMap.size === 0) {
+    // Partition sung lines into contiguous vocal blocks separated by headers or non-vocal lines
+    const vocalBlocks: Array<{ indices: number[]; headerLabel: string }> = [];
+    let currentHeaderLabel = '';
+    let activeBlock: number[] = [];
+
+    const flushBlock = () => {
+      if (activeBlock.length > 0) {
+        vocalBlocks.push({ indices: activeBlock, headerLabel: currentHeaderLabel });
+        activeBlock = [];
+      }
+    };
+
+    for (let i = 0; i < lineMetas.length; i++) {
+      const m = lineMetas[i];
+      if (m.isHeader) {
+        flushBlock();
+        currentHeaderLabel = m.trimmed.replace(/^#+\s*/, '');
+      } else if (m.isInstrumentalLine) {
+        flushBlock();
+      } else if (m.isSung) {
+        activeBlock.push(i);
+      }
+    }
+    flushBlock();
+
+    const ssmVocalSections = (options?.sections || []).filter(
+      s => s.isVocal !== false && s.type !== 'Intro' && s.type !== 'Instrumental' && s.type !== 'Outro'
+    );
+
+    const assignWeightedSpan = (indices: number[], spanStart: number, spanEnd: number) => {
+      const spanDur = Math.max(indices.length * 1.5, spanEnd - spanStart);
+      const totalW = indices.reduce((acc, idx) => acc + (lineWeight.get(idx) ?? 6), 0);
+      let cursor = spanStart;
+      for (const idx of indices) {
+        const w = lineWeight.get(idx) ?? 6;
+        const dur = spanDur * (w / Math.max(1, totalW));
+        nonLrcLineWindows.set(idx, { startTime: cursor, endTime: cursor + dur });
+        cursor += dur;
+      }
+    };
+
+    if (ssmVocalSections.length > 0 && vocalBlocks.length === ssmVocalSections.length) {
+      // Exact 1-to-1 alignment between lyrical vocal sections and SSM vocal sections
+      for (let b = 0; b < vocalBlocks.length; b++) {
+        assignWeightedSpan(
+          vocalBlocks[b].indices,
+          ssmVocalSections[b].startTime,
+          ssmVocalSections[b].endTime
+        );
+      }
+    } else if (ssmVocalSections.length > 0 && vocalBlocks.length > 1) {
+      // Sequential block-to-section mapping with fallback proportional splitting across vocal sections
+      const totalVocalSecSpan = ssmVocalSections.reduce(
+        (acc, s) => acc + Math.max(2, s.endTime - s.startTime),
+        0
+      );
+      if (vocalBlocks.length < ssmVocalSections.length && totalVocalSecSpan > 4) {
+        // Distribute blocks across ordered vocal section regions proportionally by line weights
+        const globalStart = ssmVocalSections[0].startTime;
+        const globalEnd = ssmVocalSections[ssmVocalSections.length - 1].endTime;
+        assignWeightedSpan(sungLineIndices, globalStart, globalEnd);
+      } else {
+        // More lyric blocks than detected vocal sections: distribute sequentially inside global vocal span
+        assignWeightedSpan(sungLineIndices, vocalStartBase, vocalStartBase + availableSingingDuration);
+      }
+    } else {
+      assignWeightedSpan(sungLineIndices, vocalStartBase, vocalStartBase + availableSingingDuration);
+    }
+  }
 
   const timingStrategy = options?.timingStrategy || 'phonetic';
+  const minIntraLineSpacingSec = Math.max(0.75, beatSec * 0.95);
 
   // Build ordered instrumental/outro chord buckets for any instrumental lines in the lyrics
   const midInstrumentalChords = classification.instrumental.filter(c => c.sectionType !== 'Outro');
@@ -927,7 +1019,6 @@ export function insertChordsIntoSyllables(
   const introChordPool =
     classification.intro.length > 0 ? classification.intro : normalizedSegments.slice(0, Math.min(4, normalizedSegments.length));
 
-  let sungCount = 0;
   let lastPlacedChord: string | null = null;
   let fallbackChordIdx = 0;
   let usedIntroBlock = false;
@@ -978,33 +1069,37 @@ export function insertChordsIntoSyllables(
       continue;
     }
 
-    // Determine sung line timing window
-    let lineStart: number;
-    let lineEnd: number;
-
-    const fromLrc = lrcLineMap.get(lineIndex);
-    if (fromLrc) {
-      lineStart = fromLrc.startTime;
-      lineEnd = fromLrc.endTime;
-    } else {
-      lineStart = vocalStartBase + sungCount * estimatedSecondsPerLine;
-      lineEnd = lineStart + estimatedSecondsPerLine;
-    }
-    sungCount++;
-
-    // Clean any existing chords and inline cues from the line to re-position on exact syllables
-    const cleanLine = stripInlinePerformanceCues(stripChordsFromText(meta.raw));
-    const syllabized = syllabifyLine(cleanLine);
+    const syllabized =
+      preSyllabized.get(lineIndex) ??
+      syllabifyLine(stripInlinePerformanceCues(stripChordsFromText(meta.raw)));
 
     if (syllabized.syllableCount === 0) {
       outputLines.push(meta.raw);
       continue;
     }
 
+    // Determine sung line timing window
+    let lineStart: number;
+    let lineEnd: number;
+    let sungEnd: number;
+
+    const fromLrc = lrcLineMap.get(lineIndex);
+    if (fromLrc) {
+      lineStart = fromLrc.startTime;
+      lineEnd = fromLrc.endTime;
+      const naturalDur = Math.max(1.8, syllabized.syllableCount * sylUnitSec + 0.6);
+      sungEnd = Math.min(lineEnd, lineStart + Math.max(naturalDur, (lineEnd - lineStart) * 0.72));
+    } else {
+      const win = nonLrcLineWindows.get(lineIndex);
+      lineStart = win ? win.startTime : vocalStartBase;
+      lineEnd = win ? win.endTime : lineStart + 4.0;
+      sungEnd = lineEnd;
+    }
+
     const syllableTimingMap = calculateSyllableTiming(
       syllabized.syllables,
       lineStart,
-      lineEnd,
+      sungEnd,
       timingStrategy
     );
 
@@ -1021,29 +1116,74 @@ export function insertChordsIntoSyllables(
     }
 
     if (chordsInWindow.length > 0) {
-      const initialChord = chordsInWindow[0].chord;
+      const firstSeg = chordsInWindow[0];
+      const tinyTailThreshold = Math.min(0.38, Math.max(0.18, (sungEnd - lineStart) * 0.18));
+      let startSegIdx = 0;
+
+      // Avoid letting a tiny decaying tail from the previous phrase steal syllable 0 when the true chord enters right at lineStart
+      if (
+        firstSeg.startTime < lineStart &&
+        firstSeg.endTime - lineStart < tinyTailThreshold &&
+        chordsInWindow.length > 1 &&
+        chordsInWindow[1].startTime <= lineStart + 0.55
+      ) {
+        startSegIdx = 1;
+      }
+
+      const initialChord = chordsInWindow[startSegIdx].chord;
       chordMap.set(0, initialChord);
       lastPlacedChord = initialChord;
+      let lastPlacedTime = Math.max(lineStart, chordsInWindow[startSegIdx].startTime);
+      let lastPlacedSylIdx = 0;
 
-      for (const chordSeg of chordsInWindow) {
-        if (chordSeg.startTime > lineStart + 0.3 && chordSeg.chord !== lastPlacedChord) {
-          let closestSyllableIndex = 0;
-          let minTimeDiff = Infinity;
+      const prosody = annotateLineSyllableProsody(syllabized);
+      const minSylGap = syllabized.syllables.length >= 5 ? 2 : 1;
 
-          for (let sylIdx = 0; sylIdx < syllabized.syllables.length; sylIdx++) {
-            const sylTime =
+      for (let segIdx = startSegIdx + 1; segIdx < chordsInWindow.length; segIdx++) {
+        const chordSeg = chordsInWindow[segIdx];
+        if (
+          chordSeg.startTime > lineStart + 0.35 &&
+          chordSeg.startTime <= sungEnd + 0.25 &&
+          chordSeg.chord !== lastPlacedChord &&
+          chordSeg.startTime - lastPlacedTime >= minIntraLineSpacingSec
+        ) {
+          let bestSylIdx = -1;
+          let bestScore = Infinity;
+
+          const minCandidateSyl = Math.min(
+            syllabized.syllables.length - 1,
+            lastPlacedSylIdx + minSylGap
+          );
+
+          for (let sylIdx = minCandidateSyl; sylIdx < syllabized.syllables.length; sylIdx++) {
+            if (chordMap.has(sylIdx)) continue;
+            const sylStart =
               syllableTimingMap.get(sylIdx) ??
-              lineStart + (sylIdx / syllabized.syllables.length) * (lineEnd - lineStart);
-            const diff = Math.abs(sylTime - chordSeg.startTime);
-            if (diff < minTimeDiff) {
-              minTimeDiff = diff;
-              closestSyllableIndex = sylIdx;
+              lineStart + (sylIdx / syllabized.syllables.length) * (sungEnd - lineStart);
+            const sylEnd =
+              sylIdx + 1 < syllabized.syllables.length
+                ? (syllableTimingMap.get(sylIdx + 1) ??
+                   lineStart + ((sylIdx + 1) / syllabized.syllables.length) * (sungEnd - lineStart))
+                : sungEnd;
+            const sylCenter = sylStart + (sylEnd - sylStart) * 0.35;
+            const timeDiff = Math.abs(sylCenter - chordSeg.startTime);
+
+            // Prosody tie-breaker: prefer stressed syllables and word starts when close in time
+            const p = prosody[sylIdx];
+            const prosodyBonus = p ? (p.isStressed ? 0.18 : 0) + (p.isWordStart ? 0.12 : 0) : 0;
+            const score = timeDiff - prosodyBonus;
+
+            if (score < bestScore) {
+              bestScore = score;
+              bestSylIdx = sylIdx;
             }
           }
 
-          if (closestSyllableIndex > 0 && !chordMap.has(closestSyllableIndex)) {
-            chordMap.set(closestSyllableIndex, chordSeg.chord);
+          if (bestSylIdx > 0 && !chordMap.has(bestSylIdx)) {
+            chordMap.set(bestSylIdx, chordSeg.chord);
             lastPlacedChord = chordSeg.chord;
+            lastPlacedTime = chordSeg.startTime;
+            lastPlacedSylIdx = bestSylIdx;
           }
         }
       }

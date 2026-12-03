@@ -1219,9 +1219,9 @@ Detecta de forma rigurosa:
 4. timeSignature: compás musical (ej. '4/4', '3/4', '6/8', '2/4', '5/4', '7/8', '7/4', '5/8', '9/8', '12/8').
 5. tuning: afinación estimada del instrumento (ej. 'Estándar (EADGBE)', 'Drop D', 'Capo 2').
 6. chordProgression: resumen sintético de la secuencia armónica principal (ej. 'Am - F - C - G').
-7. chords: lista cronológica de los acordes detectados con su timestamp aproximado y la sección (Intro, Estrofa, Estribillo, Puente).
+7. chords: lista cronológica ÚNICAMENTE de los cambios reales de acorde alineados a inicio de compás o tiempo fuerte (habitualmente 1 o 2 acordes por compás). Ignora notas de paso vocales, rasgueos percusivos o adornos transitorios de guitarra; no repitas el mismo acorde en entradas consecutivas y usa cifrado limpio estándar (solo añade bajos tipo C/G si el bajo invertido se sostiene claramente todo el compás).
 8. musicalNotes: observaciones estilísticas sobre ritmo, dinámica y arpegio.
-9. suggestedLyricsChords: versos sugeridos con acordes entre corchetes para la letra (ej. '[Am] Verso inicial... [G] siguiente línea').`
+9. suggestedLyricsChords: versos sugeridos con acordes entre corchetes colocados exactamente delante de la sílaba tónica o inicio de palabra donde ocurre el cambio real de compás (ej. '[Am] Verso inicial... [G] siguiente línea').`
             }
           ]
         },
@@ -1257,6 +1257,36 @@ Detecta de forma rigurosa:
       });
 
       const parsed = JSON.parse(response.text || '{}');
+      if (Array.isArray(parsed.chords)) {
+        const parseTs = (ts: unknown): number => {
+          if (typeof ts !== 'string') return 0;
+          const parts = ts.trim().split(':').map(Number);
+          if (parts.length === 2 && Number.isFinite(parts[0]) && Number.isFinite(parts[1])) {
+            return parts[0] * 60 + parts[1];
+          }
+          return 0;
+        };
+        const sortedChords = [...parsed.chords]
+          .filter((item: any) => item && typeof item.chord === 'string' && item.chord.trim())
+          .sort((a: any, b: any) => parseTs(a.timestamp) - parseTs(b.timestamp));
+
+        const dedupedChords: any[] = [];
+        for (const item of sortedChords) {
+          const cleanChord = String(item.chord).trim();
+          if (cleanChord === 'N.C.') continue;
+          const prev = dedupedChords[dedupedChords.length - 1];
+          if (prev && prev.chord === cleanChord) {
+            if (!prev.section && item.section) prev.section = item.section;
+            continue;
+          }
+          dedupedChords.push({
+            ...item,
+            chord: cleanChord
+          });
+        }
+        parsed.chords = dedupedChords;
+      }
+
       return res.json({
         success: true,
         source: 'gemini_ai',

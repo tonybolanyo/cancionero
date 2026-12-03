@@ -349,10 +349,15 @@ export function useAudioAnalyzerWorkflow({
 
       let detectedBeats: number[] | undefined;
       let detectedDownbeats: number[] | undefined;
+      let detectedMeter: string | undefined;
+      let resolvedTempo: number | undefined = res.bpm;
       try {
         const beats = await analyzeBeatsAndOnsets(audioBuffer, { minBpm: minT, maxBpm: maxT });
         setBeatAnalysis(beats);
         detectedBeats = beats.beats;
+        if (beats.tempo > 0) {
+          resolvedTempo = beats.tempo;
+        }
 
         try {
           const estimatedMeter = estimateMeter({
@@ -363,6 +368,7 @@ export function useAudioAnalyzerWorkflow({
           });
           setMeterAnalysis(estimatedMeter);
           detectedDownbeats = estimatedMeter.downbeats;
+          detectedMeter = estimatedMeter.meter;
         } catch (meterErr) {
           console.warn('Meter estimation warning:', meterErr);
         }
@@ -370,7 +376,11 @@ export function useAudioAnalyzerWorkflow({
         console.warn('Onsets / Beat grid analysis warning:', beatErr);
       }
 
-      void analyzeKey(audioBuffer, detectedBeats);
+      void analyzeKey(audioBuffer, detectedBeats, {
+        tempo: resolvedTempo,
+        downbeats: detectedDownbeats,
+        meter: detectedMeter
+      });
 
       setIsAnalyzingStructure(true);
       void analyzeStructureWithWorker({
