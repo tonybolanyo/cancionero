@@ -5,6 +5,27 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.12.0] - 2026-12-03
+
+### 🎉 Features
+
+- implement video visualizer template system ([ce753c4](../../commit/ce753c4)) - Tony G. Bolaño
+
+### 🎨 Styling
+
+- improve PDF cover page layout and alignment ([abdd0f8](../../commit/abdd0f8)) - Tony G. Bolaño
+
+### 🔄 Other Changes
+
+- feat ([ec238b8](../../commit/ec238b8)) - lyrics): add support for performance cues (Tony G. Bolaño
+- feat ([3bf6927](../../commit/3bf6927)) - sync): [ccbf592] chore: add song erase una vez el mañana (Tony G. Bolaño
+- feat ([59ac20b](../../commit/59ac20b)) - album): guardar álbum "El lugar al que volver" (Tony G. Bolaño
+
+---
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
 ## [2.11.0] - 2026-12-01
 
 ### 🎉 Features
