@@ -30,52 +30,7 @@ jobs:
 
       - name: Calculate version
         id: version
-        run: |
-          # Get current version from package.json
-          CURRENT_VERSION=$(node -p "require('./package.json').version")
-          echo "current_version=$CURRENT_VERSION" >> $GITHUB_OUTPUT
-          
-          # Get commits since last tag
-          LAST_TAG=$(git describe --tags --abbrev=0 2>/dev/null || echo "")
-          
-          if [ -z "$LAST_TAG" ]; then
-            COMMITS=$(git rev-list --all --oneline)
-          else
-            COMMITS=$(git rev-list $LAST_TAG..HEAD --oneline)
-          fi
-          
-          # Determine version bump
-          BREAKING=$(echo "$COMMITS" | grep -c "^.*!:" || true)
-          FEATURES=$(echo "$COMMITS" | grep -c "^.*feat:" || true)
-          FIXES=$(echo "$COMMITS" | grep -c "^.*fix:" || true)
-          
-          IFS='.' read -r MAJOR MINOR PATCH <<< "$CURRENT_VERSION"
-          PATCH=${PATCH:-0}
-          
-          NEW_VERSION="$MAJOR.$MINOR.$PATCH"
-          
-          if [ $BREAKING -gt 0 ]; then
-            MAJOR=$((MAJOR + 1))
-            MINOR=0
-            PATCH=0
-            NEW_VERSION="$MAJOR.$MINOR.$PATCH"
-            SHOULD_RELEASE=true
-          elif [ $FEATURES -gt 0 ]; then
-            MINOR=$((MINOR + 1))
-            PATCH=0
-            NEW_VERSION="$MAJOR.$MINOR.$PATCH"
-            SHOULD_RELEASE=true
-          elif [ $FIXES -gt 0 ]; then
-            PATCH=$((PATCH + 1))
-            NEW_VERSION="$MAJOR.$MINOR.$PATCH"
-            SHOULD_RELEASE=true
-          else
-            SHOULD_RELEASE=false
-          fi
-          
-          echo "version=$NEW_VERSION" >> $GITHUB_OUTPUT
-          echo "should_release=$SHOULD_RELEASE" >> $GITHUB_OUTPUT
-          echo "Version calculated: $NEW_VERSION (should_release: $SHOULD_RELEASE)"
+        run: node scripts/version-analyzer.mjs --github-output
 
       - name: Install dependencies
         if: ${{ steps.version.outputs.should_release == 'true' }}
