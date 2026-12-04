@@ -815,6 +815,7 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
             audioTakes: syncedAudio.audioTakes || parsed.audioTakes,
             primaryAudioTakeId: syncedAudio.primaryAudioTakeId || parsed.primaryAudioTakeId,
             audioAnalysis: parsed.audioAnalysis || savedAudioAnalysis || undefined,
+            chordVoicings: parsed.chordVoicings || song?.chordVoicings || undefined,
             updatedAt: new Date().toISOString()
           };
         } catch (err) {
@@ -865,6 +866,7 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
           lyrics: lyrics.trim(),
           lrc: lrc.trim() || undefined,
           audioAnalysis: savedAudioAnalysis || undefined,
+          chordVoicings: song?.chordVoicings || undefined,
           createdAt: song?.createdAt || new Date().toISOString(),
           updatedAt: new Date().toISOString()
         };

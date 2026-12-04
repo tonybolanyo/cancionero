@@ -39,6 +39,11 @@ export interface DetectedChord {
   seconds?: number;
   chord: string;
   section?: string;
+  confidence?: number;
+  lowestMidi?: number;
+  centroidMidi?: number;
+  suggestedBaseFret?: number;
+  inversion?: 'root' | '1st' | '2nd' | '3rd' | 'slash';
 }
 
 export interface AudioAnalysisResult {
@@ -339,7 +344,12 @@ export async function analyzeAudioBufferWithWebAudio(
         timestamp: formatTimestamp(seg.startTime),
         seconds: sec,
         chord: seg.chord,
-        section
+        section,
+        ...(seg.confidence !== undefined ? { confidence: seg.confidence } : {}),
+        ...(seg.lowestMidi !== undefined ? { lowestMidi: seg.lowestMidi } : {}),
+        ...(seg.centroidMidi !== undefined ? { centroidMidi: seg.centroidMidi } : {}),
+        ...(seg.suggestedBaseFret !== undefined ? { suggestedBaseFret: seg.suggestedBaseFret } : {}),
+        ...(seg.inversion !== undefined ? { inversion: seg.inversion } : {})
       });
     });
   } else {

@@ -35,6 +35,10 @@ export interface ChordSegment {
   chord: string;
   confidence: number;
   strength?: number;
+  lowestMidi?: number;
+  centroidMidi?: number;
+  suggestedBaseFret?: number;
+  inversion?: 'root' | '1st' | '2nd' | '3rd' | 'slash';
 }
 
 export interface KeyAnalysis {
@@ -259,7 +263,9 @@ function poolEssentiaFramesToBeatWindows(
       confidence: Number(Math.max(0, Math.min(1, bestConf)).toFixed(3)),
       bassEstimate: w.bassEstimate,
       midChroma: w.midChroma,
-      highChroma: w.highChroma
+      highChroma: w.highChroma,
+      lowestMidi: w.lowestMidi,
+      centroidMidi: w.centroidMidi
     });
   }
 
@@ -339,7 +345,11 @@ function extractChordProgression(
         endTime: s.endTime,
         chord: s.chord,
         confidence: s.confidence ?? 0.75,
-        strength: s.confidence ?? 0.75
+        strength: s.confidence ?? 0.75,
+        lowestMidi: s.lowestMidi,
+        centroidMidi: s.centroidMidi,
+        suggestedBaseFret: s.suggestedBaseFret,
+        inversion: s.inversion
       }));
     }
 
@@ -368,7 +378,9 @@ function extractChordProgression(
           confidence: Number.isFinite(strength) ? Math.max(0, Math.min(1, strength)) : 0.7,
           bassEstimate: win?.bassEstimate,
           midChroma: win?.midChroma,
-          highChroma: win?.highChroma
+          highChroma: win?.highChroma,
+          lowestMidi: win?.lowestMidi,
+          centroidMidi: win?.centroidMidi
         });
       }
     }
@@ -391,7 +403,11 @@ function extractChordProgression(
       endTime: seg.endTime,
       chord: seg.chord,
       confidence: seg.confidence ?? 0.75,
-      strength: seg.confidence ?? 0.75
+      strength: seg.confidence ?? 0.75,
+      lowestMidi: seg.lowestMidi,
+      centroidMidi: seg.centroidMidi,
+      suggestedBaseFret: seg.suggestedBaseFret,
+      inversion: seg.inversion
     }));
   } catch (err) {
     console.warn('Essentia continuous chord detection warning:', err);
@@ -410,7 +426,11 @@ function extractChordProgression(
         endTime: s.endTime,
         chord: s.chord,
         confidence: s.confidence ?? 0.75,
-        strength: s.confidence ?? 0.75
+        strength: s.confidence ?? 0.75,
+        lowestMidi: s.lowestMidi,
+        centroidMidi: s.centroidMidi,
+        suggestedBaseFret: s.suggestedBaseFret,
+        inversion: s.inversion
       }));
     }
     return [];

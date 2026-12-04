@@ -1,8 +1,18 @@
 import { useEffect, useState } from 'react';
-import { ChordPosition, loadChordDictionary, getChordPositions } from '../services/chordDictionaryService';
+import {
+  ChordPosition,
+  loadChordDictionary,
+  getChordPositions,
+  getBestDictionaryPositionIndex
+} from '../services/chordDictionaryService';
 
 export interface UseChordPositionsOptions {
   chord: string;
+  tuning?: string;
+  targetBaseFret?: number;
+  targetLowestMidi?: number;
+  targetCentroidMidi?: number;
+  previousFrets?: number[];
 }
 
 export interface UseChordPositionsResult {
@@ -14,7 +24,14 @@ export interface UseChordPositionsResult {
   hasMultiplePositions: boolean;
 }
 
-export function useChordPositions({ chord }: UseChordPositionsOptions): UseChordPositionsResult {
+export function useChordPositions({
+  chord,
+  tuning,
+  targetBaseFret,
+  targetLowestMidi,
+  targetCentroidMidi,
+  previousFrets
+}: UseChordPositionsOptions): UseChordPositionsResult {
   const [positions, setPositions] = useState<ChordPosition[]>([]);
   const [selectedPosition, setSelectedPosition] = useState<number>(0);
   const [isLoading, setIsLoading] = useState<boolean>(true);
@@ -28,7 +45,14 @@ export function useChordPositions({ chord }: UseChordPositionsOptions): UseChord
         await loadChordDictionary();
         const chordPositions = getChordPositions(chord);
         setPositions(chordPositions);
-        setSelectedPosition(0);
+        const bestIdx = getBestDictionaryPositionIndex(chordPositions, chord, {
+          tuning,
+          targetBaseFret,
+          targetLowestMidi,
+          targetCentroidMidi,
+          previousFrets
+        });
+        setSelectedPosition(bestIdx);
       } catch (err) {
         const message = err instanceof Error ? err.message : 'Error loading chord positions';
         setError(message);
@@ -39,7 +63,7 @@ export function useChordPositions({ chord }: UseChordPositionsOptions): UseChord
     };
 
     loadPositions();
-  }, [chord]);
+  }, [chord, tuning, targetBaseFret, targetLowestMidi, targetCentroidMidi, previousFrets]);
 
   return {
     positions,

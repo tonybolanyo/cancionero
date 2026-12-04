@@ -38,8 +38,10 @@ import { calculateSongCompleteness } from '../utils/songwriterHelper';
 import { PitchShiftPlayer, AudioEqMode } from '../lib/audio/pitchShiftPlayer';
 import {
   InstrumentType,
+  SavedChordVoicingOverride,
   extractUniqueChordsFromLyrics,
-  chordShapeWithCapo
+  chordShapeWithCapo,
+  resolveSongChordVoicings
 } from '../lib/music/chordDiagrams';
 import { chordToFunctionalSymbol } from '../lib/music/harmonyEngine';
 import { playChordPreview, playChordProgression, ProgressionPlaybackHandle } from '../lib/audio/chordSynth';
@@ -623,6 +625,48 @@ export const SongDetailPage: React.FC<SongDetailPageProps> = ({
     [transposedLyrics]
   );
 
+  const resolvedSongVoicings = useMemo(
+    () =>
+      resolveSongChordVoicings(uniqueSongChords, {
+        instrument,
+        tuning: song.tuning,
+        capoFret,
+        semitones,
+        accidentalPreference,
+        referenceKey: currentKey,
+        audioAnalysisChords: song.audioAnalysis?.chords,
+        savedVoicings: song.chordVoicings
+      }),
+    [
+      uniqueSongChords,
+      instrument,
+      song.tuning,
+      capoFret,
+      semitones,
+      accidentalPreference,
+      currentKey,
+      song.audioAnalysis?.chords,
+      song.chordVoicings
+    ]
+  );
+
+  const handleSaveChordVoicing = useCallback(
+    (soundingChord: string, override: SavedChordVoicingOverride) => {
+      if (!isAuthor) return;
+      const updatedSong: Song = {
+        ...song,
+        chordVoicings: {
+          ...(song.chordVoicings ?? {}),
+          [soundingChord]: override
+        },
+        updatedAt: new Date().toISOString()
+      };
+      StorageService.upsertSong(updatedSong);
+      onSaveSong?.(updatedSong);
+    },
+    [isAuthor, song, onSaveSong]
+  );
+
   const stopProgressionPlayback = () => {
     progressionHandleRef.current?.stop();
     progressionHandleRef.current = null;
@@ -644,6 +688,7 @@ export const SongDetailPage: React.FC<SongDetailPageProps> = ({
       timeSignature: song.timeSignature || '4/4',
       instrument,
       tuning: song.tuning,
+      voicingMap: resolvedSongVoicings.bySoundingChord,
       onChordChange: (idx) => setActiveProgressionStep({ id: progId, index: idx }),
       onEnded: () => {
         setPlayingProgressionId(null);
@@ -696,7 +741,13 @@ export const SongDetailPage: React.FC<SongDetailPageProps> = ({
 
   const handleInlineChordClick = (soundingChord: string) => {
     setActiveChordDiagram(soundingChord);
-    playChordPreview(soundingChord, instrument, song.tuning);
+    playChordPreview(
+      soundingChord,
+      instrument,
+      song.tuning,
+      0,
+      resolvedSongVoicings.bySoundingChord[soundingChord]
+    );
   };
 
   const stageItems = useMemo(() => {
@@ -1069,6 +1120,10 @@ export const SongDetailPage: React.FC<SongDetailPageProps> = ({
           notationView={notationView}
           onNotationViewChange={setNotationView}
           accidentalPreference={accidentalPreference}
+          semitones={semitones}
+          audioAnalysisChords={song.audioAnalysis?.chords}
+          savedVoicings={song.chordVoicings}
+          onSaveVoicing={isAuthor ? handleSaveChordVoicing : undefined}
           activeChord={activeChordDiagram}
           onChordSelect={setActiveChordDiagram}
         />

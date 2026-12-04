@@ -393,6 +393,9 @@ export function songToMarkdown(song: Song): string {
     song?.notes ? `notes: ${quoteYamlString(song.notes)}` : null,
     song?.lrc ? `lrc: ${quoteYamlString(song.lrc)}` : null,
     song?.audioAnalysis ? `audioAnalysis: ${quoteYamlString(JSON.stringify(song.audioAnalysis))}` : null,
+    song?.chordVoicings && Object.keys(song.chordVoicings).length > 0
+      ? `chordVoicings: ${quoteYamlString(JSON.stringify(song.chordVoicings))}`
+      : null,
     song?.tags && song.tags.length > 0
       ? `tags: [${song.tags.map((t) => quoteYamlString(String(t))).join(', ')}]`
       : null,
@@ -488,6 +491,20 @@ export function markdownToSong(markdown: string, fallbackId?: string): Song {
     }
   }
 
+  let parsedChordVoicings: Song['chordVoicings'] | undefined = undefined;
+  if (meta.chordVoicings && typeof meta.chordVoicings === 'object' && !Array.isArray(meta.chordVoicings)) {
+    parsedChordVoicings = meta.chordVoicings as Song['chordVoicings'];
+  } else if (typeof meta.chordVoicings === 'string' && meta.chordVoicings.trim()) {
+    try {
+      const candidate = JSON.parse(meta.chordVoicings);
+      if (candidate && typeof candidate === 'object' && !Array.isArray(candidate)) {
+        parsedChordVoicings = candidate as Song['chordVoicings'];
+      }
+    } catch (e) {
+      console.warn('Failed to parse chordVoicings from markdown frontmatter', e);
+    }
+  }
+
   let parsedAudioTakes: AudioTake[] | undefined = undefined;
   if (Array.isArray(meta.audioTakes)) {
     parsedAudioTakes = (meta.audioTakes as AudioTake[])
@@ -551,6 +568,7 @@ export function markdownToSong(markdown: string, fallbackId?: string): Song {
     notes: asOptionalString(meta.notes) || undefined,
     lrc: asOptionalString(meta.lrc) || undefined,
     audioAnalysis: parsedAudioAnalysis,
+    chordVoicings: parsedChordVoicings && Object.keys(parsedChordVoicings).length > 0 ? parsedChordVoicings : undefined,
     tags: parsedTags && parsedTags.length > 0 ? parsedTags : undefined,
     lyrics: lyricsBody,
     createdAt: asOptionalString(meta.createdAt) || now,

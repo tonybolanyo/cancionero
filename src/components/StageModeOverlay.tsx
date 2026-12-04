@@ -30,7 +30,8 @@ import {
 import {
   InstrumentType,
   chordShapeWithCapo,
-  extractUniqueChordsFromLyrics
+  extractUniqueChordsFromLyrics,
+  resolveSongChordVoicings
 } from '../lib/music/chordDiagrams';
 import { chordToFunctionalSymbol } from '../lib/music/harmonyEngine';
 import { playChordPreview } from '../lib/audio/chordSynth';
@@ -256,6 +257,23 @@ export const StageModeOverlay: React.FC<StageModeOverlayProps> = ({
   const uniqueChords = useMemo(
     () => extractUniqueChordsFromLyrics(transposedLyrics),
     [transposedLyrics]
+  );
+
+  const resolvedStageVoicings = useMemo(
+    () =>
+      song
+        ? resolveSongChordVoicings(uniqueChords, {
+            instrument,
+            tuning: song.tuning,
+            capoFret,
+            semitones,
+            accidentalPreference,
+            referenceKey: soundingKey,
+            audioAnalysisChords: song.audioAnalysis?.chords,
+            savedVoicings: song.chordVoicings
+          })
+        : { bySoundingChord: {}, entries: {} },
+    [song, uniqueChords, instrument, capoFret, semitones, accidentalPreference, soundingKey]
   );
 
   if (!song) return null;
@@ -616,10 +634,12 @@ export const StageModeOverlay: React.FC<StageModeOverlayProps> = ({
       {showDiagrams && uniqueChords.length > 0 && (
         <div className="px-4 sm:px-6 py-2.5 bg-[var(--bg-surface-subtle)] border-b border-[var(--border-subtle)] flex items-center gap-2 overflow-x-auto shrink-0">
           {uniqueChords.map(sounding => {
+            const entry = resolvedStageVoicings.entries[sounding];
             const shape =
-              capoFret > 0 && instrument !== 'piano'
+              entry?.shapeChord ??
+              (capoFret > 0 && instrument !== 'piano'
                 ? chordShapeWithCapo(sounding, capoFret, accidentalPreference)
-                : sounding;
+                : sounding);
             return (
               <ChordDiagramCard
                 key={sounding}
@@ -627,6 +647,8 @@ export const StageModeOverlay: React.FC<StageModeOverlayProps> = ({
                 soundingChord={sounding}
                 instrument={instrument}
                 tuning={song.tuning}
+                voicingOverride={entry?.voicing}
+                positionLabel={entry?.positionLabel}
                 compact
               />
             );
@@ -700,7 +722,16 @@ export const StageModeOverlay: React.FC<StageModeOverlayProps> = ({
                             {seg.chord && (
                               <button
                                 type="button"
-                                onClick={() => seg.chord && playChordPreview(seg.chord, instrument, song.tuning)}
+                                onClick={() =>
+                                  seg.chord &&
+                                  playChordPreview(
+                                    seg.chord,
+                                    instrument,
+                                    song.tuning,
+                                    0,
+                                    resolvedStageVoicings.bySoundingChord[seg.chord]
+                                  )
+                                }
                                 className={`text-left font-mono font-bold text-[var(--accent-primary)] select-none ${chordSizeClass} cursor-pointer hover:underline`}
                               >
                                 {displayChord}

@@ -17,6 +17,7 @@ import { siteMetadata } from './siteConfig';
 import {
   extractUniqueChordsFromLyrics,
   getGuitarVoicing,
+  resolveSongChordVoicings,
   FrettedVoicing
 } from '../lib/music/chordDiagrams';
 import { resolveAppUrl } from './appUrl';
@@ -1764,7 +1765,8 @@ function drawChordDiagramPdf(
   voicing: FrettedVoicing,
   x: number,
   y: number,
-  cellW: number
+  cellW: number,
+  subLabel?: string
 ): void {
   const numStrings = 6;
   const numFrets = 4;
@@ -1780,6 +1782,13 @@ function drawChordDiagramPdf(
   doc.setFontSize(8.2);
   doc.setTextColor(...PDF_COLORS.ink);
   doc.text(sanitizePdfText(voicing.chord), x + cellW / 2, y + 3.2, { align: 'center' });
+
+  if (subLabel) {
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(5.0);
+    doc.setTextColor(...PDF_COLORS.slate);
+    doc.text(sanitizePdfText(subLabel), x + cellW / 2, gridY + gridH + 2.3, { align: 'center' });
+  }
 
   // 2. Nut or Base Fret Indicator
   if (voicing.baseFret <= 1) {
@@ -2902,13 +2911,32 @@ export async function buildSongbookPdfDocument(
         doc.setLineWidth(0.25);
         doc.roundedRect(margin, cursorY, contentWidth, numRows * rowH + 2.2, 1.2, 1.2, 'FD');
 
+        const resolvedPdfVoicings = resolveSongChordVoicings(cappedChords, {
+          instrument: 'guitar',
+          tuning: song.tuning,
+          semitones,
+          accidentalPreference,
+          referenceKey: currentKey,
+          audioAnalysisChords: song.audioAnalysis?.chords,
+          savedVoicings: song.chordVoicings
+        });
+
         cappedChords.forEach((chordSymbol, cIdx) => {
           const row = Math.floor(cIdx / maxDiagramsPerRow);
           const col = cIdx % maxDiagramsPerRow;
           const dx = margin + col * cellW;
           const dy = cursorY + 1.3 + row * rowH;
-          const voicing = getGuitarVoicing(chordSymbol, song.tuning);
-          drawChordDiagramPdf(doc, voicing, dx, dy, cellW);
+          const entry = resolvedPdfVoicings.entries[chordSymbol];
+          const voicing =
+            entry?.voicing && entry.voicing.instrument !== 'piano'
+              ? entry.voicing
+              : getGuitarVoicing(chordSymbol, song.tuning);
+          const pdfSubLabel = entry?.inversionLabel
+            ? entry.inversionLabel
+            : voicing.baseFret > 1
+            ? `Traste ${voicing.baseFret}`
+            : undefined;
+          drawChordDiagramPdf(doc, voicing, dx, dy, cellW, pdfSubLabel);
         });
 
         cursorY += totalDiagramsH + 2.5;

@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Volume2, Guitar, Piano, Sparkles, Music } from 'lucide-react';
+import { Volume2, Guitar, Piano, Sparkles, Music, RefreshCw } from 'lucide-react';
 import {
   ChordVoicing,
   FrettedVoicing,
@@ -7,12 +7,15 @@ import {
   InstrumentType,
   CapoSuggestion,
   StringLabelMode,
+  AudioChordContextHint,
+  SavedChordVoicingOverride,
   getChordVoicing,
   getFrettedStringDetails,
   getPianoNoteDetails,
   resolveGuitarTuning,
   suggestOptimalCapo,
-  chordShapeWithCapo
+  chordShapeWithCapo,
+  resolveSongChordVoicings
 } from '../lib/music/chordDiagrams';
 import { chordToFunctionalSymbol } from '../lib/music/harmonyEngine';
 import { playChordPreview } from '../lib/audio/chordSynth';
@@ -463,6 +466,10 @@ export interface ChordDiagramCardProps {
   functionalLabel?: string;
   stringLabelMode?: StringLabelMode;
   referenceKey?: string;
+  voicingOverride?: ChordVoicing;
+  positionLabel?: string;
+  candidateCount?: number;
+  onCyclePosition?: () => void;
   highlighted?: boolean;
   compact?: boolean;
   onSelect?: (chord: string) => void;
@@ -476,24 +483,35 @@ export const ChordDiagramCard: React.FC<ChordDiagramCardProps> = ({
   functionalLabel,
   stringLabelMode = 'notes',
   referenceKey,
+  voicingOverride,
+  positionLabel,
+  candidateCount = 1,
+  onCyclePosition,
   highlighted = false,
   compact = false,
   onSelect
 }) => {
   const voicing: ChordVoicing = useMemo(
-    () => getChordVoicing(chord, instrument, tuning),
-    [chord, instrument, tuning]
+    () => voicingOverride ?? getChordVoicing(chord, instrument, tuning),
+    [voicingOverride, chord, instrument, tuning]
   );
 
   const handleClick = () => {
-    playChordPreview(soundingChord || chord, instrument, tuning);
+    playChordPreview(soundingChord || chord, instrument, tuning, 0, voicing);
     onSelect?.(chord);
   };
 
   return (
-    <button
-      type="button"
+    <div
+      role="button"
+      tabIndex={0}
       onClick={handleClick}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          handleClick();
+        }
+      }}
       className={`group flex flex-col items-center rounded-xl border transition-all cursor-pointer shrink-0 ${
         compact ? 'px-2.5 py-2' : 'px-3.5 py-2.5'
       } ${
@@ -501,19 +519,44 @@ export const ChordDiagramCard: React.FC<ChordDiagramCardProps> = ({
           ? 'bg-[var(--accent-subtle)] border-[var(--accent-primary)] ring-1 ring-[var(--accent-primary)] shadow-sm'
           : 'bg-[var(--bg-surface)] border-[var(--border-subtle)] hover:border-[var(--accent-border)] hover:bg-[var(--bg-surface-subtle)]'
       }`}
-      title={`Pulsa para escuchar ${soundingChord || chord} (${instrument})`}
+      title={`Pulsa para escuchar ${soundingChord || chord} (${instrument})${positionLabel ? ` · ${positionLabel}` : ''}`}
     >
-      <div className="w-full flex items-center justify-between gap-1.5 mb-1">
+      <div className="w-full flex items-center justify-between gap-1.5 mb-0.5">
         <span className="font-mono font-bold text-xs text-[var(--accent-primary)]">
           {chord}
         </span>
-        <Volume2 className="w-3 h-3 text-[var(--text-muted)] group-hover:text-[var(--accent-primary)] transition-colors" />
+        <div className="flex items-center gap-1">
+          {candidateCount > 1 && onCyclePosition && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onCyclePosition();
+              }}
+              className="p-0.5 rounded text-[var(--text-muted)] hover:text-[var(--accent-primary)] hover:bg-[var(--bg-surface-subtle)] transition-colors cursor-pointer"
+              title="Cambiar posición en el mástil"
+              aria-label={`Cambiar posición de ${chord}`}
+            >
+              <RefreshCw className="w-3 h-3" />
+            </button>
+          )}
+          <Volume2 className="w-3 h-3 text-[var(--text-muted)] group-hover:text-[var(--accent-primary)] transition-colors" />
+        </div>
       </div>
 
-      {functionalLabel && (
-        <span className="text-[10px] font-mono text-[var(--text-muted)] mb-1">
-          {functionalLabel}
-        </span>
+      {(functionalLabel || positionLabel) && (
+        <div className="w-full flex flex-col items-center mb-1 leading-tight">
+          {functionalLabel && (
+            <span className="text-[10px] font-mono text-[var(--text-muted)]">
+              {functionalLabel}
+            </span>
+          )}
+          {positionLabel && (
+            <span className="text-[9.5px] font-mono text-[var(--text-secondary)] truncate max-w-[138px]">
+              {positionLabel}
+            </span>
+          )}
+        </div>
       )}
 
       {voicing.instrument === 'piano' ? (
@@ -538,7 +581,7 @@ export const ChordDiagramCard: React.FC<ChordDiagramCardProps> = ({
           Suena: {soundingChord}
         </span>
       )}
-    </button>
+    </div>
   );
 };
 
@@ -553,6 +596,10 @@ export interface SongChordsBarProps {
   notationView: HarmonicNotationView;
   onNotationViewChange: (view: HarmonicNotationView) => void;
   accidentalPreference: AccidentalPreference;
+  semitones?: number;
+  audioAnalysisChords?: AudioChordContextHint[];
+  savedVoicings?: Record<string, SavedChordVoicingOverride>;
+  onSaveVoicing?: (soundingChord: string, override: SavedChordVoicingOverride) => void;
   activeChord?: string | null;
   onChordSelect?: (chord: string) => void;
   compact?: boolean;
@@ -569,12 +616,50 @@ export const SongChordsBar: React.FC<SongChordsBarProps> = ({
   notationView,
   onNotationViewChange,
   accidentalPreference,
+  semitones = 0,
+  audioAnalysisChords,
+  savedVoicings,
+  onSaveVoicing,
   activeChord,
   onChordSelect,
   compact = false
 }) => {
   const [stringLabelMode, setStringLabelMode] = useState<StringLabelMode>('notes');
   const [degreeReference, setDegreeReference] = useState<'chord' | 'key'>('chord');
+  const [sessionVoicingOverrides, setSessionVoicingOverrides] = useState<Record<string, SavedChordVoicingOverride>>({});
+
+  const mergedSavedVoicings = useMemo(
+    () => ({
+      ...(savedVoicings ?? {}),
+      ...sessionVoicingOverrides
+    }),
+    [savedVoicings, sessionVoicingOverrides]
+  );
+
+  const resolvedVoicings = useMemo(
+    () =>
+      resolveSongChordVoicings(chords, {
+        instrument,
+        tuning,
+        capoFret,
+        semitones,
+        accidentalPreference,
+        referenceKey: soundingKey,
+        audioAnalysisChords,
+        savedVoicings: mergedSavedVoicings
+      }),
+    [
+      chords,
+      instrument,
+      tuning,
+      capoFret,
+      semitones,
+      accidentalPreference,
+      soundingKey,
+      audioAnalysisChords,
+      mergedSavedVoicings
+    ]
+  );
 
   const tuningSpec = useMemo(() => resolveGuitarTuning(tuning), [tuning]);
   const capoSuggestions: CapoSuggestion[] = useMemo(
@@ -782,14 +867,44 @@ export const SongChordsBar: React.FC<SongChordsBarProps> = ({
       {/* Chord Diagrams Strip */}
       <div className="flex items-stretch gap-2.5 overflow-x-auto pb-1">
         {chords.map((soundingChord) => {
+          const entry = resolvedVoicings.entries[soundingChord];
           const shapeChord =
-            capoFret > 0 && instrument !== 'piano'
+            entry?.shapeChord ??
+            (capoFret > 0 && instrument !== 'piano'
               ? chordShapeWithCapo(soundingChord, capoFret, accidentalPreference)
-              : soundingChord;
+              : soundingChord);
           const functionalLabel =
             notationView !== 'chords'
               ? chordToFunctionalSymbol(soundingChord, soundingKey, notationView)
               : chordToFunctionalSymbol(soundingChord, soundingKey, 'roman');
+          const candidates = entry?.candidates ?? [];
+          const currentFretsKey =
+            entry?.voicing && entry.voicing.instrument !== 'piano'
+              ? entry.voicing.frets.join(',')
+              : '';
+
+          const handleCyclePosition =
+            candidates.length > 1
+              ? () => {
+                  const curIdx = candidates.findIndex(
+                    (c) => c.voicing.frets.join(',') === currentFretsKey
+                  );
+                  const nextCandidate = candidates[(curIdx + 1) % candidates.length];
+                  if (!nextCandidate) return;
+                  const nextOverride: SavedChordVoicingOverride = {
+                    frets: nextCandidate.voicing.frets,
+                    baseFret: nextCandidate.voicing.baseFret,
+                    barre: nextCandidate.voicing.barre,
+                    positionName: nextCandidate.positionName,
+                    chord: shapeChord
+                  };
+                  setSessionVoicingOverrides((prev) => ({
+                    ...prev,
+                    [soundingChord]: nextOverride
+                  }));
+                  onSaveVoicing?.(soundingChord, nextOverride);
+                }
+              : undefined;
 
           return (
             <ChordDiagramCard
@@ -801,6 +916,10 @@ export const SongChordsBar: React.FC<SongChordsBarProps> = ({
               functionalLabel={functionalLabel}
               stringLabelMode={stringLabelMode}
               referenceKey={stringLabelMode === 'roman' && degreeReference === 'key' ? soundingKey : undefined}
+              voicingOverride={entry?.voicing}
+              positionLabel={entry?.positionLabel}
+              candidateCount={candidates.length}
+              onCyclePosition={handleCyclePosition}
               highlighted={activeChord === soundingChord || activeChord === shapeChord}
               compact={compact}
               onSelect={onChordSelect}

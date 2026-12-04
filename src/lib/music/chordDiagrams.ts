@@ -32,6 +32,8 @@ export interface PianoVoicing {
 
 export type ChordVoicing = FrettedVoicing | PianoVoicing;
 
+export type ChordInversionType = 'root' | '1st' | '2nd' | '3rd' | 'slash';
+
 export interface CapoSuggestion {
   capoFret: number;
   playedKey: string;
@@ -40,6 +42,55 @@ export interface CapoSuggestion {
   openChordRatio: number;
   chordMapping: Array<{ sounding: string; shape: string }>;
   summary: string;
+}
+
+export interface VoicingContextOptions {
+  targetBaseFret?: number;
+  targetLowestMidi?: number;
+  targetCentroidMidi?: number;
+  previousVoicing?: ChordVoicing;
+  referenceKey?: string;
+  preferFittedPosition?: boolean;
+  explicitFrets?: number[];
+  explicitBaseFret?: number;
+  explicitBarre?: number;
+}
+
+export interface ChordVoicingCandidate {
+  voicing: FrettedVoicing;
+  positionName: string;
+  inversionLabel?: string;
+  score: number;
+  baseFret: number;
+  centroidMidi: number;
+  lowestMidi: number;
+}
+
+export interface SavedChordVoicingOverride {
+  frets: number[];
+  baseFret: number;
+  barre?: number;
+  positionName?: string;
+  chord?: string;
+}
+
+export interface AudioChordContextHint {
+  chord: string;
+  startTime?: number;
+  endTime?: number;
+  lowestMidi?: number;
+  centroidMidi?: number;
+  suggestedBaseFret?: number;
+  inversion?: ChordInversionType;
+}
+
+export interface ResolvedChordVoicingEntry {
+  soundingChord: string;
+  shapeChord: string;
+  voicing: ChordVoicing;
+  positionLabel?: string;
+  inversionLabel?: string;
+  candidates?: ChordVoicingCandidate[];
 }
 
 const NOTE_TO_PC: Record<string, number> = {
@@ -347,16 +398,99 @@ function evaluatePlayability(frets: number[]): PlayabilityEvaluation {
   };
 }
 
-/**
- * Exact backtracking fretted voicing solver that works for ANY tuning (Drop D, DADGAD, Open G, etc.)
- * and ANY chord symbol (including slash chords with non-chord-tone basses such as G/E or F/D).
- */
-function solveFrettedVoicing(
+function hasActiveVoicingContext(options?: VoicingContextOptions): boolean {
+  if (!options) return false;
+  return Boolean(
+    options.explicitFrets ||
+      options.preferFittedPosition ||
+      options.previousVoicing ||
+      (typeof options.targetBaseFret === 'number' && options.targetBaseFret > 1) ||
+      typeof options.targetLowestMidi === 'number' ||
+      typeof options.targetCentroidMidi === 'number'
+  );
+}
+
+function shouldAttenuateOpenBias(options?: VoicingContextOptions): boolean {
+  if (!options) return false;
+  return Boolean(
+    options.preferFittedPosition ||
+      (typeof options.targetBaseFret === 'number' && options.targetBaseFret > 1) ||
+      (typeof options.targetLowestMidi === 'number' && options.targetLowestMidi > 51) ||
+      (typeof options.targetCentroidMidi === 'number' && options.targetCentroidMidi > 59.5)
+  );
+}
+
+export function describeVoicingInversion(
+  chordSymbol: string,
+  voicing: ChordVoicing,
+  referenceKey?: string
+): string | undefined {
+  if (!voicing.midiNotes || voicing.midiNotes.length === 0) return undefined;
+  const lowestMidi = Math.min(...voicing.midiNotes);
+  const lowestPc = ((lowestMidi % 12) + 12) % 12;
+  const { rootPc, intervals, hasExplicitBass, bassPc } = parseChordIntervals(chordSymbol);
+
+  // If the chord was explicitly notated as a slash chord with another bass and we matched root instead
+  const activeBassPc = hasExplicitBass ? lowestPc : bassPc;
+  if (activeBassPc === rootPc && lowestPc === rootPc) {
+    return undefined;
+  }
+
+  if (intervals.length >= 2 && lowestPc === (rootPc + intervals[1]) % 12) {
+    return '1ª inversión';
+  }
+  if (intervals.length >= 3 && lowestPc === (rootPc + intervals[2]) % 12) {
+    return '2ª inversión';
+  }
+  if (intervals.length >= 4 && lowestPc === (rootPc + intervals[3]) % 12) {
+    return '3ª inversión';
+  }
+  const noteName = getPitchClassNoteName(lowestPc, chordSymbol, getChordAccidentalPreference(chordSymbol, referenceKey));
+  return `Bajo en ${noteName}`;
+}
+
+export function formatFrettedPositionLabel(
+  frets: number[],
+  baseFret: number,
+  barre?: number,
+  inversionLabel?: string
+): string {
+  const positive = frets.filter(f => f > 0);
+  const openCount = frets.filter(f => f === 0).length;
+  const minPos = positive.length > 0 ? Math.min(...positive) : 1;
+  const effectiveFret = baseFret > 1 ? baseFret : minPos;
+
+  let baseLabel: string;
+  if (baseFret <= 1 && openCount > 0) {
+    baseLabel = barre ? `Cejilla · Traste ${barre}` : 'Abierta';
+  } else if (barre) {
+    baseLabel = `Cejilla · Traste ${barre}`;
+  } else if (effectiveFret <= 1) {
+    baseLabel = '1ª posición';
+  } else {
+    baseLabel = `Traste ${effectiveFret}`;
+  }
+
+  return inversionLabel ? `${baseLabel} · ${inversionLabel}` : baseLabel;
+}
+
+interface InternalCandidate {
+  frets: number[];
+  barre?: number;
+  score: number;
+  baseFret: number;
+  lowestMidi: number;
+  centroidMidi: number;
+}
+
+function collectFrettedCandidates(
   chordSymbol: string,
   openMidi: number[],
   stringNames: string[],
-  instrument: 'guitar' | 'ukulele'
-): FrettedVoicing {
+  instrument: 'guitar' | 'ukulele',
+  options?: VoicingContextOptions,
+  curatedStandardShape?: { frets: number[]; barre?: number }
+): InternalCandidate[] {
   const { rootPc, bassPc, hasExplicitBass, intervals } = parseChordIntervals(chordSymbol);
   const targetPcs = new Set(intervals.map(iv => (rootPc + iv) % 12));
   const thirdPc = intervals.length >= 2 ? (rootPc + intervals[1]) % 12 : null;
@@ -364,11 +498,26 @@ function solveFrettedVoicing(
   const extensionPc = intervals.length >= 4 ? (rootPc + intervals[3]) % 12 : null;
   const numStrings = openMidi.length;
   const minRequiredStrings = numStrings >= 6 ? 4 : 3;
+  const attenuateOpen = shouldAttenuateOpenBias(options);
 
-  const runSearch = (enforceBassAsLowest: boolean): { frets: number[]; barre?: number; score: number } | null => {
-    let bestFrets: number[] | null = null;
-    let bestBarre: number | undefined;
-    let bestScore = -Infinity;
+  const prevFrets =
+    options?.previousVoicing && options.previousVoicing.instrument === instrument
+      ? options.previousVoicing.frets
+      : null;
+  const prevPositive = prevFrets ? prevFrets.filter(f => f > 0) : [];
+  const prevFretCenter =
+    prevPositive.length > 0
+      ? prevPositive.reduce((a, b) => a + b, 0) / prevPositive.length
+      : prevFrets
+      ? 1
+      : null;
+  const prevMidi = options?.previousVoicing?.midiNotes ?? [];
+  const prevMidiSet = new Set(prevMidi);
+  const prevCentroid =
+    prevMidi.length > 0 ? prevMidi.reduce((a, b) => a + b, 0) / prevMidi.length : null;
+
+  const runSearch = (enforceBassAsLowest: boolean): InternalCandidate[] => {
+    const candidates: InternalCandidate[] = [];
     const seenKeys = new Set<string>();
 
     const evaluateCandidate = (frets: number[]) => {
@@ -434,6 +583,8 @@ function solveFrettedVoicing(
       const minF = pos.length > 0 ? Math.min(...pos) : 0;
       const maxF = pos.length > 0 ? Math.max(...pos) : 0;
       const openCount = frets.filter(f => f === 0).length;
+      const baseFret = maxF <= 4 ? 1 : minF;
+      const centroidMidi = soundedMidi.reduce((a, b) => a + b, 0) / soundedMidi.length;
 
       let score = 0;
       score += coveredChordPcs.size * 26;
@@ -445,14 +596,14 @@ function solveFrettedVoicing(
       if (hasExplicitBass && lowestPc === bassPc) score += 50;
       else if (includesBass) score += 12;
 
-      score += soundedStrings.length * 6;
-      score += openCount * 4.5;
+      score += soundedStrings.length * (attenuateOpen ? 2.8 : 6);
+      score += openCount * (attenuateOpen ? 0.6 : 4.5);
       score -= interiorMutes * 14;
-      score -= trailingMutes * 10;
-      score -= minF * 3.0;
+      score -= trailingMutes * (attenuateOpen ? 5 : 10);
+      score -= minF * (attenuateOpen ? 0.35 : 3.0);
       score -= (maxF - minF) * 0.8;
       score -= play.fingersNeeded * 1.2;
-      if (play.barreFret !== undefined) score -= 3;
+      if (play.barreFret !== undefined) score -= attenuateOpen ? 1.5 : 3;
 
       // Low-register clarity penalty for adjacent minor/major 2nd or unison on the lowest two strings
       if (instrument === 'guitar' && frets[0] >= 0 && frets[1] >= 0) {
@@ -462,11 +613,57 @@ function solveFrettedVoicing(
         else if (lowGap === 2) score -= 8;
       }
 
-      if (score > bestScore) {
-        bestScore = score;
-        bestFrets = [...frets];
-        bestBarre = play.barreFret;
+      // Context-aware register, inversion & voice-leading scoring
+      if (options) {
+        if (typeof options.targetLowestMidi === 'number' && Number.isFinite(options.targetLowestMidi)) {
+          const diffLow = Math.abs(lowestMidi - options.targetLowestMidi);
+          score += Math.max(-24, 34 - diffLow * 5.2);
+          if (lowestPc === bassPc && diffLow <= 2.5) {
+            score += 10;
+          }
+        }
+
+        if (typeof options.targetCentroidMidi === 'number' && Number.isFinite(options.targetCentroidMidi)) {
+          const diffCentroid = Math.abs(centroidMidi - options.targetCentroidMidi);
+          score += Math.max(-28, 42 - diffCentroid * 5.0);
+        }
+
+        if (typeof options.targetBaseFret === 'number' && options.targetBaseFret > 1) {
+          const diffFret = Math.abs(baseFret - options.targetBaseFret);
+          score += Math.max(-26, 38 - diffFret * 5.8);
+          if (baseFret <= 1 && options.targetBaseFret >= 4) {
+            score -= 18;
+          }
+        }
+
+        if (prevCentroid !== null) {
+          const centroidDist = Math.abs(centroidMidi - prevCentroid);
+          score += Math.max(-10, 14 - centroidDist * 1.8);
+        }
+
+        if (prevFretCenter !== null) {
+          const candCenter = pos.length > 0 ? pos.reduce((a, b) => a + b, 0) / pos.length : 1;
+          const fretDist = Math.abs(candCenter - prevFretCenter);
+          score += Math.max(-12, 16 - fretDist * 2.4);
+        }
+
+        if (prevMidiSet.size > 0) {
+          let sharedMidi = 0;
+          for (const m of soundedMidi) {
+            if (prevMidiSet.has(m)) sharedMidi++;
+          }
+          score += Math.min(12, sharedMidi * 3);
+        }
       }
+
+      candidates.push({
+        frets: [...frets],
+        barre: play.barreFret,
+        score,
+        baseFret,
+        lowestMidi,
+        centroidMidi
+      });
     };
 
     const searchWindow = (minPos: number, maxPos: number) => {
@@ -541,17 +738,64 @@ function solveFrettedVoicing(
       backtrack(0, false, false, 99, 0, 0);
     };
 
+    if (curatedStandardShape && curatedStandardShape.frets.length === numStrings) {
+      evaluateCandidate(curatedStandardShape.frets);
+    }
+
     searchWindow(0, 4);
-    for (let startFret = 1; startFret <= 9; startFret++) {
+    const maxStartFret = hasActiveVoicingContext(options) ? 11 : 9;
+    for (let startFret = 1; startFret <= maxStartFret; startFret++) {
       searchWindow(startFret, startFret + 3);
     }
 
-    return bestFrets ? { frets: bestFrets, barre: bestBarre, score: bestScore } : null;
+    candidates.sort((a, b) => b.score - a.score);
+    return candidates;
   };
 
-  // On guitar always enforce exact bass; on re-entrant ukulele enforce exact lowest-note bass for slash chords with graceful fallback
+  // On guitar: when register/centroid target is active and NOT an explicit slash chord,
+  // try strict root-bass first, and also consider non-root-bass inversions if register strongly asks for mid-neck shapes
   const strictBass = instrument === 'guitar' || hasExplicitBass;
-  const result = runSearch(strictBass) ?? (strictBass ? runSearch(false) : null);
+  let results = runSearch(strictBass);
+
+  if (!hasExplicitBass && hasActiveVoicingContext(options) && instrument === 'guitar') {
+    const relaxed = runSearch(false);
+    const seen = new Set(results.map(r => r.frets.join(',')));
+    for (const r of relaxed) {
+      if (!seen.has(r.frets.join(','))) {
+        seen.add(r.frets.join(','));
+        results.push(r);
+      }
+    }
+    results.sort((a, b) => b.score - a.score);
+  } else if (results.length === 0 && strictBass) {
+    results = runSearch(false);
+  }
+
+  return results;
+}
+
+/**
+ * Exact backtracking fretted voicing solver that works for ANY tuning (Drop D, DADGAD, Open G, etc.)
+ * and ANY chord symbol (including slash chords with non-chord-tone basses such as G/E or F/D).
+ */
+function solveFrettedVoicing(
+  chordSymbol: string,
+  openMidi: number[],
+  stringNames: string[],
+  instrument: 'guitar' | 'ukulele',
+  options?: VoicingContextOptions,
+  curatedStandardShape?: { frets: number[]; barre?: number }
+): FrettedVoicing {
+  const candidates = collectFrettedCandidates(
+    chordSymbol,
+    openMidi,
+    stringNames,
+    instrument,
+    options,
+    curatedStandardShape
+  );
+  const result = candidates[0] ?? null;
+  const numStrings = openMidi.length;
   const chosenFrets = result?.frets ?? new Array(numStrings).fill(-1);
 
   const positiveFrets = chosenFrets.filter(f => f > 0);
@@ -618,40 +862,133 @@ function findCuratedVoicing<T>(
   return undefined;
 }
 
-export function getGuitarVoicing(chordSymbol: string, tuningStr?: string): FrettedVoicing {
+export function buildFrettedVoicingFromFrets(
+  chordSymbol: string,
+  frets: number[],
+  tuningStr?: string,
+  instrument: 'guitar' | 'ukulele' = 'guitar',
+  explicitBaseFret?: number,
+  explicitBarre?: number
+): FrettedVoicing {
+  const openMidi = instrument === 'ukulele' ? UKULELE_OPEN_MIDI : resolveGuitarTuning(tuningStr).openMidi;
+  const stringNames = instrument === 'ukulele' ? UKULELE_STRING_NAMES : resolveGuitarTuning(tuningStr).stringNames;
+  const positive = frets.filter(f => f > 0);
+  const minF = positive.length > 0 ? Math.min(...positive) : 1;
+  const maxF = positive.length > 0 ? Math.max(...positive) : 1;
+  const baseFret =
+    typeof explicitBaseFret === 'number' && explicitBaseFret >= 1
+      ? explicitBaseFret
+      : maxF <= 4
+      ? 1
+      : minF;
+  const midiNotes = frets
+    .map((f, s) => (f >= 0 ? (openMidi[s] ?? 40) + f : -1))
+    .filter(n => n >= 0);
+
+  return {
+    chord: chordSymbol.trim(),
+    instrument,
+    frets: [...frets],
+    baseFret,
+    barre: explicitBarre,
+    midiNotes,
+    stringNames
+  };
+}
+
+export function getGuitarVoicing(
+  chordSymbol: string,
+  tuningStr?: string,
+  options?: VoicingContextOptions
+): FrettedVoicing {
   const tuning = resolveGuitarTuning(tuningStr);
   const clean = chordSymbol.trim();
 
-  if (tuning.id === 'standard') {
-    const direct = findCuratedVoicing(STANDARD_GUITAR_VOICINGS, clean);
-    if (direct) {
-      const positive = direct.frets.filter(f => f > 0);
-      const maxF = positive.length > 0 ? Math.max(...positive) : 1;
-      const minF = positive.length > 0 ? Math.min(...positive) : 1;
-      const baseFret = maxF <= 4 ? 1 : minF;
-      const midiNotes = direct.frets
-        .map((f, s) => (f >= 0 ? tuning.openMidi[s] + f : -1))
-        .filter(n => n >= 0);
-
-      return {
-        chord: clean,
-        instrument: 'guitar',
-        frets: direct.frets,
-        baseFret,
-        barre: direct.barre,
-        midiNotes,
-        stringNames: tuning.stringNames
-      };
-    }
+  if (options?.explicitFrets && options.explicitFrets.length === tuning.openMidi.length) {
+    return buildFrettedVoicingFromFrets(
+      clean,
+      options.explicitFrets,
+      tuningStr,
+      'guitar',
+      options.explicitBaseFret,
+      options.explicitBarre
+    );
   }
 
-  return solveFrettedVoicing(clean, tuning.openMidi, tuning.stringNames, 'guitar');
+  const direct = tuning.id === 'standard' ? findCuratedVoicing(STANDARD_GUITAR_VOICINGS, clean) : undefined;
+  const hasContext = hasActiveVoicingContext(options);
+
+  if (!hasContext && direct) {
+    const positive = direct.frets.filter(f => f > 0);
+    const maxF = positive.length > 0 ? Math.max(...positive) : 1;
+    const minF = positive.length > 0 ? Math.min(...positive) : 1;
+    const baseFret = maxF <= 4 ? 1 : minF;
+    const midiNotes = direct.frets
+      .map((f, s) => (f >= 0 ? tuning.openMidi[s] + f : -1))
+      .filter(n => n >= 0);
+
+    return {
+      chord: clean,
+      instrument: 'guitar',
+      frets: direct.frets,
+      baseFret,
+      barre: direct.barre,
+      midiNotes,
+      stringNames: tuning.stringNames
+    };
+  }
+
+  return solveFrettedVoicing(clean, tuning.openMidi, tuning.stringNames, 'guitar', options, direct);
 }
 
-export function getUkuleleVoicing(chordSymbol: string): FrettedVoicing {
+export function getGuitarVoicingCandidates(
+  chordSymbol: string,
+  tuningStr?: string,
+  options?: VoicingContextOptions,
+  limit: number = 6
+): ChordVoicingCandidate[] {
+  const tuning = resolveGuitarTuning(tuningStr);
+  const clean = chordSymbol.trim();
+  const direct = tuning.id === 'standard' ? findCuratedVoicing(STANDARD_GUITAR_VOICINGS, clean) : undefined;
+
+  const raw = collectFrettedCandidates(clean, tuning.openMidi, tuning.stringNames, 'guitar', options, direct);
+  const picked: ChordVoicingCandidate[] = [];
+  const usedFretRegions = new Set<string>();
+
+  for (const item of raw) {
+    const voicing = buildFrettedVoicingFromFrets(
+      clean,
+      item.frets,
+      tuningStr,
+      'guitar',
+      item.baseFret,
+      item.barre
+    );
+    const invLabel = describeVoicingInversion(clean, voicing, options?.referenceKey);
+    const regionKey = `${item.baseFret <= 1 ? '1' : Math.floor((item.baseFret - 1) / 3)}:${invLabel ?? 'root'}`;
+
+    if (picked.length === 0 || !usedFretRegions.has(regionKey)) {
+      usedFretRegions.add(regionKey);
+      picked.push({
+        voicing,
+        positionName: formatFrettedPositionLabel(item.frets, item.baseFret, item.barre, invLabel),
+        inversionLabel: invLabel,
+        score: item.score,
+        baseFret: item.baseFret,
+        centroidMidi: item.centroidMidi,
+        lowestMidi: item.lowestMidi
+      });
+    }
+    if (picked.length >= limit) break;
+  }
+
+  return picked;
+}
+
+export function getUkuleleVoicing(chordSymbol: string, options?: VoicingContextOptions): FrettedVoicing {
   const clean = chordSymbol.trim();
   const direct = findCuratedVoicing(UKULELE_VOICINGS, clean);
-  if (direct) {
+  if (direct && !hasActiveVoicingContext(options)) {
     const maxF = Math.max(...direct);
     const minF = Math.min(...direct.filter(f => f > 0), 1);
     const baseFret = maxF <= 4 ? 1 : minF;
@@ -665,17 +1002,92 @@ export function getUkuleleVoicing(chordSymbol: string): FrettedVoicing {
       stringNames: UKULELE_STRING_NAMES
     };
   }
-  return solveFrettedVoicing(clean, UKULELE_OPEN_MIDI, UKULELE_STRING_NAMES, 'ukulele');
+  return solveFrettedVoicing(
+    clean,
+    UKULELE_OPEN_MIDI,
+    UKULELE_STRING_NAMES,
+    'ukulele',
+    options,
+    direct ? { frets: direct } : undefined
+  );
 }
 
-export function getPianoVoicing(chordSymbol: string): PianoVoicing {
+export function getPianoVoicing(
+  chordSymbol: string,
+  options?: VoicingContextOptions
+): PianoVoicing {
   const { rootPc, bassPc, intervals } = parseChordIntervals(chordSymbol);
-  const baseOctave = 60; // C4
-  const chordMidi = intervals.map(iv => baseOctave + rootPc + iv);
-  const bassMidi = 48 + bassPc; // C3 bass octave
-  const midiNotes = [bassMidi, ...chordMidi];
-
   const pitchClasses = Array.from(new Set(intervals.map(iv => (rootPc + iv) % 12)));
+
+  if (!hasActiveVoicingContext(options)) {
+    const baseOctave = 60; // C4
+    const chordMidi = intervals.map(iv => baseOctave + rootPc + iv);
+    const bassMidi = 48 + bassPc; // C3 bass octave
+    const midiNotes = [bassMidi, ...chordMidi];
+    const noteNames = pitchClasses.map(pc => PC_NAMES[pc]);
+
+    return {
+      chord: chordSymbol.trim(),
+      instrument: 'piano',
+      midiNotes,
+      pitchClasses,
+      bassPitchClass: bassPc,
+      noteNames
+    };
+  }
+
+  // Choose octave for bass note matching targetLowestMidi (clamped to readable piano bass C2..B3)
+  let bassMidi = 48 + bassPc;
+  if (typeof options?.targetLowestMidi === 'number' && Number.isFinite(options.targetLowestMidi)) {
+    const candidates = [36 + bassPc, 48 + bassPc, 60 + bassPc].filter(m => m >= 36 && m <= 67);
+    bassMidi = candidates.reduce((best, cur) =>
+      Math.abs(cur - options.targetLowestMidi!) < Math.abs(best - options.targetLowestMidi!) ? cur : best
+    , bassMidi);
+  }
+
+  // Generate close-position upper voicings across pitch-class rotations to minimize hand jump / match centroid
+  const targetCenter =
+    typeof options?.targetCentroidMidi === 'number' && Number.isFinite(options.targetCentroidMidi)
+      ? Math.max(60, Math.min(79, options.targetCentroidMidi))
+      : options?.previousVoicing?.midiNotes?.length
+      ? options.previousVoicing.midiNotes.slice(1).reduce((a, b) => a + b, 0) /
+        Math.max(1, options.previousVoicing.midiNotes.length - 1)
+      : 66;
+
+  const uniqueRhPcs = pitchClasses.length > 0 ? pitchClasses : [rootPc];
+  let bestUpper: number[] = intervals.map(iv => 60 + rootPc + iv);
+  let bestDist = Infinity;
+
+  for (let startIdx = 0; startIdx < uniqueRhPcs.length; startIdx++) {
+    for (const octaveBase of [48, 60, 72]) {
+      const notes: number[] = [];
+      let prev = octaveBase + uniqueRhPcs[startIdx] - 1;
+      for (let i = 0; i < uniqueRhPcs.length; i++) {
+        const pc = uniqueRhPcs[(startIdx + i) % uniqueRhPcs.length];
+        let note = octaveBase + pc;
+        while (note <= prev) note += 12;
+        notes.push(note);
+        prev = note;
+      }
+      if (notes[0] <= bassMidi + 2) continue;
+      if (notes[notes.length - 1] > 83 || notes[0] < 55) continue;
+
+      const mean = notes.reduce((a, b) => a + b, 0) / notes.length;
+      let penalty = Math.abs(mean - targetCenter);
+      if (options?.previousVoicing?.midiNotes?.length) {
+        const prevUpper = options.previousVoicing.midiNotes.slice(1);
+        const prevSet = new Set(prevUpper);
+        const common = notes.filter(n => prevSet.has(n)).length;
+        penalty -= common * 1.5;
+      }
+      if (penalty < bestDist) {
+        bestDist = penalty;
+        bestUpper = notes;
+      }
+    }
+  }
+
+  const midiNotes = [bassMidi, ...bestUpper];
   const noteNames = pitchClasses.map(pc => PC_NAMES[pc]);
 
   return {
@@ -691,11 +1103,239 @@ export function getPianoVoicing(chordSymbol: string): PianoVoicing {
 export function getChordVoicing(
   chordSymbol: string,
   instrument: InstrumentType,
-  tuning?: string
+  tuning?: string,
+  options?: VoicingContextOptions
 ): ChordVoicing {
-  if (instrument === 'piano') return getPianoVoicing(chordSymbol);
-  if (instrument === 'ukulele') return getUkuleleVoicing(chordSymbol);
-  return getGuitarVoicing(chordSymbol, tuning);
+  if (instrument === 'piano') return getPianoVoicing(chordSymbol, options);
+  if (instrument === 'ukulele') return getUkuleleVoicing(chordSymbol, options);
+  return getGuitarVoicing(chordSymbol, tuning, options);
+}
+
+/**
+ * Resolves fitted chord voicings and inversion/position labels for an entire song sequence
+ * using detected audio register hints (lowestMidi, centroidMidi, suggestedBaseFret),
+ * saved manual overrides, capo transposition, and progression voice-leading.
+ */
+export function resolveSongChordVoicings(
+  uniqueSoundingChords: string[],
+  params: {
+    instrument: InstrumentType;
+    tuning?: string;
+    capoFret?: number;
+    semitones?: number;
+    accidentalPreference?: AccidentalPreference;
+    referenceKey?: string;
+    audioAnalysisChords?: AudioChordContextHint[];
+    savedVoicings?: Record<string, SavedChordVoicingOverride>;
+  }
+): {
+  bySoundingChord: Record<string, ChordVoicing>;
+  entries: Record<string, ResolvedChordVoicingEntry>;
+} {
+  const {
+    instrument,
+    tuning,
+    capoFret = 0,
+    semitones = 0,
+    accidentalPreference = 'sharps',
+    referenceKey,
+    audioAnalysisChords = [],
+    savedVoicings
+  } = params;
+
+  const tuningSpec = resolveGuitarTuning(tuning);
+
+  // Aggregate audio register context per sounding chord (transposed by `semitones` if song is transposed)
+  const hintMap = new Map<
+    string,
+    {
+      lowestMidiSum: number;
+      lowestWeight: number;
+      centroidSum: number;
+      centroidWeight: number;
+      fretSum: number;
+      fretWeight: number;
+    }
+  >();
+
+  for (const seg of audioAnalysisChords) {
+    if (!seg.chord || seg.chord === 'N.C.') continue;
+    const dur =
+      typeof seg.endTime === 'number' && typeof seg.startTime === 'number'
+        ? Math.max(0.2, seg.endTime - seg.startTime)
+        : 1;
+    const transposedSegChord =
+      semitones !== 0 ? transposeChord(seg.chord, semitones, accidentalPreference) : seg.chord;
+    const key = transposedSegChord.trim();
+
+    let acc = hintMap.get(key);
+    if (!acc) {
+      acc = {
+        lowestMidiSum: 0,
+        lowestWeight: 0,
+        centroidSum: 0,
+        centroidWeight: 0,
+        fretSum: 0,
+        fretWeight: 0
+      };
+      hintMap.set(key, acc);
+    }
+
+    if (typeof seg.lowestMidi === 'number' && Number.isFinite(seg.lowestMidi)) {
+      acc.lowestMidiSum += (seg.lowestMidi + semitones) * dur;
+      acc.lowestWeight += dur;
+    }
+    if (typeof seg.centroidMidi === 'number' && Number.isFinite(seg.centroidMidi)) {
+      acc.centroidSum += (seg.centroidMidi + semitones) * dur;
+      acc.centroidWeight += dur;
+    }
+    if (typeof seg.suggestedBaseFret === 'number' && Number.isFinite(seg.suggestedBaseFret)) {
+      acc.fretSum += seg.suggestedBaseFret * dur;
+      acc.fretWeight += dur;
+    }
+  }
+
+  const hasAnySongAudioHints = hintMap.size > 0;
+  const bySoundingChord: Record<string, ChordVoicing> = {};
+  const entries: Record<string, ResolvedChordVoicingEntry> = {};
+  let previousVoicing: ChordVoicing | undefined;
+
+  for (const soundingChord of uniqueSoundingChords) {
+    const shapeChord =
+      capoFret > 0 && instrument !== 'piano'
+        ? chordShapeWithCapo(soundingChord, capoFret, accidentalPreference)
+        : soundingChord;
+
+    const saved =
+      instrument === 'guitar'
+        ? savedVoicings?.[soundingChord] ?? savedVoicings?.[shapeChord]
+        : undefined;
+
+    if (
+      saved &&
+      Array.isArray(saved.frets) &&
+      saved.frets.length === tuningSpec.openMidi.length &&
+      (!saved.chord || saved.chord === shapeChord || saved.chord === soundingChord)
+    ) {
+      const voicing = buildFrettedVoicingFromFrets(
+        shapeChord,
+        saved.frets,
+        tuning,
+        'guitar',
+        saved.baseFret,
+        saved.barre
+      );
+      const invLabel = describeVoicingInversion(shapeChord, voicing, referenceKey);
+      const posLabel =
+        saved.positionName ||
+        formatFrettedPositionLabel(voicing.frets, voicing.baseFret, voicing.barre, invLabel);
+      const candidates = getGuitarVoicingCandidates(shapeChord, tuning, { referenceKey, preferFittedPosition: true });
+
+      bySoundingChord[soundingChord] = voicing;
+      entries[soundingChord] = {
+        soundingChord,
+        shapeChord,
+        voicing,
+        positionLabel: posLabel,
+        inversionLabel: invLabel,
+        candidates
+      };
+      previousVoicing = voicing;
+      continue;
+    }
+
+    const agg = hintMap.get(soundingChord.trim());
+    const capoShift = capoFret > 0 && instrument !== 'piano' ? capoFret : 0;
+    const targetLowestMidi =
+      agg && agg.lowestWeight > 0 ? agg.lowestMidiSum / agg.lowestWeight - capoShift : undefined;
+    const targetCentroidMidi =
+      agg && agg.centroidWeight > 0 ? agg.centroidSum / agg.centroidWeight - capoShift : undefined;
+    const rawTargetFret =
+      agg && agg.fretWeight > 0 ? Math.round(agg.fretSum / agg.fretWeight) - capoShift : undefined;
+    const targetBaseFret =
+      rawTargetFret !== undefined ? Math.max(1, Math.min(12, rawTargetFret)) : undefined;
+
+    const prevBaseFret =
+      previousVoicing && previousVoicing.instrument !== 'piano' ? previousVoicing.baseFret : 1;
+    const useVoiceLeading =
+      Boolean(agg) || (hasAnySongAudioHints && prevBaseFret >= 3) || capoShift > 0;
+
+    const context: VoicingContextOptions | undefined =
+      agg || useVoiceLeading
+        ? {
+            targetLowestMidi,
+            targetCentroidMidi,
+            targetBaseFret,
+            previousVoicing: useVoiceLeading ? previousVoicing : undefined,
+            referenceKey,
+            preferFittedPosition: Boolean(
+              (targetBaseFret && targetBaseFret > 1) ||
+                (targetCentroidMidi && targetCentroidMidi > 59.5) ||
+                (targetLowestMidi && targetLowestMidi > 51)
+            )
+          }
+        : undefined;
+
+    const voicing = getChordVoicing(shapeChord, instrument, tuning, context);
+    let positionLabel: string | undefined;
+    let inversionLabel: string | undefined;
+    let candidates: ChordVoicingCandidate[] | undefined;
+
+    if (voicing.instrument !== 'piano') {
+      inversionLabel = describeVoicingInversion(shapeChord, voicing, referenceKey);
+      if (
+        voicing.baseFret > 1 ||
+        inversionLabel ||
+        agg ||
+        instrument === 'guitar'
+      ) {
+        positionLabel = formatFrettedPositionLabel(
+          voicing.frets,
+          voicing.baseFret,
+          voicing.barre,
+          inversionLabel
+        );
+      }
+      if (instrument === 'guitar') {
+        candidates = getGuitarVoicingCandidates(shapeChord, tuning, context ?? { referenceKey });
+        // Guarantee current resolved voicing is at index 0 of candidates if identical or first
+        const curKey = voicing.frets.join(',');
+        const existingIdx = candidates.findIndex(c => c.voicing.frets.join(',') === curKey);
+        if (existingIdx > 0) {
+          const [matched] = candidates.splice(existingIdx, 1);
+          candidates.unshift(matched);
+        } else if (existingIdx < 0) {
+          candidates.unshift({
+            voicing,
+            positionName: positionLabel || formatFrettedPositionLabel(voicing.frets, voicing.baseFret, voicing.barre, inversionLabel),
+            inversionLabel,
+            score: 100,
+            baseFret: voicing.baseFret,
+            centroidMidi: voicing.midiNotes.length > 0 ? voicing.midiNotes.reduce((a, b) => a + b, 0) / voicing.midiNotes.length : 55,
+            lowestMidi: voicing.midiNotes.length > 0 ? Math.min(...voicing.midiNotes) : 45
+          });
+        }
+      }
+    } else {
+      inversionLabel = describeVoicingInversion(shapeChord, voicing, referenceKey);
+      if (inversionLabel) {
+        positionLabel = inversionLabel;
+      }
+    }
+
+    bySoundingChord[soundingChord] = voicing;
+    entries[soundingChord] = {
+      soundingChord,
+      shapeChord,
+      voicing,
+      positionLabel,
+      inversionLabel,
+      candidates
+    };
+    previousVoicing = voicing;
+  }
+
+  return { bySoundingChord, entries };
 }
 
 /**

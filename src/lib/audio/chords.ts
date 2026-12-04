@@ -8,11 +8,17 @@ import {
 import { extractMonoChannelData } from './bufferUtils';
 import { insertChordsIntoSyllables, InsertChordsOptions } from '../lyrics/lyricsChordIntegration';
 
+export type ChordInversion = 'root' | '1st' | '2nd' | '3rd' | 'slash';
+
 export interface ChordSegment {
   startTime: number;
   endTime: number;
   chord: string;
   confidence?: number;
+  lowestMidi?: number;
+  centroidMidi?: number;
+  suggestedBaseFret?: number;
+  inversion?: ChordInversion;
 }
 
 export type ChordType =
@@ -78,6 +84,8 @@ export interface RawChordFrame {
   bassEstimate?: BassPitchEstimate;
   midChroma?: number[];
   highChroma?: number[]; // NEW: Triple-band high-frequency (600–2000 Hz) for guitar harmonics
+  lowestMidi?: number;
+  centroidMidi?: number;
 }
 
 /**
@@ -246,6 +254,115 @@ export function parseChordSymbol(chord: string): {
     pitchMask,
     isNoChord: rootIndex < 0
   };
+}
+
+/**
+ * Classifies the harmonic inversion of a chord symbol relative to its root.
+ */
+export function classifyChordInversion(chord: string): ChordInversion {
+  const parsed = parseChordSymbol(chord);
+  if (parsed.isNoChord || parsed.rootIndex < 0 || parsed.bassIndex < 0 || parsed.bassIndex === parsed.rootIndex) {
+    return 'root';
+  }
+  const interval = (parsed.bassIndex - parsed.rootIndex + 12) % 12;
+  if (interval === 3 || interval === 4) return '1st';
+  if (interval === 6 || interval === 7 || interval === 8) return '2nd';
+  if (interval === 10 || interval === 11) return '3rd';
+  return 'slash';
+}
+
+/**
+ * Estimates a rough guitar base fret (1..12) from detected lowest MIDI pitch and spectral centroid.
+ */
+export function estimateSuggestedBaseFretFromRegister(
+  lowestMidi?: number,
+  centroidMidi?: number
+): number | undefined {
+  if (lowestMidi === undefined && centroidMidi === undefined) return undefined;
+
+  const low = lowestMidi ?? (centroidMidi! - 10);
+  const cent = centroidMidi ?? (lowestMidi! + 10);
+
+  // Open chords / low root chords stay in 1st position
+  if (low <= 50 && cent <= 58.5) {
+    return 1;
+  }
+
+  // Approximate fretboard offset above open standard tuning (~E2=40..D3=50 low, E3=52..G3=55 avg)
+  const lowShift = low > 50 ? Math.max(0, Math.round((low - 48) * 0.72)) : 0;
+  const centShift = cent > 58.5 ? Math.max(0, Math.round((cent - 56) * 0.82)) : 0;
+  const combinedShift = low > 51 && cent > 59
+    ? Math.round(0.45 * lowShift + 0.55 * centShift)
+    : Math.max(lowShift, centShift);
+
+  if (combinedShift <= 1) return 1;
+  return Math.max(2, Math.min(12, combinedShift));
+}
+
+function enrichSegmentsWithVoicingContext(
+  segments: ChordSegment[],
+  frames: Array<{
+    startTime: number;
+    endTime: number;
+    lowestMidi?: number;
+    centroidMidi?: number;
+    bassEstimate?: BassPitchEstimate;
+  }>
+): ChordSegment[] {
+  return segments.map(seg => {
+    const scoredFrames = frames
+      .map(f => {
+        const frameDur = Math.max(1e-4, f.endTime - f.startTime);
+        const overlap = Math.max(0, Math.min(f.endTime, seg.endTime) - Math.max(f.startTime, seg.startTime));
+        const overlapRatio = overlap / frameDur;
+        const mid = (f.startTime + f.endTime) * 0.5;
+        const midInside = mid > seg.startTime + 1e-4 && mid < seg.endTime - 1e-4;
+        return { frame: f, overlapRatio, midInside, overlap };
+      })
+      .filter(item => item.overlap > 1e-4);
+
+    // Prefer frames mostly inside this chord segment so sliding-window overlap from neighboring chords does not bleed in
+    const highOverlap = scoredFrames.filter(item => item.overlapRatio >= 0.65 || (item.midInside && item.overlapRatio >= 0.45));
+    const selected = highOverlap.length > 0 ? highOverlap : scoredFrames;
+
+    const lowValues: number[] = [];
+    const centValues: number[] = [];
+
+    for (const { frame: f } of selected) {
+      const low = f.lowestMidi ?? f.bassEstimate?.estimatedMidiNote;
+      if (typeof low === 'number' && Number.isFinite(low)) {
+        lowValues.push(low);
+      }
+      if (typeof f.centroidMidi === 'number' && Number.isFinite(f.centroidMidi)) {
+        centValues.push(f.centroidMidi);
+      }
+    }
+
+    let lowestMidi = seg.lowestMidi;
+    if (lowestMidi === undefined && lowValues.length > 0) {
+      const sorted = lowValues.slice().sort((a, b) => a - b);
+      // Use median/lower-middle so isolated boundary/attack transients do not skew the lowest pitch
+      lowestMidi = sorted[Math.floor(sorted.length * 0.45)];
+    }
+
+    let centroidMidi = seg.centroidMidi;
+    if (centroidMidi === undefined && centValues.length > 0) {
+      const sortedCent = centValues.slice().sort((a, b) => a - b);
+      centroidMidi = Number(sortedCent[Math.floor(sortedCent.length * 0.5)].toFixed(2));
+    }
+
+    const suggestedBaseFret =
+      seg.suggestedBaseFret ?? estimateSuggestedBaseFretFromRegister(lowestMidi, centroidMidi);
+    const inversion = seg.inversion ?? classifyChordInversion(seg.chord);
+
+    return {
+      ...seg,
+      ...(lowestMidi !== undefined ? { lowestMidi } : {}),
+      ...(centroidMidi !== undefined ? { centroidMidi } : {}),
+      ...(suggestedBaseFret !== undefined ? { suggestedBaseFret } : {}),
+      inversion
+    };
+  });
 }
 
 /**
@@ -801,8 +918,12 @@ export function resolveSlashChord(
     return parsed.baseChord;
   }
 
-  // Require real bass presence in 40–180 Hz
-  if (bassEstimate.energyRatio < 0.08 && bassEstimate.confidence < 0.55) {
+  // Require real bass presence in 40–180 Hz, or high tonal confidence in 180–370 Hz low-mid acoustic fallback
+  if (bassEstimate.band === 'low-mid') {
+    if (bassEstimate.confidence < 0.42) {
+      return parsed.baseChord;
+    }
+  } else if (bassEstimate.energyRatio < 0.08 && bassEstimate.confidence < 0.55) {
     return parsed.baseChord;
   }
 
@@ -832,11 +953,11 @@ export function resolveSlashChord(
 
   let requiredConfidence = 0.68; // chromatic non-chord bass requires strong certainty
   if (isChordTone) {
-    requiredConfidence = 0.36;
+    requiredConfidence = bassEstimate.band === 'low-mid' ? 0.42 : 0.36;
   } else if (isCommonWalkingBass) {
-    requiredConfidence = 0.42;
+    requiredConfidence = bassEstimate.band === 'low-mid' ? 0.52 : 0.42;
   } else if (isDiatonicBass) {
-    requiredConfidence = 0.48;
+    requiredConfidence = bassEstimate.band === 'low-mid' ? 0.58 : 0.48;
   }
 
   if (bassEstimate.confidence >= requiredConfidence) {
@@ -865,8 +986,12 @@ export function isValidBassPitch(
 
   const bassPc = bassEstimate.pitchClass;
 
-  // 1. Bass must be present (energy ratio > threshold)
-  if (bassEstimate.energyRatio < 0.08 && bassEstimate.confidence < 0.5) {
+  // 1. Bass must be present (energy ratio > threshold, or valid acoustic low-mid fundamental)
+  if (bassEstimate.band === 'low-mid') {
+    if (bassEstimate.confidence < 0.42) {
+      return false;
+    }
+  } else if (bassEstimate.energyRatio < 0.08 && bassEstimate.confidence < 0.5) {
     return false;
   }
 
@@ -1298,8 +1423,9 @@ export function smoothChordsWithViterbi(
 
   const merged = aggregateAndMergeSegments(decodedFrames, minDurationSec);
   const beatSec = options.detectedTempo && options.detectedTempo > 0 ? 60 / options.detectedTempo : 0.625;
-  const minSlashDurationSec = options.minSlashDurationSec ?? Math.max(minDurationSec, Math.min(1.6, beatSec * 1.8));
-  return enableSlashChords ? consolidateTransientSlashChords(merged, minSlashDurationSec) : merged;
+  const minSlashDurationSec = options.minSlashDurationSec ?? Math.max(minDurationSec, Math.min(1.15, beatSec * 1.45));
+  const stabilized = enableSlashChords ? consolidateTransientSlashChords(merged, minSlashDurationSec) : merged;
+  return enrichSegmentsWithVoicingContext(stabilized, rawFrames);
 }
 
 /**
@@ -1535,8 +1661,9 @@ export function recognizeChordsWithViterbi(
 
   const merged = aggregateAndMergeSegments(decodedFrames, minDurationSec);
   const beatSec = options.detectedTempo && options.detectedTempo > 0 ? 60 / options.detectedTempo : 0.625;
-  const minSlashDurationSec = options.minSlashDurationSec ?? Math.max(minDurationSec, Math.min(1.6, beatSec * 1.8));
-  return enableSlashChords ? consolidateTransientSlashChords(merged, minSlashDurationSec) : merged;
+  const minSlashDurationSec = options.minSlashDurationSec ?? Math.max(minDurationSec, Math.min(1.15, beatSec * 1.45));
+  const stabilized = enableSlashChords ? consolidateTransientSlashChords(merged, minSlashDurationSec) : merged;
+  return enrichSegmentsWithVoicingContext(stabilized, windowedChroma);
 }
 
 /**
@@ -1719,7 +1846,9 @@ export function detectChordsFromChromagram(
         confidence: res.confidence,
         bassEstimate: w.bassEstimate,
         midChroma: w.midChroma,
-        highChroma: w.highChroma
+        highChroma: w.highChroma,
+        lowestMidi: w.lowestMidi,
+        centroidMidi: w.centroidMidi
       };
     });
     smoothed = smoothChordsWithViterbi(rawFrames, {
@@ -1744,7 +1873,8 @@ export function detectChordsFromChromagram(
     smoothed = smoothChordWindows(windowPredictions, options.minDurationSec ?? 0.75);
   }
 
-  return alignChordsToBeats(smoothed, beats, undefined, options.downbeats);
+  const aligned = alignChordsToBeats(smoothed, beats, undefined, options.downbeats);
+  return enrichSegmentsWithVoicingContext(aligned, windowedChroma);
 }
 
 /**

@@ -422,7 +422,11 @@ export function useAudioAnalyzerWorkflow({
           startTime: start,
           endTime: end,
           chord: c.chord,
-          confidence: 0.9
+          confidence: c.confidence ?? 0.9,
+          ...(c.lowestMidi !== undefined ? { lowestMidi: c.lowestMidi } : {}),
+          ...(c.centroidMidi !== undefined ? { centroidMidi: c.centroidMidi } : {}),
+          ...(c.suggestedBaseFret !== undefined ? { suggestedBaseFret: c.suggestedBaseFret } : {}),
+          ...(c.inversion !== undefined ? { inversion: c.inversion } : {})
         };
       });
     }

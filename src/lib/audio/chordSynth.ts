@@ -217,6 +217,7 @@ export interface ProgressionPlayOptions {
   /** Default beats per chord when step.beats is omitted (defaults to 1 bar) */
   beatsPerChord?: number;
   loop?: boolean;
+  voicingMap?: Record<string, ChordVoicing>;
   onChordChange?: (index: number, chord: string) => void;
   onEnded?: () => void;
 }
@@ -286,7 +287,7 @@ export function playChordProgression(
       }, delayMs);
       activeTimers.push(timer);
 
-      const voicing = getChordVoicing(step.chord, instrument, options.tuning);
+      const voicing = options.voicingMap?.[step.chord] ?? getChordVoicing(step.chord, instrument, options.tuning);
       const notes = voicing.midiNotes;
       const ringDuration = Math.min(2.6, Math.max(0.45, stepDurationSec * 0.96));
 

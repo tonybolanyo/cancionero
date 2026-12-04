@@ -85,7 +85,11 @@ export function analyzeKeyFromChromagram(
     endTime: seg.endTime,
     chord: seg.chord,
     confidence: seg.confidence ?? 0.75,
-    strength: seg.confidence ?? 0.75
+    strength: seg.confidence ?? 0.75,
+    lowestMidi: seg.lowestMidi,
+    centroidMidi: seg.centroidMidi,
+    suggestedBaseFret: seg.suggestedBaseFret,
+    inversion: seg.inversion
   }));
 
   return {

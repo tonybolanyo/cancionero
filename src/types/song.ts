@@ -22,6 +22,10 @@ export interface SavedAudioAnalysis {
     endTime: number;
     chord: string;
     confidence?: number;
+    lowestMidi?: number;
+    centroidMidi?: number;
+    suggestedBaseFret?: number;
+    inversion?: 'root' | '1st' | '2nd' | '3rd' | 'slash';
   }>;
   sections?: Array<{
     id: string;
@@ -91,6 +95,13 @@ export interface Song {
   lyrics: string; // Markdown formatted lyrics with [Chords] and section headers
   lrc?: string; // Optional synchronized lyrics in LRC format
   audioAnalysis?: SavedAudioAnalysis; // Persistent audio analysis results
+  chordVoicings?: Record<string, {
+    frets: number[];
+    baseFret: number;
+    barre?: number;
+    positionName?: string;
+    chord?: string;
+  }>; // Per-song selected or fitted chord positions
   createdAt: string; // ISO date
   updatedAt: string; // ISO date
   gitHash?: string;

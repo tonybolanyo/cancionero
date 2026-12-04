@@ -34,6 +34,10 @@ export interface BassPitchEstimate {
   energyRatio: number;
   /** Estimated lowest prominent bass frequency in Hz */
   lowestFrequencyHz?: number;
+  /** Estimated MIDI note number of the lowest bass pitch */
+  estimatedMidiNote?: number;
+  /** Frequency region where the lowest note was detected */
+  band?: 'bass' | 'low-mid';
 }
 
 /**
@@ -60,8 +64,14 @@ export interface DualBandFrameChroma {
   bassChroma: number[];
   /** Mid-frequency 12-bin chromagram (180–1200 Hz, normalized 0..1) */
   midChroma: number[];
-  /** Lowest prominent bass pitch estimate from 40–180 Hz */
+  /** Lowest prominent bass pitch estimate from 40–180 Hz (or low-mid fallback up to 370 Hz) */
   bassEstimate: BassPitchEstimate;
+  /** Lowest prominent sounding MIDI pitch in this frame */
+  lowestMidi?: number;
+  /** Power-weighted spectral pitch centroid in MIDI note numbers */
+  centroidMidi?: number;
+  /** Weighted pitch spread in semitones */
+  spectralSpreadSemitones?: number;
 }
 
 export interface TripleBandFrameChroma extends DualBandFrameChroma {
@@ -77,6 +87,12 @@ export interface WindowedChroma {
   midChroma?: number[];
   highChroma?: number[];
   bassEstimate?: BassPitchEstimate;
+  /** Lowest prominent sounding MIDI pitch in this window */
+  lowestMidi?: number;
+  /** Power-weighted spectral pitch centroid in MIDI note numbers */
+  centroidMidi?: number;
+  /** Weighted pitch spread in semitones */
+  spectralSpreadSemitones?: number;
   /** Root-mean-square acoustic energy of this audio window (0..1) */
   rmsEnergy?: number;
 }
@@ -345,8 +361,116 @@ export function computeDualBandFrameChroma(
         pitchName: PITCH_CLASSES[chosenPc],
         confidence,
         energyRatio,
-        lowestFrequencyHz: Number(midiToFreq(chosenMidi, refA4).toFixed(2))
+        lowestFrequencyHz: Number(midiToFreq(chosenMidi, refA4).toFixed(2)),
+        estimatedMidiNote: chosenMidi,
+        band: 'bass'
       };
+    }
+  }
+
+  // Acoustic / upper-neck fallback (180–370 Hz): catches guitar/piano inversions whose
+  // lowest sounding note sits between F#3 (185 Hz) and F#4 (370 Hz) with minimal sub-180 Hz energy.
+  if (bassEstimate.pitchClass < 0 && midRes.maxPower > 1e-10) {
+    const numMidBins = midRes.midiNotes.length;
+    const meanMidPower = totalMidPower / Math.max(1, numMidBins);
+    const midPeakToMean = midRes.maxPower / Math.max(1e-12, meanMidPower);
+    const midTonality = Math.max(0, Math.min(1, (midPeakToMean - 2.0) / 7.5));
+
+    const lowMidIndices: number[] = [];
+    let lowMidMaxPower = 0;
+    for (let i = 0; i < numMidBins; i++) {
+      const freq = midiToFreq(midRes.midiNotes[i], refA4);
+      if (freq <= 370) {
+        lowMidIndices.push(i);
+        if (midRes.powers[i] > lowMidMaxPower) {
+          lowMidMaxPower = midRes.powers[i];
+        }
+      }
+    }
+
+    if (lowMidIndices.length > 0 && midTonality >= 0.15 && lowMidMaxPower >= midRes.maxPower * 0.25) {
+      const lowMidThreshold = Math.max(lowMidMaxPower * 0.38, midRes.maxPower * 0.20);
+      let chosenLowMidIdx = -1;
+
+      for (const idx of lowMidIndices) {
+        const p = midRes.powers[idx];
+        if (p < lowMidThreshold) continue;
+        const left = idx > 0 ? midRes.powers[idx - 1] : 0;
+        const right = idx < numMidBins - 1 ? midRes.powers[idx + 1] : 0;
+        if (p >= left && p >= right) {
+          chosenLowMidIdx = idx;
+          break;
+        }
+      }
+
+      if (chosenLowMidIdx >= 0) {
+        const chosenMidi = midRes.midiNotes[chosenLowMidIdx];
+        const chosenPc = ((chosenMidi % 12) + 12) % 12;
+        const chosenPower = midRes.powers[chosenLowMidIdx];
+        const relToMid = Math.min(1, chosenPower / (midRes.maxPower + 1e-12));
+        const confidence = Number(Math.max(0, Math.min(1, 0.55 * midTonality + 0.45 * relToMid)).toFixed(3));
+
+        bassEstimate = {
+          pitchClass: chosenPc,
+          pitchName: PITCH_CLASSES[chosenPc],
+          confidence,
+          energyRatio,
+          lowestFrequencyHz: Number(midiToFreq(chosenMidi, refA4).toFixed(2)),
+          estimatedMidiNote: chosenMidi,
+          band: 'low-mid'
+        };
+      }
+    }
+  }
+
+  // Compute lowest prominent MIDI pitch and power-weighted spectral centroid across 40–1200 Hz
+  const globalMaxPower = Math.max(bassRes.maxPower, midRes.maxPower);
+  let lowestMidi: number | undefined = bassEstimate.estimatedMidiNote;
+  let centroidMidi: number | undefined;
+  let spectralSpreadSemitones: number | undefined;
+
+  if (globalMaxPower > 1e-10) {
+    const binPowerByMidi = new Map<number, number>();
+    for (let i = 0; i < bassRes.midiNotes.length; i++) {
+      const m = bassRes.midiNotes[i];
+      binPowerByMidi.set(m, Math.max(binPowerByMidi.get(m) ?? 0, bassRes.powers[i]));
+    }
+    for (let i = 0; i < midRes.midiNotes.length; i++) {
+      const m = midRes.midiNotes[i];
+      binPowerByMidi.set(m, Math.max(binPowerByMidi.get(m) ?? 0, midRes.powers[i]));
+    }
+
+    const sortedBins = Array.from(binPowerByMidi.entries()).sort((a, b) => a[0] - b[0]);
+    const centroidThreshold = globalMaxPower * 0.10;
+    const lowestThreshold = globalMaxPower * 0.22;
+
+    let weightedSum = 0;
+    let totalWeight = 0;
+    for (let i = 0; i < sortedBins.length; i++) {
+      const [m, p] = sortedBins[i];
+      if (lowestMidi === undefined && p >= lowestThreshold) {
+        const left = i > 0 ? sortedBins[i - 1][1] : 0;
+        const right = i < sortedBins.length - 1 ? sortedBins[i + 1][1] : 0;
+        if (p >= left && p >= right) {
+          lowestMidi = m;
+        }
+      }
+      if (p >= centroidThreshold) {
+        weightedSum += m * p;
+        totalWeight += p;
+      }
+    }
+
+    if (totalWeight > 0) {
+      const meanMidi = weightedSum / totalWeight;
+      centroidMidi = Number(meanMidi.toFixed(2));
+      let variance = 0;
+      for (const [m, p] of sortedBins) {
+        if (p >= centroidThreshold) {
+          variance += p * Math.pow(m - meanMidi, 2);
+        }
+      }
+      spectralSpreadSemitones = Number(Math.sqrt(variance / totalWeight).toFixed(2));
     }
   }
 
@@ -354,7 +478,10 @@ export function computeDualBandFrameChroma(
     chroma,
     bassChroma,
     midChroma,
-    bassEstimate
+    bassEstimate,
+    lowestMidi,
+    centroidMidi,
+    spectralSpreadSemitones
   };
 }
 
@@ -428,7 +555,10 @@ export function computeTripleBandFrameChroma(
     bassChroma: dual.bassChroma,
     midChroma: dual.midChroma,
     highChroma,
-    bassEstimate: dual.bassEstimate
+    bassEstimate: dual.bassEstimate,
+    lowestMidi: dual.lowestMidi,
+    centroidMidi: dual.centroidMidi,
+    spectralSpreadSemitones: dual.spectralSpreadSemitones
   };
 }
 
@@ -653,6 +783,9 @@ export function computeWindowedChromagrams(
         midChroma: triple.midChroma,
         highChroma: triple.highChroma,
         bassEstimate: triple.bassEstimate,
+        lowestMidi: triple.lowestMidi,
+        centroidMidi: triple.centroidMidi,
+        spectralSpreadSemitones: triple.spectralSpreadSemitones,
         rmsEnergy
       };
     }
@@ -672,6 +805,9 @@ export function computeWindowedChromagrams(
         bassChroma: dual.bassChroma,
         midChroma: dual.midChroma,
         bassEstimate: dual.bassEstimate,
+        lowestMidi: dual.lowestMidi,
+        centroidMidi: dual.centroidMidi,
+        spectralSpreadSemitones: dual.spectralSpreadSemitones,
         rmsEnergy
       };
     }
@@ -824,6 +960,9 @@ export function computeBeatSynchronousChromagrams(
       midChroma: triple.midChroma,
       highChroma: triple.highChroma,
       bassEstimate: triple.bassEstimate,
+      lowestMidi: triple.lowestMidi,
+      centroidMidi: triple.centroidMidi,
+      spectralSpreadSemitones: triple.spectralSpreadSemitones,
       rmsEnergy
     };
   });

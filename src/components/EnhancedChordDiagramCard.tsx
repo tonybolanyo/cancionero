@@ -19,6 +19,10 @@ export interface EnhancedChordDiagramCardProps extends ChordDiagramCardProps {
   showPositionInfo?: boolean;
   stringLabelMode?: StringLabelMode;
   referenceKey?: string;
+  targetBaseFret?: number;
+  targetLowestMidi?: number;
+  targetCentroidMidi?: number;
+  previousFrets?: number[];
 }
 
 /**
@@ -37,11 +41,24 @@ export const EnhancedChordDiagramCard: React.FC<EnhancedChordDiagramCardProps> =
   highlighted = false,
   compact = false,
   onSelect,
+  voicingOverride,
+  positionLabel,
+  targetBaseFret,
+  targetLowestMidi,
+  targetCentroidMidi,
+  previousFrets,
   showMultiplePositions = true,
   showPositionInfo = false
 }) => {
   const { positions, selectedPosition, setSelectedPosition } =
-    useChordPositions({ chord });
+    useChordPositions({
+      chord,
+      tuning,
+      targetBaseFret,
+      targetLowestMidi,
+      targetCentroidMidi,
+      previousFrets
+    });
 
   const [localLabelMode, setLocalLabelMode] = useState<StringLabelMode | null>(null);
   useEffect(() => {
@@ -91,6 +108,8 @@ export const EnhancedChordDiagramCard: React.FC<EnhancedChordDiagramCardProps> =
         functionalLabel={functionalLabel}
         stringLabelMode={effectiveLabelMode}
         referenceKey={referenceKey}
+        voicingOverride={voicingOverride}
+        positionLabel={positionLabel}
         highlighted={highlighted}
         compact={compact}
         onSelect={onSelect}

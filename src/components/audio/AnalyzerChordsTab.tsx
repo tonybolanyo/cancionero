@@ -169,6 +169,22 @@ export const AnalyzerChordsTab: React.FC<AnalyzerChordsTabProps> = ({
                     {group.items.map(({ chord: chordSeg, globalIdx }) => {
                       const isActive = activeChordIndex === globalIdx;
                       const displayedChord = respellChord(chordSeg.chord, accidentalPreference);
+                      const invText =
+                        chordSeg.inversion === '1st'
+                          ? '1ª inv.'
+                          : chordSeg.inversion === '2nd'
+                          ? '2ª inv.'
+                          : chordSeg.inversion === '3rd'
+                          ? '3ª inv.'
+                          : chordSeg.inversion === 'slash'
+                          ? 'Inv.'
+                          : '';
+                      const fretText =
+                        typeof chordSeg.suggestedBaseFret === 'number' && chordSeg.suggestedBaseFret > 1
+                          ? `Tr.${chordSeg.suggestedBaseFret}`
+                          : '';
+                      const subTag = [invText, fretText].filter(Boolean).join(' · ');
+
                       return (
                         <button
                           key={globalIdx}
@@ -183,12 +199,17 @@ export const AnalyzerChordsTab: React.FC<AnalyzerChordsTabProps> = ({
                               ? 'bg-purple-600 text-white border-purple-500'
                               : 'bg-[var(--bg-surface-subtle)] text-[var(--text-primary)] border-[var(--border-subtle)] hover:border-purple-400/60'
                           }`}
-                          title={`Saltar a ${displayedChord} (${chordSeg.startTime.toFixed(1)}s)`}
+                          title={`Saltar a ${displayedChord} (${chordSeg.startTime.toFixed(1)}s)${subTag ? ` · ${subTag}` : ''}`}
                         >
                           <strong className="text-xs sm:text-sm leading-tight">{displayedChord}</strong>
                           <span className="text-[10px] opacity-70 tabular-nums">
                             {formatAnalyzerClock(chordSeg.startTime)}
                           </span>
+                          {subTag && (
+                            <span className="text-[9px] opacity-80 leading-tight truncate max-w-full">
+                              {subTag}
+                            </span>
+                          )}
                         </button>
                       );
                     })}
