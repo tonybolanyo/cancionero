@@ -8,6 +8,7 @@
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { loadFundamentosDocs } from './lib/fundamentosDocs.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const projectRoot = path.resolve(__dirname, '..');
@@ -240,13 +241,128 @@ export function prerenderSeoPages() {
 
   for (const view of staticViews) {
     const canonicalUrl = `${siteUrl}/${view.relDir}/`;
+    const parsedBasePath = new URL(siteUrl).pathname.replace(/\/+$/, '');
     const html = renderHtmlPage(template, {
       title: view.title,
       description: view.description,
       canonicalUrl,
-      articleHtml: `<main data-seo-prerender="true" style="max-width:48rem;margin:2rem auto;padding:1rem;"><h1>${escapeHtml(view.title)}</h1><p>${escapeHtml(view.description)}</p></main>`
+      articleHtml: `<main data-seo-prerender="true" style="max-width:48rem;margin:2rem auto;padding:1rem;"><h1>${escapeHtml(view.title)}</h1><p>${escapeHtml(view.description)}</p><footer><a href="${escapeHtml(`${parsedBasePath}/fundamentos/`)}">Documentación MIR &amp; DSP</a></footer></main>`
     });
     writeRouteHtml(view.relDir, html);
+    count++;
+  }
+
+  // 4. Pre-render documentation course & chapters directly from doc/fundamentos/*.md
+  const parsedBasePath = new URL(siteUrl).pathname.replace(/\/+$/, '');
+  const docsEntries = loadFundamentosDocs({
+    projectRoot,
+    siteUrl,
+    basePath: parsedBasePath
+  });
+
+  const docsIndexLinksHtml = docsEntries
+    .map(
+      (entry) =>
+        `<li><a href="${escapeHtml(entry.hrefPath)}">${escapeHtml(entry.chapterLabel)}: ${escapeHtml(entry.shortTitle)}</a></li>`
+    )
+    .join('');
+
+  for (let i = 0; i < docsEntries.length; i++) {
+    const doc = docsEntries[i];
+    const prevDoc = i > 0 ? docsEntries[i - 1] : null;
+    const nextDoc = i < docsEntries.length - 1 ? docsEntries[i + 1] : null;
+
+    const seoTitle = doc.slug
+      ? `${doc.shortTitle} · Fundamentos MIR y DSP - ${siteName}`
+      : `Fundamentos de Análisis Musical Digital (MIR y DSP) - ${siteName}`;
+
+    const breadcrumbItems = [
+      { '@type': 'ListItem', position: 1, name: 'Inicio', item: `${siteUrl}/` },
+      { '@type': 'ListItem', position: 2, name: 'Fundamentos MIR y DSP', item: `${siteUrl}/fundamentos/` }
+    ];
+    if (doc.slug) {
+      breadcrumbItems.push({
+        '@type': 'ListItem',
+        position: 3,
+        name: doc.chapterLabel,
+        item: doc.canonicalUrl
+      });
+    }
+
+    const structuredData = {
+      '@context': 'https://schema.org',
+      '@graph': [
+        {
+          '@type': doc.slug ? 'TechArticle' : 'Course',
+          headline: doc.title,
+          name: doc.title,
+          description: doc.description,
+          inLanguage: 'es',
+          url: doc.canonicalUrl,
+          ...(doc.slug
+            ? {
+                isPartOf: {
+                  '@type': 'Course',
+                  name: 'Curso de Fundamentos de Análisis Musical Digital (MIR y DSP)',
+                  url: `${siteUrl}/fundamentos/`
+                }
+              }
+            : {
+                provider: {
+                  '@type': 'Organization',
+                  name: siteName,
+                  url: `${siteUrl}/`
+                }
+              }),
+          author: {
+            '@type': 'Person',
+            name: artistName
+          }
+        },
+        {
+          '@type': 'BreadcrumbList',
+          itemListElement: breadcrumbItems
+        }
+      ]
+    };
+
+    const paginationHtml = [
+      prevDoc ? `<a href="${escapeHtml(prevDoc.hrefPath)}" rel="prev">← ${escapeHtml(prevDoc.shortTitle)}</a>` : '',
+      nextDoc ? `<a href="${escapeHtml(nextDoc.hrefPath)}" rel="next">${escapeHtml(nextDoc.shortTitle)} →</a>` : ''
+    ]
+      .filter(Boolean)
+      .join(' · ');
+
+    const articleHtml = `
+      <article data-seo-prerender="true" style="max-width:56rem;margin:2rem auto;padding:1rem;line-height:1.7;">
+        <nav aria-label="Migas de pan">
+          <a href="${escapeHtml(`${parsedBasePath}/`)}">${escapeHtml(siteName)}</a> /
+          <a href="${escapeHtml(`${parsedBasePath}/fundamentos/`)}">Fundamentos MIR &amp; DSP</a>
+          ${doc.slug ? ` / <span>${escapeHtml(doc.chapterLabel)}</span>` : ''}
+        </nav>
+        <header>
+          <p>${escapeHtml(doc.chapterLabel)}</p>
+          <h1>${escapeHtml(doc.title)}</h1>
+        </header>
+        <section>${doc.bodyHtml}</section>
+        ${paginationHtml ? `<nav aria-label="Capítulos">${paginationHtml}</nav>` : ''}
+        <aside aria-label="Índice del curso">
+          <h2>Índice completo</h2>
+          <ul>${docsIndexLinksHtml}</ul>
+        </aside>
+      </article>
+    `.trim();
+
+    const html = renderHtmlPage(template, {
+      title: seoTitle,
+      description: doc.description,
+      canonicalUrl: doc.canonicalUrl,
+      ogType: 'article',
+      structuredData,
+      articleHtml
+    });
+
+    writeRouteHtml(doc.relDir, html);
     count++;
   }
 

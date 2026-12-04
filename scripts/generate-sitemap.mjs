@@ -9,6 +9,7 @@
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { loadFundamentosDocs } from './lib/fundamentosDocs.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const projectRoot = path.resolve(__dirname, '..');
@@ -110,7 +111,20 @@ function getAlbums() {
   }
 }
 
-function generateSitemap(songs, albums) {
+function getDocsEntries() {
+  const siteUrl = `https://${domain}${basePath}`;
+  const docs = loadFundamentosDocs({ projectRoot, siteUrl, basePath });
+  return docs
+    .map((doc) => ({
+      url: doc.canonicalUrl,
+      lastmod: doc.lastmod,
+      priority: doc.slug ? 0.78 : 0.85,
+      changefreq: 'monthly'
+    }))
+    .filter((entry) => sanitizeUrl(entry.url));
+}
+
+function generateSitemap(songs, albums, docsPages) {
   const today = new Date().toISOString().split('T')[0];
   const staticPages = [
     { url: `https://${domain}${basePath}/`, lastmod: today, priority: 0.95, changefreq: 'weekly' },
@@ -121,7 +135,7 @@ function generateSitemap(songs, albums) {
     { url: `https://${domain}${basePath}/acerca-de/`, lastmod: today, priority: 0.7, changefreq: 'monthly' }
   ];
 
-  const allUrls = [...staticPages, ...albums, ...songs];
+  const allUrls = [...staticPages, ...docsPages, ...albums, ...songs];
   let xml = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 `;
@@ -146,10 +160,11 @@ function generateSitemap(songs, albums) {
 try {
   const songs = getSongs();
   const albums = getAlbums();
-  const { xml, count } = generateSitemap(songs, albums);
+  const docsPages = getDocsEntries();
+  const { xml, count } = generateSitemap(songs, albums, docsPages);
 
   fs.writeFileSync(path.join(distDir, 'sitemap.xml'), xml);
-  console.log(`✅ sitemap.xml generado en dist/sitemap.xml (${count} URLs limpias válidas: ${songs.length} canciones, ${albums.length} álbumes)`);
+  console.log(`✅ sitemap.xml generado en dist/sitemap.xml (${count} URLs limpias válidas: ${songs.length} canciones, ${albums.length} álbumes, ${docsPages.length} páginas de documentación)`);
 } catch (error) {
   console.error(`❌ Error generando sitemap:`, error.message);
   process.exit(1);

@@ -98,6 +98,8 @@ function CancioneroApp() {
     } else if (currentRoute.name === 'video-visualizer') {
       document.title = `Generador de Vídeo para YouTube - Cancionero de versos perdidos`;
       return;
+    } else if (currentRoute.name === 'docs') {
+      return;
     }
     document.title = `Cancionero de versos perdidos`;
   }, [currentRoute, songsManager.songs, albumsManager.albums]);
@@ -363,6 +365,7 @@ function CancioneroApp() {
         } : undefined}
         onOpenChordDictionary={() => navigate({ name: 'chord-dictionary' })}
         onOpenScaleDictionary={() => navigate({ name: 'scale-dictionary' })}
+        onOpenDocs={() => navigate({ name: 'docs' })}
       >
         <AppRouter
           currentRoute={currentRoute}

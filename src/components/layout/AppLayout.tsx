@@ -32,6 +32,7 @@ export interface AppLayoutProps {
   onOpenVideoVisualizer?: () => void;
   onOpenChordDictionary?: () => void;
   onOpenScaleDictionary?: () => void;
+  onOpenDocs?: () => void;
 }
 
 const EMPTY_QUEUE: PendingPushQueueSummary = {
@@ -62,7 +63,8 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
   onOpenSongbook,
   onOpenVideoVisualizer,
   onOpenChordDictionary,
-  onOpenScaleDictionary
+  onOpenScaleDictionary,
+  onOpenDocs
 }) => {
   const { isOnline, isOfflineReady, reconnectedRecently, dismissReconnected } = useOnlineStatus();
 
@@ -71,14 +73,16 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
       {/* Accessibility Skip Link */}
       <SkipLink />
 
-      {/* SEO Meta Tags */}
-      <SeoHelper
-        title={activeSong ? `${activeSong.title} - Cancionero de versos perdidos` : 'Cancionero de versos perdidos'}
-        description="Versos que se perdieron un día y regresaron convertidos en canciones. Canciones propias, letras íntimas y pequeñas verdades hechas de guitarra, memoria y poesía."
-        keywords={['canciones', 'poesía', 'acústico', 'cantautor', 'álbumes', 'discografía', 'singer-songwriter']}
-        song={activeSong || undefined}
-        routeName={activeRouteName}
-      />
+      {/* SEO Meta Tags (DocsPage manages granular article meta tags per chapter) */}
+      {activeRouteName !== 'docs' && (
+        <SeoHelper
+          title={activeSong ? `${activeSong.title} - Cancionero de versos perdidos` : 'Cancionero de versos perdidos'}
+          description="Versos que se perdieron un día y regresaron convertidos en canciones. Canciones propias, letras íntimas y pequeñas verdades hechas de guitarra, memoria y poesía."
+          keywords={['canciones', 'poesía', 'acústico', 'cantautor', 'álbumes', 'discografía', 'singer-songwriter']}
+          song={activeSong || undefined}
+          routeName={activeRouteName}
+        />
+      )}
 
       {/* 3-Zone Top Bar Navigation */}
       <Header
@@ -125,6 +129,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
         onAuthClick={onOpenAuthModal}
         onAboutClick={onOpenAbout}
         onSongbookClick={onOpenSongbook}
+        onDocsClick={onOpenDocs}
       />
     </div>
   );

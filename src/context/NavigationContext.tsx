@@ -17,7 +17,8 @@ export type AppRoute =
   | { name: 'spotify-import' }
   | { name: 'video-visualizer'; songId?: string }
   | { name: 'scale-dictionary' }
-  | { name: 'chord-dictionary' };
+  | { name: 'chord-dictionary' }
+  | { name: 'docs'; slug?: string };
 
 interface NavigationContextType {
   currentRoute: AppRoute;
@@ -114,6 +115,26 @@ function matchRelativeRoute(relativePath: string, queryPart?: string): AppRoute 
     return { name: 'chord-dictionary' };
   }
 
+  if (
+    path === 'fundamentos' ||
+    path === 'fundamentos/README.md' ||
+    path === 'fundamentos/index.html' ||
+    path === 'fundamentos/index.md' ||
+    path === 'doc/fundamentos' ||
+    path === 'doc/fundamentos/README.md'
+  ) {
+    return { name: 'docs' };
+  }
+
+  const docsMatch = path.match(/^(?:doc\/)?fundamentos\/([^/]+)$/i);
+  if (docsMatch) {
+    const cleanSlug = decodeURIComponent(docsMatch[1]).replace(/\.md$/i, '');
+    if (!cleanSlug || /^readme$/i.test(cleanSlug) || /^index$/i.test(cleanSlug)) {
+      return { name: 'docs' };
+    }
+    return { name: 'docs', slug: cleanSlug };
+  }
+
   return { name: 'catalog' };
 }
 
@@ -151,7 +172,8 @@ export function parsePathToRoute(rawPathOrUrl: string, baseUrl?: string): AppRou
     return parseHashToRoute(pathWithQuery.slice(hashIdx));
   }
 
-  const [rawPathname, queryPart] = pathWithQuery.split('?');
+  const [beforeAnchorHash] = pathWithQuery.split('#');
+  const [rawPathname, queryPart] = beforeAnchorHash.split('?');
   const normalizedBase = getAppBaseUrl(baseUrl);
   const baseWithoutTrailing = normalizedBase.replace(/\/+$/, '');
 
@@ -207,6 +229,13 @@ export function routeToRelativePath(route: AppRoute): string {
       return 'diccionario-escalas';
     case 'chord-dictionary':
       return 'diccionario-acordes';
+    case 'docs': {
+      const cleanSlug = (route.slug || '').replace(/^\/+|\/+$/g, '').replace(/\.md$/i, '');
+      if (!cleanSlug || /^readme$/i.test(cleanSlug) || /^index$/i.test(cleanSlug)) {
+        return 'fundamentos/';
+      }
+      return `fundamentos/${encodeURIComponent(cleanSlug)}/`;
+    }
   }
 }
 
@@ -283,10 +312,19 @@ export const NavigationProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       typeof routeOrPath === 'string'
         ? parsePathToRoute(routeOrPath)
         : routeOrPath;
-    const targetPath = routeToPath(nextRoute);
-    const currentPath = `${window.location.pathname}${window.location.search}`;
 
-    if (currentPath === targetPath && !window.location.hash) {
+    let anchorHash = '';
+    if (typeof routeOrPath === 'string' && !routeOrPath.startsWith('#/')) {
+      const hashPos = routeOrPath.indexOf('#');
+      if (hashPos >= 0 && !routeOrPath.slice(hashPos).startsWith('#/')) {
+        anchorHash = routeOrPath.slice(hashPos);
+      }
+    }
+
+    const targetPath = `${routeToPath(nextRoute)}${anchorHash}`;
+    const currentFull = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+
+    if (currentFull === targetPath) {
       setCurrentRoute(nextRoute);
     } else {
       window.history.pushState(null, '', targetPath);
@@ -294,7 +332,15 @@ export const NavigationProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       setNavigationHistoryCount((prev) => prev + 1);
     }
 
-    if (!(nextRoute.name === 'catalog' && nextRoute.section)) {
+    if (anchorHash) {
+      const targetId = decodeURIComponent(anchorHash.slice(1));
+      window.requestAnimationFrame(() => {
+        const el = document.getElementById(targetId);
+        if (el) {
+          el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+      });
+    } else if (!(nextRoute.name === 'catalog' && nextRoute.section)) {
       window.scrollTo({ top: 0, behavior: 'instant' });
     }
   }, []);

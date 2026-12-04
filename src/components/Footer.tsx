@@ -1,7 +1,8 @@
 import React from 'react';
-import { Music2, FolderGit2, Lock, BarChart3, BookOpen } from 'lucide-react';
+import { Music2, FolderGit2, Lock, BarChart3, BookOpen, GraduationCap } from 'lucide-react';
 import { siteMetadata } from '../utils/siteConfig';
 import { DISPLAY_VERSION, BUILD_BRANCH } from '../config/version';
+import { getDocRoutePath } from '../lib/docs/fundamentosMeta';
 
 interface FooterProps {
   isAuthor: boolean;
@@ -10,6 +11,7 @@ interface FooterProps {
   onAuthClick: () => void;
   onAboutClick: () => void;
   onSongbookClick?: () => void;
+  onDocsClick?: () => void;
 }
 
 export function Footer({
@@ -18,8 +20,11 @@ export function Footer({
   onGitSyncClick,
   onAuthClick,
   onAboutClick,
-  onSongbookClick
+  onSongbookClick,
+  onDocsClick
 }: FooterProps) {
+  const docsHref = getDocRoutePath();
+
   return (
     <footer className="mt-auto border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] py-10 transition-colors duration-200">
       <div className="max-w-[1920px] 3xl:max-w-[2560px] 4xl:max-w-[3200px] w-full mx-auto px-4 sm:px-6 lg:px-8 xl:px-12">
@@ -34,7 +39,7 @@ export function Footer({
             </p>
           </div>
 
-          <div className="flex items-center gap-6">
+          <div className="flex flex-wrap items-center justify-center sm:justify-end gap-x-6 gap-y-2.5">
             {isAuthor && (
               <button
                 onClick={onDashboardClick}
@@ -76,6 +81,21 @@ export function Footer({
                 <span>Cancionero PDF (Atril)</span>
               </button>
             )}
+
+            <a
+              href={docsHref}
+              onClick={(e) => {
+                if (onDocsClick) {
+                  e.preventDefault();
+                  onDocsClick();
+                }
+              }}
+              className="flex items-center gap-1.5 hover:text-[var(--accent-primary)] transition-colors"
+              aria-label="Documentación técnica MIR y DSP"
+            >
+              <GraduationCap className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
+              <span>Documentación MIR &amp; DSP</span>
+            </a>
 
             <button
               onClick={onAboutClick}

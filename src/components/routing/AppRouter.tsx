@@ -50,6 +50,9 @@ const ChordDictionaryDemoPage = lazy(() =>
 const ScaleDictionaryPage = lazy(() =>
   import('../../pages/ScaleDictionaryPage').then((m) => ({ default: m.ScaleDictionaryPage }))
 );
+const DocsPage = lazy(() =>
+  import('../../pages/DocsPage').then((m) => ({ default: m.DocsPage }))
+);
 
 const RouteLoadingFallback: React.FC = () => (
   <div className="max-w-md mx-auto py-20 text-center space-y-3" role="status" aria-live="polite">
@@ -317,6 +320,9 @@ export const AppRouter: React.FC<AppRouterProps> = ({
 
       case 'chord-dictionary':
         return <ChordDictionaryDemoPage />;
+
+      case 'docs':
+        return <DocsPage slug={currentRoute.slug} />;
 
       case 'catalog':
       default:

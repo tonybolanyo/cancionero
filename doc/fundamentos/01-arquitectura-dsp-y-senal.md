@@ -37,7 +37,7 @@ En la aplicación encontramos dos enfoques:
 
   $$\text{maxSafeStep} = \left\lfloor \frac{f_s}{2.5 \cdot f_{\max}} \right\rfloor$$
 
-  Garantizar $f_{s,\text{eff}} \ge 2.5 \cdot f_{\max}$ mantiene la banda objetivo por debajo de $0.4 \cdot f_{s,\text{eff}}$, aunque sigue siendo vulnerable a armónicos superiores no filtrados (un punto débil que analizamos en la [sección 5](#5-puntos-fuertes-debilidades-y-mejoras-posibles)).
+  Garantizar $f_{s,\text{eff}} \ge 2.5 \cdot f_{\max}$ mantiene la banda objetivo por debajo de $0.4 \cdot f_{s,\text{eff}}$, aunque sigue siendo vulnerable a armónicos superiores no filtrados (un punto débil que analizamos en la [sección 6](#6-puntos-fuertes-debilidades-y-opciones-de-mejora)).
 - **Submuestreo para tempo en `detectBPM()` (`src/utils/webAudioAnalyzer.ts`):** Reduce $f_s$ a $\sim 2\,205\text{ Hz}$ para calcular únicamente la envolvente de energía RMS cada $20\text{ ms}$, donde la información espectral fina no es necesaria.
 
 ### 2.2 Principio de Incertidumbre Tiempo-Frecuencia (Gabor-Heisenberg)

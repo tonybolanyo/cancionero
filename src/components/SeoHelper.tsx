@@ -1,5 +1,10 @@
 import { useMemo } from 'react';
-import { useMetaTags, generateSongSchema, generateBreadcrumbSchema } from '../hooks/useMetaTags';
+import {
+  useMetaTags,
+  generateSongSchema,
+  generateBreadcrumbSchema,
+  type MetaTagsConfig
+} from '../hooks/useMetaTags';
 import { Song } from '../types/song';
 import { SEO_CONFIG, getCanonicalUrl, getSiteUrl } from '../utils/seoConfig';
 import type { AppRoute } from '../context/NavigationContext';
@@ -13,6 +18,9 @@ interface SeoHelperProps {
   song?: Song | null;
   routeName?: AppRoute['name'];
   breadcrumbs?: Array<{ name: string; url?: string }>;
+  ogType?: string;
+  canonicalUrl?: string;
+  structuredData?: Record<string, unknown>;
 }
 
 const ROUTE_SEO_META: Partial<
@@ -54,6 +62,11 @@ const ROUTE_SEO_META: Partial<
     description: 'Manifiesto, historia y proceso artesanal detrás del Cancionero de versos perdidos.',
     path: '/acerca-de/',
   },
+  docs: {
+    title: `Fundamentos MIR y DSP - ${SEO_CONFIG.site.name}`,
+    description: 'Curso técnico completo sobre los algoritmos de detección de BPM, tonalidad, acordes, bajo e inversiones.',
+    path: '/fundamentos/',
+  },
 };
 
 /**
@@ -69,8 +82,11 @@ export function SeoHelper({
   song,
   routeName,
   breadcrumbs,
+  ogType,
+  canonicalUrl,
+  structuredData,
 }: SeoHelperProps) {
-  const seoConfig = useMemo(() => {
+  const seoConfig = useMemo<MetaTagsConfig>(() => {
     if (song) {
       const songTitle = `${song.title} - ${SEO_CONFIG.site.name}`;
       const songDescription =
@@ -114,21 +130,13 @@ export function SeoHelper({
 
     const routeMeta = routeName ? ROUTE_SEO_META[routeName] : undefined;
     const resolvedUrl =
+      canonicalUrl ||
       ogUrl ||
       (routeMeta ? getCanonicalUrl(routeMeta.path) : getSiteUrl());
 
-    if (breadcrumbs && breadcrumbs.length > 0) {
-      return {
-        title: title || routeMeta?.title,
-        description: description || routeMeta?.description,
-        keywords,
-        ogImage,
-        ogUrl: resolvedUrl,
-        canonicalUrl: resolvedUrl,
-        robots: routeMeta?.robots || SEO_CONFIG.robots.default,
-        structuredData: generateBreadcrumbSchema(breadcrumbs),
-      };
-    }
+    const resolvedStructuredData =
+      structuredData ||
+      (breadcrumbs && breadcrumbs.length > 0 ? generateBreadcrumbSchema(breadcrumbs) : undefined);
 
     return {
       title: title || routeMeta?.title,
@@ -136,10 +144,12 @@ export function SeoHelper({
       keywords,
       ogImage,
       ogUrl: resolvedUrl,
+      ogType: ogType || 'website',
       canonicalUrl: resolvedUrl,
       robots: routeMeta?.robots || SEO_CONFIG.robots.default,
+      ...(resolvedStructuredData ? { structuredData: resolvedStructuredData } : {}),
     };
-  }, [song, routeName, breadcrumbs, title, description, keywords, ogImage, ogUrl]);
+  }, [song, routeName, breadcrumbs, title, description, keywords, ogImage, ogUrl, ogType, canonicalUrl, structuredData]);
 
   useMetaTags({
     ...seoConfig,
