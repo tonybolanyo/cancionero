@@ -4,6 +4,21 @@ Welcome to the complete documentation for **Cancionero de Versos Perdidos**. Her
 
 ---
 
+## 📚 Libros de Texto en PDF
+
+¿Prefieres una versión imprimible y profesional para estudiar? Tenemos dos opciones disponibles:
+
+### 📖 Versiones Disponibles
+
+| Libro | Contenido | Uso Ideal | Generación |
+|-------|----------|----------|------------|
+| **[Fundamentos_Cancionero.pdf](Fundamentos_Cancionero.pdf)** | 8 capítulos esenciales | Aprendizaje y referencia rápida | `npm run generate-textbook` |
+| **[Cancionero_Documentacion_Completa.pdf](Cancionero_Documentacion_Completa.pdf)** | 13 capítulos + 4 secciones temáticas | Referencia exhaustiva y desarrollo | `npm run generate-textbook-full` |
+
+**→ [Lee más sobre los libros generados →](LIBROS_GENERADOS.md)**
+
+---
+
 ## Documentation for Different Roles
 
 Find documentation based on your role or need:
