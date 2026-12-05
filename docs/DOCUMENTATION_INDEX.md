@@ -108,6 +108,7 @@ See [assets/SCREENSHOTS_AND_VIDEOS_GUIDE.md](assets/SCREENSHOTS_AND_VIDEOS_GUIDE
 | `ORGANIZATION_SUMMARY.md` | Complete structure overview |
 | `LYRICS_SYNC_USER_GUIDE.md` | Syllable-level chord insertion & lyrics sync user guide |
 | `LYRICS_SYNC_TECHNICAL.md` | Technical architecture & SavedAudioAnalysis persistence |
+| `PLAN_MEJORAS_PRECISION_MUSICAL.md` | Roadmap priorizado de mejoras de precisión (detección, sincronización, almacenamiento y representación) |
 
 ### Getting Started `/docs/getting-started`
 
