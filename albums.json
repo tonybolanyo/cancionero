@@ -1,5 +1,21 @@
 [
   {
+    "id": "es-por-los-jajas",
+    "title": "Es por los jajas",
+    "artist": "Tony Bolaño",
+    "tracks": [
+      {
+        "id": "track-1796645492443",
+        "songId": "cancion-1796639213801",
+        "title": "Fulgencio (sabe lo que has hecho)",
+        "order": 1,
+        "duration": ""
+      }
+    ],
+    "createdAt": "2026-12-07T12:11:37.831Z",
+    "updatedAt": "2026-12-07T12:11:37.831Z"
+  },
+  {
     "id": "subterraneo",
     "title": "Subterráneo",
     "artist": "Tony Bolaño",
