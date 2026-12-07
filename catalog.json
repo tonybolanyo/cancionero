@@ -3,6 +3,9 @@
     "id": "cancion-1796640509635",
     "title": "Tolerancia a la lucidez",
     "status": "published",
+    "albumId": "subterraneo",
+    "albumTitle": "Subterráneo",
+    "trackNumber": 11,
     "year": 2026,
     "genre": "Singer-songwriter",
     "key": "Am",
@@ -142,7 +145,7 @@
       ]
     },
     "createdAt": "2026-12-07T10:48:54.252Z",
-    "updatedAt": "2026-12-07T11:14:21.987Z"
+    "updatedAt": "2026-12-07T11:14:28.159Z"
   },
   {
     "id": "cancion-1796640452468",
@@ -1372,7 +1375,10 @@
       "musicalNotes": "Tonalidad Em analizada con Essentia WASM."
     },
     "createdAt": "2026-12-07T10:47:53.106Z",
-    "updatedAt": "2026-12-07T10:48:02.470Z"
+    "updatedAt": "2026-12-07T10:48:02.470Z",
+    "albumId": "subterraneo",
+    "albumTitle": "Subterráneo",
+    "trackNumber": 7
   },
   {
     "id": "cancion-1796640409213",
@@ -2823,7 +2829,10 @@
       "musicalNotes": "Tonalidad C analizada con Essentia WASM."
     },
     "createdAt": "2026-12-07T10:47:04.904Z",
-    "updatedAt": "2026-12-07T10:47:14.900Z"
+    "updatedAt": "2026-12-07T10:47:14.900Z",
+    "albumId": "subterraneo",
+    "albumTitle": "Subterráneo",
+    "trackNumber": 5
   },
   {
     "id": "cancion-1796640359437",
@@ -4307,7 +4316,10 @@
       "musicalNotes": "Tonalidad F# analizada con Essentia WASM."
     },
     "createdAt": "2026-12-07T10:46:19.957Z",
-    "updatedAt": "2026-12-07T10:46:28.675Z"
+    "updatedAt": "2026-12-07T10:46:28.675Z",
+    "albumId": "subterraneo",
+    "albumTitle": "Subterráneo",
+    "trackNumber": 4
   },
   {
     "id": "cancion-1796640297951",
@@ -5989,7 +6001,10 @@
       "musicalNotes": "Tonalidad A# analizada con Essentia WASM."
     },
     "createdAt": "2026-12-07T10:45:19.739Z",
-    "updatedAt": "2026-12-07T10:45:28.518Z"
+    "updatedAt": "2026-12-07T10:45:28.518Z",
+    "albumId": "subterraneo",
+    "albumTitle": "Subterráneo",
+    "trackNumber": 6
   },
   {
     "id": "cancion-1796640243134",
@@ -6802,7 +6817,10 @@
       "musicalNotes": "Tonalidad A analizada con Essentia WASM."
     },
     "createdAt": "2026-12-07T10:44:24.230Z",
-    "updatedAt": "2026-12-07T10:44:32.839Z"
+    "updatedAt": "2026-12-07T10:44:32.839Z",
+    "albumId": "subterraneo",
+    "albumTitle": "Subterráneo",
+    "trackNumber": 9
   },
   {
     "id": "cancion-1796640184606",
@@ -8176,7 +8194,10 @@
       "musicalNotes": "Tonalidad A analizada con Essentia WASM."
     },
     "createdAt": "2026-12-07T10:43:31.466Z",
-    "updatedAt": "2026-12-07T10:43:38.038Z"
+    "updatedAt": "2026-12-07T10:43:38.038Z",
+    "albumId": "subterraneo",
+    "albumTitle": "Subterráneo",
+    "trackNumber": 10
   },
   {
     "id": "cancion-1796640117654",
@@ -8911,7 +8932,10 @@
       "musicalNotes": "Tonalidad G analizada con Essentia WASM."
     },
     "createdAt": "2026-12-07T10:42:20.047Z",
-    "updatedAt": "2026-12-07T10:42:27.996Z"
+    "updatedAt": "2026-12-07T10:42:27.996Z",
+    "albumId": "subterraneo",
+    "albumTitle": "Subterráneo",
+    "trackNumber": 3
   },
   {
     "id": "cancion-1796640067122",
@@ -10153,7 +10177,10 @@
       "musicalNotes": "Tonalidad G analizada con Essentia WASM."
     },
     "createdAt": "2026-12-07T10:41:36.388Z",
-    "updatedAt": "2026-12-07T10:41:42.846Z"
+    "updatedAt": "2026-12-07T10:41:42.846Z",
+    "albumId": "subterraneo",
+    "albumTitle": "Subterráneo",
+    "trackNumber": 2
   },
   {
     "id": "cancion-1796640009230",
@@ -10987,7 +11014,10 @@
       "musicalNotes": "Tonalidad Gm analizada con Essentia WASM."
     },
     "createdAt": "2026-12-07T10:40:33.053Z",
-    "updatedAt": "2026-12-07T10:40:40.978Z"
+    "updatedAt": "2026-12-07T10:40:40.978Z",
+    "albumId": "subterraneo",
+    "albumTitle": "Subterráneo",
+    "trackNumber": 1
   },
   {
     "id": "cancion-1796639944634",
@@ -12130,7 +12160,10 @@
       "musicalNotes": "Tonalidad A analizada con Essentia WASM."
     },
     "createdAt": "2026-12-07T10:39:41.331Z",
-    "updatedAt": "2026-12-07T10:39:47.101Z"
+    "updatedAt": "2026-12-07T10:39:47.101Z",
+    "albumId": "subterraneo",
+    "albumTitle": "Subterráneo",
+    "trackNumber": 8
   },
   {
     "id": "cancion-1796639901496",
