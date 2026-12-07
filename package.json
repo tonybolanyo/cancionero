@@ -62,7 +62,7 @@
     "autoprefixer": "^10.4.21",
     "esbuild": "^0.28.0",
     "markdown-it": "^15.0.3",
-    "puppeteer": "^26.0.0",
+    "puppeteer": "^25.0.0",
     "tailwindcss": "^4.3.3",
     "tsx": "^4.21.0",
     "typescript": "^7.0.2",
