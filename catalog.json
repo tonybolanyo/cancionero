@@ -23092,14 +23092,15 @@
     "tempo": 87,
     "timeSignature": "4/4",
     "tuning": "Estándar (EADGBE)",
+    "isPrivateDemo": true,
     "tags": [
       "acústico",
       "guitarra",
       "inédita"
     ],
-    "lyrics": "## Estrofa 1\nCuando me quedo sin palabras,\nla gente piensa que es desdén.\nMe preguntan “¿qué te pasa?”\ny yo no sé decirles qué.\nSe hace un silencio en la cocina,\nse enfría el té sobre el mantel.\nYo solo siento que algo falla,\npero no sé decir por qué.\n\n## Estrofa 2\nCon los años hice un truco:\nno aparecer, borrarme otra vez,\nDarme de baja de la fiesta,\nromper un plan antes de ayer.\nDesaparecer por unas horas,\npor unos días, lo que sea.\nCierro la puerta de mi casa\ny me acuesto solo en la idea.\n\n## Estribillo\nNo sé qué es, no tiene nombre,\nno es ansiedad, lo sé muy bien.\nEs una falla en el sistema,\nun interruptor que no encendí.\nNo sé qué es, no tiene forma,\npero me parte en dos, ya ves.\nCuando preguntas “¿por qué callas?”,\nyo solo digo: “no lo sé”.\n\n## Estrofa 3\nPongo etiquetas a la cosa,\npara que nadie se asuste al ver:\n“Es solo estrés, será cansancio,\nmañana mismo se me irá, tal vez”.\nPero en el fondo yo lo noto,\nesa sensación me habla a mí.\nSabe que miento cuando digo\n“es ansiedad”, y no es así.\n\n## Puente\nHay discusiones que se paran\nporque no encuentro qué añadir.\nQuiero decir “y una cosa más”,\npero la frase muere en mí.\nHay vidas que no se traducen,\nidiomas aún por inventar.\nLa mía espera en otra orilla,\nsin saber bien cómo empezar.\n\n## Estribillo final\nNo sé qué es, no tiene nombre,\nno es ansiedad, lo sé muy bien.\nEs una grieta en la armadura,\nun leve error al respirar.\nNo sé qué es, pero te juro\nque no es desprecio hacia tu piel.\nSi alguna noche desaparezco,\nguárdame un lugar para poder volver.",
+    "lyrics": "## Intro\n[Em] [Dsus2] [C6] [Em] [Dsus2] [C6] [Em] [Am7] \n[Em] [G6] [C6] [Em] [D7] [Em] [D6] [C6] [Em] [B7] \n\n## Estrofa 1\n[Em]Cuando me [Dsus4]quedo sin pa[Em]labras,\nla gente [D7]piensa que es des[Em]dén.\nMe pre[D7]guntan “¿qué te [Em]pasa?”\ny yo no [D7]sé decirles qué.[D/E] [Em]\nSe hace un si[D7]lencio en la co[Em]cina,\nse enfría el [D7]té sobre el man[Em]tel.\nYo solo siento que algo falla,\npero no [D7]sé decir por qué.\n\n## Interludio\n[E] [Cmaj7] [Em] [D7] [E] [D6] [Cmaj7] [Em] [D7] [Em] \n\n## Verse\nCon los [D7]años hice un [Em]truco:\nno apare[F#m]cer, borrarme otra [Em]vez,\nDarme de [C]baja de la fiesta,\nromper un [D]plan antes de a[Em]yer.\nDesapare[D7]cer por unas [Em]horas,\npor unos [D7]días, lo que [Em]sea.\nCierro la [C]puerta de mi casa\ny me acuesto [B7]solo en la [Em]idea.\n\n## Estribillo\nNo [Am]sé qué es, no tiene [Em]nombre,\nno es ansie[Am]dad, lo sé muy [Em]bien.\nEs [Am7]una falla en [Cmaj7]el sistema,\nun in[D]terruptor que no encen[Em]dí.\nNo sé qué [Am]es, no [D]tiene [Em]forma,\n[Am7]pero me parte en dos, ya [Em]ves.\n[Am7]Cuando preguntas “¿por qué [Cmaj7]callas?”,\nyo [D]solo digo: “no lo [Em]sé”.\n\n## Interludio\n[D6] [Bsus4] [Em] [D7] \n\nNo lo [Em]sé\n\n[Dsus4] [Em] [D7] [Em] \n\n## Verso\nPongo eti[D7]quetas a la [Em]cosa,\npara que [D7]nadie se asuste al [Em]ver:\n“Es solo es[C]trés, será cansancio,\nmañana mismo se me i[Em]rá, tal vez”.\nPero en el [D7]fondo yo lo [Em]noto,\nesa sensación me habla a mí.\nSabe que [C]miento cuando digo\n“es ansie[B7]dad”, y no es a[C]sí.\n\n## Puente\nHay discu[D]siones que se [Em]paran\nporque no en[D]cuentro qué aña[C]dir.\nQuiero de[D]cir “y una cosa [Em]más”,\npero la [G]frase muere en [C]mí.\nHay vidas [D7]que no se tra[Em]ducen,\nidiomas a[D]ún por [G/D]inven[C]tar.\nLa mía es[D]pera en otra o[Am]rilla,\nsin saber [B7]bien cómo empe[Em]zar.\n\n## Estribillo final\nNo sé qué [Am]es, no tiene [D7]nombre,\nno es ansiedad, lo sé muy bien.\nEs una grieta en la armadura,\nun leve error al respirar.\nNo sé qué es, pero te juro\nque no es desprecio hacia tu piel.\nSi alguna noche desaparezco,\nguárdame un lugar para poder volver.",
     "createdAt": "2024-04-10T12:00:00Z",
-    "updatedAt": "2026-12-01T19:07:03.244Z"
+    "updatedAt": "2026-12-07T21:59:40.981Z"
   },
   {
     "id": "cancion-1796151630876",
@@ -24139,7 +24140,7 @@
       "musicalNotes": "Tonalidad D analizada con Essentia WASM."
     },
     "createdAt": "2026-12-01T19:02:04.849Z",
-    "updatedAt": "2026-12-07T21:34:44.660Z"
+    "updatedAt": "2026-12-07T21:34:49.954Z"
   },
   {
     "id": "erase-una-vez",
