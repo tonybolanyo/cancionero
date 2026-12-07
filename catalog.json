@@ -854,9 +854,6 @@
     "id": "cancion-1796640409213",
     "title": "Silencio de enero",
     "status": "published",
-    "albumId": "subterraneo",
-    "albumTitle": "Subterráneo",
-    "trackNumber": 5,
     "year": 2026,
     "genre": "Rock",
     "key": "C",
@@ -2302,15 +2299,15 @@
       "musicalNotes": "Tonalidad C analizada con Essentia WASM."
     },
     "createdAt": "2026-12-07T10:47:04.904Z",
-    "updatedAt": "2026-12-07T11:17:47.399Z"
+    "updatedAt": "2026-12-07T11:17:47.399Z",
+    "albumId": "subterraneo",
+    "albumTitle": "Subterráneo",
+    "trackNumber": 5
   },
   {
     "id": "cancion-1796640184606",
     "title": "La suerte, a su modo",
     "status": "published",
-    "albumId": "subterraneo",
-    "albumTitle": "Subterráneo",
-    "trackNumber": 10,
     "year": 2026,
     "genre": "Singer-songwriter",
     "key": "A",
@@ -3679,15 +3676,15 @@
       "musicalNotes": "Tonalidad A analizada con Essentia WASM."
     },
     "createdAt": "2026-12-07T10:43:31.466Z",
-    "updatedAt": "2026-12-07T11:17:47.399Z"
+    "updatedAt": "2026-12-07T11:17:47.399Z",
+    "albumId": "subterraneo",
+    "albumTitle": "Subterráneo",
+    "trackNumber": 10
   },
   {
     "id": "cancion-1796640117654",
     "title": "Entre ramas y cielo",
     "status": "published",
-    "albumId": "subterraneo",
-    "albumTitle": "Subterráneo",
-    "trackNumber": 3,
     "year": 2026,
     "genre": "Canción de Autor",
     "key": "G",
@@ -4417,15 +4414,15 @@
       "musicalNotes": "Tonalidad G analizada con Essentia WASM."
     },
     "createdAt": "2026-12-07T10:42:20.047Z",
-    "updatedAt": "2026-12-07T11:17:47.399Z"
+    "updatedAt": "2026-12-07T11:17:47.399Z",
+    "albumId": "subterraneo",
+    "albumTitle": "Subterráneo",
+    "trackNumber": 3
   },
   {
     "id": "cancion-1796640067122",
     "title": "El capitán está triste",
     "status": "published",
-    "albumId": "subterraneo",
-    "albumTitle": "Subterráneo",
-    "trackNumber": 2,
     "year": 2026,
     "genre": "Singer-songwriter",
     "key": "G",
@@ -5662,15 +5659,15 @@
       "musicalNotes": "Tonalidad G analizada con Essentia WASM."
     },
     "createdAt": "2026-12-07T10:41:36.388Z",
-    "updatedAt": "2026-12-07T11:17:47.399Z"
+    "updatedAt": "2026-12-07T11:17:47.399Z",
+    "albumId": "subterraneo",
+    "albumTitle": "Subterráneo",
+    "trackNumber": 2
   },
   {
     "id": "cancion-1796640009230",
     "title": "Cerveza y díablo del sur",
     "status": "published",
-    "albumId": "subterraneo",
-    "albumTitle": "Subterráneo",
-    "trackNumber": 1,
     "year": 2026,
     "genre": "Rock",
     "key": "Gm",
@@ -6499,15 +6496,15 @@
       "musicalNotes": "Tonalidad Gm analizada con Essentia WASM."
     },
     "createdAt": "2026-12-07T10:40:33.053Z",
-    "updatedAt": "2026-12-07T11:17:47.399Z"
+    "updatedAt": "2026-12-07T11:17:47.399Z",
+    "albumId": "subterraneo",
+    "albumTitle": "Subterráneo",
+    "trackNumber": 1
   },
   {
     "id": "cancion-1796640452468",
     "title": "Subterráneo",
     "status": "published",
-    "albumId": "subterraneo",
-    "albumTitle": "Subterráneo",
-    "trackNumber": 7,
     "year": 2025,
     "genre": "Rock",
     "key": "Em",
@@ -7732,15 +7729,15 @@
       "musicalNotes": "Tonalidad Em analizada con Essentia WASM."
     },
     "createdAt": "2026-12-07T10:47:53.106Z",
-    "updatedAt": "2026-12-07T11:17:47.399Z"
+    "updatedAt": "2026-12-07T11:17:47.399Z",
+    "albumId": "subterraneo",
+    "albumTitle": "Subterráneo",
+    "trackNumber": 7
   },
   {
     "id": "cancion-1796640359437",
     "title": "Rock y luna",
     "status": "published",
-    "albumId": "subterraneo",
-    "albumTitle": "Subterráneo",
-    "trackNumber": 4,
     "year": 2025,
     "genre": "Rock",
     "key": "F#",
@@ -9219,15 +9216,15 @@
       "musicalNotes": "Tonalidad F# analizada con Essentia WASM."
     },
     "createdAt": "2026-12-07T10:46:19.957Z",
-    "updatedAt": "2026-12-07T11:17:47.399Z"
+    "updatedAt": "2026-12-07T11:17:47.399Z",
+    "albumId": "subterraneo",
+    "albumTitle": "Subterráneo",
+    "trackNumber": 4
   },
   {
     "id": "cancion-1796640297951",
     "title": "No, José Luis",
     "status": "published",
-    "albumId": "subterraneo",
-    "albumTitle": "Subterráneo",
-    "trackNumber": 6,
     "year": 2025,
     "genre": "Rock",
     "key": "A#",
@@ -10904,15 +10901,15 @@
       "musicalNotes": "Tonalidad A# analizada con Essentia WASM."
     },
     "createdAt": "2026-12-07T10:45:19.739Z",
-    "updatedAt": "2026-12-07T11:17:47.399Z"
+    "updatedAt": "2026-12-07T11:17:47.399Z",
+    "albumId": "subterraneo",
+    "albumTitle": "Subterráneo",
+    "trackNumber": 6
   },
   {
     "id": "cancion-1796640243134",
     "title": "Mantra del cambio",
     "status": "published",
-    "albumId": "subterraneo",
-    "albumTitle": "Subterráneo",
-    "trackNumber": 9,
     "year": 2025,
     "genre": "Rock",
     "key": "A",
@@ -11720,15 +11717,15 @@
       "musicalNotes": "Tonalidad A analizada con Essentia WASM."
     },
     "createdAt": "2026-12-07T10:44:24.230Z",
-    "updatedAt": "2026-12-07T11:17:47.399Z"
+    "updatedAt": "2026-12-07T11:17:47.399Z",
+    "albumId": "subterraneo",
+    "albumTitle": "Subterráneo",
+    "trackNumber": 9
   },
   {
     "id": "cancion-1796639944634",
     "title": "A destiempo",
     "status": "published",
-    "albumId": "subterraneo",
-    "albumTitle": "Subterráneo",
-    "trackNumber": 8,
     "year": 2025,
     "genre": "Rock",
     "key": "A",
@@ -12866,7 +12863,10 @@
       "musicalNotes": "Tonalidad A analizada con Essentia WASM."
     },
     "createdAt": "2026-12-07T10:39:41.331Z",
-    "updatedAt": "2026-12-07T11:17:47.399Z"
+    "updatedAt": "2026-12-07T11:17:47.399Z",
+    "albumId": "subterraneo",
+    "albumTitle": "Subterráneo",
+    "trackNumber": 8
   },
   {
     "id": "cancion-1796639901496",
@@ -16271,7 +16271,7 @@
       "acústico",
       "inédita"
     ],
-    "lyrics": "## Intro\n[D]  [Em/D]  [D/C#]  [D/B]  [A/F#]  [G]  [G/D]  [G/E]  [D]  [F/C#]  [C/B]  [Em/F#]  [G]  [C/A]  [A]  [D]  [G/C#]  [G/B]  [D/A#]  [Em/A]\n\n[D] No soy el [G/C#]beso oportu[G/B]nista,\n[Em/G] ni el verso que se arrodilla,\n[Em/G] ni el que pro[D]mete y no pi[D/E]lla\n[C/E] un lunes de [G/A]realis[D]ta.\n[D] No traigo [G/C#]flores a la [G/B]vista,\n[C/B] ni juro [C/F#]mares ni [Em/G]cielos,\n[Em/G] soy más de remen[D/F#]dar vue[C/E]los\n[C/E] que de prometer cons[D]tan[Bm/G]cia.\n[Bm/G] Mi amor no [D]tiene fra[C/E]gancia,\n[C/E] pero dura [A/C#]sin pañuelos.\n\n## Instrumental\n[G/A]  [Em/D]\n[D/A] Si alguna vez me ex[C/C#]travío\n[C/C#] no es [D/B]culpa de la mare[A/F#]a,\n[A/F#] es que mi [Em/G]fe tamba[C/D]lea\n[D/F#] cuando [C/D]el “para [C/A]siempre” [G/A]es mío.\n[G/A] Prefie[G/D]ro el fuego tar[D]dío,\n[D] la chispa [G/B]que no se exige,\n[A] la verdad que [G]no corri[D]ge,\n[D/F#] el si[D]lencio [C/E]que se o[G/E]frece.\n[G/E] Te quiero si te ape[D]tece,\n[D] y si [C/A]no… que el [D]viento elija.\n\n## Instrumental\n[A/C#]  [G/B]  [G/A]  [G]  [G/D]  [G/E]  [G/A]  [D]  [C/D]  [G/C#]  [D/B]  [D/F#]  [G]  [D]\n[D/F#] A veces juego al [G/F#]valiente,\n[G/B] a ve[D/F#]ces muerdo [Em/F#]la duda,\n[Em/G] mi paz con[D/F#]tigo es desnuda\n[C/E] y mi orgullo, transparen[D]te.\n[D] No voy detrás [G/C#]de la [G/B]gente\n[D/B] que ama [Em/F#]solo por [Em/G]costumbre,\n[D] ni he sabido hacerme lum[C/E]bre\n[C/E] sin trope[D/F#]zar en tus ojos.\n[D/F#] Te amo sin an[D]teojos,\n[C/E] ni cré[G/A]ditos, ni costumbre.\n\n## Instrumental\n[G/D]  [C]  [C/B]  [C/A]\n[D] Y si es[C/C#]cribiera [Em/C#]cancio[Bm]nes\n[Bm] de a[D/F#]mor como Dios man[G/D]da,\n[G/D] diría [D]menos tona[C/E]das\n[C/E] y más contra[D/A]dicciones.\n[D] Porque el al[Em/C#]ma y sus ren[G/B]glones\n[D/B] se doblan, mas no obe[Bm/G]decen,\n[Bm/G] los poe[D/F#]tas enve[D]jecen\n[C/E] pero el truco [D]es resis[G]tir.\n[G] Te querré sin presumir,\n\n## Instrumental\n[D/B]  [D/A]\n[Bm/E] aunque o[G/A]tros me enmudezcan.\n\n## Outro\n[G/D]  [C/B]  [C/A]  [C/G]  [C/E]  [C/A]  [D]  [A/C#]  [Em/B]  [Em/A]  [Em/G]  [D]  [D/A]  [D]  [D/E]",
+    "lyrics": "## Intro\n[D A/C# Bm Dmaj7 G Em7 A7]\n[D A/C# G/B F#m G G/D A7]\n\n[D]No soy el beso oportu[A/C#]nista, [Bm]\nni el verso que se arro[F#m]dilla, [G]\nni el que promete y no [D/F#]pilla [D]\nun [Em]lunes de rea[Asus4]lista. [A7 D]\n\nNo traigo flores a la [A/C#]vista, [Bm]\nni juro mares ni [F#m]cielos,\n[G]soy más de remendar [D]vuelos\nque de [Em]prometer cons[D]tancia.\nMi a[G]mor no tiene fragan[D]cia, [Dmaj7 Em]\npero dura [A7]sin pa[D]ñuelos.\n\n## Instrumental\n[A/C# G/B A7 Gmaj7]\n\n[Em]Si alguna [Asus4]vez me extra[D]vío [A/C#]\nno es culpa de la ma[Bm]rea, [F#m]\nes que mi fe tamba[G]lea [D]\ncuando el “para siempre” es [Asus4]mío.[A7]\nPrefiero el fuego tar[D]dío,\nla [A/C#]chispa que no se e[Bm]xige,\nla ver[F#m]dad que no co[G]rrige,\nel si[D]lencio que se o[Em7]frece.\nTe quiero [D/F#]si te ape[G]tece,\ny si no[A7]… que el viento e[D]lija.\n\n## Instrumental\n[A/C# G/B A7 Gmaj7 Em Asus4 Gmaj7]\n[D A/C# Bm F#m G D/F# Em7 Gmaj7 Asus4 D7]\n\nA veces juego al va[A]liente,[Bm]\na veces muerdo la [F#m]duda,[G]\nmi paz contigo es des[D]nuda\ny mi or[Em7]gullo, transpa[Asus4]rente.[A D]\nNo voy detrás de la [A/C#]gente[Bm]\nque ama solo por cos[F#m]tumbre,[G]\nni he sabido ha[D/F#]cerme lumbre\n[Em7]sin tropezar en tus [D/F#]ojos.\nTe [G]amo sin ante[D]ojos,[Bm7]\nni [Em7]créditos[A7], ni cos[D]tumbre.\n\nY si escribiera can[A/C#]ciones[Bm]\nde amor como Dios [F#m]manda,[G]\ndiría menos to[D]nadas\ny [Em7]más contradic[Asus4]ciones.\n\n[D]Porque el alma y sus ren[A/C#]glones[Bm]\nse doblan, mas [D/F#]no obe[F#m]decen,[G]\nlos poetas enve[D]jecen\npero el [Em7]truco es resis[D]tir.[G]\n[A]Te querré sin [Bm]presumir,[D6]\n[Em7]aunque otros [D/A]me enmu[G/D]dezcan.\n\n## Outro\n[A/C# G Asus4 Gmaj7 Em7 Asus4 Dmaj7]\n[A/C# G/B A6 G A7 D]",
     "lrc": "[00:16.35]No soy el beso oportunista,\n[00:20.90]ni el verso que se arrodilla,\n[00:25.00]ni el que promete y no pilla\n[00:28.12]un lunes de realista.\n[00:32.90]No traigo flores a la vista,\n[00:36.91]ni juro mares ni cielos,\n[00:40.60]soy más de remendar vuelos\n[00:44.11]que de prometer constancia.\n[00:48.37]Mi amor no tiene fragancia,\n[00:52.99]pero dura sin pañuelos.\n[00:56.98]\n[01:01.24]Si alguna vez me extravío\n[01:05.01]no es culpa de la marea,\n[01:08.57]es que mi fe tambalea\n[01:12.16]cuando el “para siempre” es mío.\n[01:17.18]Prefiero el fuego tardío,\n[01:20.46]la chispa que no se exige,\n[01:23.97]la verdad que no corrige,\n[01:28.51]el silencio que se ofrece.\n[01:32.61]Te quiero si te apetece,\n[01:35.44]y si no… que el viento elija.\n[01:41.07]\n[01:59.07]A veces juego al valiente,\n[02:03.41]a veces muerdo la duda,\n[02:07.41]mi paz contigo es desnuda\n[02:10.38]y mi orgullo, transparente.\n[02:15.30]No voy detrás de la gente\n[02:19.61]que ama solo por costumbre,\n[02:23.64]ni he sabido hacerme lumbre\n[02:27.24]sin tropezar en tus ojos.\n[02:30.87]Te amo sin anteojos,\n[02:34.89]ni créditos, ni costumbre.\n[02:39.61]\n[02:42.90]Y si escribiera canciones\n[02:46.92]de amor como Dios manda,\n[02:51.01]diría menos tonadas\n[02:54.21]y más contradicciones.\n[02:58.21]Porque el alma y sus renglones\n[03:02.92]se doblan, mas no obedecen,\n[03:07.05]los poetas envejecen\n[03:10.38]pero el truco es resistir.\n[03:15.93]Te querré sin presumir,\n[03:22.79]aunque otros me enmudezcan.",
     "audioAnalysis": {
       "analyzedAt": "2026-12-01T19:12:31.317Z",
@@ -17486,7 +17486,7 @@
       "musicalNotes": "Tonalidad D analizada con Essentia WASM."
     },
     "createdAt": "2025-06-01T15:00:00Z",
-    "updatedAt": "2026-12-03T20:39:50.176Z"
+    "updatedAt": "2026-12-07T19:12:13.497Z"
   },
   {
     "id": "cancion-1796143909806",
@@ -17521,11 +17521,6 @@
     ],
     "primaryAudioTakeId": "take-1796143909807-5sal",
     "notes": "Álbum original: Inéditas\nÁlbum original: Inéditas",
-    "tags": [
-      "acústico",
-      "maqueta"
-    ],
-    "lyrics": "## Intro\n[C]  [C/E]  [C]  [G]  [C/F]  [C]  [G/D]  [C]  [G/B]  [C]  [G]  [C/F]  [C]  [C/E]  [C/G]  [C]  [C/G]  [C/F]  [C]  [C/G]  [C]\n\n[C] En un pue[G/B]blo de calles [C]calladas\n[C] vivía una chica de mirada [G]despertada,\n[G] siempre [C/F]con un libro [C]bajo el brazo,\n[C] como quien [C/G]lleva un mapa del [C]mundo entero.\n\n[C] No veía árboles: veía poemas.\n[C] No veía lluvia: veía [C/G]versos que caían.\n[C/G] Cada rostro era una his[C]toria abierta,\n[C] cada silencio, [C/G]una página [C]en espera.\n\n[F] Y leyó tanto, tanto, [C]tan[C/G]to,\n[C/G] que un día el libro la lla[C]mó por su nombre.\n[C] Cruzó la tapa como quien cruza un mar,\n[C] y en las letras [F/D]encontró su lu[C/G]gar.\n\n[C/G] Saltó de un cuento a una [C]novela an[C/G]tigua,\n[C] de un poema a una [F/G]tierra de le[Dm]yenda,\n[Dm] de una fábula [C/F]a un cielo de [C/G]tinta,\n[C/G] donde las pa[C]labras nunca se extin[F/A#]guen.\n\n[F/A#] Y leyó tanto, tanto, [C]tanto,\n[C] que un día el libro la llamó por su nombre.\n[C] Cruzó la tapa como quien cruza un mar,\n[C] y en las letras [F/D]encontró su lu[C/G]gar.\n\n[C/G] Ya no quiso volver [C]a la puerta,\n[C] porque cada libro era un [C/G]mundo nuevo:\n[C/G] había ciu[C/F]dades hechas [C]de preguntas,\n[C] mares de empa[C/G]tía y rutas de coraje.\n\n[C/G] Desde entonces vive entre los renglones,\n[C/G] prestando luz a los cora[C/D]zones.\n[C/D] A quien abre un libro la encuentra [C]dentro,\n[C] susurrándole: “Ven, [C/G]te en[C]seño el mundo”.\n\n[C] Enseña a reír con las comedias,\n[C] a llorar con los versos [F/G]más sinceros,\n[F/G] a comprender [C/F]al que ca[C]mina distinto\n[C] y a no rendirse cuando el camino es largo.\n\n[C] Y leyó tanto, tanto, tanto,\n[C/F] que ahora habita en cada libro abierto.\n[G] Si sientes su [C/F]voz entre las páginas,\n[C/F] no es un cuento: [C/D]es ella, viva y contenta.\n\n[C/D] Porque quien [C/F]ama de ver[C]dad los li[C/G]bros\n[C/G] no se pierde: aprende a encon[C]trar el mundo.\n[C] Y en cada his[C/F]toria que alguien [C]vuelve a abrir,\n[C] la chica [F/G]de los li[F/D]bros vuel[F/G]ve a salir.\n\n## Outro\n[C]  [C/G]  [C]  [F]  [C]  [F/G]  [F/D]  [C]  [Am/F]  [C]  [C/G]  [C/D]  [C]",
     "lrc": "[00:15.38]En un pueblo de calles calladas\n[00:19.23]vivía una chica de mirada despertada,\n[00:23.31]siempre con un libro bajo el brazo,\n[00:26.80]como quien lleva un mapa del mundo entero.\n\n[00:30.80]No veía árboles: veía poemas.\n[00:34.67]No veía lluvia: veía versos que caían.\n[00:38.61]Cada rostro era una historia abierta,\n[00:42.39]cada silencio, una página en espera.\n\n[00:46.18]Y leyó tanto, tanto, tanto,\n[00:50.23]que un día el libro la llamó por su nombre.\n[00:54.08]Cruzó la tapa como quien cruza un mar,\n[00:57.60]y en las letras encontró su lugar.\n\n[01:01.88]Saltó de un cuento a una novela antigua,\n[01:05.88]de un poema a una tierra de leyenda,\n[01:09.57]de una fábula a un cielo de tinta,\n[01:13.07]donde las palabras nunca se extinguen.\n\n[01:17.26]Y leyó tanto, tanto, tanto,\n[01:21.10]que un día el libro la llamó por su nombre.\n[01:25.01]Cruzó la tapa como quien cruza un mar,\n[01:28.51]y en las letras encontró su lugar.\n\n[01:32.89]Ya no quiso volver a la puerta,\n[01:36.62]porque cada libro era un mundo nuevo:\n[01:40.50]había ciudades hechas de preguntas,\n[01:43.95]mares de empatía y rutas de coraje.\n\n[01:48.18]Desde entonces vive entre los renglones,\n[01:52.10]prestando luz a los corazones.\n[01:55.86]A quien abre un libro la encuentra dentro,\n[01:59.10]susurrándole: “Ven, te enseño el mundo”.\n\n[02:03.97]Enseña a reír con las comedias,\n[02:07.48]a llorar con los versos más sinceros,\n[02:11.46]a comprender al que camina distinto\n[02:15.02]y a no rendirse cuando el camino es largo.\n\n[02:18.84]Y leyó tanto, tanto, tanto,\n[02:22.57]que ahora habita en cada libro abierto.\n[02:26.34]Si sientes su voz entre las páginas,\n[02:30.47]no es un cuento: es ella, viva y contenta.\n\n[02:34.10]Porque quien ama de verdad los libros\n[02:37.90]no se pierde: aprende a encontrar el mundo.\n[02:41.40]Y en cada historia que alguien vuelve a abrir,\n[02:45.20]la chica de los libros vuelve a salir.",
     "audioAnalysis": {
       "analyzedAt": "2026-12-03T20:34:03.665Z",
@@ -18237,6 +18232,11 @@
       ],
       "musicalNotes": "Tonalidad C analizada con Essentia WASM."
     },
+    "tags": [
+      "acústico",
+      "maqueta"
+    ],
+    "lyrics": "## Intro\n[C]  [C/E]  [C]  [G]  [C/F]  [C]  [G/D]  [C]  [G/B]  [C]  [G]  [C/F]  [C]  [C/E]  [C/G]  [C]  [C/G]  [C/F]  [C]  [C/G]  [C]\n\n[C] En un pue[G/B]blo de calles [C]calladas\n[C] vivía una chica de mirada [G]despertada,\n[G] siempre [C/F]con un libro [C]bajo el brazo,\n[C] como quien [C/G]lleva un mapa del [C]mundo entero.\n\n[C] No veía árboles: veía poemas.\n[C] No veía lluvia: veía [C/G]versos que caían.\n[C/G] Cada rostro era una his[C]toria abierta,\n[C] cada silencio, [C/G]una página [C]en espera.\n\n[F] Y leyó tanto, tanto, [C]tan[C/G]to,\n[C/G] que un día el libro la lla[C]mó por su nombre.\n[C] Cruzó la tapa como quien cruza un mar,\n[C] y en las letras [F/D]encontró su lu[C/G]gar.\n\n[C/G] Saltó de un cuento a una [C]novela an[C/G]tigua,\n[C] de un poema a una [F/G]tierra de le[Dm]yenda,\n[Dm] de una fábula [C/F]a un cielo de [C/G]tinta,\n[C/G] donde las pa[C]labras nunca se extin[F/A#]guen.\n\n[F/A#] Y leyó tanto, tanto, [C]tanto,\n[C] que un día el libro la llamó por su nombre.\n[C] Cruzó la tapa como quien cruza un mar,\n[C] y en las letras [F/D]encontró su lu[C/G]gar.\n\n[C/G] Ya no quiso volver [C]a la puerta,\n[C] porque cada libro era un [C/G]mundo nuevo:\n[C/G] había ciu[C/F]dades hechas [C]de preguntas,\n[C] mares de empa[C/G]tía y rutas de coraje.\n\n[C/G] Desde entonces vive entre los renglones,\n[C/G] prestando luz a los cora[C/D]zones.\n[C/D] A quien abre un libro la encuentra [C]dentro,\n[C] susurrándole: “Ven, [C/G]te en[C]seño el mundo”.\n\n[C] Enseña a reír con las comedias,\n[C] a llorar con los versos [F/G]más sinceros,\n[F/G] a comprender [C/F]al que ca[C]mina distinto\n[C] y a no rendirse cuando el camino es largo.\n\n[C] Y leyó tanto, tanto, tanto,\n[C/F] que ahora habita en cada libro abierto.\n[G] Si sientes su [C/F]voz entre las páginas,\n[C/F] no es un cuento: [C/D]es ella, viva y contenta.\n\n[C/D] Porque quien [C/F]ama de ver[C]dad los li[C/G]bros\n[C/G] no se pierde: aprende a encon[C]trar el mundo.\n[C] Y en cada his[C/F]toria que alguien [C]vuelve a abrir,\n[C] la chica [F/G]de los li[F/D]bros vuel[F/G]ve a salir.\n\n## Outro\n[C]  [C/G]  [C]  [F]  [C]  [F/G]  [F/D]  [C]  [Am/F]  [C]  [C/G]  [C/D]  [C]",
     "createdAt": "2026-12-01T16:54:38.739Z",
     "updatedAt": "2026-12-03T20:35:48.580Z"
   },
