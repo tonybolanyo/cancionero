@@ -1,5 +1,708 @@
 [
   {
+    "id": "cancion-1796639213801",
+    "title": "Fulgencio (sabe lo que has hecho)",
+    "status": "published",
+    "albumId": "es-por-los-jajas",
+    "albumTitle": "Es por los jajas",
+    "trackNumber": 1,
+    "year": 2026,
+    "genre": "Canción de Autor",
+    "key": "Gb",
+    "tempo": 94,
+    "timeSignature": "4/4",
+    "tuning": "Estándar (EADGBE)",
+    "isPrivateDemo": true,
+    "audioTakes": [
+      {
+        "id": "take-1796639213804-xk9a",
+        "label": "Fulgencio (sabe lo que has hecho)",
+        "category": "Demo",
+        "localBlobKey": "take_cancion-1796639213804_take-1796639213804-xk9a",
+        "isPrivateDemo": true,
+        "mimeType": "audio/wav",
+        "createdAt": "2026-12-07T10:26:54.342Z"
+      },
+      {
+        "id": "take-1796639245976-2jdn",
+        "label": "Fulgencio (sabe lo que has hecho)",
+        "category": "Otra",
+        "localBlobKey": "take_cancion-1796639213801_take-1796639245976-2jdn",
+        "isPrivateDemo": true,
+        "mimeType": "audio/mpeg",
+        "createdAt": "2026-12-07T10:27:26.088Z"
+      }
+    ],
+    "primaryAudioTakeId": "take-1796639213804-xk9a",
+    "notes": "made with suno; created=2025-04-08T06:25:00.085259+00:00; id=be06e942-01ae-4666-b719-701111910a25",
+    "tags": [
+      "acústico",
+      "maqueta"
+    ],
+    "lyrics": "## Intro\n[Abm7]  [Db]  [Gb]  [Ebm]  [Abm7]  [Db]  [Gb]  [Ebm]  \n\n## Verso\nDesde el prin[Abm7]cipio de los tiempos él es[Db]taba, \nmirando [Gb]todo sin que nadie lo mi[Ebm]rara.\nPencho, el mur[Abm7]ciano, por su [Db]tierra pase[Gb]aba,\n[Ebm]sin que en cada es[Abm]quina su pre[Db7]sencia se no[Gb]tara.\n\n## Estribillo\nFulgencio [Abm7]sabe lo que has [Db]hecho, [Gb]\n[Ebm]no puedes [Abm]huir de su a[Db7]cecho. [Gb]\n[Ebm]Está en la [Abm]sombra [Db]y en el techo, [Gb]\n[Ebm]Fulgencio [Abm7]sabe lo que has [Db]hecho. [Gb Ebm7]\n\n## Verso\nEn la Huerta de [Abm7]Murcia [Db]aprendió a ser invi[Gb]sible, [Ebm]\nmientras los pa[Abm7]nochos [Db7]le cantaban sus ha[Gb]zañas. [Ebm]\nUn ente e[Abm7]terno, [Db]misterioso e infa[Gb]lible, [Ebm]\nsigue tus [Abm7]pasos, [Db]siempre te acom[Gb]paña. [Ebm7]\n\n## Estribillo\nFulgencio [Abm7]sabe lo que has [Db]hecho, [Gb]\n[Ebm]no puedes [Abm]huir de su a[Db7]cecho. [Gb]\n[Ebm]Está en la [Abm7]sombra [Db]y en el techo, [Gb]\n[Ebm]Fulgencio [Abm7]sabe lo que has [Db]hecho. [Gb Ebm7]\n\n## Verso\nDicen que [Abm7]Pencho se esconde entre las [Db]nubes,\nque baja al [Gb6]río Segura cuando hay [Ebm]calma.\nQue en Al[Abm]guazas sus secretos no des[Db7]cubres,\ny que ob[Gb]serva cada [Ebm7]paso de tu alma.\n\n## Estribillo\nFulgencio [Abm7]sabe lo que has [Db]hecho, [Gb]\n[Ebm]no puedes [Abm]huir de su a[Db7]cecho. [Gb]\n[Ebm]Está en la [Abm7]sombra [Db]y en el techo, [Gb]\n[Ebm]Fulgencio [Abm7]sabe lo que has [Db]hecho. [Gb Ebm7]\n\n## Puente\n[Abm7]¿Quién es este [Dbsus4]ser que te vi[Gb]gila?\n¿Un [Abm7]dios murciano o [Dbm]una men[Gb]tira?\n[Abm7]Él sonríe [Dbsus4]mientras te pre[Ebm7]guntas,\nsigue obser[Abm7]vando desde la al[Db]tura. [Gb7]\n\n## Estribillo final\nFulgencio [Abm7]sabe lo que has [Dbsus4]hecho, [Gb Ebm]\nno puedes [Abm]huir de su a[Db7]cecho. [Gb Ebm7]\nEstá en la [Abm7]sombra, está en tu [Db]lecho, [Gb Ebm]\nFulgencio [Abm7]sabe lo que has [Db]hecho. [Gb]\n\n## Interludio\n[Abm7 Db B Gb Ebm Abm7 Db Gb Ebm7]\n>suave\n[Abm Db Gb7 Abm7 Dbm Gb]\n\n## Coda\n[Gbm E Dmaj7]\n¿Quién es [Gbm]este ser que te vi[Esus4]gila?\n¿Un dios mur[Dmaj7]ciano o una mentira?\n[Gbm]Él sonríe mientras te pre[E]guntas,\n[Dmaj7]sigue observando desde la altura.\n\n## Estribillo final\nFulgencio [Abm]sabe [Db]lo que has [Gb]hecho, [Ebm]\nno [Abm7]puedes huir [Db]de su a[Gb]cecho. [Ebm]\nEstá en la [Ab7]sombra, está en tu [Db]lecho, [Gb Ebm]\nFulgencio [Abm7]sabe [Db]lo que has hecho. [Gb]",
+    "audioAnalysis": {
+      "analyzedAt": "2026-12-07T10:27:10.024Z",
+      "source": "essentia_wasm",
+      "tempo": 94,
+      "tempoConfidence": 0.95,
+      "tempoOffset": 0.1497,
+      "rawTempo": 94,
+      "key": "F#",
+      "scale": "Mayor",
+      "timeSignature": "4/4",
+      "tuning": "Estándar (EADGBE)",
+      "detuningCents": 47.4,
+      "referenceA4Hz": 452.21,
+      "durationSeconds": 224.43997916666666,
+      "chordProgression": "B/G# - B/F - F#/G# - B - B/F - F# - F#/C# - F#",
+      "chords": [
+        {
+          "startTime": 0,
+          "endTime": 6.468,
+          "chord": "B/G#",
+          "confidence": 0.39,
+          "strength": 0.39,
+          "lowestMidi": 44,
+          "centroidMidi": 51.97,
+          "suggestedBaseFret": 1,
+          "inversion": "slash"
+        },
+        {
+          "startTime": 6.468,
+          "endTime": 9.021,
+          "chord": "B/F",
+          "confidence": 0.45,
+          "strength": 0.45,
+          "lowestMidi": 41,
+          "centroidMidi": 57.1,
+          "suggestedBaseFret": 1,
+          "inversion": "2nd"
+        },
+        {
+          "startTime": 9.021,
+          "endTime": 10.936,
+          "chord": "F#/G#",
+          "confidence": 0.53,
+          "strength": 0.53,
+          "lowestMidi": 44,
+          "centroidMidi": 57.82,
+          "suggestedBaseFret": 1,
+          "inversion": "slash"
+        },
+        {
+          "startTime": 10.936,
+          "endTime": 12.851,
+          "chord": "B",
+          "confidence": 0.55,
+          "strength": 0.55,
+          "lowestMidi": 39,
+          "centroidMidi": 58.98,
+          "suggestedBaseFret": 2,
+          "inversion": "root"
+        },
+        {
+          "startTime": 12.851,
+          "endTime": 17.957,
+          "chord": "B/F",
+          "confidence": 0.43,
+          "strength": 0.43,
+          "lowestMidi": 41,
+          "centroidMidi": 59.22,
+          "suggestedBaseFret": 3,
+          "inversion": "2nd"
+        },
+        {
+          "startTime": 17.957,
+          "endTime": 31.362,
+          "chord": "F#",
+          "confidence": 0.41,
+          "strength": 0.41,
+          "lowestMidi": 38,
+          "centroidMidi": 50.34,
+          "suggestedBaseFret": 1,
+          "inversion": "root"
+        },
+        {
+          "startTime": 31.362,
+          "endTime": 44.766,
+          "chord": "F#/C#",
+          "confidence": 0.43,
+          "strength": 0.43,
+          "lowestMidi": 37,
+          "centroidMidi": 45.22,
+          "suggestedBaseFret": 1,
+          "inversion": "2nd"
+        },
+        {
+          "startTime": 44.766,
+          "endTime": 47.319,
+          "chord": "F#",
+          "confidence": 0.54,
+          "strength": 0.54,
+          "lowestMidi": 36,
+          "centroidMidi": 58.05,
+          "suggestedBaseFret": 1,
+          "inversion": "root"
+        },
+        {
+          "startTime": 47.319,
+          "endTime": 53.702,
+          "chord": "F#/C#",
+          "confidence": 0.49,
+          "strength": 0.49,
+          "lowestMidi": 37,
+          "centroidMidi": 42.21,
+          "suggestedBaseFret": 1,
+          "inversion": "2nd"
+        },
+        {
+          "startTime": 53.702,
+          "endTime": 62,
+          "chord": "F#",
+          "confidence": 0.34,
+          "strength": 0.34,
+          "lowestMidi": 42,
+          "centroidMidi": 45.79,
+          "suggestedBaseFret": 1,
+          "inversion": "root"
+        },
+        {
+          "startTime": 62,
+          "endTime": 64.553,
+          "chord": "F#/C#",
+          "confidence": 0.39,
+          "strength": 0.39,
+          "lowestMidi": 33,
+          "centroidMidi": 45.35,
+          "suggestedBaseFret": 1,
+          "inversion": "2nd"
+        },
+        {
+          "startTime": 64.553,
+          "endTime": 68.383,
+          "chord": "F#/D#",
+          "confidence": 0.53,
+          "strength": 0.53,
+          "lowestMidi": 35,
+          "centroidMidi": 48.87,
+          "suggestedBaseFret": 1,
+          "inversion": "slash"
+        },
+        {
+          "startTime": 68.383,
+          "endTime": 85.617,
+          "chord": "F#",
+          "confidence": 0.44,
+          "strength": 0.44,
+          "lowestMidi": 31,
+          "centroidMidi": 38.04,
+          "suggestedBaseFret": 1,
+          "inversion": "root"
+        },
+        {
+          "startTime": 85.617,
+          "endTime": 89.447,
+          "chord": "F#/D",
+          "confidence": 0.48,
+          "strength": 0.48,
+          "lowestMidi": 38,
+          "centroidMidi": 54.31,
+          "suggestedBaseFret": 1,
+          "inversion": "2nd"
+        },
+        {
+          "startTime": 89.447,
+          "endTime": 94.553,
+          "chord": "F#",
+          "confidence": 0.52,
+          "strength": 0.52,
+          "lowestMidi": 39,
+          "centroidMidi": 58.43,
+          "suggestedBaseFret": 1,
+          "inversion": "root"
+        },
+        {
+          "startTime": 94.553,
+          "endTime": 97.106,
+          "chord": "E/D",
+          "confidence": 0.61,
+          "strength": 0.61,
+          "lowestMidi": 38,
+          "centroidMidi": 57.66,
+          "suggestedBaseFret": 1,
+          "inversion": "3rd"
+        },
+        {
+          "startTime": 97.106,
+          "endTime": 99.66,
+          "chord": "E/G#",
+          "confidence": 0.55,
+          "strength": 0.55,
+          "lowestMidi": 32,
+          "centroidMidi": 38.37,
+          "suggestedBaseFret": 1,
+          "inversion": "1st"
+        },
+        {
+          "startTime": 99.66,
+          "endTime": 117.532,
+          "chord": "F#",
+          "confidence": 0.53,
+          "strength": 0.53,
+          "lowestMidi": 32,
+          "centroidMidi": 38.12,
+          "suggestedBaseFret": 1,
+          "inversion": "root"
+        },
+        {
+          "startTime": 117.532,
+          "endTime": 118.809,
+          "chord": "F#/G#",
+          "confidence": 0.51,
+          "strength": 0.51,
+          "lowestMidi": 44,
+          "centroidMidi": 53.35,
+          "suggestedBaseFret": 1,
+          "inversion": "slash"
+        },
+        {
+          "startTime": 118.809,
+          "endTime": 122.638,
+          "chord": "F#",
+          "confidence": 0.54,
+          "strength": 0.54,
+          "lowestMidi": 36,
+          "centroidMidi": 58.07,
+          "suggestedBaseFret": 1,
+          "inversion": "root"
+        },
+        {
+          "startTime": 122.638,
+          "endTime": 123.915,
+          "chord": "F#/G#",
+          "confidence": 0.54,
+          "strength": 0.54,
+          "lowestMidi": 44,
+          "centroidMidi": 53.41,
+          "suggestedBaseFret": 1,
+          "inversion": "slash"
+        },
+        {
+          "startTime": 123.915,
+          "endTime": 125.191,
+          "chord": "F#/C#",
+          "confidence": 0.51,
+          "strength": 0.51,
+          "lowestMidi": 38,
+          "centroidMidi": 61.94,
+          "suggestedBaseFret": 5,
+          "inversion": "2nd"
+        },
+        {
+          "startTime": 125.191,
+          "endTime": 127.745,
+          "chord": "F#/F",
+          "confidence": 0.54,
+          "strength": 0.54,
+          "lowestMidi": 53,
+          "centroidMidi": 55.1,
+          "suggestedBaseFret": 4,
+          "inversion": "3rd"
+        },
+        {
+          "startTime": 127.745,
+          "endTime": 129.021,
+          "chord": "F#/G#",
+          "confidence": 0.49,
+          "strength": 0.49,
+          "lowestMidi": 44,
+          "centroidMidi": 54.85,
+          "suggestedBaseFret": 1,
+          "inversion": "slash"
+        },
+        {
+          "startTime": 129.021,
+          "endTime": 130.936,
+          "chord": "F#",
+          "confidence": 0.44,
+          "strength": 0.44,
+          "lowestMidi": 39,
+          "centroidMidi": 45.41,
+          "suggestedBaseFret": 1,
+          "inversion": "root"
+        },
+        {
+          "startTime": 130.936,
+          "endTime": 132.851,
+          "chord": "F#/D",
+          "confidence": 0.53,
+          "strength": 0.53,
+          "lowestMidi": 42,
+          "centroidMidi": 52.91,
+          "suggestedBaseFret": 1,
+          "inversion": "2nd"
+        },
+        {
+          "startTime": 132.851,
+          "endTime": 134.128,
+          "chord": "F#/G#",
+          "confidence": 0.53,
+          "strength": 0.53,
+          "lowestMidi": 44,
+          "centroidMidi": 51.5,
+          "suggestedBaseFret": 1,
+          "inversion": "slash"
+        },
+        {
+          "startTime": 134.128,
+          "endTime": 136.681,
+          "chord": "B/G#",
+          "confidence": 0.41,
+          "strength": 0.41,
+          "lowestMidi": 44,
+          "centroidMidi": 55.77,
+          "suggestedBaseFret": 1,
+          "inversion": "slash"
+        },
+        {
+          "startTime": 136.681,
+          "endTime": 141.149,
+          "chord": "B",
+          "confidence": 0.45,
+          "strength": 0.45,
+          "lowestMidi": 39,
+          "centroidMidi": 49.66,
+          "suggestedBaseFret": 1,
+          "inversion": "root"
+        },
+        {
+          "startTime": 141.149,
+          "endTime": 145.617,
+          "chord": "F#",
+          "confidence": 0.46,
+          "strength": 0.46,
+          "lowestMidi": 42,
+          "centroidMidi": 52.32,
+          "suggestedBaseFret": 1,
+          "inversion": "root"
+        },
+        {
+          "startTime": 145.617,
+          "endTime": 150.085,
+          "chord": "F#/F",
+          "confidence": 0.56,
+          "strength": 0.56,
+          "lowestMidi": 45,
+          "centroidMidi": 47.55,
+          "suggestedBaseFret": 1,
+          "inversion": "3rd"
+        },
+        {
+          "startTime": 150.085,
+          "endTime": 157.745,
+          "chord": "F#",
+          "confidence": 0.52,
+          "strength": 0.52,
+          "lowestMidi": 31,
+          "centroidMidi": 40.48,
+          "suggestedBaseFret": 1,
+          "inversion": "root"
+        },
+        {
+          "startTime": 157.745,
+          "endTime": 169.234,
+          "chord": "E/G#",
+          "confidence": 0.46,
+          "strength": 0.46,
+          "lowestMidi": 32,
+          "centroidMidi": 42.28,
+          "suggestedBaseFret": 1,
+          "inversion": "1st"
+        },
+        {
+          "startTime": 169.234,
+          "endTime": 174.34,
+          "chord": "B/F#",
+          "confidence": 0.43,
+          "strength": 0.43,
+          "lowestMidi": 42,
+          "centroidMidi": 54.83,
+          "suggestedBaseFret": 1,
+          "inversion": "2nd"
+        },
+        {
+          "startTime": 174.34,
+          "endTime": 176.255,
+          "chord": "B/G",
+          "confidence": 0.55,
+          "strength": 0.55,
+          "lowestMidi": 43,
+          "centroidMidi": 46.19,
+          "suggestedBaseFret": 1,
+          "inversion": "2nd"
+        },
+        {
+          "startTime": 176.255,
+          "endTime": 180.723,
+          "chord": "F#/F",
+          "confidence": 0.51,
+          "strength": 0.51,
+          "lowestMidi": 53,
+          "centroidMidi": 58.72,
+          "suggestedBaseFret": 4,
+          "inversion": "3rd"
+        },
+        {
+          "startTime": 180.723,
+          "endTime": 184.553,
+          "chord": "F#",
+          "confidence": 0.57,
+          "strength": 0.57,
+          "lowestMidi": 40,
+          "centroidMidi": 40.71,
+          "suggestedBaseFret": 1,
+          "inversion": "root"
+        },
+        {
+          "startTime": 184.553,
+          "endTime": 187.106,
+          "chord": "F#/C#",
+          "confidence": 0.47,
+          "strength": 0.47,
+          "lowestMidi": 37,
+          "centroidMidi": 37.47,
+          "suggestedBaseFret": 1,
+          "inversion": "2nd"
+        },
+        {
+          "startTime": 187.106,
+          "endTime": 190.298,
+          "chord": "F#",
+          "confidence": 0.43,
+          "strength": 0.43,
+          "lowestMidi": 40,
+          "centroidMidi": 51.42,
+          "suggestedBaseFret": 1,
+          "inversion": "root"
+        },
+        {
+          "startTime": 190.298,
+          "endTime": 196.681,
+          "chord": "F#/C#",
+          "confidence": 0.46,
+          "strength": 0.46,
+          "lowestMidi": 37,
+          "centroidMidi": 48.91,
+          "suggestedBaseFret": 1,
+          "inversion": "2nd"
+        },
+        {
+          "startTime": 196.681,
+          "endTime": 199.234,
+          "chord": "F#/D",
+          "confidence": 0.41,
+          "strength": 0.41,
+          "lowestMidi": 38,
+          "centroidMidi": 49.15,
+          "suggestedBaseFret": 1,
+          "inversion": "2nd"
+        },
+        {
+          "startTime": 199.234,
+          "endTime": 200.511,
+          "chord": "E/G#",
+          "confidence": 0.47,
+          "strength": 0.47,
+          "lowestMidi": 39,
+          "centroidMidi": 49.74,
+          "suggestedBaseFret": 1,
+          "inversion": "1st"
+        },
+        {
+          "startTime": 200.511,
+          "endTime": 203.064,
+          "chord": "E",
+          "confidence": 0.43,
+          "strength": 0.43,
+          "lowestMidi": 42,
+          "centroidMidi": 52.12,
+          "suggestedBaseFret": 1,
+          "inversion": "root"
+        },
+        {
+          "startTime": 203.064,
+          "endTime": 204.34,
+          "chord": "F#/D#",
+          "confidence": 0.43,
+          "strength": 0.43,
+          "lowestMidi": 39,
+          "centroidMidi": 59.74,
+          "suggestedBaseFret": 3,
+          "inversion": "slash"
+        },
+        {
+          "startTime": 204.34,
+          "endTime": 205.617,
+          "chord": "F#/G#",
+          "confidence": 0.41,
+          "strength": 0.41,
+          "lowestMidi": 44,
+          "centroidMidi": 56.86,
+          "suggestedBaseFret": 1,
+          "inversion": "slash"
+        },
+        {
+          "startTime": 205.617,
+          "endTime": 206.894,
+          "chord": "F#/C",
+          "confidence": 0.39,
+          "strength": 0.39,
+          "lowestMidi": 48,
+          "centroidMidi": 53.18,
+          "suggestedBaseFret": 1,
+          "inversion": "2nd"
+        },
+        {
+          "startTime": 206.894,
+          "endTime": 208.17,
+          "chord": "F#",
+          "confidence": 0.56,
+          "strength": 0.56,
+          "lowestMidi": 42,
+          "centroidMidi": 44.28,
+          "suggestedBaseFret": 1,
+          "inversion": "root"
+        },
+        {
+          "startTime": 208.17,
+          "endTime": 215.191,
+          "chord": "F#/D",
+          "confidence": 0.53,
+          "strength": 0.53,
+          "lowestMidi": 42,
+          "centroidMidi": 51.16,
+          "suggestedBaseFret": 1,
+          "inversion": "2nd"
+        },
+        {
+          "startTime": 215.191,
+          "endTime": 218.383,
+          "chord": "F#/G#",
+          "confidence": 0.45,
+          "strength": 0.45,
+          "lowestMidi": 44,
+          "centroidMidi": 48.78,
+          "suggestedBaseFret": 1,
+          "inversion": "slash"
+        },
+        {
+          "startTime": 218.383,
+          "endTime": 220.936,
+          "chord": "F#/F",
+          "confidence": 0.35,
+          "strength": 0.35,
+          "lowestMidi": 53,
+          "centroidMidi": 53.84,
+          "suggestedBaseFret": 4,
+          "inversion": "3rd"
+        },
+        {
+          "startTime": 220.936,
+          "endTime": 222.851,
+          "chord": "B/F",
+          "confidence": 0.32,
+          "strength": 0.32,
+          "lowestMidi": 53,
+          "centroidMidi": 53.44,
+          "suggestedBaseFret": 4,
+          "inversion": "2nd"
+        },
+        {
+          "startTime": 222.851,
+          "endTime": 224.44,
+          "chord": "Ebm",
+          "confidence": 0.4,
+          "strength": 0.4,
+          "lowestMidi": 41,
+          "centroidMidi": 45.23,
+          "suggestedBaseFret": 1,
+          "inversion": "root"
+        }
+      ],
+      "sections": [
+        {
+          "id": "section-0",
+          "type": "Estribillo",
+          "label": "Estribillo",
+          "startTime": 0,
+          "endTime": 83.064,
+          "confidence": 0.92,
+          "avgRms": 0.827,
+          "repetitionGroup": 0,
+          "isVocal": true
+        },
+        {
+          "id": "section-1",
+          "type": "Estribillo",
+          "label": "Estribillo",
+          "startTime": 83.064,
+          "endTime": 134.128,
+          "confidence": 0.85,
+          "avgRms": 0.807,
+          "repetitionGroup": 0,
+          "isVocal": true
+        },
+        {
+          "id": "section-2",
+          "type": "Estribillo",
+          "label": "Estribillo",
+          "startTime": 134.128,
+          "endTime": 167.319,
+          "confidence": 0.84,
+          "avgRms": 0.862,
+          "repetitionGroup": 0,
+          "isVocal": true
+        },
+        {
+          "id": "section-3",
+          "type": "Estribillo",
+          "label": "Estribillo",
+          "startTime": 167.319,
+          "endTime": 180.085,
+          "confidence": 0.89,
+          "avgRms": 0.542,
+          "repetitionGroup": 0,
+          "isVocal": true
+        },
+        {
+          "id": "section-4",
+          "type": "Puente",
+          "label": "Puente",
+          "startTime": 180.085,
+          "endTime": 197.957,
+          "confidence": 0.86,
+          "avgRms": 0.573,
+          "repetitionGroup": 1,
+          "isVocal": true
+        },
+        {
+          "id": "section-5",
+          "type": "Estribillo",
+          "label": "Estribillo",
+          "startTime": 197.957,
+          "endTime": 224.44,
+          "confidence": 0.91,
+          "avgRms": 0.603,
+          "repetitionGroup": 0,
+          "isVocal": true
+        }
+      ],
+      "musicalNotes": "Tonalidad F# analizada con Essentia WASM."
+    },
+    "createdAt": "2026-12-07T10:28:46.361Z",
+    "updatedAt": "2026-12-07T12:07:03.338Z"
+  },
+  {
     "id": "cancion-1796640509635",
     "title": "Tolerancia a la lucidez",
     "status": "published",
@@ -151,6 +854,9 @@
     "id": "cancion-1796640409213",
     "title": "Silencio de enero",
     "status": "published",
+    "albumId": "subterraneo",
+    "albumTitle": "Subterráneo",
+    "trackNumber": 5,
     "year": 2026,
     "genre": "Rock",
     "key": "C",
@@ -1596,15 +2302,15 @@
       "musicalNotes": "Tonalidad C analizada con Essentia WASM."
     },
     "createdAt": "2026-12-07T10:47:04.904Z",
-    "updatedAt": "2026-12-07T11:17:47.399Z",
-    "albumId": "subterraneo",
-    "albumTitle": "Subterráneo",
-    "trackNumber": 5
+    "updatedAt": "2026-12-07T11:17:47.399Z"
   },
   {
     "id": "cancion-1796640184606",
     "title": "La suerte, a su modo",
     "status": "published",
+    "albumId": "subterraneo",
+    "albumTitle": "Subterráneo",
+    "trackNumber": 10,
     "year": 2026,
     "genre": "Singer-songwriter",
     "key": "A",
@@ -2973,15 +3679,15 @@
       "musicalNotes": "Tonalidad A analizada con Essentia WASM."
     },
     "createdAt": "2026-12-07T10:43:31.466Z",
-    "updatedAt": "2026-12-07T11:17:47.399Z",
-    "albumId": "subterraneo",
-    "albumTitle": "Subterráneo",
-    "trackNumber": 10
+    "updatedAt": "2026-12-07T11:17:47.399Z"
   },
   {
     "id": "cancion-1796640117654",
     "title": "Entre ramas y cielo",
     "status": "published",
+    "albumId": "subterraneo",
+    "albumTitle": "Subterráneo",
+    "trackNumber": 3,
     "year": 2026,
     "genre": "Canción de Autor",
     "key": "G",
@@ -3711,15 +4417,15 @@
       "musicalNotes": "Tonalidad G analizada con Essentia WASM."
     },
     "createdAt": "2026-12-07T10:42:20.047Z",
-    "updatedAt": "2026-12-07T11:17:47.399Z",
-    "albumId": "subterraneo",
-    "albumTitle": "Subterráneo",
-    "trackNumber": 3
+    "updatedAt": "2026-12-07T11:17:47.399Z"
   },
   {
     "id": "cancion-1796640067122",
     "title": "El capitán está triste",
     "status": "published",
+    "albumId": "subterraneo",
+    "albumTitle": "Subterráneo",
+    "trackNumber": 2,
     "year": 2026,
     "genre": "Singer-songwriter",
     "key": "G",
@@ -4956,15 +5662,15 @@
       "musicalNotes": "Tonalidad G analizada con Essentia WASM."
     },
     "createdAt": "2026-12-07T10:41:36.388Z",
-    "updatedAt": "2026-12-07T11:17:47.399Z",
-    "albumId": "subterraneo",
-    "albumTitle": "Subterráneo",
-    "trackNumber": 2
+    "updatedAt": "2026-12-07T11:17:47.399Z"
   },
   {
     "id": "cancion-1796640009230",
     "title": "Cerveza y díablo del sur",
     "status": "published",
+    "albumId": "subterraneo",
+    "albumTitle": "Subterráneo",
+    "trackNumber": 1,
     "year": 2026,
     "genre": "Rock",
     "key": "Gm",
@@ -5793,15 +6499,15 @@
       "musicalNotes": "Tonalidad Gm analizada con Essentia WASM."
     },
     "createdAt": "2026-12-07T10:40:33.053Z",
-    "updatedAt": "2026-12-07T11:17:47.399Z",
-    "albumId": "subterraneo",
-    "albumTitle": "Subterráneo",
-    "trackNumber": 1
+    "updatedAt": "2026-12-07T11:17:47.399Z"
   },
   {
     "id": "cancion-1796640452468",
     "title": "Subterráneo",
     "status": "published",
+    "albumId": "subterraneo",
+    "albumTitle": "Subterráneo",
+    "trackNumber": 7,
     "year": 2025,
     "genre": "Rock",
     "key": "Em",
@@ -7026,15 +7732,15 @@
       "musicalNotes": "Tonalidad Em analizada con Essentia WASM."
     },
     "createdAt": "2026-12-07T10:47:53.106Z",
-    "updatedAt": "2026-12-07T11:17:47.399Z",
-    "albumId": "subterraneo",
-    "albumTitle": "Subterráneo",
-    "trackNumber": 7
+    "updatedAt": "2026-12-07T11:17:47.399Z"
   },
   {
     "id": "cancion-1796640359437",
     "title": "Rock y luna",
     "status": "published",
+    "albumId": "subterraneo",
+    "albumTitle": "Subterráneo",
+    "trackNumber": 4,
     "year": 2025,
     "genre": "Rock",
     "key": "F#",
@@ -8513,15 +9219,15 @@
       "musicalNotes": "Tonalidad F# analizada con Essentia WASM."
     },
     "createdAt": "2026-12-07T10:46:19.957Z",
-    "updatedAt": "2026-12-07T11:17:47.399Z",
-    "albumId": "subterraneo",
-    "albumTitle": "Subterráneo",
-    "trackNumber": 4
+    "updatedAt": "2026-12-07T11:17:47.399Z"
   },
   {
     "id": "cancion-1796640297951",
     "title": "No, José Luis",
     "status": "published",
+    "albumId": "subterraneo",
+    "albumTitle": "Subterráneo",
+    "trackNumber": 6,
     "year": 2025,
     "genre": "Rock",
     "key": "A#",
@@ -10198,15 +10904,15 @@
       "musicalNotes": "Tonalidad A# analizada con Essentia WASM."
     },
     "createdAt": "2026-12-07T10:45:19.739Z",
-    "updatedAt": "2026-12-07T11:17:47.399Z",
-    "albumId": "subterraneo",
-    "albumTitle": "Subterráneo",
-    "trackNumber": 6
+    "updatedAt": "2026-12-07T11:17:47.399Z"
   },
   {
     "id": "cancion-1796640243134",
     "title": "Mantra del cambio",
     "status": "published",
+    "albumId": "subterraneo",
+    "albumTitle": "Subterráneo",
+    "trackNumber": 9,
     "year": 2025,
     "genre": "Rock",
     "key": "A",
@@ -11014,15 +11720,15 @@
       "musicalNotes": "Tonalidad A analizada con Essentia WASM."
     },
     "createdAt": "2026-12-07T10:44:24.230Z",
-    "updatedAt": "2026-12-07T11:17:47.399Z",
-    "albumId": "subterraneo",
-    "albumTitle": "Subterráneo",
-    "trackNumber": 9
+    "updatedAt": "2026-12-07T11:17:47.399Z"
   },
   {
     "id": "cancion-1796639944634",
     "title": "A destiempo",
     "status": "published",
+    "albumId": "subterraneo",
+    "albumTitle": "Subterráneo",
+    "trackNumber": 8,
     "year": 2025,
     "genre": "Rock",
     "key": "A",
@@ -12160,10 +12866,7 @@
       "musicalNotes": "Tonalidad A analizada con Essentia WASM."
     },
     "createdAt": "2026-12-07T10:39:41.331Z",
-    "updatedAt": "2026-12-07T11:17:47.399Z",
-    "albumId": "subterraneo",
-    "albumTitle": "Subterráneo",
-    "trackNumber": 8
+    "updatedAt": "2026-12-07T11:17:47.399Z"
   },
   {
     "id": "cancion-1796639901496",
@@ -14881,709 +15584,6 @@
     "updatedAt": "2026-12-07T10:38:10.539Z"
   },
   {
-    "id": "cancion-1796639213801",
-    "title": "Fulgencio (sabe lo que has hecho)",
-    "status": "published",
-    "albumId": "es-por-los-jajas",
-    "albumTitle": "Es por los jajas",
-    "trackNumber": 1,
-    "year": 2026,
-    "genre": "Canción de Autor",
-    "key": "Gb",
-    "tempo": 94,
-    "timeSignature": "4/4",
-    "tuning": "Estándar (EADGBE)",
-    "isPrivateDemo": true,
-    "audioTakes": [
-      {
-        "id": "take-1796639213804-xk9a",
-        "label": "Fulgencio (sabe lo que has hecho)",
-        "category": "Demo",
-        "localBlobKey": "take_cancion-1796639213804_take-1796639213804-xk9a",
-        "isPrivateDemo": true,
-        "mimeType": "audio/wav",
-        "createdAt": "2026-12-07T10:26:54.342Z"
-      },
-      {
-        "id": "take-1796639245976-2jdn",
-        "label": "Fulgencio (sabe lo que has hecho)",
-        "category": "Otra",
-        "localBlobKey": "take_cancion-1796639213801_take-1796639245976-2jdn",
-        "isPrivateDemo": true,
-        "mimeType": "audio/mpeg",
-        "createdAt": "2026-12-07T10:27:26.088Z"
-      }
-    ],
-    "primaryAudioTakeId": "take-1796639213804-xk9a",
-    "notes": "made with suno; created=2025-04-08T06:25:00.085259+00:00; id=be06e942-01ae-4666-b719-701111910a25",
-    "tags": [
-      "acústico",
-      "maqueta"
-    ],
-    "lyrics": "## Intro\n[Abm7]  [Db]  [Gb]  [Ebm]  [Abm7]  [Db]  [Gb]  [Ebm]  \n\n## Verso\nDesde el prin[Abm7]cipio de los tiempos él es[Db]taba, \nmirando [Gb]todo sin que nadie lo mi[Ebm]rara.\nPencho, el mur[Abm7]ciano, por su [Db]tierra pase[Gb]aba,\n[Ebm]sin que en cada es[Abm]quina su pre[Db7]sencia se no[Gb]tara.\n\n## Estribillo\nFulgencio [Abm7]sabe lo que has [Db]hecho, [Gb]\n[Ebm]no puedes [Abm]huir de su a[Db7]cecho. [Gb]\n[Ebm]Está en la [Abm]sombra [Db]y en el techo, [Gb]\n[Ebm]Fulgencio [Abm7]sabe lo que has [Db]hecho. [Gb Ebm7]\n\n## Verso\nEn la Huerta de [Abm7]Murcia [Db]aprendió a ser invi[Gb]sible, [Ebm]\nmientras los pa[Abm7]nochos [Db7]le cantaban sus ha[Gb]zañas. [Ebm]\nUn ente e[Abm7]terno, [Db]misterioso e infa[Gb]lible, [Ebm]\nsigue tus [Abm7]pasos, [Db]siempre te acom[Gb]paña. [Ebm7]\n\n## Estribillo\nFulgencio [Abm7]sabe lo que has [Db]hecho, [Gb]\n[Ebm]no puedes [Abm]huir de su a[Db7]cecho. [Gb]\n[Ebm]Está en la [Abm7]sombra [Db]y en el techo, [Gb]\n[Ebm]Fulgencio [Abm7]sabe lo que has [Db]hecho. [Gb Ebm7]\n\n## Verso\nDicen que [Abm7]Pencho se esconde entre las [Db]nubes,\nque baja al [Gb6]río Segura cuando hay [Ebm]calma.\nQue en Al[Abm]guazas sus secretos no des[Db7]cubres,\ny que ob[Gb]serva cada [Ebm7]paso de tu alma.\n\n## Estribillo\nFulgencio [Abm7]sabe lo que has [Db]hecho, [Gb]\n[Ebm]no puedes [Abm]huir de su a[Db7]cecho. [Gb]\n[Ebm]Está en la [Abm7]sombra [Db]y en el techo, [Gb]\n[Ebm]Fulgencio [Abm7]sabe lo que has [Db]hecho. [Gb Ebm7]\n\n## Puente\n[Abm7]¿Quién es este [Dbsus4]ser que te vi[Gb]gila?\n¿Un [Abm7]dios murciano o [Dbm]una men[Gb]tira?\n[Abm7]Él sonríe [Dbsus4]mientras te pre[Ebm7]guntas,\nsigue obser[Abm7]vando desde la al[Db]tura. [Gb7]\n\n## Estribillo final\nFulgencio [Abm7]sabe lo que has [Dbsus4]hecho, [Gb Ebm]\nno puedes [Abm]huir de su a[Db7]cecho. [Gb Ebm7]\nEstá en la [Abm7]sombra, está en tu [Db]lecho, [Gb Ebm]\nFulgencio [Abm7]sabe lo que has [Db]hecho. [Gb]\n\n## Interludio\n[Abm7 Db B Gb Ebm Abm7 Db Gb Ebm7]\n>suave\n[Abm Db Gb7 Abm7 Dbm Gb]\n\n## Coda\n[Gbm E Dmaj7]\n¿Quién es [Gbm]este ser que te vi[Esus4]gila?\n¿Un dios mur[Dmaj7]ciano o una mentira?\n[Gbm]Él sonríe mientras te pre[E]guntas,\n[Dmaj7]sigue observando desde la altura.\n\n## Estribillo final\nFulgencio [Abm]sabe [Db]lo que has [Gb]hecho, [Ebm]\nno [Abm7]puedes huir [Db]de su a[Gb]cecho. [Ebm]\nEstá en la [Ab7]sombra, está en tu [Db]lecho, [Gb Ebm]\nFulgencio [Abm7]sabe [Db]lo que has hecho. [Gb]",
-    "audioAnalysis": {
-      "analyzedAt": "2026-12-07T10:27:10.024Z",
-      "source": "essentia_wasm",
-      "tempo": 94,
-      "tempoConfidence": 0.95,
-      "tempoOffset": 0.1497,
-      "rawTempo": 94,
-      "key": "F#",
-      "scale": "Mayor",
-      "timeSignature": "4/4",
-      "tuning": "Estándar (EADGBE)",
-      "detuningCents": 47.4,
-      "referenceA4Hz": 452.21,
-      "durationSeconds": 224.43997916666666,
-      "chordProgression": "B/G# - B/F - F#/G# - B - B/F - F# - F#/C# - F#",
-      "chords": [
-        {
-          "startTime": 0,
-          "endTime": 6.468,
-          "chord": "B/G#",
-          "confidence": 0.39,
-          "strength": 0.39,
-          "lowestMidi": 44,
-          "centroidMidi": 51.97,
-          "suggestedBaseFret": 1,
-          "inversion": "slash"
-        },
-        {
-          "startTime": 6.468,
-          "endTime": 9.021,
-          "chord": "B/F",
-          "confidence": 0.45,
-          "strength": 0.45,
-          "lowestMidi": 41,
-          "centroidMidi": 57.1,
-          "suggestedBaseFret": 1,
-          "inversion": "2nd"
-        },
-        {
-          "startTime": 9.021,
-          "endTime": 10.936,
-          "chord": "F#/G#",
-          "confidence": 0.53,
-          "strength": 0.53,
-          "lowestMidi": 44,
-          "centroidMidi": 57.82,
-          "suggestedBaseFret": 1,
-          "inversion": "slash"
-        },
-        {
-          "startTime": 10.936,
-          "endTime": 12.851,
-          "chord": "B",
-          "confidence": 0.55,
-          "strength": 0.55,
-          "lowestMidi": 39,
-          "centroidMidi": 58.98,
-          "suggestedBaseFret": 2,
-          "inversion": "root"
-        },
-        {
-          "startTime": 12.851,
-          "endTime": 17.957,
-          "chord": "B/F",
-          "confidence": 0.43,
-          "strength": 0.43,
-          "lowestMidi": 41,
-          "centroidMidi": 59.22,
-          "suggestedBaseFret": 3,
-          "inversion": "2nd"
-        },
-        {
-          "startTime": 17.957,
-          "endTime": 31.362,
-          "chord": "F#",
-          "confidence": 0.41,
-          "strength": 0.41,
-          "lowestMidi": 38,
-          "centroidMidi": 50.34,
-          "suggestedBaseFret": 1,
-          "inversion": "root"
-        },
-        {
-          "startTime": 31.362,
-          "endTime": 44.766,
-          "chord": "F#/C#",
-          "confidence": 0.43,
-          "strength": 0.43,
-          "lowestMidi": 37,
-          "centroidMidi": 45.22,
-          "suggestedBaseFret": 1,
-          "inversion": "2nd"
-        },
-        {
-          "startTime": 44.766,
-          "endTime": 47.319,
-          "chord": "F#",
-          "confidence": 0.54,
-          "strength": 0.54,
-          "lowestMidi": 36,
-          "centroidMidi": 58.05,
-          "suggestedBaseFret": 1,
-          "inversion": "root"
-        },
-        {
-          "startTime": 47.319,
-          "endTime": 53.702,
-          "chord": "F#/C#",
-          "confidence": 0.49,
-          "strength": 0.49,
-          "lowestMidi": 37,
-          "centroidMidi": 42.21,
-          "suggestedBaseFret": 1,
-          "inversion": "2nd"
-        },
-        {
-          "startTime": 53.702,
-          "endTime": 62,
-          "chord": "F#",
-          "confidence": 0.34,
-          "strength": 0.34,
-          "lowestMidi": 42,
-          "centroidMidi": 45.79,
-          "suggestedBaseFret": 1,
-          "inversion": "root"
-        },
-        {
-          "startTime": 62,
-          "endTime": 64.553,
-          "chord": "F#/C#",
-          "confidence": 0.39,
-          "strength": 0.39,
-          "lowestMidi": 33,
-          "centroidMidi": 45.35,
-          "suggestedBaseFret": 1,
-          "inversion": "2nd"
-        },
-        {
-          "startTime": 64.553,
-          "endTime": 68.383,
-          "chord": "F#/D#",
-          "confidence": 0.53,
-          "strength": 0.53,
-          "lowestMidi": 35,
-          "centroidMidi": 48.87,
-          "suggestedBaseFret": 1,
-          "inversion": "slash"
-        },
-        {
-          "startTime": 68.383,
-          "endTime": 85.617,
-          "chord": "F#",
-          "confidence": 0.44,
-          "strength": 0.44,
-          "lowestMidi": 31,
-          "centroidMidi": 38.04,
-          "suggestedBaseFret": 1,
-          "inversion": "root"
-        },
-        {
-          "startTime": 85.617,
-          "endTime": 89.447,
-          "chord": "F#/D",
-          "confidence": 0.48,
-          "strength": 0.48,
-          "lowestMidi": 38,
-          "centroidMidi": 54.31,
-          "suggestedBaseFret": 1,
-          "inversion": "2nd"
-        },
-        {
-          "startTime": 89.447,
-          "endTime": 94.553,
-          "chord": "F#",
-          "confidence": 0.52,
-          "strength": 0.52,
-          "lowestMidi": 39,
-          "centroidMidi": 58.43,
-          "suggestedBaseFret": 1,
-          "inversion": "root"
-        },
-        {
-          "startTime": 94.553,
-          "endTime": 97.106,
-          "chord": "E/D",
-          "confidence": 0.61,
-          "strength": 0.61,
-          "lowestMidi": 38,
-          "centroidMidi": 57.66,
-          "suggestedBaseFret": 1,
-          "inversion": "3rd"
-        },
-        {
-          "startTime": 97.106,
-          "endTime": 99.66,
-          "chord": "E/G#",
-          "confidence": 0.55,
-          "strength": 0.55,
-          "lowestMidi": 32,
-          "centroidMidi": 38.37,
-          "suggestedBaseFret": 1,
-          "inversion": "1st"
-        },
-        {
-          "startTime": 99.66,
-          "endTime": 117.532,
-          "chord": "F#",
-          "confidence": 0.53,
-          "strength": 0.53,
-          "lowestMidi": 32,
-          "centroidMidi": 38.12,
-          "suggestedBaseFret": 1,
-          "inversion": "root"
-        },
-        {
-          "startTime": 117.532,
-          "endTime": 118.809,
-          "chord": "F#/G#",
-          "confidence": 0.51,
-          "strength": 0.51,
-          "lowestMidi": 44,
-          "centroidMidi": 53.35,
-          "suggestedBaseFret": 1,
-          "inversion": "slash"
-        },
-        {
-          "startTime": 118.809,
-          "endTime": 122.638,
-          "chord": "F#",
-          "confidence": 0.54,
-          "strength": 0.54,
-          "lowestMidi": 36,
-          "centroidMidi": 58.07,
-          "suggestedBaseFret": 1,
-          "inversion": "root"
-        },
-        {
-          "startTime": 122.638,
-          "endTime": 123.915,
-          "chord": "F#/G#",
-          "confidence": 0.54,
-          "strength": 0.54,
-          "lowestMidi": 44,
-          "centroidMidi": 53.41,
-          "suggestedBaseFret": 1,
-          "inversion": "slash"
-        },
-        {
-          "startTime": 123.915,
-          "endTime": 125.191,
-          "chord": "F#/C#",
-          "confidence": 0.51,
-          "strength": 0.51,
-          "lowestMidi": 38,
-          "centroidMidi": 61.94,
-          "suggestedBaseFret": 5,
-          "inversion": "2nd"
-        },
-        {
-          "startTime": 125.191,
-          "endTime": 127.745,
-          "chord": "F#/F",
-          "confidence": 0.54,
-          "strength": 0.54,
-          "lowestMidi": 53,
-          "centroidMidi": 55.1,
-          "suggestedBaseFret": 4,
-          "inversion": "3rd"
-        },
-        {
-          "startTime": 127.745,
-          "endTime": 129.021,
-          "chord": "F#/G#",
-          "confidence": 0.49,
-          "strength": 0.49,
-          "lowestMidi": 44,
-          "centroidMidi": 54.85,
-          "suggestedBaseFret": 1,
-          "inversion": "slash"
-        },
-        {
-          "startTime": 129.021,
-          "endTime": 130.936,
-          "chord": "F#",
-          "confidence": 0.44,
-          "strength": 0.44,
-          "lowestMidi": 39,
-          "centroidMidi": 45.41,
-          "suggestedBaseFret": 1,
-          "inversion": "root"
-        },
-        {
-          "startTime": 130.936,
-          "endTime": 132.851,
-          "chord": "F#/D",
-          "confidence": 0.53,
-          "strength": 0.53,
-          "lowestMidi": 42,
-          "centroidMidi": 52.91,
-          "suggestedBaseFret": 1,
-          "inversion": "2nd"
-        },
-        {
-          "startTime": 132.851,
-          "endTime": 134.128,
-          "chord": "F#/G#",
-          "confidence": 0.53,
-          "strength": 0.53,
-          "lowestMidi": 44,
-          "centroidMidi": 51.5,
-          "suggestedBaseFret": 1,
-          "inversion": "slash"
-        },
-        {
-          "startTime": 134.128,
-          "endTime": 136.681,
-          "chord": "B/G#",
-          "confidence": 0.41,
-          "strength": 0.41,
-          "lowestMidi": 44,
-          "centroidMidi": 55.77,
-          "suggestedBaseFret": 1,
-          "inversion": "slash"
-        },
-        {
-          "startTime": 136.681,
-          "endTime": 141.149,
-          "chord": "B",
-          "confidence": 0.45,
-          "strength": 0.45,
-          "lowestMidi": 39,
-          "centroidMidi": 49.66,
-          "suggestedBaseFret": 1,
-          "inversion": "root"
-        },
-        {
-          "startTime": 141.149,
-          "endTime": 145.617,
-          "chord": "F#",
-          "confidence": 0.46,
-          "strength": 0.46,
-          "lowestMidi": 42,
-          "centroidMidi": 52.32,
-          "suggestedBaseFret": 1,
-          "inversion": "root"
-        },
-        {
-          "startTime": 145.617,
-          "endTime": 150.085,
-          "chord": "F#/F",
-          "confidence": 0.56,
-          "strength": 0.56,
-          "lowestMidi": 45,
-          "centroidMidi": 47.55,
-          "suggestedBaseFret": 1,
-          "inversion": "3rd"
-        },
-        {
-          "startTime": 150.085,
-          "endTime": 157.745,
-          "chord": "F#",
-          "confidence": 0.52,
-          "strength": 0.52,
-          "lowestMidi": 31,
-          "centroidMidi": 40.48,
-          "suggestedBaseFret": 1,
-          "inversion": "root"
-        },
-        {
-          "startTime": 157.745,
-          "endTime": 169.234,
-          "chord": "E/G#",
-          "confidence": 0.46,
-          "strength": 0.46,
-          "lowestMidi": 32,
-          "centroidMidi": 42.28,
-          "suggestedBaseFret": 1,
-          "inversion": "1st"
-        },
-        {
-          "startTime": 169.234,
-          "endTime": 174.34,
-          "chord": "B/F#",
-          "confidence": 0.43,
-          "strength": 0.43,
-          "lowestMidi": 42,
-          "centroidMidi": 54.83,
-          "suggestedBaseFret": 1,
-          "inversion": "2nd"
-        },
-        {
-          "startTime": 174.34,
-          "endTime": 176.255,
-          "chord": "B/G",
-          "confidence": 0.55,
-          "strength": 0.55,
-          "lowestMidi": 43,
-          "centroidMidi": 46.19,
-          "suggestedBaseFret": 1,
-          "inversion": "2nd"
-        },
-        {
-          "startTime": 176.255,
-          "endTime": 180.723,
-          "chord": "F#/F",
-          "confidence": 0.51,
-          "strength": 0.51,
-          "lowestMidi": 53,
-          "centroidMidi": 58.72,
-          "suggestedBaseFret": 4,
-          "inversion": "3rd"
-        },
-        {
-          "startTime": 180.723,
-          "endTime": 184.553,
-          "chord": "F#",
-          "confidence": 0.57,
-          "strength": 0.57,
-          "lowestMidi": 40,
-          "centroidMidi": 40.71,
-          "suggestedBaseFret": 1,
-          "inversion": "root"
-        },
-        {
-          "startTime": 184.553,
-          "endTime": 187.106,
-          "chord": "F#/C#",
-          "confidence": 0.47,
-          "strength": 0.47,
-          "lowestMidi": 37,
-          "centroidMidi": 37.47,
-          "suggestedBaseFret": 1,
-          "inversion": "2nd"
-        },
-        {
-          "startTime": 187.106,
-          "endTime": 190.298,
-          "chord": "F#",
-          "confidence": 0.43,
-          "strength": 0.43,
-          "lowestMidi": 40,
-          "centroidMidi": 51.42,
-          "suggestedBaseFret": 1,
-          "inversion": "root"
-        },
-        {
-          "startTime": 190.298,
-          "endTime": 196.681,
-          "chord": "F#/C#",
-          "confidence": 0.46,
-          "strength": 0.46,
-          "lowestMidi": 37,
-          "centroidMidi": 48.91,
-          "suggestedBaseFret": 1,
-          "inversion": "2nd"
-        },
-        {
-          "startTime": 196.681,
-          "endTime": 199.234,
-          "chord": "F#/D",
-          "confidence": 0.41,
-          "strength": 0.41,
-          "lowestMidi": 38,
-          "centroidMidi": 49.15,
-          "suggestedBaseFret": 1,
-          "inversion": "2nd"
-        },
-        {
-          "startTime": 199.234,
-          "endTime": 200.511,
-          "chord": "E/G#",
-          "confidence": 0.47,
-          "strength": 0.47,
-          "lowestMidi": 39,
-          "centroidMidi": 49.74,
-          "suggestedBaseFret": 1,
-          "inversion": "1st"
-        },
-        {
-          "startTime": 200.511,
-          "endTime": 203.064,
-          "chord": "E",
-          "confidence": 0.43,
-          "strength": 0.43,
-          "lowestMidi": 42,
-          "centroidMidi": 52.12,
-          "suggestedBaseFret": 1,
-          "inversion": "root"
-        },
-        {
-          "startTime": 203.064,
-          "endTime": 204.34,
-          "chord": "F#/D#",
-          "confidence": 0.43,
-          "strength": 0.43,
-          "lowestMidi": 39,
-          "centroidMidi": 59.74,
-          "suggestedBaseFret": 3,
-          "inversion": "slash"
-        },
-        {
-          "startTime": 204.34,
-          "endTime": 205.617,
-          "chord": "F#/G#",
-          "confidence": 0.41,
-          "strength": 0.41,
-          "lowestMidi": 44,
-          "centroidMidi": 56.86,
-          "suggestedBaseFret": 1,
-          "inversion": "slash"
-        },
-        {
-          "startTime": 205.617,
-          "endTime": 206.894,
-          "chord": "F#/C",
-          "confidence": 0.39,
-          "strength": 0.39,
-          "lowestMidi": 48,
-          "centroidMidi": 53.18,
-          "suggestedBaseFret": 1,
-          "inversion": "2nd"
-        },
-        {
-          "startTime": 206.894,
-          "endTime": 208.17,
-          "chord": "F#",
-          "confidence": 0.56,
-          "strength": 0.56,
-          "lowestMidi": 42,
-          "centroidMidi": 44.28,
-          "suggestedBaseFret": 1,
-          "inversion": "root"
-        },
-        {
-          "startTime": 208.17,
-          "endTime": 215.191,
-          "chord": "F#/D",
-          "confidence": 0.53,
-          "strength": 0.53,
-          "lowestMidi": 42,
-          "centroidMidi": 51.16,
-          "suggestedBaseFret": 1,
-          "inversion": "2nd"
-        },
-        {
-          "startTime": 215.191,
-          "endTime": 218.383,
-          "chord": "F#/G#",
-          "confidence": 0.45,
-          "strength": 0.45,
-          "lowestMidi": 44,
-          "centroidMidi": 48.78,
-          "suggestedBaseFret": 1,
-          "inversion": "slash"
-        },
-        {
-          "startTime": 218.383,
-          "endTime": 220.936,
-          "chord": "F#/F",
-          "confidence": 0.35,
-          "strength": 0.35,
-          "lowestMidi": 53,
-          "centroidMidi": 53.84,
-          "suggestedBaseFret": 4,
-          "inversion": "3rd"
-        },
-        {
-          "startTime": 220.936,
-          "endTime": 222.851,
-          "chord": "B/F",
-          "confidence": 0.32,
-          "strength": 0.32,
-          "lowestMidi": 53,
-          "centroidMidi": 53.44,
-          "suggestedBaseFret": 4,
-          "inversion": "2nd"
-        },
-        {
-          "startTime": 222.851,
-          "endTime": 224.44,
-          "chord": "Ebm",
-          "confidence": 0.4,
-          "strength": 0.4,
-          "lowestMidi": 41,
-          "centroidMidi": 45.23,
-          "suggestedBaseFret": 1,
-          "inversion": "root"
-        }
-      ],
-      "sections": [
-        {
-          "id": "section-0",
-          "type": "Estribillo",
-          "label": "Estribillo",
-          "startTime": 0,
-          "endTime": 83.064,
-          "confidence": 0.92,
-          "avgRms": 0.827,
-          "repetitionGroup": 0,
-          "isVocal": true
-        },
-        {
-          "id": "section-1",
-          "type": "Estribillo",
-          "label": "Estribillo",
-          "startTime": 83.064,
-          "endTime": 134.128,
-          "confidence": 0.85,
-          "avgRms": 0.807,
-          "repetitionGroup": 0,
-          "isVocal": true
-        },
-        {
-          "id": "section-2",
-          "type": "Estribillo",
-          "label": "Estribillo",
-          "startTime": 134.128,
-          "endTime": 167.319,
-          "confidence": 0.84,
-          "avgRms": 0.862,
-          "repetitionGroup": 0,
-          "isVocal": true
-        },
-        {
-          "id": "section-3",
-          "type": "Estribillo",
-          "label": "Estribillo",
-          "startTime": 167.319,
-          "endTime": 180.085,
-          "confidence": 0.89,
-          "avgRms": 0.542,
-          "repetitionGroup": 0,
-          "isVocal": true
-        },
-        {
-          "id": "section-4",
-          "type": "Puente",
-          "label": "Puente",
-          "startTime": 180.085,
-          "endTime": 197.957,
-          "confidence": 0.86,
-          "avgRms": 0.573,
-          "repetitionGroup": 1,
-          "isVocal": true
-        },
-        {
-          "id": "section-5",
-          "type": "Estribillo",
-          "label": "Estribillo",
-          "startTime": 197.957,
-          "endTime": 224.44,
-          "confidence": 0.91,
-          "avgRms": 0.603,
-          "repetitionGroup": 0,
-          "isVocal": true
-        }
-      ],
-      "musicalNotes": "Tonalidad F# analizada con Essentia WASM."
-    },
-    "createdAt": "2026-12-07T10:28:46.361Z",
-    "updatedAt": "2026-12-07T12:07:03.338Z"
-  },
-  {
     "id": "cancion-1795526575419",
     "title": "Compañera",
     "status": "published",
@@ -16266,6 +16266,12 @@
     ],
     "primaryAudioTakeId": "take-1796152320044-fdf6",
     "notes": "Progresión armónica detectada: D - Em/D - D/C# - D/B - A/F# - G - G/D - G/E",
+    "tags": [
+      "íntima",
+      "acústico",
+      "inédita"
+    ],
+    "lyrics": "## Intro\n[D]  [Em/D]  [D/C#]  [D/B]  [A/F#]  [G]  [G/D]  [G/E]  [D]  [F/C#]  [C/B]  [Em/F#]  [G]  [C/A]  [A]  [D]  [G/C#]  [G/B]  [D/A#]  [Em/A]\n\n[D] No soy el [G/C#]beso oportu[G/B]nista,\n[Em/G] ni el verso que se arrodilla,\n[Em/G] ni el que pro[D]mete y no pi[D/E]lla\n[C/E] un lunes de [G/A]realis[D]ta.\n[D] No traigo [G/C#]flores a la [G/B]vista,\n[C/B] ni juro [C/F#]mares ni [Em/G]cielos,\n[Em/G] soy más de remen[D/F#]dar vue[C/E]los\n[C/E] que de prometer cons[D]tan[Bm/G]cia.\n[Bm/G] Mi amor no [D]tiene fra[C/E]gancia,\n[C/E] pero dura [A/C#]sin pañuelos.\n\n## Instrumental\n[G/A]  [Em/D]\n[D/A] Si alguna vez me ex[C/C#]travío\n[C/C#] no es [D/B]culpa de la mare[A/F#]a,\n[A/F#] es que mi [Em/G]fe tamba[C/D]lea\n[D/F#] cuando [C/D]el “para [C/A]siempre” [G/A]es mío.\n[G/A] Prefie[G/D]ro el fuego tar[D]dío,\n[D] la chispa [G/B]que no se exige,\n[A] la verdad que [G]no corri[D]ge,\n[D/F#] el si[D]lencio [C/E]que se o[G/E]frece.\n[G/E] Te quiero si te ape[D]tece,\n[D] y si [C/A]no… que el [D]viento elija.\n\n## Instrumental\n[A/C#]  [G/B]  [G/A]  [G]  [G/D]  [G/E]  [G/A]  [D]  [C/D]  [G/C#]  [D/B]  [D/F#]  [G]  [D]\n[D/F#] A veces juego al [G/F#]valiente,\n[G/B] a ve[D/F#]ces muerdo [Em/F#]la duda,\n[Em/G] mi paz con[D/F#]tigo es desnuda\n[C/E] y mi orgullo, transparen[D]te.\n[D] No voy detrás [G/C#]de la [G/B]gente\n[D/B] que ama [Em/F#]solo por [Em/G]costumbre,\n[D] ni he sabido hacerme lum[C/E]bre\n[C/E] sin trope[D/F#]zar en tus ojos.\n[D/F#] Te amo sin an[D]teojos,\n[C/E] ni cré[G/A]ditos, ni costumbre.\n\n## Instrumental\n[G/D]  [C]  [C/B]  [C/A]\n[D] Y si es[C/C#]cribiera [Em/C#]cancio[Bm]nes\n[Bm] de a[D/F#]mor como Dios man[G/D]da,\n[G/D] diría [D]menos tona[C/E]das\n[C/E] y más contra[D/A]dicciones.\n[D] Porque el al[Em/C#]ma y sus ren[G/B]glones\n[D/B] se doblan, mas no obe[Bm/G]decen,\n[Bm/G] los poe[D/F#]tas enve[D]jecen\n[C/E] pero el truco [D]es resis[G]tir.\n[G] Te querré sin presumir,\n\n## Instrumental\n[D/B]  [D/A]\n[Bm/E] aunque o[G/A]tros me enmudezcan.\n\n## Outro\n[G/D]  [C/B]  [C/A]  [C/G]  [C/E]  [C/A]  [D]  [A/C#]  [Em/B]  [Em/A]  [Em/G]  [D]  [D/A]  [D]  [D/E]",
     "lrc": "[00:16.35]No soy el beso oportunista,\n[00:20.90]ni el verso que se arrodilla,\n[00:25.00]ni el que promete y no pilla\n[00:28.12]un lunes de realista.\n[00:32.90]No traigo flores a la vista,\n[00:36.91]ni juro mares ni cielos,\n[00:40.60]soy más de remendar vuelos\n[00:44.11]que de prometer constancia.\n[00:48.37]Mi amor no tiene fragancia,\n[00:52.99]pero dura sin pañuelos.\n[00:56.98]\n[01:01.24]Si alguna vez me extravío\n[01:05.01]no es culpa de la marea,\n[01:08.57]es que mi fe tambalea\n[01:12.16]cuando el “para siempre” es mío.\n[01:17.18]Prefiero el fuego tardío,\n[01:20.46]la chispa que no se exige,\n[01:23.97]la verdad que no corrige,\n[01:28.51]el silencio que se ofrece.\n[01:32.61]Te quiero si te apetece,\n[01:35.44]y si no… que el viento elija.\n[01:41.07]\n[01:59.07]A veces juego al valiente,\n[02:03.41]a veces muerdo la duda,\n[02:07.41]mi paz contigo es desnuda\n[02:10.38]y mi orgullo, transparente.\n[02:15.30]No voy detrás de la gente\n[02:19.61]que ama solo por costumbre,\n[02:23.64]ni he sabido hacerme lumbre\n[02:27.24]sin tropezar en tus ojos.\n[02:30.87]Te amo sin anteojos,\n[02:34.89]ni créditos, ni costumbre.\n[02:39.61]\n[02:42.90]Y si escribiera canciones\n[02:46.92]de amor como Dios manda,\n[02:51.01]diría menos tonadas\n[02:54.21]y más contradicciones.\n[02:58.21]Porque el alma y sus renglones\n[03:02.92]se doblan, mas no obedecen,\n[03:07.05]los poetas envejecen\n[03:10.38]pero el truco es resistir.\n[03:15.93]Te querré sin presumir,\n[03:22.79]aunque otros me enmudezcan.",
     "audioAnalysis": {
       "analyzedAt": "2026-12-01T19:12:31.317Z",
@@ -17479,12 +17485,6 @@
       ],
       "musicalNotes": "Tonalidad D analizada con Essentia WASM."
     },
-    "tags": [
-      "íntima",
-      "acústico",
-      "inédita"
-    ],
-    "lyrics": "## Intro\n[D]  [Em/D]  [D/C#]  [D/B]  [A/F#]  [G]  [G/D]  [G/E]  [D]  [F/C#]  [C/B]  [Em/F#]  [G]  [C/A]  [A]  [D]  [G/C#]  [G/B]  [D/A#]  [Em/A]\n\n[D] No soy el [G/C#]beso oportu[G/B]nista,\n[Em/G] ni el verso que se arrodilla,\n[Em/G] ni el que pro[D]mete y no pi[D/E]lla\n[C/E] un lunes de [G/A]realis[D]ta.\n[D] No traigo [G/C#]flores a la [G/B]vista,\n[C/B] ni juro [C/F#]mares ni [Em/G]cielos,\n[Em/G] soy más de remen[D/F#]dar vue[C/E]los\n[C/E] que de prometer cons[D]tan[Bm/G]cia.\n[Bm/G] Mi amor no [D]tiene fra[C/E]gancia,\n[C/E] pero dura [A/C#]sin pañuelos.\n\n## Instrumental\n[G/A]  [Em/D]\n[D/A] Si alguna vez me ex[C/C#]travío\n[C/C#] no es [D/B]culpa de la mare[A/F#]a,\n[A/F#] es que mi [Em/G]fe tamba[C/D]lea\n[D/F#] cuando [C/D]el “para [C/A]siempre” [G/A]es mío.\n[G/A] Prefie[G/D]ro el fuego tar[D]dío,\n[D] la chispa [G/B]que no se exige,\n[A] la verdad que [G]no corri[D]ge,\n[D/F#] el si[D]lencio [C/E]que se o[G/E]frece.\n[G/E] Te quiero si te ape[D]tece,\n[D] y si [C/A]no… que el [D]viento elija.\n\n## Instrumental\n[A/C#]  [G/B]  [G/A]  [G]  [G/D]  [G/E]  [G/A]  [D]  [C/D]  [G/C#]  [D/B]  [D/F#]  [G]  [D]\n[D/F#] A veces juego al [G/F#]valiente,\n[G/B] a ve[D/F#]ces muerdo [Em/F#]la duda,\n[Em/G] mi paz con[D/F#]tigo es desnuda\n[C/E] y mi orgullo, transparen[D]te.\n[D] No voy detrás [G/C#]de la [G/B]gente\n[D/B] que ama [Em/F#]solo por [Em/G]costumbre,\n[D] ni he sabido hacerme lum[C/E]bre\n[C/E] sin trope[D/F#]zar en tus ojos.\n[D/F#] Te amo sin an[D]teojos,\n[C/E] ni cré[G/A]ditos, ni costumbre.\n\n## Instrumental\n[G/D]  [C]  [C/B]  [C/A]\n[D] Y si es[C/C#]cribiera [Em/C#]cancio[Bm]nes\n[Bm] de a[D/F#]mor como Dios man[G/D]da,\n[G/D] diría [D]menos tona[C/E]das\n[C/E] y más contra[D/A]dicciones.\n[D] Porque el al[Em/C#]ma y sus ren[G/B]glones\n[D/B] se doblan, mas no obe[Bm/G]decen,\n[Bm/G] los poe[D/F#]tas enve[D]jecen\n[C/E] pero el truco [D]es resis[G]tir.\n[G] Te querré sin presumir,\n\n## Instrumental\n[D/B]  [D/A]\n[Bm/E] aunque o[G/A]tros me enmudezcan.\n\n## Outro\n[G/D]  [C/B]  [C/A]  [C/G]  [C/E]  [C/A]  [D]  [A/C#]  [Em/B]  [Em/A]  [Em/G]  [D]  [D/A]  [D]  [D/E]",
     "createdAt": "2025-06-01T15:00:00Z",
     "updatedAt": "2026-12-03T20:39:50.176Z"
   },
@@ -17521,6 +17521,11 @@
     ],
     "primaryAudioTakeId": "take-1796143909807-5sal",
     "notes": "Álbum original: Inéditas\nÁlbum original: Inéditas",
+    "tags": [
+      "acústico",
+      "maqueta"
+    ],
+    "lyrics": "## Intro\n[C]  [C/E]  [C]  [G]  [C/F]  [C]  [G/D]  [C]  [G/B]  [C]  [G]  [C/F]  [C]  [C/E]  [C/G]  [C]  [C/G]  [C/F]  [C]  [C/G]  [C]\n\n[C] En un pue[G/B]blo de calles [C]calladas\n[C] vivía una chica de mirada [G]despertada,\n[G] siempre [C/F]con un libro [C]bajo el brazo,\n[C] como quien [C/G]lleva un mapa del [C]mundo entero.\n\n[C] No veía árboles: veía poemas.\n[C] No veía lluvia: veía [C/G]versos que caían.\n[C/G] Cada rostro era una his[C]toria abierta,\n[C] cada silencio, [C/G]una página [C]en espera.\n\n[F] Y leyó tanto, tanto, [C]tan[C/G]to,\n[C/G] que un día el libro la lla[C]mó por su nombre.\n[C] Cruzó la tapa como quien cruza un mar,\n[C] y en las letras [F/D]encontró su lu[C/G]gar.\n\n[C/G] Saltó de un cuento a una [C]novela an[C/G]tigua,\n[C] de un poema a una [F/G]tierra de le[Dm]yenda,\n[Dm] de una fábula [C/F]a un cielo de [C/G]tinta,\n[C/G] donde las pa[C]labras nunca se extin[F/A#]guen.\n\n[F/A#] Y leyó tanto, tanto, [C]tanto,\n[C] que un día el libro la llamó por su nombre.\n[C] Cruzó la tapa como quien cruza un mar,\n[C] y en las letras [F/D]encontró su lu[C/G]gar.\n\n[C/G] Ya no quiso volver [C]a la puerta,\n[C] porque cada libro era un [C/G]mundo nuevo:\n[C/G] había ciu[C/F]dades hechas [C]de preguntas,\n[C] mares de empa[C/G]tía y rutas de coraje.\n\n[C/G] Desde entonces vive entre los renglones,\n[C/G] prestando luz a los cora[C/D]zones.\n[C/D] A quien abre un libro la encuentra [C]dentro,\n[C] susurrándole: “Ven, [C/G]te en[C]seño el mundo”.\n\n[C] Enseña a reír con las comedias,\n[C] a llorar con los versos [F/G]más sinceros,\n[F/G] a comprender [C/F]al que ca[C]mina distinto\n[C] y a no rendirse cuando el camino es largo.\n\n[C] Y leyó tanto, tanto, tanto,\n[C/F] que ahora habita en cada libro abierto.\n[G] Si sientes su [C/F]voz entre las páginas,\n[C/F] no es un cuento: [C/D]es ella, viva y contenta.\n\n[C/D] Porque quien [C/F]ama de ver[C]dad los li[C/G]bros\n[C/G] no se pierde: aprende a encon[C]trar el mundo.\n[C] Y en cada his[C/F]toria que alguien [C]vuelve a abrir,\n[C] la chica [F/G]de los li[F/D]bros vuel[F/G]ve a salir.\n\n## Outro\n[C]  [C/G]  [C]  [F]  [C]  [F/G]  [F/D]  [C]  [Am/F]  [C]  [C/G]  [C/D]  [C]",
     "lrc": "[00:15.38]En un pueblo de calles calladas\n[00:19.23]vivía una chica de mirada despertada,\n[00:23.31]siempre con un libro bajo el brazo,\n[00:26.80]como quien lleva un mapa del mundo entero.\n\n[00:30.80]No veía árboles: veía poemas.\n[00:34.67]No veía lluvia: veía versos que caían.\n[00:38.61]Cada rostro era una historia abierta,\n[00:42.39]cada silencio, una página en espera.\n\n[00:46.18]Y leyó tanto, tanto, tanto,\n[00:50.23]que un día el libro la llamó por su nombre.\n[00:54.08]Cruzó la tapa como quien cruza un mar,\n[00:57.60]y en las letras encontró su lugar.\n\n[01:01.88]Saltó de un cuento a una novela antigua,\n[01:05.88]de un poema a una tierra de leyenda,\n[01:09.57]de una fábula a un cielo de tinta,\n[01:13.07]donde las palabras nunca se extinguen.\n\n[01:17.26]Y leyó tanto, tanto, tanto,\n[01:21.10]que un día el libro la llamó por su nombre.\n[01:25.01]Cruzó la tapa como quien cruza un mar,\n[01:28.51]y en las letras encontró su lugar.\n\n[01:32.89]Ya no quiso volver a la puerta,\n[01:36.62]porque cada libro era un mundo nuevo:\n[01:40.50]había ciudades hechas de preguntas,\n[01:43.95]mares de empatía y rutas de coraje.\n\n[01:48.18]Desde entonces vive entre los renglones,\n[01:52.10]prestando luz a los corazones.\n[01:55.86]A quien abre un libro la encuentra dentro,\n[01:59.10]susurrándole: “Ven, te enseño el mundo”.\n\n[02:03.97]Enseña a reír con las comedias,\n[02:07.48]a llorar con los versos más sinceros,\n[02:11.46]a comprender al que camina distinto\n[02:15.02]y a no rendirse cuando el camino es largo.\n\n[02:18.84]Y leyó tanto, tanto, tanto,\n[02:22.57]que ahora habita en cada libro abierto.\n[02:26.34]Si sientes su voz entre las páginas,\n[02:30.47]no es un cuento: es ella, viva y contenta.\n\n[02:34.10]Porque quien ama de verdad los libros\n[02:37.90]no se pierde: aprende a encontrar el mundo.\n[02:41.40]Y en cada historia que alguien vuelve a abrir,\n[02:45.20]la chica de los libros vuelve a salir.",
     "audioAnalysis": {
       "analyzedAt": "2026-12-03T20:34:03.665Z",
@@ -18232,11 +18237,6 @@
       ],
       "musicalNotes": "Tonalidad C analizada con Essentia WASM."
     },
-    "tags": [
-      "acústico",
-      "maqueta"
-    ],
-    "lyrics": "## Intro\n[C]  [C/E]  [C]  [G]  [C/F]  [C]  [G/D]  [C]  [G/B]  [C]  [G]  [C/F]  [C]  [C/E]  [C/G]  [C]  [C/G]  [C/F]  [C]  [C/G]  [C]\n\n[C] En un pue[G/B]blo de calles [C]calladas\n[C] vivía una chica de mirada [G]despertada,\n[G] siempre [C/F]con un libro [C]bajo el brazo,\n[C] como quien [C/G]lleva un mapa del [C]mundo entero.\n\n[C] No veía árboles: veía poemas.\n[C] No veía lluvia: veía [C/G]versos que caían.\n[C/G] Cada rostro era una his[C]toria abierta,\n[C] cada silencio, [C/G]una página [C]en espera.\n\n[F] Y leyó tanto, tanto, [C]tan[C/G]to,\n[C/G] que un día el libro la lla[C]mó por su nombre.\n[C] Cruzó la tapa como quien cruza un mar,\n[C] y en las letras [F/D]encontró su lu[C/G]gar.\n\n[C/G] Saltó de un cuento a una [C]novela an[C/G]tigua,\n[C] de un poema a una [F/G]tierra de le[Dm]yenda,\n[Dm] de una fábula [C/F]a un cielo de [C/G]tinta,\n[C/G] donde las pa[C]labras nunca se extin[F/A#]guen.\n\n[F/A#] Y leyó tanto, tanto, [C]tanto,\n[C] que un día el libro la llamó por su nombre.\n[C] Cruzó la tapa como quien cruza un mar,\n[C] y en las letras [F/D]encontró su lu[C/G]gar.\n\n[C/G] Ya no quiso volver [C]a la puerta,\n[C] porque cada libro era un [C/G]mundo nuevo:\n[C/G] había ciu[C/F]dades hechas [C]de preguntas,\n[C] mares de empa[C/G]tía y rutas de coraje.\n\n[C/G] Desde entonces vive entre los renglones,\n[C/G] prestando luz a los cora[C/D]zones.\n[C/D] A quien abre un libro la encuentra [C]dentro,\n[C] susurrándole: “Ven, [C/G]te en[C]seño el mundo”.\n\n[C] Enseña a reír con las comedias,\n[C] a llorar con los versos [F/G]más sinceros,\n[F/G] a comprender [C/F]al que ca[C]mina distinto\n[C] y a no rendirse cuando el camino es largo.\n\n[C] Y leyó tanto, tanto, tanto,\n[C/F] que ahora habita en cada libro abierto.\n[G] Si sientes su [C/F]voz entre las páginas,\n[C/F] no es un cuento: [C/D]es ella, viva y contenta.\n\n[C/D] Porque quien [C/F]ama de ver[C]dad los li[C/G]bros\n[C/G] no se pierde: aprende a encon[C]trar el mundo.\n[C] Y en cada his[C/F]toria que alguien [C]vuelve a abrir,\n[C] la chica [F/G]de los li[F/D]bros vuel[F/G]ve a salir.\n\n## Outro\n[C]  [C/G]  [C]  [F]  [C]  [F/G]  [F/D]  [C]  [Am/F]  [C]  [C/G]  [C/D]  [C]",
     "createdAt": "2026-12-01T16:54:38.739Z",
     "updatedAt": "2026-12-03T20:35:48.580Z"
   },

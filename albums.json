@@ -3,6 +3,100 @@
     "id": "es-por-los-jajas",
     "title": "Es por los jajas",
     "artist": "Tony Bolaño",
+    "coverImage": "covers/es-por-los-jajas/cover-7f1e8cbe-640w.jpg",
+    "coverSrcSet": {
+      "fallbackPath": "covers/es-por-los-jajas/cover-7f1e8cbe-640w.jpg",
+      "width": 1280,
+      "height": 1083,
+      "webp": [
+        {
+          "width": 160,
+          "height": 135,
+          "path": "covers/es-por-los-jajas/cover-7f1e8cbe-160w.webp",
+          "format": "webp",
+          "bytes": 6050
+        },
+        {
+          "width": 320,
+          "height": 271,
+          "path": "covers/es-por-los-jajas/cover-7f1e8cbe-320w.webp",
+          "format": "webp",
+          "bytes": 23466
+        },
+        {
+          "width": 480,
+          "height": 406,
+          "path": "covers/es-por-los-jajas/cover-7f1e8cbe-480w.webp",
+          "format": "webp",
+          "bytes": 55604
+        },
+        {
+          "width": 640,
+          "height": 542,
+          "path": "covers/es-por-los-jajas/cover-7f1e8cbe-640w.webp",
+          "format": "webp",
+          "bytes": 99820
+        },
+        {
+          "width": 960,
+          "height": 812,
+          "path": "covers/es-por-los-jajas/cover-7f1e8cbe-960w.webp",
+          "format": "webp",
+          "bytes": 250794
+        },
+        {
+          "width": 1280,
+          "height": 1083,
+          "path": "covers/es-por-los-jajas/cover-7f1e8cbe-1280w.webp",
+          "format": "webp",
+          "bytes": 422814
+        }
+      ],
+      "fallback": [
+        {
+          "width": 160,
+          "height": 135,
+          "path": "covers/es-por-los-jajas/cover-7f1e8cbe-160w.jpg",
+          "format": "jpeg",
+          "bytes": 7330
+        },
+        {
+          "width": 320,
+          "height": 271,
+          "path": "covers/es-por-los-jajas/cover-7f1e8cbe-320w.jpg",
+          "format": "jpeg",
+          "bytes": 27418
+        },
+        {
+          "width": 480,
+          "height": 406,
+          "path": "covers/es-por-los-jajas/cover-7f1e8cbe-480w.jpg",
+          "format": "jpeg",
+          "bytes": 64694
+        },
+        {
+          "width": 640,
+          "height": 542,
+          "path": "covers/es-por-los-jajas/cover-7f1e8cbe-640w.jpg",
+          "format": "jpeg",
+          "bytes": 115136
+        },
+        {
+          "width": 960,
+          "height": 812,
+          "path": "covers/es-por-los-jajas/cover-7f1e8cbe-960w.jpg",
+          "format": "jpeg",
+          "bytes": 280840
+        },
+        {
+          "width": 1280,
+          "height": 1083,
+          "path": "covers/es-por-los-jajas/cover-7f1e8cbe-1280w.jpg",
+          "format": "jpeg",
+          "bytes": 476781
+        }
+      ]
+    },
     "tracks": [
       {
         "id": "track-1796645492443",
@@ -13,7 +107,7 @@
       }
     ],
     "createdAt": "2026-12-07T12:11:37.831Z",
-    "updatedAt": "2026-12-07T12:11:37.831Z"
+    "updatedAt": "2026-12-07T12:23:37.298Z"
   },
   {
     "id": "subterraneo",
