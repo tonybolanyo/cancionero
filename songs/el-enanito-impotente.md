@@ -6,6 +6,9 @@ year: 2025
 genre: "Cantautor"
 key: "E"
 tempo: 87
+albumId: "cartas-sin-sello"
+albumTitle: "Cartas sin sello"
+trackNumber: 16
 timeSignature: "2/4"
 tuning: "Estándar (EADGBE)"
 isPrivateDemo: true

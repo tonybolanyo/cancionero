@@ -8,7 +8,7 @@ key: "E"
 tempo: 77
 albumId: "cartas-sin-sello"
 albumTitle: "Cartas sin sello"
-trackNumber: 15
+trackNumber: 13
 timeSignature: "4/4"
 tuning: "Estándar (EADGBE)"
 spotifyUrl: "https://open.spotify.com/album/2OxjqlugoDnXgt3EbAdmRk"

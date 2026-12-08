@@ -779,35 +779,49 @@
         "duration": "3:56"
       },
       {
-        "id": "track-8",
-        "songId": "danza-de-marionetas",
-        "title": "Danza de marionetas",
+        "id": "track-1796723868377",
+        "songId": "algo-quiere-salir",
+        "title": "Algo quiere salir",
         "order": 12,
-        "duration": "3:15"
+        "duration": ""
+      },
+      {
+        "id": "track-15",
+        "songId": "secreto-al-oido",
+        "title": "Secreto al oído",
+        "order": 13,
+        "duration": "3:38"
       },
       {
         "id": "track-12",
         "songId": "fragil-y-valiente",
         "title": "Frágil y valiente",
-        "order": 13,
+        "order": 14,
         "duration": "3:18"
       },
       {
         "id": "track-13",
         "songId": "la-cortesia-del-filo",
         "title": "La cortesía del filo",
-        "order": 14,
+        "order": 15,
         "duration": "3:42"
       },
       {
-        "id": "track-15",
-        "songId": "secreto-al-oido",
-        "title": "Secreto al oído",
-        "order": 15,
-        "duration": "3:38"
+        "id": "track-1796723970503",
+        "songId": "el-enanito-impotente",
+        "title": "El enanito impotente",
+        "order": 16,
+        "duration": ""
+      },
+      {
+        "id": "track-8",
+        "songId": "danza-de-marionetas",
+        "title": "Danza de marionetas",
+        "order": 17,
+        "duration": "3:15"
       }
     ],
     "createdAt": "2024-05-10T12:00:00.000Z",
-    "updatedAt": "2026-12-08T09:56:59.382Z"
+    "updatedAt": "2026-12-08T09:59:39.929Z"
   }
 ]
