@@ -155,97 +155,98 @@
     "id": "subterraneo",
     "title": "Subterráneo",
     "artist": "Tony Bolaño",
-    "coverImage": "covers/subterraneo/cover-9fd2d417-640w.jpg",
+    "year": 2026,
+    "coverImage": "covers/subterraneo/cover-326c10db-640w.jpg",
     "coverSrcSet": {
-      "fallbackPath": "covers/subterraneo/cover-9fd2d417-640w.jpg",
+      "fallbackPath": "covers/subterraneo/cover-326c10db-640w.jpg",
       "width": 1280,
       "height": 1280,
       "webp": [
         {
           "width": 160,
           "height": 160,
-          "path": "covers/subterraneo/cover-9fd2d417-160w.webp",
+          "path": "covers/subterraneo/cover-326c10db-160w.webp",
           "format": "webp",
-          "bytes": 6952
+          "bytes": 6408
         },
         {
           "width": 320,
           "height": 320,
-          "path": "covers/subterraneo/cover-9fd2d417-320w.webp",
+          "path": "covers/subterraneo/cover-326c10db-320w.webp",
           "format": "webp",
-          "bytes": 16130
+          "bytes": 21854
         },
         {
           "width": 480,
           "height": 480,
-          "path": "covers/subterraneo/cover-9fd2d417-480w.webp",
+          "path": "covers/subterraneo/cover-326c10db-480w.webp",
           "format": "webp",
-          "bytes": 28344
+          "bytes": 41752
         },
         {
           "width": 640,
           "height": 640,
-          "path": "covers/subterraneo/cover-9fd2d417-640w.webp",
+          "path": "covers/subterraneo/cover-326c10db-640w.webp",
           "format": "webp",
-          "bytes": 39582
+          "bytes": 85190
         },
         {
           "width": 960,
           "height": 960,
-          "path": "covers/subterraneo/cover-9fd2d417-960w.webp",
+          "path": "covers/subterraneo/cover-326c10db-960w.webp",
           "format": "webp",
-          "bytes": 88150
+          "bytes": 162116
         },
         {
           "width": 1280,
           "height": 1280,
-          "path": "covers/subterraneo/cover-9fd2d417-1280w.webp",
+          "path": "covers/subterraneo/cover-326c10db-1280w.webp",
           "format": "webp",
-          "bytes": 141466
+          "bytes": 300046
         }
       ],
       "fallback": [
         {
           "width": 160,
           "height": 160,
-          "path": "covers/subterraneo/cover-9fd2d417-160w.jpg",
+          "path": "covers/subterraneo/cover-326c10db-160w.jpg",
           "format": "jpeg",
-          "bytes": 10034
+          "bytes": 7531
         },
         {
           "width": 320,
           "height": 320,
-          "path": "covers/subterraneo/cover-9fd2d417-320w.jpg",
+          "path": "covers/subterraneo/cover-326c10db-320w.jpg",
           "format": "jpeg",
-          "bytes": 27968
+          "bytes": 26738
         },
         {
           "width": 480,
           "height": 480,
-          "path": "covers/subterraneo/cover-9fd2d417-480w.jpg",
+          "path": "covers/subterraneo/cover-326c10db-480w.jpg",
           "format": "jpeg",
-          "bytes": 51610
+          "bytes": 53753
         },
         {
           "width": 640,
           "height": 640,
-          "path": "covers/subterraneo/cover-9fd2d417-640w.jpg",
+          "path": "covers/subterraneo/cover-326c10db-640w.jpg",
           "format": "jpeg",
-          "bytes": 78102
+          "bytes": 103344
         },
         {
           "width": 960,
           "height": 960,
-          "path": "covers/subterraneo/cover-9fd2d417-960w.jpg",
+          "path": "covers/subterraneo/cover-326c10db-960w.jpg",
           "format": "jpeg",
-          "bytes": 157607
+          "bytes": 207557
         },
         {
           "width": 1280,
           "height": 1280,
-          "path": "covers/subterraneo/cover-9fd2d417-1280w.jpg",
+          "path": "covers/subterraneo/cover-326c10db-1280w.jpg",
           "format": "jpeg",
-          "bytes": 268743
+          "bytes": 378791
         }
       ]
     },
@@ -329,7 +330,7 @@
       }
     ],
     "createdAt": "2026-12-07T11:17:47.399Z",
-    "updatedAt": "2026-12-08T08:51:40.887Z"
+    "updatedAt": "2026-12-08T20:51:40.729Z"
   },
   {
     "id": "el-lugar-al-que-volver",
