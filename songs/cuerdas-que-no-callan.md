@@ -6,6 +6,9 @@ year: 2025
 genre: "Cantautor"
 key: "Fm"
 tempo: 89
+albumId: "sesiones-acusticas-ineditas"
+albumTitle: "Sesiones Acústicas & Inéditas"
+trackNumber: 8
 timeSignature: "4/4"
 tuning: "Estándar (EADGBE)"
 tags: ["acústico", "inédita"]

@@ -6,6 +6,9 @@ year: 2026
 genre: "Bolero"
 key: "C#m"
 tempo: 85
+albumId: "sesiones-acusticas-ineditas"
+albumTitle: "Sesiones Acústicas & Inéditas"
+trackNumber: 7
 timeSignature: "4/4"
 tuning: "Estándar (EADGBE)"
 isPrivateDemo: true

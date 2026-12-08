@@ -6,9 +6,9 @@ year: 2025
 genre: "Cantautor"
 key: "Dm"
 tempo: 88
-albumId: "cartas-sin-sello"
-albumTitle: "Cartas sin sello"
-trackNumber: 12
+albumId: "sesiones-acusticas-ineditas"
+albumTitle: "Sesiones Acústicas & Inéditas"
+trackNumber: 1
 timeSignature: "4/4"
 tuning: "Estándar (EADGBE)"
 isPrivateDemo: true

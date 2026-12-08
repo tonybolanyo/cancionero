@@ -6,6 +6,9 @@ year: 2025
 genre: "Canción de Autor"
 key: "Em"
 tempo: 101
+albumId: "sesiones-acusticas-ineditas"
+albumTitle: "Sesiones Acústicas & Inéditas"
+trackNumber: 4
 timeSignature: "6/8"
 tuning: "Estándar (EADGBE)"
 notes: "Progresión armónica: A# - Dm - C - G - A# - Dm - F - Dm"

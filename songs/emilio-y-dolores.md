@@ -6,6 +6,9 @@ year: 2025
 genre: "Canción de Autor"
 key: "Gm"
 tempo: 102
+albumId: "sesiones-acusticas-ineditas"
+albumTitle: "Sesiones Acústicas & Inéditas"
+trackNumber: 5
 timeSignature: "6/8"
 tuning: "Estándar (EADGBE)"
 spotifyUrl: "https://open.spotify.com/track/2gUnsFXzinBAlE135MVRY8?si=I1p1KmFTQH6elFjarTKgpA&utm_source=copy-link"

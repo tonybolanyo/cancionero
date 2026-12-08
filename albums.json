@@ -465,10 +465,73 @@
     "id": "sesiones-acusticas-ineditas",
     "title": "Sesiones Acústicas & Inéditas",
     "artist": "Tony Bolaño",
-    "year": 2025,
-    "spotifyUrl": "",
+    "coverImage": "covers/sesiones-acusticas-ineditas/cover-bef0a57c-600w.jpg",
+    "coverSrcSet": {
+      "fallbackPath": "covers/sesiones-acusticas-ineditas/cover-bef0a57c-600w.jpg",
+      "width": 600,
+      "height": 400,
+      "webp": [
+        {
+          "width": 160,
+          "height": 107,
+          "path": "covers/sesiones-acusticas-ineditas/cover-bef0a57c-160w.webp",
+          "format": "webp",
+          "bytes": 4450
+        },
+        {
+          "width": 320,
+          "height": 213,
+          "path": "covers/sesiones-acusticas-ineditas/cover-bef0a57c-320w.webp",
+          "format": "webp",
+          "bytes": 10416
+        },
+        {
+          "width": 480,
+          "height": 320,
+          "path": "covers/sesiones-acusticas-ineditas/cover-bef0a57c-480w.webp",
+          "format": "webp",
+          "bytes": 16876
+        },
+        {
+          "width": 600,
+          "height": 400,
+          "path": "covers/sesiones-acusticas-ineditas/cover-bef0a57c-600w.webp",
+          "format": "webp",
+          "bytes": 23062
+        }
+      ],
+      "fallback": [
+        {
+          "width": 160,
+          "height": 107,
+          "path": "covers/sesiones-acusticas-ineditas/cover-bef0a57c-160w.jpg",
+          "format": "jpeg",
+          "bytes": 5649
+        },
+        {
+          "width": 320,
+          "height": 213,
+          "path": "covers/sesiones-acusticas-ineditas/cover-bef0a57c-320w.jpg",
+          "format": "jpeg",
+          "bytes": 14700
+        },
+        {
+          "width": 480,
+          "height": 320,
+          "path": "covers/sesiones-acusticas-ineditas/cover-bef0a57c-480w.jpg",
+          "format": "jpeg",
+          "bytes": 25851
+        },
+        {
+          "width": 600,
+          "height": 400,
+          "path": "covers/sesiones-acusticas-ineditas/cover-bef0a57c-600w.jpg",
+          "format": "jpeg",
+          "bytes": 39454
+        }
+      ]
+    },
     "youtubeUrl": "https://www.youtube.com",
-    "appleMusicUrl": "",
     "soundcloudUrl": "https://soundcloud.com",
     "notes": "Grabaciones directas a micrófono abierto. Temas en proceso, composiciones recientes y arreglos desnudos en afinación estándar y compases compuestos.",
     "tracks": [
@@ -530,7 +593,7 @@
       }
     ],
     "createdAt": "2025-01-15T10:00:00.000Z",
-    "updatedAt": "2026-10-30T16:00:00.000Z"
+    "updatedAt": "2026-12-08T09:47:46.352Z"
   },
   {
     "id": "cartas-sin-sello",

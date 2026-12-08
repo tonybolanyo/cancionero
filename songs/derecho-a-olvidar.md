@@ -6,6 +6,9 @@ year: 2025
 genre: "Singer-songwriter"
 key: "G#m"
 tempo: 69
+albumId: "sesiones-acusticas-ineditas"
+albumTitle: "Sesiones Acústicas & Inéditas"
+trackNumber: 6
 timeSignature: "2/4"
 tuning: "Estándar (EADGBE)"
 isPrivateDemo: true
