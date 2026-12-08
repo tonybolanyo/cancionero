@@ -134,10 +134,16 @@
         "songId": "cancion-1796741367487",
         "title": "Las gafas nuevas",
         "order": 6
+      },
+      {
+        "id": "track-1796741423317",
+        "songId": "cancion-1796741402685",
+        "title": "El rey del hogar",
+        "order": 7
       }
     ],
     "createdAt": "2026-12-07T12:11:37.831Z",
-    "updatedAt": "2026-12-08T14:49:48.946Z"
+    "updatedAt": "2026-12-08T14:50:23.317Z"
   },
   {
     "id": "subterraneo",
