@@ -228,4 +228,58 @@ describe('CAL-03: StorageService reconciliation', () => {
       ['p2', 'p1', 'd1', 'x1']
     );
   });
+
+  it('migrates legacy cancion-<timestamp> local IDs to renamed slug IDs without leaving duplicates', () => {
+    const legacyUntouched = makeSong({
+      id: 'cancion-1795526575419',
+      title: 'Compañera',
+      lyrics: '[A] Letra original',
+      updatedAt: '2026-12-04T22:10:21.183Z'
+    });
+    const legacyModified = makeSong({
+      id: 'cancion-1796151630876',
+      title: 'Vasos y risas',
+      lyrics: '[C] Edición local no subida aún',
+      updatedAt: '2026-12-07T10:00:00.000Z'
+    });
+    const legacyModifiedSnapshot = makeSong({
+      id: 'cancion-1796151630876',
+      title: 'Vasos y risas',
+      lyrics: '[C] Versión anterior del snapshot',
+      updatedAt: '2026-12-01T10:00:00.000Z'
+    });
+
+    StorageService.saveSongs([legacyUntouched, legacyModified]);
+    StorageService.saveSnapshot([legacyUntouched, legacyModifiedSnapshot]);
+
+    const incomingCompanera = makeSong({
+      id: 'companera',
+      title: 'Compañera',
+      lyrics: '[A] Letra original del catálogo',
+      updatedAt: '2026-12-04T22:10:21.183Z'
+    });
+    const incomingVasos = makeSong({
+      id: 'vasos-y-risas',
+      title: 'Vasos y risas',
+      lyrics: '[C] Versión remota base',
+      updatedAt: '2026-12-01T10:00:00.000Z'
+    });
+
+    const result = StorageService.reconcileWithCatalog(
+      [legacyUntouched, legacyModified],
+      [incomingCompanera, incomingVasos],
+      'catalog.json'
+    );
+
+    assert.equal(result.hasChanges, true);
+    const ids = result.songs.map(s => s.id);
+    assert.equal(ids.includes('cancion-1795526575419'), false);
+    assert.equal(ids.includes('cancion-1796151630876'), false);
+    assert.ok(ids.includes('companera'));
+    assert.ok(ids.includes('vasos-y-risas'));
+
+    // Locally modified legacy song should preserve its local edits under the new slug ID
+    const migratedVasos = result.songs.find(s => s.id === 'vasos-y-risas');
+    assert.equal(migratedVasos?.lyrics, '[C] Edición local no subida aún');
+  });
 });

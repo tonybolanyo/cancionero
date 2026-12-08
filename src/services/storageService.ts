@@ -7,6 +7,11 @@ import { isStoredSessionAuthorized, AUTHORIZED_GITHUB_USER } from '../utils/auth
 import { IndexedDbStore, KV_KEYS, MigrationBundle } from './indexedDbStore';
 import { sortAlbumsByPublishedDesc } from '../utils/catalogSorting';
 import {
+  LEGACY_RENAMED_SONG_ID_MAP,
+  sanitizeCustomSongSlug,
+  slugifySongTitle
+} from '../utils/songSlug';
+import {
   MAX_BACKUP_POINTS,
   SongBackupPoint,
   StoredBackupEntry,
@@ -476,6 +481,31 @@ export class StorageService {
     let hasChanges = false;
     const preservedConflictIds: string[] = [];
 
+    const incomingIdSet = new Set(incomingSongs.map(s => s.id));
+    const migratedLocalSongs: Song[] = [];
+    for (const ls of (localSongs || [])) {
+      const migratedSlugId = LEGACY_RENAMED_SONG_ID_MAP[ls.id];
+      if (migratedSlugId && incomingIdSet.has(migratedSlugId)) {
+        const committedMarkdown = snapshot[ls.id];
+        const localMarkdown = this.getSongMarkdownCached(ls);
+        const wasLocallyModified =
+          committedMarkdown !== undefined && localMarkdown.trim() !== committedMarkdown.trim();
+
+        if (!localMap.has(migratedSlugId) && wasLocallyModified) {
+          const migratedSong: Song = { ...ls, id: migratedSlugId };
+          localMap.set(migratedSlugId, migratedSong);
+          migratedLocalSongs.push(migratedSong);
+        }
+        localMap.delete(ls.id);
+        if (nextSnapshot[ls.id] !== undefined) {
+          delete nextSnapshot[ls.id];
+        }
+        hasChanges = true;
+      } else {
+        migratedLocalSongs.push(ls);
+      }
+    }
+
     const handledIds = new Set<string>();
     const reconciledSongs: Song[] = [];
 
@@ -592,7 +622,7 @@ export class StorageService {
     }
 
     // 2. Process local songs that were NOT in incomingSongs
-    for (const localSong of (localSongs || [])) {
+    for (const localSong of migratedLocalSongs) {
       if (handledIds.has(localSong.id)) continue;
 
       if (legacyMockIds.has(localSong.id)) {
@@ -785,12 +815,7 @@ export class StorageService {
     autoCommit: boolean = true
   ): { success: boolean; error?: string; songs: Song[]; renamedSong?: Song } {
     this.assertAuthorAuthorized('renombrar identificadores de canciones');
-    const cleanNewId = newIdRaw
-      .trim()
-      .toLowerCase()
-      .replace(/\.md$/i, '')
-      .replace(/[^a-z0-9_-]+/g, '-')
-      .replace(/^-+|-+$/g, '');
+    const cleanNewId = sanitizeCustomSongSlug(newIdRaw);
 
     if (!cleanNewId) {
       return {
@@ -1103,7 +1128,8 @@ export class StorageService {
    */
   static restoreSongVersion(songId: string, markdown: string, commitHash: string): Song {
     this.assertAuthorAuthorized('restaurar versiones históricas');
-    const restored = markdownToSong(markdown, songId);
+    const parsed = markdownToSong(markdown, songId);
+    const restored = parsed.id === songId ? parsed : { ...parsed, id: songId };
     this.upsertSong(restored);
     this.createGitCommit(`revert: restaurar versión [${commitHash}] de '${restored.title}'`);
     return restored;
@@ -1273,7 +1299,7 @@ export class StorageService {
   static importFromMarkdown(filename: string, content: string): { success: boolean; song?: Song; error?: string } {
     this.assertAuthorAuthorized('importar canciones desde Markdown');
     try {
-      const fallbackId = filename.replace(/\.md$/i, '').toLowerCase().replace(/[^a-z0-9]+/g, '-');
+      const fallbackId = slugifySongTitle(filename.replace(/\.md$/i, '')) || undefined;
       const song = markdownToSong(content, fallbackId);
       this.upsertSong(song);
       return { success: true, song };

@@ -1,6 +1,7 @@
 import { Song, SongStatus, SavedAudioAnalysis, SavedSetlist, AudioTake } from '../types/song';
 import { Album } from '../types/album';
 import { INITIAL_ALBUMS } from '../data/initialAlbums';
+import { slugifySongTitle } from './songSlug';
 import * as yaml from 'js-yaml';
 
 // Musical notes scale for chord transposition
@@ -424,9 +425,13 @@ export function markdownToSong(markdown: string, fallbackId?: string): Song {
 
   if (!frontmatterMatch && !emptyFrontmatterMatch) {
     // If no frontmatter, treat whole file as lyrics
+    const derivedTitle = fallbackId ? fallbackId.replace(/-/g, ' ') : 'Canción sin título';
+    const resolvedFallbackId = fallbackId
+      ? slugifySongTitle(fallbackId) || fallbackId
+      : slugifySongTitle(derivedTitle) || `cancion-${Date.now()}`;
     return {
-      id: fallbackId || `cancion-${Date.now()}`,
-      title: fallbackId ? fallbackId.replace(/-/g, ' ') : 'Canción sin título',
+      id: resolvedFallbackId,
+      title: derivedTitle,
       status: 'draft',
       year: new Date().getFullYear(),
       genre: 'Canción de Autor',
@@ -454,7 +459,9 @@ export function markdownToSong(markdown: string, fallbackId?: string): Song {
   const rawId = asOptionalString(meta.id);
   const rawTitle = asOptionalString(meta.title);
   const rawStatus = asOptionalString(meta.status);
-  const id = rawId || fallbackId || rawTitle?.toLowerCase().replace(/[^a-z0-9]+/g, '-') || `song-${Date.now()}`;
+  const titleSlug = slugifySongTitle(rawTitle);
+  const normalizedFallbackId = fallbackId ? slugifySongTitle(fallbackId) || fallbackId : '';
+  const id = rawId || titleSlug || normalizedFallbackId || `nueva-cancion-${Date.now()}`;
   const status: SongStatus = (rawStatus === 'published' || rawStatus === 'draft' || rawStatus === 'private')
     ? rawStatus
     : 'draft';

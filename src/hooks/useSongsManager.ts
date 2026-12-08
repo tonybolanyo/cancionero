@@ -6,6 +6,7 @@ import { GitHubSyncService, PushResult } from '../services/githubSyncService';
 import { songToMarkdown } from '../utils/markdownParser';
 import { ToastData } from '../components/GitNotificationToast';
 import { computePendingPushQueue, PendingPushQueueSummary } from '../utils/offlineQueue';
+import { getSongMdFilename } from '../utils/songSlug';
 
 const VISIBILITY_SYNC_COOLDOWN_MS = 5000;
 
@@ -218,7 +219,7 @@ export function useSongsManager({
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `${song.id}.md`;
+    a.download = getSongMdFilename(song);
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);

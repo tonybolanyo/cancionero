@@ -230,6 +230,7 @@ export const AppRouter: React.FC<AppRouterProps> = ({
         return isAuthor ? (
           <SongEditorPage
             song={activeEditSong}
+            existingSongs={songs}
             albums={albums}
             initialAlbumId={currentRoute.name === 'song-new' ? currentRoute.initialAlbumId : undefined}
             initialAudioFile={pendingAudioFile || undefined}

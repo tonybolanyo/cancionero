@@ -5,6 +5,7 @@ import { StorageService } from '../services/storageService';
 import { GitHubSyncService, PushResult } from '../services/githubSyncService';
 import { useAuth } from '../context/AuthContext';
 import { AccessibleModal } from './modals/AccessibleModal';
+import { sanitizeCustomSongSlug, slugifySongTitle } from '../utils/songSlug';
 
 interface RenameFileModalProps {
   song: Song | null;
@@ -37,23 +38,14 @@ export const RenameFileModal: React.FC<RenameFileModalProps> = ({
 
   if (!isOpen || !song || !isAuthor) return null;
 
-  const sanitizeSlug = (input: string) => {
-    return input
-      .toLowerCase()
-      .replace(/\.md$/i, '')
-      .replace(/[^a-z0-9_-]+/g, '-')
-      .replace(/^-+|-+$/g, '');
-  };
+  const sanitizeSlug = (input: string) => sanitizeCustomSongSlug(input);
 
   const handleSlugFromTitle = () => {
     if (song?.title) {
-      const derived = song.title
-        .normalize('NFD')
-        .replace(/[\u0300-\u036f]/g, '')
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, '-')
-        .replace(/^-+|-+$/g, '');
-      setNewSlug(derived);
+      const derived = slugifySongTitle(song.title);
+      if (derived) {
+        setNewSlug(derived);
+      }
     }
   };
 

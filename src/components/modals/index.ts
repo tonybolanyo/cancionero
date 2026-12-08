@@ -12,6 +12,10 @@ export {
   type ConfirmDialogVariant,
   type ConfirmRequestOptions
 } from './ConfirmDialog';
+export {
+  DuplicateTitleModal,
+  type DuplicateTitleModalProps
+} from './DuplicateTitleModal';
 export { AppModals } from './AppModals';
 export { GitHubAuthModal } from '../GitHubAuthModal';
 export { RenameFileModal } from '../RenameFileModal';

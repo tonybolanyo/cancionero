@@ -5,6 +5,7 @@ import { Album, AlbumCoverCommitPayload } from './types/album';
 import { StorageService } from './services/storageService';
 import { PushResult } from './services/githubSyncService';
 import { SONGWRITING_TEMPLATES } from './utils/songwriterHelper';
+import { buildUniqueSlugForSong, findDuplicateSongByTitle } from './utils/songSlug';
 
 // Contexts
 import { ThemeProvider, useTheme } from './context/ThemeContext';
@@ -210,27 +211,52 @@ function CancioneroApp() {
       return;
     }
     modals.setPendingAudioFile(null);
-    const newId = `cancion-${Date.now()}`;
-    const newSong: Song = {
-      id: newId,
-      title: template.title,
-      status: 'draft',
-      year: new Date().getFullYear(),
-      genre: 'Canción de Autor',
-      key: template.key,
-      tempo: template.tempo,
-      timeSignature: template.timeSignature,
-      tuning: 'Estándar (EADGBE)',
-      tags: ['acústico', 'composición'],
-      lyrics: template.lyrics,
-      notes: template.description,
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString()
-    };
-    const updated = StorageService.upsertSong(newSong);
-    songsManager.setSongs(updated);
     modals.closeQuickStart();
-    navigate({ name: 'song-edit', songId: newSong.id });
+
+    const createAndOpenTemplateSong = (resolvedTitle: string, resolvedSlug: string) => {
+      const now = new Date().toISOString();
+      const newSong: Song = {
+        id: resolvedSlug,
+        title: resolvedTitle,
+        status: 'draft',
+        year: new Date().getFullYear(),
+        genre: 'Canción de Autor',
+        key: template.key,
+        tempo: template.tempo,
+        timeSignature: template.timeSignature,
+        tuning: 'Estándar (EADGBE)',
+        tags: ['acústico', 'composición'],
+        lyrics: template.lyrics,
+        notes: template.description,
+        createdAt: now,
+        updatedAt: now
+      };
+      const updated = StorageService.upsertSong(newSong);
+      songsManager.setSongs(updated);
+      songsManager.checkGitStatus();
+      navigate({ name: 'song-edit', songId: newSong.id });
+    };
+
+    const duplicateSong = findDuplicateSongByTitle(template.title, songsManager.songs);
+    if (duplicateSong) {
+      modals.setPendingDuplicateCreation({
+        attemptedTitle: template.title,
+        conflictingSong: duplicateSong,
+        onKeepWithDiscriminator: (resolvedTitle, resolvedSlug) => {
+          modals.setPendingDuplicateCreation(null);
+          createAndOpenTemplateSong(resolvedTitle, resolvedSlug);
+        },
+        onDiscard: () => {
+          modals.setPendingDuplicateCreation(null);
+        }
+      });
+      return;
+    }
+
+    createAndOpenTemplateSong(
+      template.title,
+      buildUniqueSlugForSong(template.title, songsManager.songs)
+    );
   }, [isAuthor, modals, navigate, songsManager]);
 
   // Audio Analyzer creation handler
@@ -250,7 +276,8 @@ function CancioneroApp() {
       modals.openAuthModal();
       return;
     }
-    const newId = `cancion-${Date.now()}`;
+
+    const baseTitle = 'Nueva Composición';
     const offsetNote = typeof data.tempoOffset === 'number' && data.tempoOffset > 0
       ? ` (offset 1er beat: ${data.tempoOffset.toFixed(3)}s)`
       : '';
@@ -258,28 +285,53 @@ function CancioneroApp() {
       ? `Progresión armónica detectada: ${data.chordProgression}${offsetNote}`
       : (offsetNote ? `Offset primer beat: ${data.tempoOffset?.toFixed(3)}s` : undefined);
 
-    const detectedSong: Song = {
-      id: newId,
-      title: 'Nueva Composición',
-      status: 'draft',
-      year: new Date().getFullYear(),
-      genre: 'Canción de Autor',
-      key: data.key || 'Am',
-      tempo: data.tempo || 96,
-      timeSignature: data.timeSignature || '4/4',
-      tuning: data.tuning || 'Estándar (EADGBE)',
-      audioUrl: data.audioUrl,
-      notes: initialNotes,
-      tags: ['acústico', 'maqueta'],
-      lyrics: data.suggestedLyricsChords || `## Estrofa 1\n[${data.key || 'Am'}] Primer verso...\n[C] Segundo verso\n\n## Estribillo\n[G] Y el estribillo asciende...`,
-      audioAnalysis: data.audioAnalysis,
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString()
+    const createAndOpenDetectedSong = (resolvedTitle: string, resolvedSlug: string) => {
+      const now = new Date().toISOString();
+      const detectedSong: Song = {
+        id: resolvedSlug,
+        title: resolvedTitle,
+        status: 'draft',
+        year: new Date().getFullYear(),
+        genre: 'Canción de Autor',
+        key: data.key || 'Am',
+        tempo: data.tempo || 96,
+        timeSignature: data.timeSignature || '4/4',
+        tuning: data.tuning || 'Estándar (EADGBE)',
+        audioUrl: data.audioUrl,
+        notes: initialNotes,
+        tags: ['acústico', 'maqueta'],
+        lyrics: data.suggestedLyricsChords || `## Estrofa 1\n[${data.key || 'Am'}] Primer verso...\n[C] Segundo verso\n\n## Estribillo\n[G] Y el estribillo asciende...`,
+        audioAnalysis: data.audioAnalysis,
+        createdAt: now,
+        updatedAt: now
+      };
+
+      const updated = StorageService.upsertSong(detectedSong);
+      songsManager.setSongs(updated);
+      songsManager.checkGitStatus();
+      navigate({ name: 'song-edit', songId: detectedSong.id });
     };
 
-    const updated = StorageService.upsertSong(detectedSong);
-    songsManager.setSongs(updated);
-    navigate({ name: 'song-edit', songId: detectedSong.id });
+    const duplicateSong = findDuplicateSongByTitle(baseTitle, songsManager.songs);
+    if (duplicateSong) {
+      modals.setPendingDuplicateCreation({
+        attemptedTitle: baseTitle,
+        conflictingSong: duplicateSong,
+        onKeepWithDiscriminator: (resolvedTitle, resolvedSlug) => {
+          modals.setPendingDuplicateCreation(null);
+          createAndOpenDetectedSong(resolvedTitle, resolvedSlug);
+        },
+        onDiscard: () => {
+          modals.setPendingDuplicateCreation(null);
+        }
+      });
+      return;
+    }
+
+    createAndOpenDetectedSong(
+      baseTitle,
+      buildUniqueSlugForSong(baseTitle, songsManager.songs)
+    );
   }, [isAuthor, modals, navigate, songsManager]);
 
   // Rename & Delete callbacks
@@ -461,6 +513,7 @@ function CancioneroApp() {
         pendingDeleteAlbum={albumsManager.pendingDeleteAlbum?.album || null}
         onConfirmDeleteAlbum={albumsManager.confirmDeleteAlbum}
         onCancelDeleteAlbum={albumsManager.cancelDeleteAlbum}
+        pendingDuplicateCreation={modals.pendingDuplicateCreation}
       />
     </>
   );

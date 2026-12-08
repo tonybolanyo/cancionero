@@ -398,13 +398,13 @@
       },
       {
         "id": "track-1796159180269",
-        "songId": "cancion-1796159132039",
+        "songId": "erase-una-vez-el-manana",
         "title": "Érase una vez el mañana",
         "order": 2
       },
       {
         "id": "track-1796151726584",
-        "songId": "cancion-1796151630876",
+        "songId": "vasos-y-risas",
         "title": "Vasos y risas",
         "order": 3
       },
@@ -424,7 +424,7 @@
       },
       {
         "id": "track-1796148584952",
-        "songId": "cancion-1795367898820",
+        "songId": "derrotado",
         "title": "Derrotado",
         "order": 6,
         "duration": ""
@@ -445,7 +445,7 @@
       },
       {
         "id": "track-1796148631264",
-        "songId": "cancion-1795912449983",
+        "songId": "que-no-deja-de-cantar",
         "title": "Que no deja de cantar",
         "order": 9,
         "duration": ""

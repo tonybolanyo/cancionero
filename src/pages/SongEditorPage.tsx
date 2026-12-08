@@ -78,6 +78,12 @@ import {
   HarmonicChordEntry
 } from '../lib/music/harmonyEngine';
 import { ConfirmDialog, useConfirmDialog } from '../components/modals/ConfirmDialog';
+import { DuplicateTitleModal } from '../components/modals/DuplicateTitleModal';
+import {
+  buildUniqueSlugForSong,
+  findDuplicateSongByTitle,
+  slugifySongTitle
+} from '../utils/songSlug';
 import {
   playChordProgression,
   ProgressionPlaybackHandle
@@ -118,6 +124,7 @@ const ChromaticTunerModal = lazy(() =>
 
 interface SongEditorPageProps {
   song: Song | null;
+  existingSongs?: Song[];
   albums?: Album[];
   initialAlbumId?: string;
   initialAudioFile?: File;
@@ -127,6 +134,7 @@ interface SongEditorPageProps {
 
 export const SongEditorPage: React.FC<SongEditorPageProps> = ({
   song,
+  existingSongs = [],
   albums = [],
   initialAlbumId,
   initialAudioFile,
@@ -240,6 +248,12 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
   // Raw Markdown & Validation
   const [rawMarkdown, setRawMarkdown] = useState('');
   const [validationError, setValidationError] = useState<string | null>(null);
+  const [pendingDuplicateSave, setPendingDuplicateSave] = useState<{
+    attemptedTitle: string;
+    conflictingSong: Song;
+    draftSong: Song;
+  } | null>(null);
+  const draftStorageKeyRef = useRef<string>(`draft-${Date.now()}`);
 
   // Git Push State
   const [pushToGitHub] = useState(true);
@@ -305,8 +319,8 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
         setDetectedChords(song.audioAnalysis.chords);
       }
     } else {
-      const autoId = `cancion-${Date.now()}`;
-      setId(autoId);
+      draftStorageKeyRef.current = `draft-${Date.now()}`;
+      setId('');
       setTitle('');
       setStatus('draft');
       setSelectedAlbumId(initialAlbumId || '');
@@ -485,7 +499,7 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
       });
 
       try {
-        const songId = song?.id || id || `cancion-${Date.now()}`;
+        const songId = song?.id || id || slugifySongTitle(title) || draftStorageKeyRef.current;
         const cleanTitle = (title || fileToUpload.name.replace(/\.[^/.]+$/, '')).trim();
         const takeLabel = takeLabelOverride || targetTake?.label || 'Maqueta';
         const driveName = `Maqueta_${cleanTitle}_${takeLabel}_${fileToUpload.name}`;
@@ -539,7 +553,7 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
         skipMp3Inspection?: boolean;
       }
     ) => {
-      const songId = song?.id || id || `cancion-${Date.now()}`;
+      const songId = song?.id || id || slugifySongTitle(title) || draftStorageKeyRef.current;
       const takeId = `take-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
       const localBlobKey = `take_${songId}_${takeId}`;
       const cleanName = file.name.replace(/\.[^/.]+$/, '').replace(/[-_]+/g, ' ').trim();
@@ -788,6 +802,43 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
     showFeedback(next ? 'Vista de atril activada' : 'Vista de atril oculta');
   }, [showStandPreview, showFeedback]);
 
+  const liveFileSlug = useMemo(() => {
+    if (song?.id) return song.id;
+    if (!title.trim()) return 'nueva-cancion';
+    return buildUniqueSlugForSong(title, existingSongs);
+  }, [song?.id, title, existingSongs]);
+
+  const liveDuplicateSong = useMemo(() => {
+    if (song || !title.trim()) return undefined;
+    return findDuplicateSongByTitle(title, existingSongs);
+  }, [song, title, existingSongs]);
+
+  const finalizeSaveSong = useCallback(
+    async (songToSave: Song) => {
+      let pushResult: PushResult | undefined = undefined;
+      if (pushToGitHub && (isAuthenticated || token)) {
+        setIsPushing(true);
+        try {
+          const config = GitHubSyncService.getRemoteConfig(user?.login);
+          pushResult = await GitHubSyncService.pushSongFile(
+            songToSave,
+            commitMessage || `feat: actualizar ${songToSave.title}`,
+            token,
+            config
+          );
+        } catch (err) {
+          console.warn('Push warning:', err);
+        } finally {
+          setIsPushing(false);
+        }
+      }
+
+      onSave(songToSave, pushResult);
+      navigate({ name: 'song-detail', songId: songToSave.id });
+    },
+    [pushToGitHub, isAuthenticated, token, user, commitMessage, onSave, navigate]
+  );
+
   // Save / Submit
   const handleSubmit = useCallback(
     async (e?: React.FormEvent) => {
@@ -798,14 +849,16 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
 
       if (editorMode === 'markdown') {
         try {
-          const parsed = markdownToSong(rawMarkdown, id || `cancion-${Date.now()}`);
-          if (!parsed.title.trim()) {
+          const parsed = markdownToSong(rawMarkdown, id || undefined);
+          if (!parsed.title.trim() || parsed.title.trim() === 'Sin título') {
             setValidationError('La canción debe tener un título válido en el frontmatter.');
             return;
           }
           const syncedAudio = syncSongPrimaryAudioFields(audioTakes, primaryAudioTakeId);
+          const resolvedId = song?.id || buildUniqueSlugForSong(parsed.title, existingSongs);
           songToSave = {
             ...parsed,
+            id: resolvedId,
             albumId: selectedAlbumId || undefined,
             trackNumber: typeof trackNumber === 'number' ? trackNumber : undefined,
             audioUrl: syncedAudio.audioUrl || parsed.audioUrl || undefined,
@@ -830,7 +883,7 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
           return;
         }
 
-        const songId = song?.id || id || `cancion-${Date.now()}`;
+        const songId = song?.id || buildUniqueSlugForSong(title.trim(), existingSongs);
         const chosenAlbum = albums.find((a) => a.id === selectedAlbumId);
         const syncedAudio = syncSongPrimaryAudioFields(audioTakes, primaryAudioTakeId);
         const rawFallbackAudioUrl = audioUrl.trim();
@@ -872,31 +925,25 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
         };
       }
 
-      let pushResult: PushResult | undefined = undefined;
-      if (pushToGitHub && (isAuthenticated || token)) {
-        setIsPushing(true);
-        try {
-          const config = GitHubSyncService.getRemoteConfig(user?.login);
-          pushResult = await GitHubSyncService.pushSongFile(
-            songToSave,
-            commitMessage || `feat: actualizar ${songToSave.title}`,
-            token,
-            config
-          );
-        } catch (err) {
-          console.warn('Push warning:', err);
-        } finally {
-          setIsPushing(false);
+      if (!song) {
+        const duplicateSong = findDuplicateSongByTitle(songToSave.title, existingSongs);
+        if (duplicateSong) {
+          setPendingDuplicateSave({
+            attemptedTitle: songToSave.title,
+            conflictingSong: duplicateSong,
+            draftSong: songToSave
+          });
+          return;
         }
       }
 
-      onSave(songToSave, pushResult);
-      navigate({ name: 'song-detail', songId: songToSave.id });
+      await finalizeSaveSong(songToSave);
     },
     [
       editorMode,
       rawMarkdown,
       id,
+      existingSongs,
       selectedAlbumId,
       trackNumber,
       audioTakes,
@@ -925,15 +972,41 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
       tags,
       lyrics,
       lrc,
-      pushToGitHub,
-      isAuthenticated,
-      token,
-      user,
-      commitMessage,
-      onSave,
-      navigate
+      finalizeSaveSong
     ]
   );
+
+  const handleKeepDuplicateWithDiscriminator = useCallback(
+    async (resolvedTitle: string, resolvedSlug: string) => {
+      if (!pendingDuplicateSave) return;
+      const resolvedSong: Song = {
+        ...pendingDuplicateSave.draftSong,
+        id: resolvedSlug,
+        title: resolvedTitle,
+        updatedAt: new Date().toISOString()
+      };
+      setTitle(resolvedTitle);
+      setId(resolvedSlug);
+      if (editorMode === 'markdown') {
+        setRawMarkdown(songToMarkdown(resolvedSong));
+      }
+      setPendingDuplicateSave(null);
+      await finalizeSaveSong(resolvedSong);
+    },
+    [pendingDuplicateSave, editorMode, finalizeSaveSong]
+  );
+
+  const handleDiscardDuplicateCreation = useCallback(() => {
+    if (!song) {
+      audioTakes.forEach((take) => {
+        if (take.localBlobKey) {
+          void IndexedDbStore.deleteAudioBlob(take.localBlobKey).catch(() => {});
+        }
+      });
+    }
+    setPendingDuplicateSave(null);
+    goBack({ name: 'catalog' });
+  }, [song, audioTakes, goBack]);
 
   // Register Escape priorities for editor modal & dropdown overlay
   useEffect(() => {
@@ -1262,7 +1335,7 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
 
   const handleExportCurrentPdf = () => {
     const songSnapshot: Song = {
-      id: id || `cancion-${Date.now()}`,
+      id: liveFileSlug,
       title: title || 'Sin título',
       status,
       albumId: selectedAlbumId || undefined,
@@ -1341,13 +1414,13 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
       instrument: 'guitar',
       tuning
     });
-    downloadMidiFile(midiBytes, `${id || 'cancion'}_progresion.mid`);
+    downloadMidiFile(midiBytes, `${liveFileSlug || 'cancion'}_progresion.mid`);
     showFeedback('Archivo MIDI (.mid) descargado');
   };
 
   const handleExportCurrentChordPro = () => {
     const songSnapshot: Song = {
-      id: id || `cancion-${Date.now()}`,
+      id: liveFileSlug,
       title: title || 'Sin título',
       status,
       albumId: selectedAlbumId || undefined,
@@ -1938,7 +2011,7 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
       const syncedAudio = syncSongPrimaryAudioFields(audioTakes, primaryAudioTakeId);
       setRawMarkdown(
         songToMarkdown({
-          id: id || 'nueva-cancion',
+          id: liveFileSlug,
           title: title || 'Sin título',
           status,
           albumId: selectedAlbumId || undefined,
@@ -2011,6 +2084,7 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
           openMenu={openMenu}
           onSetOpenMenu={setOpenMenu}
           onNavigateBack={() => (song ? navigate({ name: 'song-detail', songId: song.id }) : goBack({ name: 'catalog' }))}
+          fileSlug={liveFileSlug}
           title={title}
           onTitleChange={setTitle}
           completenessPercent={completeness.percent}
@@ -2129,6 +2203,18 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
             </button>
           </div>
         </div>
+
+        {/* Duplicate Title Inline Warning */}
+        {!song && liveDuplicateSong && !validationError && (
+          <div className="p-2.5 px-3 bg-[var(--state-warning-bg)] border-b border-[var(--state-warning-border)] text-[var(--state-warning-text)] text-xs flex items-center justify-between gap-3 animate-fadeIn">
+            <div className="flex items-center gap-2 min-w-0">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span className="truncate">
+                Ya existe una canción con el título &ldquo;{liveDuplicateSong.title}&rdquo; (<code>songs/{liveDuplicateSong.id}.md</code>). Al guardar podrás mantenerla con un discriminador o descartarla.
+              </span>
+            </div>
+          </div>
+        )}
 
         {/* Validation Error Banner */}
         {validationError && (
@@ -2535,6 +2621,20 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
       {isShortcutsModalOpen && <EditorShortcutsDialog onClose={() => setIsShortcutsModalOpen(false)} />}
 
       <ConfirmDialog {...confirmDialogProps} />
+
+      <DuplicateTitleModal
+        isOpen={Boolean(pendingDuplicateSave)}
+        attemptedTitle={pendingDuplicateSave?.attemptedTitle || ''}
+        conflictingSong={pendingDuplicateSave?.conflictingSong || null}
+        existingSongs={existingSongs}
+        isProcessing={isPushing}
+        editReturnLabel="Cambiar título"
+        onKeepWithDiscriminator={(resolvedTitle, resolvedSlug) => {
+          void handleKeepDuplicateWithDiscriminator(resolvedTitle, resolvedSlug);
+        }}
+        onDiscard={handleDiscardDuplicateCreation}
+        onBackToEdit={() => setPendingDuplicateSave(null)}
+      />
     </div>
   );
 };

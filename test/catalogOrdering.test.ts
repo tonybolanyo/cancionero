@@ -65,7 +65,7 @@ describe('Default catalog ordering & featured song selection', () => {
     const canonicalFeatured = getLatestPublishedSong(INITIAL_SONGS);
     assert.ok(canonicalFeatured);
     assert.strictEqual(canonicalFeatured.status, 'published');
-    assert.strictEqual(canonicalFeatured.id, 'cancion-1796159132039');
+    assert.strictEqual(canonicalFeatured.id, 'erase-una-vez-el-manana');
   });
 
   it('orders albums from most recently published backwards', () => {

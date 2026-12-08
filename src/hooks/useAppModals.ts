@@ -16,6 +16,12 @@ export function useAppModals() {
   const [visualizerSong, setVisualizerSong] = useState<Song | null>(null);
   const [isVisualizerModalOpen, setIsVisualizerModalOpen] = useState<boolean>(false);
   const [gitToast, setGitToast] = useState<ToastData | null>(null);
+  const [pendingDuplicateCreation, setPendingDuplicateCreation] = useState<{
+    attemptedTitle: string;
+    conflictingSong: Song;
+    onKeepWithDiscriminator: (resolvedTitle: string, resolvedSlug: string) => void;
+    onDiscard: () => void;
+  } | null>(null);
 
   const openAuthModal = useCallback(() => setIsAuthModalOpen(true), []);
   const closeAuthModal = useCallback(() => setIsAuthModalOpen(false), []);
@@ -69,7 +75,8 @@ export function useAppModals() {
     isAuthModalOpen ||
     isKeyboardShortcutsOpen ||
     isVisualizerModalOpen ||
-    isQuickStartOpen;
+    isQuickStartOpen ||
+    Boolean(pendingDuplicateCreation);
 
   const closeAllModals = useCallback((): boolean => {
     let closedAny = false;
@@ -101,6 +108,11 @@ export function useAppModals() {
       closeQuickStart();
       closedAny = true;
     }
+    if (pendingDuplicateCreation) {
+      pendingDuplicateCreation.onDiscard();
+      setPendingDuplicateCreation(null);
+      closedAny = true;
+    }
     return closedAny;
   }, [
     isHistoryModalOpen,
@@ -110,6 +122,7 @@ export function useAppModals() {
     isKeyboardShortcutsOpen,
     isVisualizerModalOpen,
     isQuickStartOpen,
+    pendingDuplicateCreation,
     closeHistory,
     closeRename,
     closeDelete,
@@ -165,6 +178,10 @@ export function useAppModals() {
     // Git Toast
     gitToast,
     setGitToast,
+
+    // Duplicate title creation warning
+    pendingDuplicateCreation,
+    setPendingDuplicateCreation,
 
     // Close all (for Escape shortcut)
     hasOpenModal,

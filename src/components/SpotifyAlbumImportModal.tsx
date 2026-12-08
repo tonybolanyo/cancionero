@@ -8,6 +8,7 @@ import { useAuth } from '../context/AuthContext';
 import { isServerCookieAuthActive } from '../utils/authConfig';
 import { resolveAppUrl } from '../utils/appUrl';
 import { AccessibleModal } from './modals/AccessibleModal';
+import { buildUniqueSlugForSong, slugifySongTitle } from '../utils/songSlug';
 
 export interface SpotifyAlbumImportWorkspaceProps {
   onImport: (songs: Song[], album?: Album) => void;
@@ -41,14 +42,7 @@ interface AlbumSong {
   spotifyTrackUrl?: string;
 }
 
-function slugify(text: string): string {
-  return text
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/(^-|-$)/g, '');
-}
+const slugify = (text: string): string => slugifySongTitle(text);
 
 export const SpotifyAlbumImportWorkspace: React.FC<SpotifyAlbumImportWorkspaceProps> = ({
   onImport,
@@ -293,7 +287,12 @@ export const SpotifyAlbumImportWorkspace: React.FC<SpotifyAlbumImportWorkspacePr
       const albumTracks: AlbumTrack[] = [];
 
       albumData.songs.forEach((albumSong, idx) => {
-        const songSlug = slugify(albumSong.title) || `track-${idx + 1}-${Date.now()}`;
+        const songSlug = buildUniqueSlugForSong(
+          albumSong.title,
+          [...existingSongs, ...songsToUpsert],
+          undefined,
+          `track-${idx + 1}`
+        );
         const existingSong = findExistingSong(albumSong.title);
         const isSelected = selectedSongs.has(idx.toString());
 

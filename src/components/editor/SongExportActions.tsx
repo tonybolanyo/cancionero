@@ -31,6 +31,7 @@ export interface SongExportActionsProps {
   openMenu: string | null;
   onSetOpenMenu: (menu: string | null) => void;
   onNavigateBack: () => void;
+  fileSlug?: string;
   title: string;
   onTitleChange: (val: string) => void;
   completenessPercent: number;
@@ -80,6 +81,7 @@ export const SongExportActions: React.FC<SongExportActionsProps> = ({
   openMenu,
   onSetOpenMenu,
   onNavigateBack,
+  fileSlug,
   title,
   onTitleChange,
   completenessPercent,
@@ -619,9 +621,9 @@ export const SongExportActions: React.FC<SongExportActionsProps> = ({
         </div>
 
         <div className="flex items-center gap-2 max-w-sm truncate text-[var(--text-secondary)] font-mono text-[11px]">
-          <span className="opacity-60 hidden md:inline">canciones/</span>
+          <span className="opacity-60 hidden md:inline">songs/</span>
           <span className="text-[var(--text-primary)] font-bold truncate">
-            {title.trim() || 'nueva-cancion.md'}
+            {fileSlug || 'nueva-cancion'}.md
           </span>
           <span
             className={`w-1.5 h-1.5 rounded-full ${completenessPercent >= 80 ? 'bg-emerald-500' : 'bg-amber-500'}`}

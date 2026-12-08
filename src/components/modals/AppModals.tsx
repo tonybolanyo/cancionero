@@ -5,6 +5,7 @@ import { PushResult } from '../../services/githubSyncService';
 import { SONGWRITING_TEMPLATES } from '../../utils/songwriterHelper';
 import { ToastData, GitNotificationToast } from '../GitNotificationToast';
 import { ConfirmDialog } from './ConfirmDialog';
+import { DuplicateTitleModal } from './DuplicateTitleModal';
 
 // Lazy-loaded heavy modals so they stay out of the initial bundle
 const GitHubAuthModal = lazy(() =>
@@ -80,6 +81,14 @@ export interface AppModalsProps {
   pendingDeleteAlbum?: Album | null;
   onConfirmDeleteAlbum?: () => void;
   onCancelDeleteAlbum?: () => void;
+
+  // Duplicate Song Title Confirmation
+  pendingDuplicateCreation?: {
+    attemptedTitle: string;
+    conflictingSong: Song;
+    onKeepWithDiscriminator: (resolvedTitle: string, resolvedSlug: string) => void;
+    onDiscard: () => void;
+  } | null;
 }
 
 export const AppModals: React.FC<AppModalsProps> = ({
@@ -123,7 +132,9 @@ export const AppModals: React.FC<AppModalsProps> = ({
 
   pendingDeleteAlbum,
   onConfirmDeleteAlbum,
-  onCancelDeleteAlbum
+  onCancelDeleteAlbum,
+
+  pendingDuplicateCreation
 }) => {
   return (
     <>
@@ -204,6 +215,19 @@ export const AppModals: React.FC<AppModalsProps> = ({
         variant="danger"
         onConfirm={() => onConfirmDeleteAlbum?.()}
         onCancel={() => onCancelDeleteAlbum?.()}
+      />
+
+      <DuplicateTitleModal
+        isOpen={Boolean(pendingDuplicateCreation)}
+        attemptedTitle={pendingDuplicateCreation?.attemptedTitle || ''}
+        conflictingSong={pendingDuplicateCreation?.conflictingSong || null}
+        existingSongs={songs}
+        onKeepWithDiscriminator={(resolvedTitle, resolvedSlug) => {
+          pendingDuplicateCreation?.onKeepWithDiscriminator(resolvedTitle, resolvedSlug);
+        }}
+        onDiscard={() => {
+          pendingDuplicateCreation?.onDiscard();
+        }}
       />
 
       <GitNotificationToast

@@ -139,6 +139,7 @@ describe('UX-03: Unified CSS design tokens & accessible dialogs replacing native
   describe('All modals expose accessible dialog semantics and focus management', () => {
     const accessibleModalBackedFiles = [
       'src/components/modals/ConfirmDialog.tsx',
+      'src/components/modals/DuplicateTitleModal.tsx',
       'src/components/DeleteSongModal.tsx',
       'src/components/RenameFileModal.tsx',
       'src/components/GitHubAuthModal.tsx',
