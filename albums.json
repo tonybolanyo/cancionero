@@ -601,7 +601,100 @@
     "title": "Cartas sin sello",
     "artist": "Tony Bolaño",
     "year": 2024,
-    "coverImage": "https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?q=80&w=600&auto=format&fit=crop",
+    "coverImage": "covers/cartas-sin-sello/cover-f28b1cfd-640w.jpg",
+    "coverSrcSet": {
+      "fallbackPath": "covers/cartas-sin-sello/cover-f28b1cfd-640w.jpg",
+      "width": 1053,
+      "height": 1056,
+      "webp": [
+        {
+          "width": 160,
+          "height": 160,
+          "path": "covers/cartas-sin-sello/cover-f28b1cfd-160w.webp",
+          "format": "webp",
+          "bytes": 4044
+        },
+        {
+          "width": 320,
+          "height": 321,
+          "path": "covers/cartas-sin-sello/cover-f28b1cfd-320w.webp",
+          "format": "webp",
+          "bytes": 10386
+        },
+        {
+          "width": 480,
+          "height": 481,
+          "path": "covers/cartas-sin-sello/cover-f28b1cfd-480w.webp",
+          "format": "webp",
+          "bytes": 17508
+        },
+        {
+          "width": 640,
+          "height": 642,
+          "path": "covers/cartas-sin-sello/cover-f28b1cfd-640w.webp",
+          "format": "webp",
+          "bytes": 27742
+        },
+        {
+          "width": 960,
+          "height": 963,
+          "path": "covers/cartas-sin-sello/cover-f28b1cfd-960w.webp",
+          "format": "webp",
+          "bytes": 47328
+        },
+        {
+          "width": 1053,
+          "height": 1056,
+          "path": "covers/cartas-sin-sello/cover-f28b1cfd-1053w.webp",
+          "format": "webp",
+          "bytes": 61434
+        }
+      ],
+      "fallback": [
+        {
+          "width": 160,
+          "height": 160,
+          "path": "covers/cartas-sin-sello/cover-f28b1cfd-160w.jpg",
+          "format": "jpeg",
+          "bytes": 6053
+        },
+        {
+          "width": 320,
+          "height": 321,
+          "path": "covers/cartas-sin-sello/cover-f28b1cfd-320w.jpg",
+          "format": "jpeg",
+          "bytes": 18141
+        },
+        {
+          "width": 480,
+          "height": 481,
+          "path": "covers/cartas-sin-sello/cover-f28b1cfd-480w.jpg",
+          "format": "jpeg",
+          "bytes": 35065
+        },
+        {
+          "width": 640,
+          "height": 642,
+          "path": "covers/cartas-sin-sello/cover-f28b1cfd-640w.jpg",
+          "format": "jpeg",
+          "bytes": 58771
+        },
+        {
+          "width": 960,
+          "height": 963,
+          "path": "covers/cartas-sin-sello/cover-f28b1cfd-960w.jpg",
+          "format": "jpeg",
+          "bytes": 115964
+        },
+        {
+          "width": 1053,
+          "height": 1056,
+          "path": "covers/cartas-sin-sello/cover-f28b1cfd-1053w.jpg",
+          "format": "jpeg",
+          "bytes": 147072
+        }
+      ]
+    },
     "spotifyUrl": "https://open.spotify.com/album/2OxjqlugoDnXgt3EbAdmRk",
     "youtubeUrl": "https://www.youtube.com/results?search_query=Tony+Bola%C3%B1o+Cartas+sin+sello",
     "appleMusicUrl": "https://music.apple.com/search?term=Tony+Bola%C3%B1o+Cartas+sin+sello",
@@ -715,6 +808,6 @@
       }
     ],
     "createdAt": "2024-05-10T12:00:00.000Z",
-    "updatedAt": "2026-11-01T16:00:00.000Z"
+    "updatedAt": "2026-12-08T09:52:32.067Z"
   }
 ]
