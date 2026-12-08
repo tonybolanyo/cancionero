@@ -5,6 +5,21 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.20.13] - 2026-12-08
+
+### 🎉 Features
+
+- nueva composición en el cancionero ([d6b1dfe](../../commit/d6b1dfe)) - Tony G. Bolaño
+
+### 🔄 Other Changes
+
+- feat ([10f0a07](../../commit/10f0a07)) - sync): [a0e52b9] chore: songs added (Tony G. Bolaño
+
+---
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
 ## [2.20.12] - 2026-12-08
 
 ### 🎉 Features
