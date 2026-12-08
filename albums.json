@@ -140,10 +140,16 @@
         "songId": "cancion-1796741402685",
         "title": "El rey del hogar",
         "order": 7
+      },
+      {
+        "id": "track-1796741460394",
+        "songId": "cancion-1796741432533",
+        "title": "Un ganglio en Galia",
+        "order": 8
       }
     ],
     "createdAt": "2026-12-07T12:11:37.831Z",
-    "updatedAt": "2026-12-08T14:50:23.317Z"
+    "updatedAt": "2026-12-08T14:51:00.394Z"
   },
   {
     "id": "subterraneo",
