@@ -1,6 +1,6 @@
 ---
 id: "emilio-y-dolores-version-acustica"
-title: "Emilio y Dolores"
+title: "Emilio y Dolores (Versión acústica)"
 status: "published"
 year: 2025
 genre: "Cantautor"

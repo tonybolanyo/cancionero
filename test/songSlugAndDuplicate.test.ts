@@ -147,5 +147,17 @@ describe('Song slug generation & duplicate title detection', () => {
         );
       }
     }
+
+    // Zero duplicate titles across canonical catalog
+    const seenSlugs = new Set<string>();
+    for (const song of INITIAL_SONGS) {
+      const titleSlug = slugifySongTitle(song.title);
+      assert.strictEqual(
+        seenSlugs.has(titleSlug),
+        false,
+        `Duplicate title slug in catalog.json: ${titleSlug} (${song.id} / ${song.title})`
+      );
+      seenSlugs.add(titleSlug);
+    }
   });
 });

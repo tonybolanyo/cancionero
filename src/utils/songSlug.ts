@@ -24,15 +24,15 @@ export const LEGACY_RENAMED_SONG_ID_MAP: Record<string, string> = {
   'cancion-1796639901496': 'inexplicable',
   'cancion-1796639944634': 'a-destiempo',
   'cancion-1796640009230': 'cerveza-y-diablo-del-sur',
-  'cancion-1796640067122': 'el-capitan-esta-triste-2',
-  'cancion-1796640117654': 'entre-ramas-y-cielo-2',
-  'cancion-1796640184606': 'la-suerte-a-su-modo-2',
+  'cancion-1796640067122': 'el-capitan-esta-triste',
+  'cancion-1796640117654': 'entre-ramas-y-cielo',
+  'cancion-1796640184606': 'la-suerte-a-su-modo',
   'cancion-1796640243134': 'mantra-del-cambio',
-  'cancion-1796640297951': 'no-jose-luis-2',
+  'cancion-1796640297951': 'no-jose-luis',
   'cancion-1796640359437': 'rock-y-luna',
   'cancion-1796640409213': 'silencio-de-enero',
   'cancion-1796640452468': 'subterraneo',
-  'cancion-1796640509635': 'tolerancia-a-la-lucidez-2'
+  'cancion-1796640509635': 'tolerancia-a-la-lucidez'
 };
 
 /**

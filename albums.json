@@ -217,14 +217,14 @@
       },
       {
         "id": "track-1796642142957",
-        "songId": "el-capitan-esta-triste-2",
+        "songId": "el-capitan-esta-triste",
         "title": "El capitán está triste",
         "order": 2,
         "duration": ""
       },
       {
         "id": "track-1796642138943",
-        "songId": "entre-ramas-y-cielo-2",
+        "songId": "entre-ramas-y-cielo",
         "title": "Entre ramas y cielo",
         "order": 3,
         "duration": ""
@@ -245,7 +245,7 @@
       },
       {
         "id": "track-1796642127576",
-        "songId": "no-jose-luis-2",
+        "songId": "no-jose-luis",
         "title": "No, José Luis",
         "order": 6,
         "duration": ""
@@ -273,14 +273,14 @@
       },
       {
         "id": "track-1796642135396",
-        "songId": "la-suerte-a-su-modo-2",
+        "songId": "la-suerte-a-su-modo",
         "title": "La suerte, a su modo",
         "order": 10,
         "duration": ""
       },
       {
         "id": "track-1796642112025",
-        "songId": "tolerancia-a-la-lucidez-2",
+        "songId": "tolerancia-a-la-lucidez",
         "title": "Tolerancia a la lucidez",
         "order": 11,
         "duration": ""

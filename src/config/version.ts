@@ -1,24 +1,25 @@
 // Auto-generated version file - DO NOT EDIT
-// Generated at 2026-12-03T19:21:19.208Z
-// Managed by release-please with conventional commits analysis
+// Generated at 2026-12-08T10:31:52.085Z
+// Managed by file-aware conventional commits analysis
 
-export const APP_VERSION = '0.0.1';
+export const APP_VERSION = '2.19.1';
 export const BUILD_NUMBER = 0;
 export const COMMIT_HASH = 'unknown';
 export const BUILD_BRANCH = 'unknown';
-export const BUILD_TIMESTAMP = '2026-12-03T19:21:19.208Z';
+export const BUILD_TIMESTAMP = '2026-12-08T10:31:52.085Z';
 
 /**
  * Version string including build metadata
  * Format: MAJOR.MINOR.PATCH+buildNumber
  * Example: 1.2.3+1042
- * 
- * The semantic version (MAJOR.MINOR.PATCH) is automatically updated based on 
- * Conventional Commits analysis:
- * - feat: MINOR version bump
- * - fix: PATCH version bump  
- * - BREAKING CHANGE: MAJOR version bump
- * 
+ *
+ * The semantic version (MAJOR.MINOR.PATCH) is automatically updated based on
+ * file-aware Conventional Commits analysis:
+ * - Code changes with BREAKING CHANGE / !: -> MAJOR version bump
+ * - Code changes with feat: -> MINOR version bump
+ * - Code changes with fix: -> PATCH version bump
+ * - Non-code commits (songs, covers, audio, sitemap, metadata) -> PATCH version bump
+ *
  * Collision Detection: If a version already exists as a git tag, the patch
  * version is automatically incremented to ensure uniqueness.
  */
