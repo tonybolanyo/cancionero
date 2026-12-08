@@ -5,6 +5,84 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.20.0] - 2026-12-08
+
+### 🎉 Features
+
+- update song metadata and project dependencies ([c8c2924](../../commit/c8c2924)) - Tony G. Bolaño
+- add new songs and update album track references ([5c50b5d](../../commit/5c50b5d)) - Tony G. Bolaño
+- actualizar canción "No sé qué es" ([f6747e7](../../commit/f6747e7)) - Tony G. Bolaño
+- actualizar canción "Vasos y risas" ([2e0c5ba](../../commit/2e0c5ba)) - Tony G. Bolaño
+- actualizar canción "Vasos y risas" ([ab789b3](../../commit/ab789b3)) - Tony G. Bolaño
+- actualizar canción "Érase una vez el mañana" ([1e3b3ee](../../commit/1e3b3ee)) - Tony G. Bolaño
+- actualizar canción "Érase una vez el mañana" ([20685f9](../../commit/20685f9)) - Tony G. Bolaño
+- actualizar canción "Manual de lo que no soy" ([afad726](../../commit/afad726)) - Tony G. Bolaño
+- actualizar canción "Manual de lo que no soy" ([44be9f3](../../commit/44be9f3)) - Tony G. Bolaño
+- actualizar canción "Manual de lo que no soy" ([685b0b3](../../commit/685b0b3)) - Tony G. Bolaño
+- actualizar canción "Manual de lo que no soy" ([af064eb](../../commit/af064eb)) - Tony G. Bolaño
+- actualizar canción "Manual de lo que no soy" ([f5e6713](../../commit/f5e6713)) - Tony G. Bolaño
+- actualizar canción "Manual de lo que no soy" ([6fbfb3a](../../commit/6fbfb3a)) - Tony G. Bolaño
+- actualizar canción "Manual de lo que no soy" ([5f81793](../../commit/5f81793)) - Tony G. Bolaño
+- actualizar canción "Manual de lo que no soy" ([558583a](../../commit/558583a)) - Tony G. Bolaño
+- actualizar canción "Fulgencio ([a8fdba3](../../commit/a8fdba3)) - sabe lo que has hecho)" (Tony G. Bolaño
+- actualizar canción "Fulgencio ([626e4bd](../../commit/626e4bd)) - sabe lo que has hecho)" (Tony G. Bolaño
+- actualizar canción "Fulgencio ([b458d8c](../../commit/b458d8c)) - sabe lo que has hecho)" (Tony G. Bolaño
+- actualizar canción "Tolerancia a la lucidez" ([2abc200](../../commit/2abc200)) - Tony G. Bolaño
+- actualizar canción "Tolerancia a la lucidez 1" ([f792e64](../../commit/f792e64)) - Tony G. Bolaño
+- nueva composición en el cancionero ([bd1a74b](../../commit/bd1a74b)) - Tony G. Bolaño
+- nueva composición en el cancionero ([287d085](../../commit/287d085)) - Tony G. Bolaño
+- nueva composición en el cancionero ([a9f16f9](../../commit/a9f16f9)) - Tony G. Bolaño
+- nueva composición en el cancionero ([abcd91f](../../commit/abcd91f)) - Tony G. Bolaño
+- nueva composición en el cancionero ([86235dc](../../commit/86235dc)) - Tony G. Bolaño
+- nueva composición en el cancionero ([8e4d212](../../commit/8e4d212)) - Tony G. Bolaño
+- nueva composición en el cancionero ([1ef5d45](../../commit/1ef5d45)) - Tony G. Bolaño
+- nueva composición en el cancionero ([298dbc2](../../commit/298dbc2)) - Tony G. Bolaño
+- nueva composición en el cancionero ([04a6cbd](../../commit/04a6cbd)) - Tony G. Bolaño
+- nueva composición en el cancionero ([adb9923](../../commit/adb9923)) - Tony G. Bolaño
+- nueva composición en el cancionero ([440e150](../../commit/440e150)) - Tony G. Bolaño
+- nueva composición en el cancionero ([e3a5a80](../../commit/e3a5a80)) - Tony G. Bolaño
+- nueva composición en el cancionero ([459f54e](../../commit/459f54e)) - Tony G. Bolaño
+- nueva composición en el cancionero ([d01f633](../../commit/d01f633)) - Tony G. Bolaño
+- Generador de Libros de Texto en PDF profesionales ([e3683ae](../../commit/e3683ae)) - tonybolanyo
+
+### 🐛 Bug Fixes
+
+- resolve puppeteer peer dependency conflict with @mermaid-js/mermaid-cli ([b4df847](../../commit/b4df847)) - tonybolanyo
+
+### ♻️ Code Refactoring
+
+- update track mappings and song metadata ([4d4c189](../../commit/4d4c189)) - Tony G. Bolaño
+
+### 📚 Documentation
+
+- add musical precision improvement roadmap ([8e1be29](../../commit/8e1be29)) - Tony G. Bolaño
+
+### 🔄 Other Changes
+
+- feat ([1abbac0](../../commit/1abbac0)) - sync): [eef9784] Songs updated (Tony G. Bolaño
+- feat ([53d78a1](../../commit/53d78a1)) - album): guardar álbum "Cartas sin sello" (Tony G. Bolaño
+- feat ([f5d1b75](../../commit/f5d1b75)) - album): guardar álbum "Cartas sin sello" (Tony G. Bolaño
+- feat ([09f804e](../../commit/09f804e)) - album): guardar álbum "Cartas sin sello" (Tony G. Bolaño
+- feat ([eade853](../../commit/eade853)) - album): guardar álbum "Sesiones Acústicas & Inéditas" (Tony G. Bolaño
+- feat ([47c4b65](../../commit/47c4b65)) - album): guardar álbum "Sesiones Acústicas & Inéditas" (Tony G. Bolaño
+- feat ([d9cd36f](../../commit/d9cd36f)) - sync): [4e841cc] Songs updated (Tony G. Bolaño
+- feat ([aedb434](../../commit/aedb434)) - album): guardar álbum "Subterráneo" (Tony G. Bolaño
+- feat ([706ca7f](../../commit/706ca7f)) - sync): [53c85d0] chore: update song (Tony G. Bolaño
+- Merge pull request #48 from tonybolanyo/animated-couscous ([addf5a5](../../commit/addf5a5)) - Tony G. Bolaño
+- feat ([afafbda](../../commit/afafbda)) - album): guardar álbum "Es por los jajas" (Tony G. Bolaño
+- feat ([e0c03f5](../../commit/e0c03f5)) - sync): [98103a3] chore: album es por los jajas (Tony G. Bolaño
+- feat ([531bf07](../../commit/531bf07)) - album): guardar álbum "Es por los jajas" (Tony G. Bolaño
+- sync: sincronización atómica del cancionero ([d8bb7b8](../../commit/d8bb7b8)) - 76 temas) (Tony G. Bolaño
+- feat ([6a7a6f9](../../commit/6a7a6f9)) - sync): [09d1007] chore: sobgs updated (Tony G. Bolaño
+- feat ([275b8e1](../../commit/275b8e1)) - album): guardar álbum "Subterráneo" (Tony G. Bolaño
+- feat ([108179c](../../commit/108179c)) - sync): [340c145] chore: songs added (Tony G. Bolaño
+- Merge pull request #47 from tonybolanyo/sturdy-guide ([6a37d88](../../commit/6a37d88)) - Tony G. Bolaño
+
+---
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
 ## [2.19.1] - 2026-12-04
 
 ### 🔄 Other Changes
