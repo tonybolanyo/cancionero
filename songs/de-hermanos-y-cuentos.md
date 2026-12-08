@@ -1,5 +1,5 @@
 ---
-id: "cancion-1796742708452"
+id: "de-hermanos-y-cuentos"
 title: "De hermanos y cuentos"
 status: "private"
 year: 2025

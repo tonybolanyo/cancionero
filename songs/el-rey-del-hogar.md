@@ -1,5 +1,5 @@
 ---
-id: "cancion-1796741402685"
+id: "el-rey-del-hogar"
 title: "El rey del hogar"
 status: "published"
 year: 2025

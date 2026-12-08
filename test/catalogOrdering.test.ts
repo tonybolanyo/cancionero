@@ -65,7 +65,7 @@ describe('Default catalog ordering & featured song selection', () => {
     const canonicalFeatured = getLatestPublishedSong(INITIAL_SONGS);
     assert.ok(canonicalFeatured);
     assert.strictEqual(canonicalFeatured.status, 'published');
-    assert.strictEqual(canonicalFeatured.id, 'tolerancia-a-la-lucidez');
+    assert.strictEqual(canonicalFeatured.id, 'un-ganglio-en-galia');
   });
 
   it('orders albums from most recently published backwards', () => {

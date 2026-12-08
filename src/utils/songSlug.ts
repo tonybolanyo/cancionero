@@ -32,7 +32,24 @@ export const LEGACY_RENAMED_SONG_ID_MAP: Record<string, string> = {
   'cancion-1796640359437': 'rock-y-luna',
   'cancion-1796640409213': 'silencio-de-enero',
   'cancion-1796640452468': 'subterraneo',
-  'cancion-1796640509635': 'tolerancia-a-la-lucidez'
+  'cancion-1796640509635': 'tolerancia-a-la-lucidez',
+  'cancion-1796741147805': 'calcetines-rebeldes',
+  'cancion-1796741235904': 'el-hada-de-las-chuches',
+  'cancion-1796741284517': 'empanao',
+  'cancion-1796741323116': 'la-daily-de-las-nueve',
+  'cancion-1796741367487': 'las-gafas-nuevas',
+  'cancion-1796741402685': 'el-rey-del-hogar',
+  'cancion-1796741432533': 'un-ganglio-en-galia',
+  'cancion-1796742045019': 'andar-sencillo',
+  'cancion-1796742120870': 'aprender-a-volar',
+  'cancion-1796742216869': 'aprendiz-y-maestro',
+  'cancion-1796742517407': 'caperucita-y-el-uber-rojo',
+  'cancion-1796742557641': 'carmen',
+  'cancion-1796742594931': 'celuloide',
+  'cancion-1796742649761': 'corazon-cobarde',
+  'cancion-1796742708452': 'de-hermanos-y-cuentos',
+  'cancion-1796742760750': 'domingo',
+  'cancion-1796742805972': 'el-apagon'
 };
 
 /**

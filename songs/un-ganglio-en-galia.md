@@ -1,5 +1,5 @@
 ---
-id: "cancion-1796741432533"
+id: "un-ganglio-en-galia"
 title: "Un ganglio en Galia"
 status: "published"
 year: 2025

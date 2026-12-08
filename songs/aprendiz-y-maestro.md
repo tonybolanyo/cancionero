@@ -1,5 +1,5 @@
 ---
-id: "cancion-1796742216869"
+id: "aprendiz-y-maestro"
 title: "Aprendiz y maestro"
 status: "private"
 year: 2026

@@ -1,5 +1,5 @@
 ---
-id: "cancion-1796741147805"
+id: "calcetines-rebeldes"
 title: "Calcetines rebeldes"
 status: "published"
 year: 2025
