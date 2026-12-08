@@ -122,10 +122,16 @@
         "songId": "cancion-1796741284517",
         "title": "Empanao",
         "order": 4
+      },
+      {
+        "id": "track-1796741353160",
+        "songId": "cancion-1796741323116",
+        "title": "La daily de las nueve",
+        "order": 5
       }
     ],
     "createdAt": "2026-12-07T12:11:37.831Z",
-    "updatedAt": "2026-12-08T14:48:31.017Z"
+    "updatedAt": "2026-12-08T14:49:13.161Z"
   },
   {
     "id": "subterraneo",
