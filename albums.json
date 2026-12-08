@@ -113,6 +113,100 @@
     "id": "subterraneo",
     "title": "Subterráneo",
     "artist": "Tony Bolaño",
+    "coverImage": "covers/subterraneo/cover-9fd2d417-640w.jpg",
+    "coverSrcSet": {
+      "fallbackPath": "covers/subterraneo/cover-9fd2d417-640w.jpg",
+      "width": 1280,
+      "height": 1280,
+      "webp": [
+        {
+          "width": 160,
+          "height": 160,
+          "path": "covers/subterraneo/cover-9fd2d417-160w.webp",
+          "format": "webp",
+          "bytes": 6952
+        },
+        {
+          "width": 320,
+          "height": 320,
+          "path": "covers/subterraneo/cover-9fd2d417-320w.webp",
+          "format": "webp",
+          "bytes": 16130
+        },
+        {
+          "width": 480,
+          "height": 480,
+          "path": "covers/subterraneo/cover-9fd2d417-480w.webp",
+          "format": "webp",
+          "bytes": 28344
+        },
+        {
+          "width": 640,
+          "height": 640,
+          "path": "covers/subterraneo/cover-9fd2d417-640w.webp",
+          "format": "webp",
+          "bytes": 39582
+        },
+        {
+          "width": 960,
+          "height": 960,
+          "path": "covers/subterraneo/cover-9fd2d417-960w.webp",
+          "format": "webp",
+          "bytes": 88150
+        },
+        {
+          "width": 1280,
+          "height": 1280,
+          "path": "covers/subterraneo/cover-9fd2d417-1280w.webp",
+          "format": "webp",
+          "bytes": 141466
+        }
+      ],
+      "fallback": [
+        {
+          "width": 160,
+          "height": 160,
+          "path": "covers/subterraneo/cover-9fd2d417-160w.jpg",
+          "format": "jpeg",
+          "bytes": 10034
+        },
+        {
+          "width": 320,
+          "height": 320,
+          "path": "covers/subterraneo/cover-9fd2d417-320w.jpg",
+          "format": "jpeg",
+          "bytes": 27968
+        },
+        {
+          "width": 480,
+          "height": 480,
+          "path": "covers/subterraneo/cover-9fd2d417-480w.jpg",
+          "format": "jpeg",
+          "bytes": 51610
+        },
+        {
+          "width": 640,
+          "height": 640,
+          "path": "covers/subterraneo/cover-9fd2d417-640w.jpg",
+          "format": "jpeg",
+          "bytes": 78102
+        },
+        {
+          "width": 960,
+          "height": 960,
+          "path": "covers/subterraneo/cover-9fd2d417-960w.jpg",
+          "format": "jpeg",
+          "bytes": 157607
+        },
+        {
+          "width": 1280,
+          "height": 1280,
+          "path": "covers/subterraneo/cover-9fd2d417-1280w.jpg",
+          "format": "jpeg",
+          "bytes": 268743
+        }
+      ]
+    },
     "tracks": [
       {
         "id": "track-1796642146064",
@@ -193,7 +287,7 @@
       }
     ],
     "createdAt": "2026-12-07T11:17:47.399Z",
-    "updatedAt": "2026-12-07T11:17:47.399Z"
+    "updatedAt": "2026-12-08T08:51:40.887Z"
   },
   {
     "id": "el-lugar-al-que-volver",
