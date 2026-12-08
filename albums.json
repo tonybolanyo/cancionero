@@ -702,102 +702,102 @@
     "notes": "Primer disco de estudio de Tony Bolaño. Colección de quince canciones nacidas entre la madera de la guitarra acústica y la tinta de cuadernos viejos. Canciones de autor honestas, grabadas con cercanía y sin artificios, donde la memoria, la nostalgia y la poesía cotidiana tejen un mapa de pequeñas verdades.",
     "tracks": [
       {
-        "id": "track-1",
-        "songId": "cartas-sin-sello",
-        "title": "Cartas sin sello",
+        "id": "track-14",
+        "songId": "me-quedo",
+        "title": "Me quedo",
         "order": 1,
-        "duration": "3:35"
-      },
-      {
-        "id": "track-2",
-        "songId": "agua-que-no-se-puede-evitar",
-        "title": "Agua que no se puede evitar",
-        "order": 2,
-        "duration": "3:56"
-      },
-      {
-        "id": "track-3",
-        "songId": "boleros-y-verdades",
-        "title": "Boleros y verdades",
-        "order": 3,
-        "duration": "3:20"
-      },
-      {
-        "id": "track-4",
-        "songId": "barco-que-no-sabe-flotar",
-        "title": "Barco que no sabe flotar",
-        "order": 4,
-        "duration": "3:45"
-      },
-      {
-        "id": "track-5",
-        "songId": "blancanieves-de-oficina",
-        "title": "Blancanieves de oficina",
-        "order": 5,
-        "duration": "3:50"
-      },
-      {
-        "id": "track-6",
-        "songId": "cancion-para-los-cuerdos",
-        "title": "Canción para los cuerdos",
-        "order": 6,
-        "duration": "4:10"
+        "duration": "3:10"
       },
       {
         "id": "track-7",
         "songId": "cinco-anos-y-un-faro",
         "title": "Cinco años y un faro",
-        "order": 7,
+        "order": 2,
         "duration": "3:30"
       },
       {
-        "id": "track-8",
-        "songId": "danza-de-marionetas",
-        "title": "Danza de marionetas",
-        "order": 8,
-        "duration": "3:15"
+        "id": "track-1",
+        "songId": "cartas-sin-sello",
+        "title": "Cartas sin sello",
+        "order": 3,
+        "duration": "3:35"
+      },
+      {
+        "id": "track-3",
+        "songId": "boleros-y-verdades",
+        "title": "Boleros y verdades",
+        "order": 4,
+        "duration": "3:20"
+      },
+      {
+        "id": "track-6",
+        "songId": "cancion-para-los-cuerdos",
+        "title": "Canción para los cuerdos",
+        "order": 5,
+        "duration": "4:10"
       },
       {
         "id": "track-9",
         "songId": "el-anden-de-los-invisibles",
         "title": "El andén de los invisibles",
-        "order": 9,
+        "order": 6,
         "duration": "3:40"
       },
       {
         "id": "track-10",
         "songId": "emilio-y-dolores-version-acustica",
         "title": "Emilio y Dolores (Versión acústica)",
-        "order": 10,
+        "order": 7,
         "duration": "3:55"
       },
       {
         "id": "track-11",
         "songId": "erase-una-vez",
         "title": "Érase una vez",
-        "order": 11,
+        "order": 8,
         "duration": "3:25"
+      },
+      {
+        "id": "track-4",
+        "songId": "barco-que-no-sabe-flotar",
+        "title": "Barco que no sabe flotar",
+        "order": 9,
+        "duration": "3:45"
+      },
+      {
+        "id": "track-5",
+        "songId": "blancanieves-de-oficina",
+        "title": "Blancanieves de oficina",
+        "order": 10,
+        "duration": "3:50"
+      },
+      {
+        "id": "track-2",
+        "songId": "agua-que-no-se-puede-evitar",
+        "title": "Agua que no se puede evitar",
+        "order": 11,
+        "duration": "3:56"
+      },
+      {
+        "id": "track-8",
+        "songId": "danza-de-marionetas",
+        "title": "Danza de marionetas",
+        "order": 12,
+        "duration": "3:15"
       },
       {
         "id": "track-12",
         "songId": "fragil-y-valiente",
         "title": "Frágil y valiente",
-        "order": 12,
+        "order": 13,
         "duration": "3:18"
       },
       {
         "id": "track-13",
         "songId": "la-cortesia-del-filo",
         "title": "La cortesía del filo",
-        "order": 13,
-        "duration": "3:42"
-      },
-      {
-        "id": "track-14",
-        "songId": "me-quedo",
-        "title": "Me quedo",
         "order": 14,
-        "duration": "3:10"
+        "duration": "3:42"
       },
       {
         "id": "track-15",
@@ -808,6 +808,6 @@
       }
     ],
     "createdAt": "2024-05-10T12:00:00.000Z",
-    "updatedAt": "2026-12-08T09:52:32.067Z"
+    "updatedAt": "2026-12-08T09:56:59.382Z"
   }
 ]
