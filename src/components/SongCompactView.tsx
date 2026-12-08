@@ -1,11 +1,15 @@
 import React, { useState, useMemo } from 'react';
 import { Song } from '../types/song';
+import { Album } from '../types/album';
 import { Play, FileText, Edit3, Download, History, ArrowUpDown, Disc, Music, ArrowUp, ArrowDown, FileCode, Trash2 } from 'lucide-react';
 import { isValidPlayableAudioUrl } from '../utils/markdownParser';
+import { resolveSongListMetadata, ResolvedSongListMeta } from '../utils/songListMetadata';
 
 interface SongCompactViewProps {
   songs: Song[];
+  albums?: Album[];
   onSelect: (song: Song) => void;
+  onSelectAlbum?: (album: Album) => void;
   onEdit: (song: Song) => void;
   onDownloadMd: (song: Song) => void;
   isAuthor: boolean;
@@ -14,12 +18,14 @@ interface SongCompactViewProps {
   onDelete?: (song: Song) => void;
 }
 
-type SortField = 'title' | 'year' | 'key' | 'tempo' | 'genre' | 'status';
+type SortField = 'title' | 'album' | 'duration' | 'year' | 'key' | 'tempo' | 'genre' | 'status';
 type SortDirection = 'asc' | 'desc';
 
 export const SongCompactView: React.FC<SongCompactViewProps> = ({
   songs,
+  albums = [],
   onSelect,
+  onSelectAlbum,
   onEdit,
   onDownloadMd,
   isAuthor,
@@ -29,6 +35,14 @@ export const SongCompactView: React.FC<SongCompactViewProps> = ({
 }) => {
   const [sortField, setSortField] = useState<SortField | null>(null);
   const [sortDirection, setSortDirection] = useState<SortDirection>('asc');
+
+  const metaBySongId = useMemo(() => {
+    const map = new Map<string, ResolvedSongListMeta>();
+    for (const song of songs) {
+      map.set(song.id, resolveSongListMetadata(song, albums));
+    }
+    return map;
+  }, [songs, albums]);
 
   const handleSort = (field: SortField) => {
     if (sortField === field) {
@@ -43,10 +57,44 @@ export const SongCompactView: React.FC<SongCompactViewProps> = ({
     if (!sortField) return songs;
     return [...songs].sort((a, b) => {
       let comparison = 0;
+      const metaA = metaBySongId.get(a.id);
+      const metaB = metaBySongId.get(b.id);
       switch (sortField) {
         case 'title':
           comparison = a.title.localeCompare(b.title, 'es', { sensitivity: 'base' });
           break;
+        case 'album': {
+          const albA = metaA?.albumTitle || '';
+          const albB = metaB?.albumTitle || '';
+          if (!albA && !albB) {
+            return a.title.localeCompare(b.title, 'es', { sensitivity: 'base' });
+          }
+          if (!albA) return 1;
+          if (!albB) return -1;
+          const albCmp = albA.localeCompare(albB, 'es', { sensitivity: 'base' });
+          if (albCmp !== 0) {
+            comparison = albCmp;
+          } else {
+            const trackA = metaA?.trackNumber ?? Number.POSITIVE_INFINITY;
+            const trackB = metaB?.trackNumber ?? Number.POSITIVE_INFINITY;
+            if (trackA !== trackB) {
+              return trackA - trackB;
+            }
+            comparison = a.title.localeCompare(b.title, 'es', { sensitivity: 'base' });
+          }
+          break;
+        }
+        case 'duration': {
+          const durA = metaA?.durationSeconds;
+          const durB = metaB?.durationSeconds;
+          if (durA === undefined && durB === undefined) {
+            return a.title.localeCompare(b.title, 'es', { sensitivity: 'base' });
+          }
+          if (durA === undefined) return 1;
+          if (durB === undefined) return -1;
+          comparison = durA - durB;
+          break;
+        }
         case 'year':
           comparison = a.year - b.year;
           break;
@@ -65,7 +113,7 @@ export const SongCompactView: React.FC<SongCompactViewProps> = ({
       }
       return sortDirection === 'asc' ? comparison : -comparison;
     });
-  }, [songs, sortField, sortDirection]);
+  }, [songs, sortField, sortDirection, metaBySongId]);
 
   const renderSortIcon = (field: SortField) => {
     if (sortField !== field) {
@@ -118,6 +166,28 @@ export const SongCompactView: React.FC<SongCompactViewProps> = ({
               </th>
 
               <th
+                onClick={() => handleSort('album')}
+                className="py-3 px-3 font-semibold cursor-pointer select-none group hidden md:table-cell"
+                title="Ordenar por álbum y pista"
+              >
+                <div className="flex items-center gap-1.5">
+                  <span>Álbum</span>
+                  {renderSortIcon('album')}
+                </div>
+              </th>
+
+              <th
+                onClick={() => handleSort('duration')}
+                className="py-3 px-3 font-semibold cursor-pointer select-none group text-center w-24 hidden sm:table-cell"
+                title="Ordenar por duración"
+              >
+                <div className="flex items-center justify-center gap-1.5">
+                  <span>Duración</span>
+                  {renderSortIcon('duration')}
+                </div>
+              </th>
+
+              <th
                 onClick={() => handleSort('key')}
                 className="py-3 px-3 font-semibold cursor-pointer select-none group text-center w-24"
                 title="Ordenar por tonalidad"
@@ -141,7 +211,7 @@ export const SongCompactView: React.FC<SongCompactViewProps> = ({
 
               <th
                 onClick={() => handleSort('genre')}
-                className="py-3 px-3 font-semibold cursor-pointer select-none group hidden md:table-cell"
+                className="py-3 px-3 font-semibold cursor-pointer select-none group hidden lg:table-cell"
                 title="Ordenar por género"
               >
                 <div className="flex items-center gap-1.5">
@@ -152,7 +222,7 @@ export const SongCompactView: React.FC<SongCompactViewProps> = ({
 
               <th
                 onClick={() => handleSort('year')}
-                className="py-3 px-3 font-semibold cursor-pointer select-none group text-center w-20 hidden md:table-cell"
+                className="py-3 px-3 font-semibold cursor-pointer select-none group text-center w-20 hidden lg:table-cell"
                 title="Ordenar por año"
               >
                 <div className="flex items-center justify-center gap-1.5">
@@ -161,7 +231,7 @@ export const SongCompactView: React.FC<SongCompactViewProps> = ({
                 </div>
               </th>
 
-              <th className="py-3 px-3 font-semibold text-center w-28 hidden lg:table-cell">
+              <th className="py-3 px-3 font-semibold text-center w-24 hidden xl:table-cell">
                 Audio
               </th>
 
@@ -173,6 +243,7 @@ export const SongCompactView: React.FC<SongCompactViewProps> = ({
           <tbody className="divide-y divide-[var(--border-subtle)]">
             {sortedSongs.map((song) => {
               const hasAudio = !!(song.spotifyUrl || song.youtubeUrl || song.soundcloudUrl || isValidPlayableAudioUrl(song.audioUrl));
+              const meta = metaBySongId.get(song.id);
               return (
                 <tr
                   key={song.id}
@@ -185,7 +256,7 @@ export const SongCompactView: React.FC<SongCompactViewProps> = ({
                     </div>
                   </td>
 
-                  {/* Title & Tag Snippet */}
+                  {/* Title & Compact Responsive Subline */}
                   <td className="py-2.5 px-3 align-middle">
                     <div className="flex flex-col">
                       <button
@@ -195,13 +266,73 @@ export const SongCompactView: React.FC<SongCompactViewProps> = ({
                       >
                         {song.title}
                       </button>
-                      <div className="flex items-center gap-2 text-[11px] text-[var(--text-muted)] sm:hidden mt-0.5">
-                        <span>{song.genre}</span>
-                        <span>·</span>
-                        <span>{song.year}</span>
-                        {song.tempo && <span>· {song.tempo} BPM</span>}
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-[var(--text-muted)] md:hidden mt-0.5">
+                        {meta?.albumTitle && (
+                          <span className="inline-flex items-center gap-1 text-[var(--text-secondary)] truncate max-w-[200px]">
+                            <Disc className="w-3 h-3 text-[var(--accent-primary)] shrink-0" />
+                            <span className="truncate">{meta.albumTitle}</span>
+                            {meta.trackNumber !== undefined && (
+                              <span className="font-mono tabular-nums text-[var(--text-muted)] shrink-0">
+                                #{meta.trackNumber}
+                              </span>
+                            )}
+                          </span>
+                        )}
+                        {meta?.duration && (
+                          <span className="font-mono tabular-nums sm:hidden">
+                            {meta.albumTitle ? '· ' : ''}{meta.duration}
+                          </span>
+                        )}
+                        <span className="sm:hidden">
+                          {(meta?.albumTitle || meta?.duration) ? '· ' : ''}{song.genre} · {song.year}
+                          {song.tempo ? ` · ${song.tempo} BPM` : ''}
+                        </span>
                       </div>
                     </div>
+                  </td>
+
+                  {/* Album & Track Number */}
+                  <td className="py-2.5 px-3 align-middle hidden md:table-cell">
+                    {meta?.albumTitle ? (
+                      <div className="flex items-center gap-1.5 min-w-0 max-w-[210px]">
+                        {meta.album && onSelectAlbum ? (
+                          <button
+                            type="button"
+                            onClick={() => onSelectAlbum(meta.album!)}
+                            className="text-left font-medium text-[var(--text-secondary)] hover:text-[var(--accent-primary)] hover:underline transition-colors truncate cursor-pointer"
+                            title={`${meta.albumTitle}${meta.trackNumber !== undefined ? ` · Pista ${meta.trackNumber}` : ''}`}
+                          >
+                            {meta.albumTitle}
+                          </button>
+                        ) : (
+                          <span
+                            className="text-[var(--text-secondary)] truncate"
+                            title={`${meta.albumTitle}${meta.trackNumber !== undefined ? ` · Pista ${meta.trackNumber}` : ''}`}
+                          >
+                            {meta.albumTitle}
+                          </span>
+                        )}
+                        {meta.trackNumber !== undefined && (
+                          <span
+                            className="font-mono text-[11px] tabular-nums text-[var(--text-muted)] shrink-0"
+                            title={`Pista ${meta.trackNumber} del álbum`}
+                          >
+                            #{meta.trackNumber}
+                          </span>
+                        )}
+                      </div>
+                    ) : (
+                      <span className="text-[var(--text-muted)] font-mono">—</span>
+                    )}
+                  </td>
+
+                  {/* Duration */}
+                  <td className="py-2.5 px-3 text-center align-middle hidden sm:table-cell font-mono tabular-nums text-[var(--text-secondary)]">
+                    {meta?.duration ? (
+                      meta.duration
+                    ) : (
+                      <span className="text-[var(--text-muted)]">—</span>
+                    )}
                   </td>
 
                   {/* Key */}
@@ -232,17 +363,17 @@ export const SongCompactView: React.FC<SongCompactViewProps> = ({
                   </td>
 
                   {/* Genre */}
-                  <td className="py-2.5 px-3 align-middle hidden md:table-cell text-[var(--text-secondary)]">
+                  <td className="py-2.5 px-3 align-middle hidden lg:table-cell text-[var(--text-secondary)]">
                     {song.genre}
                   </td>
 
                   {/* Year */}
-                  <td className="py-2.5 px-3 text-center align-middle hidden md:table-cell font-mono tabular-nums text-[var(--text-secondary)]">
+                  <td className="py-2.5 px-3 text-center align-middle hidden lg:table-cell font-mono tabular-nums text-[var(--text-secondary)]">
                     {song.year}
                   </td>
 
                   {/* Audio badges */}
-                  <td className="py-2.5 px-3 text-center align-middle hidden lg:table-cell">
+                  <td className="py-2.5 px-3 text-center align-middle hidden xl:table-cell">
                     <div className="flex items-center justify-center gap-1.5 text-xs">
                       {song.spotifyUrl && (
                         <span className="text-[#1DB954]" title="Spotify disponible">

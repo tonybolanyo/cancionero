@@ -60,6 +60,7 @@ function CancioneroApp() {
   // Catalog search & filter state
   const catalog = useSongCatalog({
     songs: songsManager.songs,
+    albums: albumsManager.albums,
     isAuthor,
     onNavigateToCatalog: (section) => {
       if (section) {

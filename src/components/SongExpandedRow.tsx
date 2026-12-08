@@ -1,12 +1,16 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { Play, FileText, Edit3, Download, History, Music2, Clock, Disc, FileCode, Trash2, Youtube, ExternalLink } from 'lucide-react';
 import { Song } from '../types/song';
+import { Album } from '../types/album';
 import { isSafeExternalUrl } from '../utils/authConfig';
 import { isValidPlayableAudioUrl } from '../utils/markdownParser';
+import { resolveSongListMetadata } from '../utils/songListMetadata';
 
 interface SongExpandedRowProps {
   song: Song;
+  albums?: Album[];
   onSelect: (song: Song) => void;
+  onSelectAlbum?: (album: Album) => void;
   onEdit: (song: Song) => void;
   onDownloadMd: (song: Song) => void;
   isAuthor: boolean;
@@ -20,7 +24,9 @@ interface SongExpandedRowProps {
 
 export const SongExpandedRow: React.FC<SongExpandedRowProps> = ({
   song,
+  albums = [],
   onSelect,
+  onSelectAlbum,
   onEdit,
   onDownloadMd,
   isAuthor,
@@ -31,6 +37,7 @@ export const SongExpandedRow: React.FC<SongExpandedRowProps> = ({
   onDelete,
   onOpenVisualizer
 }) => {
+  const meta = useMemo(() => resolveSongListMetadata(song, albums), [song, albums]);
   // Extract up to 3 lines of lyrics for expanded preview
   const lyricLines = song.lyrics
     .split('\n')
@@ -95,8 +102,7 @@ export const SongExpandedRow: React.FC<SongExpandedRowProps> = ({
           {song.tempo && (
             <>
               <span aria-hidden="true" className="text-[var(--border-subtle)]">·</span>
-              <span className="flex items-center gap-1 font-mono tabular-nums text-xs">
-                <Clock className="w-3 h-3 text-[var(--text-muted)]" />
+              <span className="font-mono tabular-nums text-xs">
                 {song.tempo} BPM
               </span>
             </>
@@ -106,6 +112,19 @@ export const SongExpandedRow: React.FC<SongExpandedRowProps> = ({
             <span className="font-mono text-xs text-[var(--text-muted)]">
               ({song.timeSignature})
             </span>
+          )}
+
+          {meta.duration && (
+            <>
+              <span aria-hidden="true" className="text-[var(--border-subtle)]">·</span>
+              <span
+                className="flex items-center gap-1 font-mono tabular-nums text-xs text-[var(--text-secondary)]"
+                title="Duración de la canción"
+              >
+                <Clock className="w-3 h-3 text-[var(--text-muted)]" />
+                {meta.duration}
+              </span>
+            </>
           )}
 
           {song.tuning && song.tuning !== 'Standard EADGBE' && (
@@ -118,7 +137,7 @@ export const SongExpandedRow: React.FC<SongExpandedRowProps> = ({
           )}
         </div>
 
-        {/* Título de la canción */}
+        {/* Título de la canción y álbum */}
         <div>
           <h3
             onClick={() => onSelect(song)}
@@ -126,6 +145,32 @@ export const SongExpandedRow: React.FC<SongExpandedRowProps> = ({
           >
             {song.title}
           </h3>
+          {meta.albumTitle && (
+            <div className="flex flex-wrap items-center gap-1.5 text-xs text-[var(--text-secondary)] mt-1">
+              <Disc className="w-3.5 h-3.5 text-[var(--accent-primary)] shrink-0" />
+              <span className="text-[var(--text-muted)]">Álbum:</span>
+              {meta.album && onSelectAlbum ? (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onSelectAlbum(meta.album!);
+                  }}
+                  className="font-medium text-[var(--text-primary)] hover:text-[var(--accent-primary)] hover:underline transition-colors cursor-pointer"
+                  title={`Ver álbum ${meta.albumTitle}`}
+                >
+                  {meta.albumTitle}
+                </button>
+              ) : (
+                <span className="font-medium text-[var(--text-primary)]">{meta.albumTitle}</span>
+              )}
+              {meta.trackNumber !== undefined && (
+                <span className="font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
+                  · Pista {meta.trackNumber}
+                </span>
+              )}
+            </div>
+          )}
         </div>
 
         {/* Letra ampliada / Preview de estrofas */}

@@ -1,7 +1,9 @@
 import { useState, useMemo, useCallback, useEffect } from 'react';
 import { Song, SongStatus, SongViewMode } from '../types/song';
+import { Album } from '../types/album';
 import { isLrcContent } from '../lib/lyrics/parseLrc';
 import { isValidPlayableAudioUrl } from '../utils/markdownParser';
+import { resolveSongListMetadata } from '../utils/songListMetadata';
 
 export type PlatformFilter = 'all' | 'spotify' | 'youtube' | 'soundcloud' | 'audio';
 export type BpmRangeFilter = 'all' | 'slow' | 'medium' | 'fast' | 'unspecified';
@@ -27,6 +29,7 @@ export interface CatalogScrollRequest {
 
 export interface UseSongCatalogOptions {
   songs: Song[];
+  albums?: Album[];
   isAuthor: boolean;
   onNavigateToCatalog?: (section?: CatalogScrollTarget) => void;
   onOpenAuthModal?: () => void;
@@ -110,6 +113,7 @@ export function filterSongsList(
     bpmRange?: BpmRangeFilter;
     mediaFilter?: MediaFilter;
     sortBy?: CatalogSortOption;
+    albums?: Album[];
   }
 ): Song[] {
   const {
@@ -121,7 +125,8 @@ export function filterSongsList(
     selectedTags = [],
     bpmRange = 'all',
     mediaFilter = 'all',
-    sortBy = DEFAULT_CATALOG_SORT
+    sortBy = DEFAULT_CATALOG_SORT,
+    albums = []
   } = filters;
 
   const normalize = (text: string) =>
@@ -189,8 +194,10 @@ export function filterSongsList(
       const inKey = song.key ? normalize(song.key).includes(query) : false;
       const inYear = song.year ? song.year.toString().includes(query) : false;
       const inTuning = song.tuning ? normalize(song.tuning).includes(query) : false;
+      const resolvedAlbumTitle = resolveSongListMetadata(song, albums).albumTitle;
+      const inAlbum = resolvedAlbumTitle ? normalize(resolvedAlbumTitle).includes(query) : false;
 
-      return inTitle || inGenre || inLyrics || inNotes || !!inTags || inKey || inYear || inTuning;
+      return inTitle || inGenre || inLyrics || inNotes || !!inTags || inKey || inYear || inTuning || inAlbum;
     }
 
     return true;
@@ -240,6 +247,7 @@ export function extractAvailableTags(songs: Song[], isAuthor: boolean): { tag: s
 
 export function useSongCatalog({
   songs,
+  albums = [],
   isAuthor,
   onNavigateToCatalog,
   onOpenAuthModal
@@ -369,9 +377,10 @@ export function useSongCatalog({
         selectedTags,
         bpmRange,
         mediaFilter,
-        sortBy
+        sortBy,
+        albums
       }),
-    [songs, isAuthor, searchQuery, statusFilter, platformFilter, keyFilter, tagFilter, selectedTags, bpmRange, mediaFilter, sortBy]
+    [songs, albums, isAuthor, searchQuery, statusFilter, platformFilter, keyFilter, tagFilter, selectedTags, bpmRange, mediaFilter, sortBy]
   );
 
   const hasActiveFilters = Boolean(

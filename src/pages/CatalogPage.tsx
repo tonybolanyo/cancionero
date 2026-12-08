@@ -312,7 +312,9 @@ export const CatalogPage: React.FC<CatalogPageProps> = ({
                   <SongCard
                     key={song.id}
                     song={song}
+                    albums={albums}
                     onSelect={onSelectSong}
+                    onSelectAlbum={onSelectAlbum}
                     onEdit={onEditSong}
                     onDownloadMd={onDownloadMd}
                     isAuthor={isAuthor}
@@ -333,7 +335,9 @@ export const CatalogPage: React.FC<CatalogPageProps> = ({
                   <SongExpandedRow
                     key={song.id}
                     song={song}
+                    albums={albums}
                     onSelect={onSelectSong}
+                    onSelectAlbum={onSelectAlbum}
                     onEdit={onEditSong}
                     onDownloadMd={onDownloadMd}
                     isAuthor={isAuthor}
@@ -351,7 +355,9 @@ export const CatalogPage: React.FC<CatalogPageProps> = ({
             {viewMode === 'compact' && (
               <SongCompactView
                 songs={filteredSongs}
+                albums={albums}
                 onSelect={onSelectSong}
+                onSelectAlbum={onSelectAlbum}
                 onEdit={onEditSong}
                 onDownloadMd={onDownloadMd}
                 isAuthor={isAuthor}

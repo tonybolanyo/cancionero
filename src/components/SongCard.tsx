@@ -1,12 +1,16 @@
-import React from 'react';
-import { Play, FileText, Edit3, Download, History, FileCode, Trash2, Youtube, ExternalLink } from 'lucide-react';
+import React, { useMemo } from 'react';
+import { Play, FileText, Edit3, Download, History, FileCode, Trash2, Youtube, ExternalLink, Disc, Clock } from 'lucide-react';
 import { Song } from '../types/song';
+import { Album } from '../types/album';
 import { isSafeExternalUrl } from '../utils/authConfig';
 import { isValidPlayableAudioUrl } from '../utils/markdownParser';
+import { resolveSongListMetadata } from '../utils/songListMetadata';
 
 interface SongCardProps {
   song: Song;
+  albums?: Album[];
   onSelect: (song: Song) => void;
+  onSelectAlbum?: (album: Album) => void;
   onEdit: (song: Song) => void;
   onDownloadMd: (song: Song) => void;
   isAuthor: boolean;
@@ -20,7 +24,9 @@ interface SongCardProps {
 
 export const SongCard: React.FC<SongCardProps> = ({
   song,
+  albums = [],
   onSelect,
+  onSelectAlbum,
   onEdit,
   onDownloadMd,
   isAuthor,
@@ -31,6 +37,7 @@ export const SongCard: React.FC<SongCardProps> = ({
   onDelete,
   onOpenVisualizer
 }) => {
+  const meta = useMemo(() => resolveSongListMetadata(song, albums), [song, albums]);
   // Extract first 2-3 lines of lyrics for preview
   const lyricPreview = song.lyrics
     .split('\n')
@@ -81,15 +88,56 @@ export const SongCard: React.FC<SongCardProps> = ({
               <span className="font-mono tabular-nums">{song.tempo} BPM</span>
             </>
           )}
+          {meta.duration && (
+            <>
+              <span aria-hidden="true">·</span>
+              <span
+                className="inline-flex items-center gap-1 font-mono tabular-nums text-[var(--text-secondary)]"
+                title="Duración de la canción"
+              >
+                <Clock className="w-3 h-3 text-[var(--text-muted)]" />
+                <span>{meta.duration}</span>
+              </span>
+            </>
+          )}
         </div>
 
         {/* Primary Song Title */}
         <h3 
           onClick={() => onSelect(song)}
-          className="font-serif text-xl sm:text-2xl font-bold text-[var(--text-primary)] group-hover:text-[var(--accent-primary)] transition-colors cursor-pointer text-balance mb-3"
+          className={`font-serif text-xl sm:text-2xl font-bold text-[var(--text-primary)] group-hover:text-[var(--accent-primary)] transition-colors cursor-pointer text-balance ${
+            meta.albumTitle ? 'mb-1.5' : 'mb-3'
+          }`}
         >
           {song.title}
         </h3>
+
+        {/* Album membership & track position */}
+        {meta.albumTitle && (
+          <div className="flex items-center gap-1.5 text-xs text-[var(--text-secondary)] mb-3 min-w-0">
+            <Disc className="w-3.5 h-3.5 text-[var(--accent-primary)] shrink-0" />
+            {meta.album && onSelectAlbum ? (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onSelectAlbum(meta.album!);
+                }}
+                className="font-medium hover:text-[var(--accent-primary)] hover:underline transition-colors truncate cursor-pointer text-left"
+                title={`Ver álbum ${meta.albumTitle}`}
+              >
+                {meta.albumTitle}
+              </button>
+            ) : (
+              <span className="font-medium truncate">{meta.albumTitle}</span>
+            )}
+            {meta.trackNumber !== undefined && (
+              <span className="font-mono text-[11px] tabular-nums text-[var(--text-muted)] shrink-0">
+                · Pista {meta.trackNumber}
+              </span>
+            )}
+          </div>
+        )}
 
         {/* Lyrics Preview Excerpt */}
         {lyricPreview && (
