@@ -65,14 +65,14 @@ describe('Default catalog ordering & featured song selection', () => {
     const canonicalFeatured = getLatestPublishedSong(INITIAL_SONGS);
     assert.ok(canonicalFeatured);
     assert.strictEqual(canonicalFeatured.status, 'published');
-    assert.strictEqual(canonicalFeatured.id, 'erase-una-vez-el-manana');
+    assert.strictEqual(canonicalFeatured.id, 'tolerancia-a-la-lucidez-2');
   });
 
   it('orders albums from most recently published backwards', () => {
     // Canonical albums.json order has cartas-sin-sello (2024) before sesiones-acusticas-ineditas (2025)
     assert.deepStrictEqual(
       INITIAL_ALBUMS.map(a => a.id),
-      ['el-lugar-al-que-volver', 'sesiones-acusticas-ineditas', 'cartas-sin-sello']
+      ['es-por-los-jajas', 'subterraneo', 'el-lugar-al-que-volver', 'sesiones-acusticas-ineditas', 'cartas-sin-sello']
     );
 
     const customAlbums: Album[] = [

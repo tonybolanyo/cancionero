@@ -1,5 +1,5 @@
 ---
-id: "cancion-1796640297951"
+id: "no-jose-luis-2"
 title: "No, José Luis"
 status: "published"
 year: 2025

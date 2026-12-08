@@ -1,5 +1,5 @@
 ---
-id: "cancion-1796640184606"
+id: "la-suerte-a-su-modo-2"
 title: "La suerte, a su modo"
 status: "published"
 year: 2026

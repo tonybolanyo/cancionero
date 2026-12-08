@@ -124,6 +124,7 @@ describe('Song slug generation & duplicate title detection', () => {
     }
 
     // Verify catalog.json and albums.json integrity
+    assert.strictEqual(INITIAL_SONGS.length, mdFiles.length);
     const songIds = new Set(INITIAL_SONGS.map((s) => s.id));
     for (const legacyId of Object.keys(LEGACY_RENAMED_SONG_ID_MAP)) {
       assert.strictEqual(songIds.has(legacyId), false, `Legacy ID found in catalog.json: ${legacyId}`);
@@ -139,6 +140,10 @@ describe('Song slug generation & duplicate title detection', () => {
           LEGACY_TIMESTAMP_ID_REGEX.test(track.songId),
           false,
           `Legacy songId in album ${album.id}: ${track.songId}`
+        );
+        assert.ok(
+          songIds.has(track.songId),
+          `Album ${album.id} references missing songId: ${track.songId}`
         );
       }
     }

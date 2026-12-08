@@ -1,5 +1,5 @@
 ---
-id: "cancion-1796640509635"
+id: "tolerancia-a-la-lucidez-2"
 title: "Tolerancia a la lucidez"
 status: "published"
 year: 2026

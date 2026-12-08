@@ -1,5 +1,5 @@
 ---
-id: "cancion-1796640243134"
+id: "mantra-del-cambio"
 title: "Mantra del cambio"
 status: "published"
 year: 2025

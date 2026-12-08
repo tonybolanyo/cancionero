@@ -1,5 +1,5 @@
 ---
-id: "cancion-1796640009230"
+id: "cerveza-y-diablo-del-sur"
 title: "Cerveza y díablo del sur"
 status: "published"
 year: 2026

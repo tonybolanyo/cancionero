@@ -1,5 +1,5 @@
 ---
-id: "cancion-1796640067122"
+id: "el-capitan-esta-triste-2"
 title: "El capitán está triste"
 status: "published"
 year: 2026
