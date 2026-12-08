@@ -1,5 +1,37 @@
 [
   {
+    "id": "cancion-1796742760750",
+    "title": "Domingo",
+    "status": "private",
+    "year": 2025,
+    "genre": "Canción de Autor",
+    "key": "Am",
+    "tempo": 96,
+    "timeSignature": "4/4",
+    "tuning": "Estándar (EADGBE)",
+    "isPrivateDemo": true,
+    "audioTakes": [
+      {
+        "id": "take-1796742760751-xq2q",
+        "label": "Domingo",
+        "category": "Demo",
+        "localBlobKey": "take_cancion-1796742760751_take-1796742760751-xq2q",
+        "isPrivateDemo": true,
+        "mimeType": "audio/mpeg",
+        "createdAt": "2026-12-08T15:12:41.041Z"
+      }
+    ],
+    "primaryAudioTakeId": "take-1796742760751-xq2q",
+    "notes": "Álbum original: Inéditas",
+    "tags": [
+      "acústico",
+      "maqueta"
+    ],
+    "lyrics": "Anoche la ciudad bailaba con tacones altos y copas vacías,\ny hoy, mientras duerme, las calles bostezan.\nEs domingo por la mañana, y el mundo parece un bar cerrado.\n\nLa acera guarda secretos de un sábado borracho,\ncolillas y besos rotos en portales de despacho.\nUn perro callejero se estira en su rincón,\ny el sol bosteza perezoso sobre el viejo malecón.\n\nDomingo, con resaca de luces y ruido,\nla calma se cuela por el hueco del olvido.\nLas horas caminan descalzas, sin prisa,\nmientras la ciudad se cura las heridas.\n\nEn el café de siempre alguien hojea un periódico viejo,\nla camarera tararea un bolero sin reflejo.\nEl reloj de la iglesia marca las diez y media,\ny un borracho rezagado busca su última tragedia.\n\nY ahí estás tú, con tu pijama arrugado,\nmirando al techo como quien busca un milagro.\nLa vida se detiene en este paréntesis extraño,\ndonde el lunes aún es solo un rumor lejano.\n\nDomingo, con resaca de luces y ruido,\nla calma se cuela por el hueco del olvido.\nLas almas flotan como barcos varados,\nen este limbo dulce de sueños pausados.\n\nUna pareja cruza la plaza sin decirse nada,\nsus sombras se alargan como promesas gastadas.\nEl viento barre las hojas del parque dormido,\ny yo me pierdo en este instante tan sencillo.\n\nQue dure esta tregua entre el ruido y la rutina,\nque el lunes no llegue a romper esta esquina.\nDomingo de resaca, domingo bendito,\ndonde hasta el tiempo parece infinito.",
+    "createdAt": "2026-12-08T15:12:53.516Z",
+    "updatedAt": "2026-12-08T15:12:53.516Z"
+  },
+  {
     "id": "cancion-1796742708452",
     "title": "De hermanos y cuentos",
     "status": "private",
@@ -1324,7 +1356,7 @@
       "musicalNotes": "Tonalidad A# analizada con Essentia WASM."
     },
     "createdAt": "2026-12-08T15:12:17.500Z",
-    "updatedAt": "2026-12-08T15:12:17.500Z"
+    "updatedAt": "2026-12-08T15:12:24.866Z"
   },
   {
     "id": "cancion-1796742649761",
