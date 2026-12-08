@@ -110,10 +110,16 @@
         "songId": "cancion-1796741147805",
         "title": "Calcetines rebeldes",
         "order": 2
+      },
+      {
+        "id": "track-1796741271133",
+        "songId": "cancion-1796741235904",
+        "title": "El hada de las chuches",
+        "order": 3
       }
     ],
     "createdAt": "2026-12-07T12:11:37.831Z",
-    "updatedAt": "2026-12-08T14:46:43.589Z"
+    "updatedAt": "2026-12-08T14:47:51.133Z"
   },
   {
     "id": "subterraneo",
