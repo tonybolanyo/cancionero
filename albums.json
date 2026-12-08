@@ -128,10 +128,16 @@
         "songId": "cancion-1796741323116",
         "title": "La daily de las nueve",
         "order": 5
+      },
+      {
+        "id": "track-1796741388946",
+        "songId": "cancion-1796741367487",
+        "title": "Las gafas nuevas",
+        "order": 6
       }
     ],
     "createdAt": "2026-12-07T12:11:37.831Z",
-    "updatedAt": "2026-12-08T14:49:13.161Z"
+    "updatedAt": "2026-12-08T14:49:48.946Z"
   },
   {
     "id": "subterraneo",
