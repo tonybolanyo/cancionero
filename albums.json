@@ -104,10 +104,16 @@
         "title": "Fulgencio (sabe lo que has hecho)",
         "order": 1,
         "duration": ""
+      },
+      {
+        "id": "track-1796741203589",
+        "songId": "cancion-1796741147805",
+        "title": "Calcetines rebeldes",
+        "order": 2
       }
     ],
     "createdAt": "2026-12-07T12:11:37.831Z",
-    "updatedAt": "2026-12-07T12:23:37.298Z"
+    "updatedAt": "2026-12-08T14:46:43.589Z"
   },
   {
     "id": "subterraneo",
