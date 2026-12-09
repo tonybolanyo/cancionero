@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.22.28] - 2026-12-09
+
+### 🎉 Features
+
+- nueva composición en el cancionero ([fd04fe7](../../commit/fd04fe7)) - Tony G. Bolaño
+- nueva composición en el cancionero ([00d2817](../../commit/00d2817)) - Tony G. Bolaño
+
+---
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
 ## [2.22.27] - 2026-12-09
 
 ### 🎉 Features
