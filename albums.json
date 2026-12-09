@@ -327,10 +327,16 @@
         "title": "Tolerancia a la lucidez",
         "order": 11,
         "duration": ""
+      },
+      {
+        "id": "track-1796840135694",
+        "songId": "mi-problema-gira",
+        "title": "Mi problema gira",
+        "order": 12
       }
     ],
     "createdAt": "2026-12-07T11:17:47.399Z",
-    "updatedAt": "2026-12-08T20:51:40.729Z"
+    "updatedAt": "2026-12-09T18:15:35.732Z"
   },
   {
     "id": "el-lugar-al-que-volver",
