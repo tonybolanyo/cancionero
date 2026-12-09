@@ -556,7 +556,7 @@ export const GitSyncWorkspace: React.FC<GitSyncWorkspaceProps> = ({
                 : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text-primary)]'
             }`}
           >
-            Estado del Repositorio ({gitStatus.isClean ? 'Limpio' : `${gitStatus.modified.length + gitStatus.created.length} pendientes`})
+            Estado del Repositorio ({gitStatus.isClean ? 'Limpio' : `${gitStatus.modified.length + gitStatus.created.length + gitStatus.deleted.length} pendientes`})
           </button>
           <button
             onClick={() => setActiveTab('history')}

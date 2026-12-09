@@ -23,6 +23,7 @@ if (typeof globalThis.localStorage === 'undefined') {
 
 import { GitHubSyncService } from '../src/services/githubSyncService';
 import { StorageService } from '../src/services/storageService';
+import { setRuntimeAuthorSession } from '../src/utils/authConfig';
 
 const originalFetch = global.fetch;
 const originalWindow = (globalThis as any).window;
@@ -54,6 +55,7 @@ describe('CAL-03: GitHubSyncService conflict merge & sync resilience', () => {
   });
 
   afterEach(() => {
+    setRuntimeAuthorSession(false, null);
     global.fetch = originalFetch;
     (globalThis as any).window = originalWindow;
     GitHubSyncService.resetSyncStateForTesting();
@@ -630,5 +632,87 @@ describe('CAL-06: Atomic Git Data API commits, sync reentrancy lock & SHA/timest
     const secondById = new Map((secondSync.songs || []).map(s => [s.id, s]));
     assert.equal(secondById.get('tema-sin-snapshot')?.title, 'Borrador Local Reciente');
   });
+
+  it('pushFullCatalog omits sha:null delete entries absent from remote base_tree and stale remote sync does not resurrect deleted songs', async () => {
+    setRuntimeAuthorSession(true, 'valid_token');
+    const kept = makeSong({ id: 'companera', title: 'Compañera' });
+    const phantom = makeSong({ id: 'cancion-1795526575419', title: 'Compañera' });
+    StorageService.saveSongs([kept, phantom]);
+    StorageService.saveSnapshot([kept, phantom]);
+
+    const delRes = StorageService.deleteSong(phantom.id, true);
+    let sentTree: Array<{ path: string; sha: string | null }> = [];
+
+    global.fetch = (async (input: string | URL | Request, init?: any) => {
+      const url = String(input);
+      const method = init?.method || 'GET';
+      const body = init?.body ? JSON.parse(init.body) : undefined;
+
+      if (url.endsWith('/git/ref/heads/main')) {
+        return { ok: true, status: 200, json: async () => ({ object: { sha: 'head-del-1' } }) } as Response;
+      }
+      if (url.endsWith('/git/commits/head-del-1')) {
+        return { ok: true, status: 200, json: async () => ({ sha: 'head-del-1', tree: { sha: 'tree-del-1' } }) } as Response;
+      }
+      if (url.includes('/git/trees/tree-del-1?recursive=1') && method === 'GET') {
+        // Remote tree only has companera.md (cancion-1795526575419.md already deleted)
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            truncated: false,
+            tree: [{ path: 'songs/companera.md', type: 'blob' }, { path: 'catalog.json', type: 'blob' }]
+          })
+        } as Response;
+      }
+      if (url.endsWith('/git/blobs')) {
+        return { ok: true, status: 201, json: async () => ({ sha: 'blob-del-1' }) } as Response;
+      }
+      if (url.endsWith('/git/trees') && method === 'POST') {
+        sentTree = body.tree;
+        return { ok: true, status: 201, json: async () => ({ sha: 'tree-del-2' }) } as Response;
+      }
+      if (url.endsWith('/git/commits') && method === 'POST') {
+        return { ok: true, status: 201, json: async () => ({ sha: 'commit-del-1' }) } as Response;
+      }
+      if (url.endsWith('/git/refs/heads/main') && method === 'PATCH') {
+        return { ok: true, status: 200, json: async () => ({ object: { sha: 'commit-del-1' } }) } as Response;
+      }
+      return { ok: false, status: 404, json: async () => ({}) } as Response;
+    }) as typeof fetch;
+
+    const pushRes = await GitHubSyncService.pushFullCatalog(
+      delRes.songs,
+      'delete: eliminar copia duplicada',
+      'valid_token',
+      { owner: 'tonygb', repo: 'cancionero', branch: 'main' },
+      { deletedPaths: [`songs/${phantom.id}.md`] }
+    );
+
+    assert.equal(pushRes.success, true);
+    assert.equal(sentTree.some(e => e.path === `songs/${phantom.id}.md`), false);
+    assert.ok(sentTree.some(e => e.path === 'catalog.json'));
+
+    // Stale CDN returning both copies must not resurrect the deleted duplicate
+    global.fetch = (async () => ({
+      ok: true,
+      status: 200,
+      headers: new Headers({ etag: '"etag-stale-cdn"' }),
+      json: async () => ({
+        sha: 'stale-sha',
+        content: encodeUtf8Base64(JSON.stringify([kept, phantom]))
+      })
+    })) as unknown as typeof fetch;
+
+    const syncRes = await GitHubSyncService.syncCatalogFromRemote(
+      'valid_token',
+      { owner: 'tonygb', repo: 'cancionero', branch: 'main' },
+      { forceReload: true }
+    );
+    assert.equal(syncRes.success, true);
+    assert.equal(syncRes.songs?.some(s => s.id === phantom.id), false);
+    assert.equal(syncRes.songs?.filter(s => s.title === 'Compañera').length, 1);
+  });
 });
+
 

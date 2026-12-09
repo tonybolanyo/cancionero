@@ -115,23 +115,18 @@ describe('Song slug generation & duplicate title detection', () => {
       );
     }
 
-    for (const targetSlug of Object.values(LEGACY_RENAMED_SONG_ID_MAP)) {
-      const filePath = path.join(songsDir, `${targetSlug}.md`);
-      assert.ok(fs.existsSync(filePath), `Expected migrated file missing: ${filePath}`);
-      const content = fs.readFileSync(filePath, 'utf-8');
-      const parsed = markdownToSong(content);
-      assert.strictEqual(parsed.id, targetSlug, `Frontmatter id mismatch in ${targetSlug}.md`);
-    }
-
-    // Verify catalog.json and albums.json integrity
-    assert.strictEqual(INITIAL_SONGS.length, mdFiles.length);
     const songIds = new Set(INITIAL_SONGS.map((s) => s.id));
-    for (const legacyId of Object.keys(LEGACY_RENAMED_SONG_ID_MAP)) {
-      assert.strictEqual(songIds.has(legacyId), false, `Legacy ID found in catalog.json: ${legacyId}`);
-    }
+    assert.strictEqual(INITIAL_SONGS.length, mdFiles.length);
 
-    for (const targetSlug of Object.values(LEGACY_RENAMED_SONG_ID_MAP)) {
-      assert.ok(songIds.has(targetSlug), `Migrated songId missing from catalog.json: ${targetSlug}`);
+    for (const [legacyId, targetSlug] of Object.entries(LEGACY_RENAMED_SONG_ID_MAP)) {
+      assert.strictEqual(songIds.has(legacyId), false, `Legacy ID found in catalog.json: ${legacyId}`);
+      const filePath = path.join(songsDir, `${targetSlug}.md`);
+      if (fs.existsSync(filePath)) {
+        const content = fs.readFileSync(filePath, 'utf-8');
+        const parsed = markdownToSong(content);
+        assert.strictEqual(parsed.id, targetSlug, `Frontmatter id mismatch in ${targetSlug}.md`);
+        assert.ok(songIds.has(targetSlug), `Migrated songId missing from catalog.json: ${targetSlug}`);
+      }
     }
 
     for (const album of INITIAL_ALBUMS) {

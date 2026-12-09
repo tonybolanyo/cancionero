@@ -608,36 +608,29 @@
         "duration": "4:02"
       },
       {
-        "id": "track-s5",
-        "songId": "emilio-y-dolores",
-        "title": "Emilio y Dolores",
-        "order": 5,
-        "duration": "3:50"
-      },
-      {
         "id": "track-s6",
         "songId": "derecho-a-olvidar",
         "title": "Derecho a olvidar",
-        "order": 6,
+        "order": 5,
         "duration": "2:45"
       },
       {
         "id": "track-s7",
         "songId": "si-me-pierdo",
         "title": "Si me pierdo",
-        "order": 7,
+        "order": 6,
         "duration": "3:05"
       },
       {
         "id": "track-s8",
         "songId": "cuerdas-que-no-callan",
         "title": "Cuerdas que no callan",
-        "order": 8,
+        "order": 7,
         "duration": "3:34"
       }
     ],
     "createdAt": "2025-01-15T10:00:00.000Z",
-    "updatedAt": "2026-12-08T09:48:56.240Z"
+    "updatedAt": "2026-12-09T17:25:00.000Z"
   },
   {
     "id": "cartas-sin-sello",

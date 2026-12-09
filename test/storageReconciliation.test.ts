@@ -282,4 +282,68 @@ describe('CAL-03: StorageService reconciliation', () => {
     const migratedVasos = result.songs.find(s => s.id === 'vasos-y-risas');
     assert.equal(migratedVasos?.lyrics, '[C] Edición local no subida aún');
   });
+
+  it('never re-introduces legacy cancion-<timestamp> duplicate when canonical slug also exists in incoming catalog', () => {
+    const canonical = makeSong({
+      id: 'companera',
+      title: 'Compañera',
+      lyrics: '[A] Versión canónica',
+      updatedAt: '2026-12-04T22:10:21.183Z'
+    });
+    const legacyDuplicate = makeSong({
+      id: 'cancion-1795526575419',
+      title: 'Compañera',
+      lyrics: '[A] Copia duplicada',
+      updatedAt: '2026-12-04T22:10:21.183Z'
+    });
+
+    StorageService.saveSongs([canonical, legacyDuplicate]);
+    StorageService.saveSnapshot([canonical, legacyDuplicate]);
+
+    const result = StorageService.reconcileWithCatalog(
+      [canonical, legacyDuplicate],
+      [legacyDuplicate, canonical],
+      'catalog.json'
+    );
+
+    const companeraEntries = result.songs.filter(s => s.title === 'Compañera');
+    assert.equal(companeraEntries.length, 1);
+    assert.equal(companeraEntries[0].id, 'companera');
+  });
+
+  it('keeps locally deleted song absent on stale remote sync and allows genuine newer remote recreation', () => {
+    const song = makeSong({
+      id: 'tema-borrado-local',
+      title: 'Tema Borrado Local',
+      updatedAt: '2026-01-01T00:00:00.000Z'
+    });
+    const kept = makeSong({ id: 'tema-fijo', title: 'Tema Fijo' });
+
+    StorageService.saveSongs([song, kept]);
+    StorageService.saveSnapshot([song, kept]);
+    const deleteRes = StorageService.deleteSong(song.id, true);
+
+    // Stale remote still returning the old version must NOT resurrect it
+    const staleSync = StorageService.reconcileWithCatalog(
+      deleteRes.songs,
+      [song, kept],
+      'GitHub CDN'
+    );
+    assert.equal(staleSync.songs.some(s => s.id === song.id), false);
+
+    // Recreated remote song strictly newer than deletion timestamp CAN re-enter and clear tombstone
+    const recreated = makeSong({
+      id: song.id,
+      title: 'Tema Recreado',
+      updatedAt: new Date(Date.now() + 60_000).toISOString()
+    });
+    const newerSync = StorageService.reconcileWithCatalog(
+      staleSync.songs,
+      [recreated, kept],
+      'GitHub API'
+    );
+    assert.equal(newerSync.songs.some(s => s.id === song.id && s.title === 'Tema Recreado'), true);
+    assert.equal(StorageService.getDeletedSongs()[song.id], undefined);
+  });
 });
+

@@ -4,7 +4,7 @@ import { INITIAL_SONGS } from '../data/initialSongs';
 import { INITIAL_ALBUMS } from '../data/initialAlbums';
 import { songToMarkdown, markdownToSong, isValidPlayableAudioUrl } from '../utils/markdownParser';
 import { isStoredSessionAuthorized, AUTHORIZED_GITHUB_USER } from '../utils/authConfig';
-import { IndexedDbStore, KV_KEYS, MigrationBundle } from './indexedDbStore';
+import { IndexedDbStore, KV_KEYS, MigrationBundle, DeletedSongTombstone } from './indexedDbStore';
 import { sortAlbumsByPublishedDesc } from '../utils/catalogSorting';
 import {
   LEGACY_RENAMED_SONG_ID_MAP,
@@ -25,6 +25,7 @@ export const STORAGE_KEY_SETLISTS = 'cancionero_saved_setlists';
 export const STORAGE_KEY_COMMITS = 'tony_cancionero_git_commits_v1';
 export const STORAGE_KEY_LAST_COMMITTED_SNAPSHOT = 'tony_cancionero_git_snapshot_v1';
 export const STORAGE_KEY_BACKUPS = 'tony_cancionero_backup_points_v1';
+export const STORAGE_KEY_DELETED_SONGS = 'tony_cancionero_deleted_songs_v1';
 
 const LEGACY_DATA_KEYS = [
   STORAGE_KEY_SONGS,
@@ -32,10 +33,11 @@ const LEGACY_DATA_KEYS = [
   STORAGE_KEY_SETLISTS,
   STORAGE_KEY_COMMITS,
   STORAGE_KEY_LAST_COMMITTED_SNAPSHOT,
-  STORAGE_KEY_BACKUPS
+  STORAGE_KEY_BACKUPS,
+  STORAGE_KEY_DELETED_SONGS
 ] as const;
 
-export type { SongBackupPoint };
+export type { SongBackupPoint, DeletedSongTombstone };
 export { MAX_BACKUP_POINTS };
 
 export interface SongVersionRecord {
@@ -177,13 +179,15 @@ export class StorageService {
     commits: GitCommit[] | null;
     snapshot: Record<string, string> | null;
     backups: SongBackupPoint[] | null;
+    deletedSongs: Record<string, DeletedSongTombstone> | null;
   } = {
     songs: null,
     albums: null,
     setlists: null,
     commits: null,
     snapshot: null,
-    backups: null
+    backups: null,
+    deletedSongs: null
   };
 
   private static isHydrated = false;
@@ -241,7 +245,8 @@ export class StorageService {
       setlists: null,
       commits: null,
       snapshot: null,
-      backups: null
+      backups: null,
+      deletedSongs: null
     };
     this.isHydrated = false;
     this.initPromise = null;
@@ -293,7 +298,8 @@ export class StorageService {
       existingDbSetlists,
       existingDbCommits,
       existingDbSnapshot,
-      existingDbBackups
+      existingDbBackups,
+      existingDbDeletedSongs
     ] = await Promise.all([
       IndexedDbStore.getKV<{ completed: boolean; migratedAt: string; migratedKeys: string[] }>(KV_KEYS.MIGRATION_V1),
       IndexedDbStore.getAllSongs(),
@@ -301,7 +307,8 @@ export class StorageService {
       IndexedDbStore.getKV<SavedSetlist[]>(KV_KEYS.SETLISTS),
       IndexedDbStore.getKV<GitCommit[]>(KV_KEYS.COMMITS),
       IndexedDbStore.getKV<Record<string, string>>(KV_KEYS.SNAPSHOT),
-      IndexedDbStore.getKV<Array<StoredBackupEntry | SongBackupPoint>>(KV_KEYS.BACKUPS)
+      IndexedDbStore.getKV<Array<StoredBackupEntry | SongBackupPoint>>(KV_KEYS.BACKUPS),
+      IndexedDbStore.getKV<Record<string, DeletedSongTombstone>>(KV_KEYS.DELETED_SONGS)
     ]);
 
     let dbSongs = existingDbSongs;
@@ -310,6 +317,7 @@ export class StorageService {
     let dbCommits = existingDbCommits;
     let dbSnapshot = existingDbSnapshot;
     let dbBackups = existingDbBackups;
+    let dbDeletedSongs = existingDbDeletedSongs;
 
     // 2. Transparent one-time migration from legacy localStorage keys
     const legacySongs = safeReadLocalStorageJson<Song[]>(STORAGE_KEY_SONGS);
@@ -318,6 +326,7 @@ export class StorageService {
     const legacyCommits = safeReadLocalStorageJson<GitCommit[]>(STORAGE_KEY_COMMITS);
     const legacySnapshot = safeReadLocalStorageJson<Record<string, string>>(STORAGE_KEY_LAST_COMMITTED_SNAPSHOT);
     const legacyBackups = safeReadLocalStorageJson<Array<StoredBackupEntry | SongBackupPoint>>(STORAGE_KEY_BACKUPS);
+    const legacyDeletedSongs = safeReadLocalStorageJson<Record<string, DeletedSongTombstone>>(STORAGE_KEY_DELETED_SONGS);
 
     const hasLegacyKeys =
       legacySongs !== null ||
@@ -325,7 +334,8 @@ export class StorageService {
       legacySetlists !== null ||
       legacyCommits !== null ||
       legacySnapshot !== null ||
-      legacyBackups !== null;
+      legacyBackups !== null ||
+      legacyDeletedSongs !== null;
 
     if (hasLegacyKeys || !migrationMeta?.completed) {
       const bundle: MigrationBundle = {};
@@ -370,6 +380,12 @@ export class StorageService {
         migratedKeys.push(STORAGE_KEY_BACKUPS);
       }
 
+      if (legacyDeletedSongs && typeof legacyDeletedSongs === 'object' && !Array.isArray(legacyDeletedSongs) && !dbDeletedSongs) {
+        bundle.deletedSongs = legacyDeletedSongs;
+        dbDeletedSongs = legacyDeletedSongs;
+        migratedKeys.push(STORAGE_KEY_DELETED_SONGS);
+      }
+
       bundle.migrationMeta = {
         completed: true,
         migratedAt: new Date().toISOString(),
@@ -384,8 +400,9 @@ export class StorageService {
       }
     }
 
-    // 3. Hydrate in-memory cache (snapshot, commits, backups, albums, setlists BEFORE songs reconciliation)
+    // 3. Hydrate in-memory cache (snapshot, deletedSongs, commits, backups, albums, setlists BEFORE songs reconciliation)
     this.cache.snapshot = dbSnapshot && typeof dbSnapshot === 'object' ? dbSnapshot : {};
+    this.cache.deletedSongs = dbDeletedSongs && typeof dbDeletedSongs === 'object' ? dbDeletedSongs : {};
 
     if (Array.isArray(dbCommits) && dbCommits.length > 0) {
       this.cache.commits = dbCommits;
@@ -471,6 +488,11 @@ export class StorageService {
     }
 
     const snapshot = this.getSnapshot();
+    const deletedSongs = this.getDeletedSongs();
+    const nextDeletedSongs: Record<string, DeletedSongTombstone> = { ...deletedSongs };
+    let deletedSongsChanged = false;
+    const isBundledSource = sourceName.includes('INITIAL_SONGS');
+
     const localMap = new Map<string, Song>();
     (localSongs || []).forEach(s => localMap.set(s.id, s));
 
@@ -491,7 +513,7 @@ export class StorageService {
         const wasLocallyModified =
           committedMarkdown !== undefined && localMarkdown.trim() !== committedMarkdown.trim();
 
-        if (!localMap.has(migratedSlugId) && wasLocallyModified) {
+        if (!localMap.has(migratedSlugId) && wasLocallyModified && !nextDeletedSongs[migratedSlugId]) {
           const migratedSong: Song = { ...ls, id: migratedSlugId };
           localMap.set(migratedSlugId, migratedSong);
           migratedLocalSongs.push(migratedSong);
@@ -519,6 +541,25 @@ export class StorageService {
 
     // 1. Process incoming songs from repository/catalog
     for (const incomingSong of incomingSongs) {
+      // Never re-introduce an obsolete legacy cancion-<timestamp> ID when its canonical slug exists or was deleted
+      const migratedTargetId = LEGACY_RENAMED_SONG_ID_MAP[incomingSong.id];
+      if (migratedTargetId) {
+        if (incomingIdSet.has(migratedTargetId) || localMap.has(migratedTargetId)) {
+          continue;
+        }
+        const targetTombstone = nextDeletedSongs[migratedTargetId];
+        if (targetTombstone) {
+          const incomingTs = Date.parse(incomingSong.updatedAt || '');
+          const cutoffMs = Math.max(
+            Date.parse(targetTombstone.deletedAt || '0') || 0,
+            Date.parse(targetTombstone.songUpdatedAt || '0') || 0
+          );
+          if (isBundledSource || !Number.isFinite(incomingTs) || incomingTs <= cutoffMs) {
+            continue;
+          }
+        }
+      }
+
       handledIds.add(incomingSong.id);
       const localSong = localMap.get(incomingSong.id);
 
@@ -538,6 +579,24 @@ export class StorageService {
       };
 
       if (!localSong) {
+        const tombstone = nextDeletedSongs[incomingSong.id];
+        if (tombstone) {
+          if (isBundledSource) {
+            continue;
+          }
+          const incomingTs = Date.parse(resolvedIncoming.updatedAt || '');
+          const cutoffMs = Math.max(
+            Date.parse(tombstone.deletedAt || '0') || 0,
+            Date.parse(tombstone.songUpdatedAt || '0') || 0
+          );
+          if (!Number.isFinite(incomingTs) || incomingTs <= cutoffMs) {
+            continue;
+          }
+          // Remote song was recreated/updated strictly after the local deletion
+          delete nextDeletedSongs[incomingSong.id];
+          deletedSongsChanged = true;
+        }
+
         // New song from repository! Add it seamlessly.
         reconciledSongs.push(resolvedIncoming);
         nextSnapshot[resolvedIncoming.id] = this.getSongMarkdownCached(resolvedIncoming);
@@ -655,6 +714,10 @@ export class StorageService {
       return (b.year || 0) - (a.year || 0);
     });
 
+    if (deletedSongsChanged) {
+      this.saveDeletedSongs(nextDeletedSongs);
+    }
+
     if (hasChanges) {
       this.saveSongs(reconciledSongs);
       this.saveRawSnapshot(nextSnapshot);
@@ -756,6 +819,8 @@ export class StorageService {
       updatedList = [sanitizedSong, ...songs];
     }
 
+    this.clearDeletedSongTombstone(sanitizedSong.id);
+
     this.cache.songs = updatedList;
     if (IndexedDbStore.isAvailable()) {
       const orderIds = updatedList.map(s => s.id);
@@ -767,13 +832,14 @@ export class StorageService {
   }
 
   /**
-   * Delete a song by ID, cleaning up snapshot and recording local commit
+   * Delete a song by ID, cleaning up snapshot, album track references, recording tombstone & local commit
    */
   static deleteSong(id: string, autoCommit: boolean = true): { success: boolean; songs: Song[]; deletedSong?: Song } {
     this.assertAuthorAuthorized('eliminar canciones');
     const songs = this.getSongs();
     const targetSong = songs.find(s => s.id === id);
     const filtered = songs.filter(s => s.id !== id);
+    const now = new Date().toISOString();
 
     this.cache.songs = filtered;
     if (IndexedDbStore.isAvailable()) {
@@ -781,6 +847,29 @@ export class StorageService {
       this.enqueueDbWrite(() => IndexedDbStore.deleteSong(id, orderIds));
     } else {
       safeWriteLocalStorageJson(STORAGE_KEY_SONGS, filtered);
+    }
+
+    // Record persistent deletion tombstone so INITIAL_SONGS or stale remote catalogs never resurrect the deleted song
+    this.recordDeletedSongTombstone(id, targetSong?.updatedAt, now);
+
+    // Clean up any album track references to the deleted song
+    const currentAlbums = this.getAlbums();
+    let albumsChanged = false;
+    const cleanedAlbums = currentAlbums.map(album => {
+      const hasTrack = (album.tracks || []).some(t => t.songId === id);
+      if (!hasTrack) return album;
+      albumsChanged = true;
+      const remainingTracks = (album.tracks || [])
+        .filter(t => t.songId !== id)
+        .map((t, index) => ({ ...t, order: index + 1 }));
+      return {
+        ...album,
+        tracks: remainingTracks,
+        updatedAt: now
+      };
+    });
+    if (albumsChanged) {
+      this.saveAlbums(cleanedAlbums);
     }
 
     // Clean up snapshot entry for this song
@@ -796,7 +885,7 @@ export class StorageService {
         hash: Math.random().toString(16).substring(2, 9),
         message: `delete: eliminar canción "${targetSong.title}" (songs/${id}.md)`,
         author: 'Tony (Autor)',
-        timestamp: new Date().toISOString(),
+        timestamp: now,
         filesChanged: [`songs/${id}.md`],
         snapshot: { ...this.getSnapshot() }
       };
@@ -862,6 +951,8 @@ export class StorageService {
     const updatedSongs = [...songs];
     updatedSongs[songIndex] = renamedSong;
     this.saveSongs(updatedSongs);
+    this.recordDeletedSongTombstone(oldId, targetSong.updatedAt, renamedSong.updatedAt);
+    this.clearDeletedSongTombstone(cleanNewId);
 
     // Update snapshot: move snapshot[oldId] to snapshot[cleanNewId]
     const snapshot = this.getSnapshot();
@@ -998,6 +1089,56 @@ export class StorageService {
   static saveSnapshot(songs: Song[]): void {
     const snapshot = this.buildSnapshotRecord(songs);
     this.saveRawSnapshot(snapshot);
+  }
+
+  /**
+   * Tombstones dictionary for locally deleted/renamed songs keyed by song ID
+   */
+  static getDeletedSongs(): Record<string, DeletedSongTombstone> {
+    if (IndexedDbStore.isAvailable()) {
+      return this.cache.deletedSongs ?? {};
+    }
+
+    const stored = safeReadLocalStorageJson<Record<string, DeletedSongTombstone>>(STORAGE_KEY_DELETED_SONGS);
+    if (stored && typeof stored === 'object' && !Array.isArray(stored)) {
+      return stored;
+    }
+    return {};
+  }
+
+  static saveDeletedSongs(deletedSongs: Record<string, DeletedSongTombstone>): void {
+    this.cache.deletedSongs = deletedSongs;
+    if (IndexedDbStore.isAvailable()) {
+      this.enqueueDbWrite(() => IndexedDbStore.setKV(KV_KEYS.DELETED_SONGS, deletedSongs));
+    } else {
+      safeWriteLocalStorageJson(STORAGE_KEY_DELETED_SONGS, deletedSongs);
+    }
+  }
+
+  static recordDeletedSongTombstone(
+    songId: string,
+    songUpdatedAt?: string,
+    deletedAt: string = new Date().toISOString()
+  ): void {
+    if (!songId) return;
+    const current = this.getDeletedSongs();
+    const next: Record<string, DeletedSongTombstone> = {
+      ...current,
+      [songId]: {
+        deletedAt,
+        ...(songUpdatedAt ? { songUpdatedAt } : {})
+      }
+    };
+    this.saveDeletedSongs(next);
+  }
+
+  static clearDeletedSongTombstone(songId: string): void {
+    if (!songId) return;
+    const current = this.getDeletedSongs();
+    if (!current[songId]) return;
+    const next = { ...current };
+    delete next[songId];
+    this.saveDeletedSongs(next);
   }
 
   /**
@@ -1144,6 +1285,7 @@ export class StorageService {
       'Backup automático previo a restablecer catálogo inicial de demostración',
       'pre_reset'
     );
+    this.saveDeletedSongs({});
     this.saveSongs(INITIAL_SONGS);
     this.saveSnapshot(INITIAL_SONGS);
     const initialCommits = createInitialCommits();
@@ -1228,6 +1370,8 @@ export class StorageService {
       if (incomingSongs.length > 0) {
         const existing = this.getSongs();
         const existingMap = new Map(existing.map(s => [s.id, s]));
+        const deletedMap = { ...this.getDeletedSongs() };
+        let deletedChanged = false;
 
         incomingSongs.forEach(item => {
           if (item && item.id && item.title) {
@@ -1237,10 +1381,17 @@ export class StorageService {
               lyrics: item.lyrics || '',
               updatedAt: item.updatedAt || new Date().toISOString()
             });
+            if (deletedMap[item.id]) {
+              delete deletedMap[item.id];
+              deletedChanged = true;
+            }
             addedOrUpdated++;
           }
         });
 
+        if (deletedChanged) {
+          this.saveDeletedSongs(deletedMap);
+        }
         const merged = Array.from(existingMap.values());
         this.saveSongs(merged);
       }
@@ -1409,6 +1560,7 @@ export class StorageService {
         throw new Error('El contenido del backup no es un catálogo de canciones válido.');
       }
 
+      this.saveDeletedSongs({});
       this.saveSongs(parsedSongs);
       this.saveSnapshot(parsedSongs);
 

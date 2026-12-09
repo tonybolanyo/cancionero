@@ -824,7 +824,29 @@ async function startServer() {
         treeEntries.push(...batchResults);
       }
 
-      for (const delFile of filesToDelete) {
+      let effectiveFilesToDelete = filesToDelete;
+      if (filesToDelete.length > 0) {
+        try {
+          const baseTreeRes = await fetch(`${apiBase}/git/trees/${baseTreeSha}?recursive=1`, {
+            method: 'GET',
+            headers: ghHeaders,
+            cache: 'no-cache'
+          });
+          if (baseTreeRes.ok) {
+            const baseTreeData = await baseTreeRes.json();
+            if (Array.isArray(baseTreeData?.tree) && !baseTreeData.truncated) {
+              const existingTreePaths = new Set(
+                baseTreeData.tree.map((entry: { path?: string }) => entry?.path).filter(Boolean)
+              );
+              effectiveFilesToDelete = filesToDelete.filter(f => existingTreePaths.has(f.path));
+            }
+          }
+        } catch {
+          // Fall back to sending requested deletions if tree lookup fails
+        }
+      }
+
+      for (const delFile of effectiveFilesToDelete) {
         treeEntries.push({
           path: delFile.path,
           mode: '100644',

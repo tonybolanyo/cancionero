@@ -40,7 +40,7 @@ export const DeleteSongModal: React.FC<DeleteSongModalProps> = ({
     setErrorMessage(null);
 
     try {
-      // 1. Delete from local storage and update git commits
+      // 1. Delete from local storage and update git commits + tombstone
       const result = StorageService.deleteSong(song.id, autoCommit);
 
       if (!result.success) {
@@ -48,6 +48,8 @@ export const DeleteSongModal: React.FC<DeleteSongModalProps> = ({
         setIsProcessing(false);
         return;
       }
+
+      await StorageService.flush();
 
       let pushResult: PushResult | undefined;
 

@@ -483,4 +483,25 @@ describe('CAL-05: IndexedDB persistence, localStorage migration, startup-only re
     assert.ok(zip.file('albums.json'));
     assert.ok(zip.file('songs.json'));
   });
+
+  it('persists deleted canonical song tombstones across IndexedDB reloads so INITIAL_SONGS never resurrects deleted songs', async () => {
+    await StorageService.init();
+    const initialSongs = StorageService.getSongs();
+    assert.ok(initialSongs.length > 0);
+    const victim = initialSongs[0];
+
+    const delRes = StorageService.deleteSong(victim.id, true);
+    assert.equal(delRes.success, true);
+    assert.equal(StorageService.getSongById(victim.id), undefined);
+    await StorageService.flush();
+
+    // Simulate full page reload with IndexedDB intact
+    IndexedDbStore.close();
+    await StorageService.resetForTesting(false);
+    await StorageService.init();
+
+    assert.equal(StorageService.getSongById(victim.id), undefined);
+    assert.ok(StorageService.getDeletedSongs()[victim.id]);
+  });
 });
+

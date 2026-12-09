@@ -136,3 +136,72 @@ test('removing audioUrl leaves metadata, lyrics, and chords completely intact', 
   assert.deepEqual(retrieved.tags, ['acústico', 'guitarra']);
   assert.equal(retrieved.spotifyUrl, 'https://spotify.com/example');
 });
+
+test('deleteSong records a deletion tombstone and removes orphan track references from albums', () => {
+  storageMap.clear();
+
+  const songA: Song = {
+    id: 'cancion-en-album',
+    title: 'Canción en Álbum',
+    status: 'published',
+    year: 2025,
+    genre: 'Folk',
+    key: 'C',
+    lyrics: '[C] Letra',
+    createdAt: '2025-01-01T00:00:00.000Z',
+    updatedAt: '2025-05-01T00:00:00.000Z'
+  };
+  const songB: Song = {
+    id: 'otra-cancion',
+    title: 'Otra Canción',
+    status: 'published',
+    year: 2025,
+    genre: 'Folk',
+    key: 'G',
+    lyrics: '[G] Letra',
+    createdAt: '2025-01-01T00:00:00.000Z',
+    updatedAt: '2025-05-01T00:00:00.000Z'
+  };
+
+  StorageService.saveSongs([songA, songB]);
+  StorageService.saveAlbums([
+    {
+      id: 'album-prueba',
+      title: 'Álbum de Prueba',
+      tracks: [
+        { id: 't1', songId: songA.id, title: songA.title, order: 1 },
+        { id: 't2', songId: songB.id, title: songB.title, order: 2 }
+      ]
+    }
+  ]);
+
+  const res = StorageService.deleteSong(songA.id, true);
+  assert.equal(res.success, true);
+
+  const tombstones = StorageService.getDeletedSongs();
+  assert.ok(tombstones[songA.id]);
+  assert.equal(tombstones[songA.id].songUpdatedAt, '2025-05-01T00:00:00.000Z');
+
+  const updatedAlbum = StorageService.getAlbumById('album-prueba');
+  assert.ok(updatedAlbum);
+  assert.equal(updatedAlbum.tracks.length, 1);
+  assert.equal(updatedAlbum.tracks[0].songId, songB.id);
+  assert.equal(updatedAlbum.tracks[0].order, 1);
+
+  // Reconciling with bundled or stale remote catalog must NOT resurrect the deleted song
+  const afterBundled = StorageService.reconcileWithCatalog(
+    res.songs,
+    [songA, songB],
+    'repositorio empaquetado (INITIAL_SONGS)',
+    { pruneDeleted: false }
+  );
+  assert.equal(afterBundled.songs.some(s => s.id === songA.id), false);
+
+  const afterStaleRemote = StorageService.reconcileWithCatalog(
+    res.songs,
+    [songA, songB],
+    'GitHub CDN'
+  );
+  assert.equal(afterStaleRemote.songs.some(s => s.id === songA.id), false);
+});
+

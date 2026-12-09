@@ -9,21 +9,9 @@ import bundledSongsJson from '../../catalog.json';
  */
 export function loadSongsFromMarkdownFiles(): Song[] {
   const loadedSongsMap = new Map<string, Song>();
+  let loadedFromMarkdownGlob = false;
 
-  // 1. Seed from pre-bundled songs JSON so all 47 canonical songs are immediately available
-  if (Array.isArray(bundledSongsJson)) {
-    for (const item of (bundledSongsJson as Song[])) {
-      if (item && item.id) {
-        if (item.audioUrl && !isValidPlayableAudioUrl(item.audioUrl)) {
-          loadedSongsMap.set(item.id, { ...item, audioUrl: undefined });
-        } else {
-          loadedSongsMap.set(item.id, item);
-        }
-      }
-    }
-  }
-
-  // 2. Parse any markdown files available via Vite's build-time glob transform
+  // 1. Parse markdown files available via Vite's build-time glob transform (authoritative repo source)
   try {
     const globFiles = import.meta.glob('../../songs/*.md', {
       query: '?raw',
@@ -32,7 +20,11 @@ export function loadSongsFromMarkdownFiles(): Song[] {
     }) as Record<string, string>;
 
     if (globFiles && typeof globFiles === 'object') {
-      for (const [filePath, content] of Object.entries(globFiles)) {
+      const entries = Object.entries(globFiles);
+      if (entries.length > 0) {
+        loadedFromMarkdownGlob = true;
+      }
+      for (const [filePath, content] of entries) {
         if (!content || typeof content !== 'string') continue;
         const filename = filePath.split('/').pop()?.replace(/\.md$/, '') || '';
         try {
@@ -45,6 +37,19 @@ export function loadSongsFromMarkdownFiles(): Song[] {
     }
   } catch {
     // Expected in Node.js / non-Vite environments where import.meta.glob is not transformed
+  }
+
+  // 2. Fall back to pre-bundled catalog.json only when markdown glob files are unavailable
+  if (!loadedFromMarkdownGlob && Array.isArray(bundledSongsJson)) {
+    for (const item of (bundledSongsJson as Song[])) {
+      if (item && item.id) {
+        if (item.audioUrl && !isValidPlayableAudioUrl(item.audioUrl)) {
+          loadedSongsMap.set(item.id, { ...item, audioUrl: undefined });
+        } else {
+          loadedSongsMap.set(item.id, item);
+        }
+      }
+    }
   }
 
   const loadedSongs = Array.from(loadedSongsMap.values());

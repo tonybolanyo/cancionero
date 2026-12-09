@@ -345,14 +345,47 @@ function CancioneroApp() {
     }
   }, [songsManager, modals, currentRoute, navigate]);
 
-  const handleDeleteSuccess = useCallback((deletedSong: Song, updatedSongs: Song[]) => {
+  const handleDeleteSuccess = useCallback((deletedSong: Song, updatedSongs: Song[], pushResult?: PushResult) => {
     songsManager.setSongs(updatedSongs);
+    albumsManager.handleAlbumsUpdated(StorageService.getAlbums());
     songsManager.checkGitStatus();
     modals.closeDelete();
     if (currentRoute.name === 'song-detail' && currentRoute.songId === deletedSong.id) {
       navigate({ name: 'catalog' });
     }
-  }, [songsManager, modals, currentRoute, navigate]);
+    if (pushResult) {
+      if (pushResult.success) {
+        modals.setGitToast({
+          id: `toast-delete-${Date.now()}`,
+          type: 'success',
+          title: 'Canción eliminada en GitHub 🚀',
+          message: pushResult.message,
+          commitHash: pushResult.commitSha,
+          commitUrl: pushResult.commitUrl,
+          targetRepo: pushResult.targetRepo
+        });
+      } else if (pushResult.requiresPermissions) {
+        modals.setGitToast({
+          id: `toast-delete-${Date.now()}`,
+          type: 'warning',
+          title: 'Permisos de GitHub Requeridos',
+          message: pushResult.message,
+          requiresPermissions: true,
+          targetRepo: pushResult.targetRepo,
+          actionLabel: 'Revisar Token en GitHub',
+          onAction: () => modals.openAuthModal()
+        });
+      } else {
+        modals.setGitToast({
+          id: `toast-delete-${Date.now()}`,
+          type: 'error',
+          title: 'Error al eliminar en GitHub',
+          message: pushResult.message,
+          targetRepo: pushResult.targetRepo
+        });
+      }
+    }
+  }, [songsManager, albumsManager, modals, currentRoute, navigate]);
 
   const handleSongRestored = useCallback((restoredSong: Song) => {
     const song = songsManager.handleSongRestored(restoredSong);

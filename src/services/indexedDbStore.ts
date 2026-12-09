@@ -18,6 +18,11 @@ export interface StoredAudioBlobRecord {
   createdAt: string;
 }
 
+export interface DeletedSongTombstone {
+  deletedAt: string;
+  songUpdatedAt?: string;
+}
+
 export const KV_KEYS = {
   SONG_ORDER: 'song_order',
   ALBUM_ORDER: 'album_order',
@@ -25,6 +30,7 @@ export const KV_KEYS = {
   SNAPSHOT: 'snapshot',
   BACKUPS: 'backups',
   SETLISTS: 'setlists',
+  DELETED_SONGS: 'deleted_songs',
   MIGRATION_V1: 'migration_v1'
 } as const;
 
@@ -40,6 +46,7 @@ export interface MigrationBundle {
   commits?: GitCommit[];
   snapshot?: Record<string, string>;
   backups?: StoredBackupEntry[];
+  deletedSongs?: Record<string, DeletedSongTombstone>;
   migrationMeta?: {
     completed: boolean;
     migratedAt: string;
@@ -321,6 +328,10 @@ export class IndexedDbStore {
 
     if (bundle.setlists !== undefined) {
       kvStore.put({ key: KV_KEYS.SETLISTS, value: bundle.setlists });
+    }
+
+    if (bundle.deletedSongs !== undefined) {
+      kvStore.put({ key: KV_KEYS.DELETED_SONGS, value: bundle.deletedSongs });
     }
 
     if (bundle.migrationMeta !== undefined) {
