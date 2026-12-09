@@ -5,6 +5,22 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.22.11] - 2026-12-09
+
+### 🔄 Other Changes
+
+- delete: eliminar canción "El capitán está triste ([2946ab3](../../commit/2946ab3)) - acústica)" (songs/cancion-1795532434151.md) (Tony G. Bolaño
+- delete: eliminar canción "Derrotado" ([0399aa2](../../commit/0399aa2)) - songs/cancion-1795367898820.md) (Tony G. Bolaño
+- delete: eliminar canción "Derecho a Olvidar" ([3f786ff](../../commit/3f786ff)) - songs/cancion-1795532368380.md) (Tony G. Bolaño
+- delete: eliminar canción "Deja de quejarte" ([5f2bc17](../../commit/5f2bc17)) - songs/cancion-1795532253670.md) (Tony G. Bolaño
+- delete: eliminar canción "Corazón cobarde ([c094506](../../commit/c094506)) - Cover)" (songs/corazon-cobarde-cover.md) (Tony G. Bolaño
+- delete: eliminar canción "Corazón cobarde ([cea4aab](../../commit/cea4aab)) - Cover)" (songs/cancion-1795526732047.md) (Tony G. Bolaño
+
+---
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
 ## [2.22.10] - 2026-12-09
 
 ### 🔄 Other Changes
