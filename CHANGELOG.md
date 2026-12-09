@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.22.10] - 2026-12-09
+
+### 🔄 Other Changes
+
+- delete: eliminar canción "Compañera" ([11f30bd](../../commit/11f30bd)) - songs/cancion-1795526575419.md) (Tony G. Bolaño
+
+---
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
 ## [2.22.9] - 2026-12-08
 
 ### 🔄 Other Changes
