@@ -5,6 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.22.12] - 2026-12-09
+
+### 🔄 Other Changes
+
+- delete: eliminar canción "Expectativas de papel" ([97dcf7c](../../commit/97dcf7c)) - songs/cancion-1795532563124.md) (Tony G. Bolaño
+- delete: eliminar canción "En el fondo del día" ([6cbed2e](../../commit/6cbed2e)) - songs/cancion-1795532495131.md) (Tony G. Bolaño
+- delete: eliminar canción "Emilio y Dolores" ([ca3dc0c](../../commit/ca3dc0c)) - songs/emilio-y-dolores.md) (Tony G. Bolaño
+- delete: eliminar canción "El enanito impotente" ([6bc93e7](../../commit/6bc93e7)) - songs/cancion-1793618828515.md) (Tony G. Bolaño
+
+---
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
 ## [2.22.11] - 2026-12-09
 
 ### 🔄 Other Changes
