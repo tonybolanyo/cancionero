@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.22.13] - 2026-12-09
+
+### 🔄 Other Changes
+
+- delete: eliminar canción "Mapas de papel" ([5c3d063](../../commit/5c3d063)) - songs/cancion-1795532706138.md) (Tony G. Bolaño
+- delete: eliminar canción "Malismo de temporada" ([f29525a](../../commit/f29525a)) - songs/cancion-1795532646597.md) (Tony G. Bolaño
+- delete: eliminar canción "La niña de los libros" ([400d91c](../../commit/400d91c)) - songs/cancion-1796143909806.md) (Tony G. Bolaño
+
+---
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
 ## [2.22.12] - 2026-12-09
 
 ### 🔄 Other Changes
