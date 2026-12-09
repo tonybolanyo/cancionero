@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.22.15] - 2026-12-09
+
+### 🔄 Other Changes
+
+- feat ([78c2f33](../../commit/78c2f33)) - sync): [e394998] chore: added Carmen (Tony G. Bolaño
+
+---
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
 ## [2.22.14] - 2026-12-09
 
 ### 🎉 Features
