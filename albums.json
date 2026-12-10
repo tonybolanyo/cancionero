@@ -505,10 +505,16 @@
         "title": "Veintitrés y treinta y dos",
         "order": 10,
         "duration": ""
+      },
+      {
+        "id": "track-1796926166328",
+        "songId": "rumor-que-me-contiene",
+        "title": "Rumor que me contiene",
+        "order": 11
       }
     ],
     "createdAt": "2026-12-01T18:10:46.047Z",
-    "updatedAt": "2026-12-01T21:07:13.977Z"
+    "updatedAt": "2026-12-10T18:09:26.366Z"
   },
   {
     "id": "sesiones-acusticas-ineditas",
