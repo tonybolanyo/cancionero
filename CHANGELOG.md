@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.22.40] - 2026-12-10
+
+### 🎉 Features
+
+- actualizar canción "Rumor que me contiene" ([c739224](../../commit/c739224)) - Tony G. Bolaño
+- nueva composición en el cancionero ([2e63f72](../../commit/2e63f72)) - Tony G. Bolaño
+
+---
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
 ## [2.22.39] - 2026-12-10
 
 ### 🎉 Features
