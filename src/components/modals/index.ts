@@ -26,4 +26,12 @@ export { SongwritingQuickStartModal } from '../SongwritingQuickStartModal';
 export { SongVideoVisualizerModal } from '../SongVideoVisualizerModal';
 export { Mp3MetadataComparisonModal } from '../Mp3MetadataComparisonModal';
 export { GitNotificationToast } from '../GitNotificationToast';
-
+export {
+  BatchAddSongsToAlbumModal,
+  type BatchAddSongsToAlbumModalProps
+} from './BatchAddSongsToAlbumModal';
+export {
+  AssignSongsToAlbumModal,
+  type AssignSongsToAlbumModalProps,
+  type AssignAlbumTarget
+} from './AssignSongsToAlbumModal';

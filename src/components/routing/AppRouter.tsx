@@ -95,6 +95,9 @@ export interface AppRouterProps {
   onOpenVisualizer: (song?: Song) => void;
   onOpenNewSong: () => void;
   onOpenAuthModal: () => void;
+  onBatchAddSongsToAlbum?: (album: Album, selectedSongs: Song[]) => Promise<void> | void;
+  onAssignSongToAlbum?: (song: Song) => void;
+  onBatchAssignToAlbum?: (songs: Song[]) => void;
 }
 
 export const AppRouter: React.FC<AppRouterProps> = ({
@@ -119,7 +122,10 @@ export const AppRouter: React.FC<AppRouterProps> = ({
   onOpenDelete,
   onOpenVisualizer,
   onOpenNewSong,
-  onOpenAuthModal
+  onOpenAuthModal,
+  onBatchAddSongsToAlbum,
+  onAssignSongToAlbum,
+  onBatchAssignToAlbum
 }) => {
   const { navigate } = useAppNavigation();
 
@@ -155,9 +161,11 @@ export const AppRouter: React.FC<AppRouterProps> = ({
           <AlbumDetailPage
             album={activeDetailAlbum}
             songs={songs}
+            albums={albums}
             onEditAlbum={(alb) => navigate({ name: 'album-edit', albumId: alb.id })}
             onDeleteAlbum={onDeleteAlbum}
             onSelectSong={(s) => navigate({ name: 'song-detail', songId: s.id })}
+            onBatchAddSongs={onBatchAddSongsToAlbum}
           />
         ) : (
           <div className="max-w-md mx-auto py-16 text-center">
@@ -178,6 +186,7 @@ export const AppRouter: React.FC<AppRouterProps> = ({
           <AlbumEditorPage
             album={activeEditAlbum}
             songs={songs}
+            albums={albums}
             onSave={onSaveAlbum}
           />
         ) : (
@@ -211,6 +220,7 @@ export const AppRouter: React.FC<AppRouterProps> = ({
             onDeleteSong={onOpenDelete}
             onViewHistory={onOpenHistory}
             onRenameFile={onOpenRename}
+            onAssignToAlbum={onAssignSongToAlbum}
           />
         ) : (
           <div className="max-w-md mx-auto py-16 text-center">
@@ -352,6 +362,8 @@ export const AppRouter: React.FC<AppRouterProps> = ({
             }}
             onOpenSongbook={() => navigate({ name: 'songbook' })}
             onOpenAuthModal={onOpenAuthModal}
+            onAssignSongToAlbum={onAssignSongToAlbum}
+            onBatchAssignToAlbum={onBatchAssignToAlbum}
           />
         );
     }

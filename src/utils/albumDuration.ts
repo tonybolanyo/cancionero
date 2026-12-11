@@ -492,6 +492,370 @@ export function resolveAlbumDuration(
   };
 }
 
+/**
+ * Builds AlbumTrack entries for songs being added to an album, skipping duplicates
+ * and resolving streaming/uploaded audio durations.
+ */
+export function buildAlbumTracksFromSongs(
+  existingTracks: AlbumTrack[],
+  songsToAdd: Song[],
+  album: Album,
+  options: ResolveAlbumDurationOptions = {}
+): AlbumTrack[] {
+  const normalizedExisting = Array.isArray(existingTracks) ? [...existingTracks] : [];
+  const existingSongIds = new Set(
+    normalizedExisting.map((t) => t.songId).filter((id): id is string => Boolean(id))
+  );
+
+  const appended: AlbumTrack[] = [];
+  const baseTs = Date.now();
+
+  songsToAdd.forEach((song, idx) => {
+    if (!song || !song.id || existingSongIds.has(song.id)) return;
+    existingSongIds.add(song.id);
+
+    const draftOrder = normalizedExisting.length + appended.length + 1;
+    const resolved = resolveTrackDuration(
+      {
+        id: `tmp-${song.id}`,
+        songId: song.id,
+        title: song.title,
+        order: draftOrder,
+        duration: song.duration
+      },
+      song,
+      album,
+      options
+    );
+    const audioSec = resolveUploadedAudioDurationSeconds(
+      song,
+      undefined,
+      options.probedAudioDurations
+    );
+
+    appended.push({
+      id: `track-${baseTs + idx}-${song.id}`,
+      songId: song.id,
+      title: song.title,
+      order: draftOrder,
+      duration: song.duration?.trim() || resolved.duration || undefined,
+      spotifyDuration:
+        resolved.source === 'spotify' ? resolved.duration : song.spotifyDuration,
+      soundcloudDuration:
+        resolved.source === 'soundcloud' ? resolved.duration : song.soundcloudDuration,
+      audioDuration: audioSec ? formatDurationSeconds(audioSec) : undefined
+    });
+  });
+
+  return [...normalizedExisting, ...appended].map((t, idx) => ({
+    ...t,
+    order: idx + 1
+  }));
+}
+
+function repositionTrackAtOrder(
+  tracks: AlbumTrack[],
+  songId: string,
+  requestedOrder?: number
+): AlbumTrack[] {
+  if (
+    typeof requestedOrder !== 'number' ||
+    !Number.isFinite(requestedOrder) ||
+    requestedOrder < 1 ||
+    tracks.length === 0
+  ) {
+    return tracks.map((t, idx) => ({ ...t, order: idx + 1 }));
+  }
+
+  const currentIdx = tracks.findIndex((t) => t.songId === songId);
+  if (currentIdx === -1) {
+    return tracks.map((t, idx) => ({ ...t, order: idx + 1 }));
+  }
+
+  const targetIdx = Math.min(Math.max(0, Math.trunc(requestedOrder) - 1), tracks.length - 1);
+  if (currentIdx === targetIdx) {
+    return tracks.map((t, idx) => ({ ...t, order: idx + 1 }));
+  }
+
+  const reordered = [...tracks];
+  const [moved] = reordered.splice(currentIdx, 1);
+  reordered.splice(targetIdx, 0, moved);
+  return reordered.map((t, idx) => ({ ...t, order: idx + 1 }));
+}
+
+export interface AssignSongsToAlbumParams {
+  albums: Album[];
+  songs: Song[];
+  targetAlbumId: string;
+  songsToAssign: Song[];
+  trackNumber?: number;
+  options?: ResolveAlbumDurationOptions;
+}
+
+export interface AssignSongsToAlbumResult {
+  albums: Album[];
+  songs: Song[];
+  targetAlbum?: Album;
+  changedAlbums: Album[];
+  changedSongs: Song[];
+  addedCount: number;
+  movedCount: number;
+}
+
+/**
+ * Assigns one or more songs to a target album (in batch or from a single song),
+ * unlinking them from any previous album tracklist and keeping Song metadata in sync.
+ */
+export function assignSongsToAlbum({
+  albums,
+  songs,
+  targetAlbumId,
+  songsToAssign,
+  trackNumber,
+  options = {}
+}: AssignSongsToAlbumParams): AssignSongsToAlbumResult {
+  const targetAlbumInitial = albums.find((a) => a.id === targetAlbumId);
+  if (!targetAlbumInitial || songsToAssign.length === 0) {
+    return {
+      albums,
+      songs,
+      targetAlbum: targetAlbumInitial,
+      changedAlbums: [],
+      changedSongs: [],
+      addedCount: 0,
+      movedCount: 0
+    };
+  }
+
+  const assignIds = new Set(songsToAssign.map((s) => s.id));
+  const existingInTargetIds = new Set(
+    (targetAlbumInitial.tracks || []).map((t) => t.songId).filter((id): id is string => Boolean(id))
+  );
+  const now = new Date().toISOString();
+
+  let addedCount = 0;
+  let movedCount = 0;
+
+  songsToAssign.forEach((s) => {
+    if (!existingInTargetIds.has(s.id)) {
+      addedCount += 1;
+      const wasInAnotherAlbum =
+        Boolean(s.albumId && s.albumId !== targetAlbumId) ||
+        albums.some((a) => a.id !== targetAlbumId && a.tracks?.some((t) => t.songId === s.id));
+      if (wasInAnotherAlbum) {
+        movedCount += 1;
+      }
+    }
+  });
+
+  // 1. Build updated tracklist for target album
+  let nextTargetTracks = buildAlbumTracksFromSongs(
+    targetAlbumInitial.tracks || [],
+    songsToAssign,
+    targetAlbumInitial,
+    options
+  );
+
+  // When assigning a single song with a specific track number, place it there
+  if (songsToAssign.length === 1 && typeof trackNumber === 'number' && Number.isFinite(trackNumber)) {
+    nextTargetTracks = repositionTrackAtOrder(nextTargetTracks, songsToAssign[0].id, trackNumber);
+  }
+
+  const trackOrderBySongId = new Map<string, number>();
+  nextTargetTracks.forEach((t, idx) => {
+    if (t.songId) {
+      trackOrderBySongId.set(t.songId, t.order || idx + 1);
+    }
+  });
+
+  const changedAlbums: Album[] = [];
+  const nextAlbums = albums.map((alb) => {
+    if (alb.id === targetAlbumId) {
+      const prevJson = JSON.stringify(alb.tracks || []);
+      const nextJson = JSON.stringify(nextTargetTracks);
+      if (prevJson === nextJson) {
+        return alb;
+      }
+      const updatedTarget: Album = {
+        ...alb,
+        tracks: nextTargetTracks,
+        updatedAt: now
+      };
+      changedAlbums.push(updatedTarget);
+      return updatedTarget;
+    }
+
+    // Remove assigned songs from any other album tracklist
+    const prevTracks = alb.tracks || [];
+    const filteredTracks = prevTracks
+      .filter((t) => !t.songId || !assignIds.has(t.songId))
+      .map((t, idx) => ({ ...t, order: idx + 1 }));
+
+    if (filteredTracks.length !== prevTracks.length) {
+      const updatedOther: Album = {
+        ...alb,
+        tracks: filteredTracks,
+        updatedAt: now
+      };
+      changedAlbums.push(updatedOther);
+      return updatedOther;
+    }
+    return alb;
+  });
+
+  const updatedTargetAlbum = nextAlbums.find((a) => a.id === targetAlbumId);
+
+  // 2. Sync Song objects (for assigned songs AND any songs whose trackNumber shifted in target/other albums)
+  const otherAlbumTrackOrders = new Map<string, { albumId: string; albumTitle: string; order: number }>();
+  changedAlbums.forEach((changedAlb) => {
+    if (changedAlb.id === targetAlbumId) return;
+    (changedAlb.tracks || []).forEach((t, idx) => {
+      if (t.songId) {
+        otherAlbumTrackOrders.set(t.songId, {
+          albumId: changedAlb.id,
+          albumTitle: changedAlb.title,
+          order: t.order || idx + 1
+        });
+      }
+    });
+  });
+
+  const changedSongs: Song[] = [];
+  const nextSongs = songs.map((candidate) => {
+    const targetOrder = trackOrderBySongId.get(candidate.id);
+    if (targetOrder !== undefined && updatedTargetAlbum) {
+      if (
+        candidate.albumId !== updatedTargetAlbum.id ||
+        candidate.albumTitle !== updatedTargetAlbum.title ||
+        candidate.trackNumber !== targetOrder
+      ) {
+        const updatedSong: Song = {
+          ...candidate,
+          albumId: updatedTargetAlbum.id,
+          albumTitle: updatedTargetAlbum.title,
+          trackNumber: targetOrder,
+          updatedAt: now
+        };
+        changedSongs.push(updatedSong);
+        return updatedSong;
+      }
+      return candidate;
+    }
+
+    const otherOrder = otherAlbumTrackOrders.get(candidate.id);
+    if (otherOrder && candidate.trackNumber !== otherOrder.order) {
+      const updatedSong: Song = {
+        ...candidate,
+        albumId: otherOrder.albumId,
+        albumTitle: otherOrder.albumTitle,
+        trackNumber: otherOrder.order,
+        updatedAt: now
+      };
+      changedSongs.push(updatedSong);
+      return updatedSong;
+    }
+
+    return candidate;
+  });
+
+  return {
+    albums: nextAlbums,
+    songs: nextSongs,
+    targetAlbum: updatedTargetAlbum,
+    changedAlbums,
+    changedSongs,
+    addedCount,
+    movedCount
+  };
+}
+
+export interface UnlinkSongFromAlbumResult {
+  albums: Album[];
+  songs: Song[];
+  changedAlbums: Album[];
+  changedSongs: Song[];
+}
+
+/**
+ * Unlinks a song from its current album (or a specific albumId) and re-indexes track orders.
+ */
+export function unlinkSongFromAlbum(
+  albums: Album[],
+  songs: Song[],
+  songId: string,
+  albumId?: string
+): UnlinkSongFromAlbumResult {
+  const now = new Date().toISOString();
+  const changedAlbums: Album[] = [];
+  const reindexedSongOrders = new Map<string, { albumId: string; albumTitle: string; order: number }>();
+
+  const nextAlbums = albums.map((alb) => {
+    if (albumId && alb.id !== albumId) return alb;
+    const prevTracks = alb.tracks || [];
+    if (!prevTracks.some((t) => t.songId === songId)) return alb;
+
+    const filtered = prevTracks
+      .filter((t) => t.songId !== songId)
+      .map((t, idx) => ({ ...t, order: idx + 1 }));
+
+    filtered.forEach((t, idx) => {
+      if (t.songId) {
+        reindexedSongOrders.set(t.songId, {
+          albumId: alb.id,
+          albumTitle: alb.title,
+          order: t.order || idx + 1
+        });
+      }
+    });
+
+    const updatedAlb: Album = {
+      ...alb,
+      tracks: filtered,
+      updatedAt: now
+    };
+    changedAlbums.push(updatedAlb);
+    return updatedAlb;
+  });
+
+  const changedSongs: Song[] = [];
+  const nextSongs = songs.map((candidate) => {
+    if (candidate.id === songId) {
+      if (!albumId || candidate.albumId === albumId || candidate.albumId !== undefined) {
+        const updatedSong: Song = {
+          ...candidate,
+          albumId: undefined,
+          albumTitle: undefined,
+          trackNumber: undefined,
+          updatedAt: now
+        };
+        changedSongs.push(updatedSong);
+        return updatedSong;
+      }
+      return candidate;
+    }
+
+    const shifted = reindexedSongOrders.get(candidate.id);
+    if (shifted && candidate.trackNumber !== shifted.order) {
+      const updatedSong: Song = {
+        ...candidate,
+        trackNumber: shifted.order,
+        updatedAt: now
+      };
+      changedSongs.push(updatedSong);
+      return updatedSong;
+    }
+
+    return candidate;
+  });
+
+  return {
+    albums: nextAlbums,
+    songs: nextSongs,
+    changedAlbums,
+    changedSongs
+  };
+}
+
 export interface SyncAlbumsWithSavedSongResult {
   albums: Album[];
   changedAlbums: Album[];
@@ -526,10 +890,12 @@ export function syncAlbumsWithSavedSong(
   const nextAlbums = albums.map((album) => {
     const existingTracks = Array.isArray(album.tracks) ? album.tracks : [];
     const isTargetAlbum = Boolean(savedSong.albumId && album.id === savedSong.albumId);
+    const hasSongInTracks = existingTracks.some((t) => t.songId === savedSong.id);
     const wasPreviousAlbum = Boolean(
-      previousSong?.albumId &&
+      (previousSong?.albumId &&
         previousSong.albumId === album.id &&
-        previousSong.albumId !== savedSong.albumId
+        previousSong.albumId !== savedSong.albumId) ||
+        (previousSong && hasSongInTracks && album.id !== savedSong.albumId)
     );
 
     let albumChanged = false;
@@ -598,6 +964,24 @@ export function syncAlbumsWithSavedSong(
             audioDuration: audioDurationStr
           }
         ];
+      }
+
+      if (
+        isTargetAlbum &&
+        typeof savedSong.trackNumber === 'number' &&
+        Number.isFinite(savedSong.trackNumber) &&
+        savedSong.trackNumber >= 1 &&
+        previousSong?.trackNumber !== savedSong.trackNumber
+      ) {
+        const repositioned = repositionTrackAtOrder(
+          updatedTracks,
+          savedSong.id,
+          savedSong.trackNumber
+        );
+        if (JSON.stringify(repositioned) !== JSON.stringify(updatedTracks)) {
+          updatedTracks = repositioned;
+          albumChanged = true;
+        }
       }
     }
 

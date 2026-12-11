@@ -1,5 +1,19 @@
 import React, { useMemo } from 'react';
-import { Play, FileText, Edit3, Download, History, FileCode, Trash2, Youtube, ExternalLink, Disc, Clock } from 'lucide-react';
+import {
+  Play,
+  FileText,
+  Edit3,
+  Download,
+  History,
+  FileCode,
+  Trash2,
+  Youtube,
+  ExternalLink,
+  Disc,
+  Clock,
+  CheckSquare,
+  Square
+} from 'lucide-react';
 import { Song } from '../types/song';
 import { Album } from '../types/album';
 import { isSafeExternalUrl } from '../utils/authConfig';
@@ -21,6 +35,10 @@ interface SongCardProps {
   onRenameFile?: (song: Song) => void;
   onDelete?: (song: Song) => void;
   onOpenVisualizer?: (song: Song) => void;
+  onAssignToAlbum?: (song: Song) => void;
+  selectionMode?: boolean;
+  isSelected?: boolean;
+  onToggleSelect?: (songId: string) => void;
 }
 
 export const SongCard: React.FC<SongCardProps> = ({
@@ -36,7 +54,11 @@ export const SongCard: React.FC<SongCardProps> = ({
   selectedTags = [],
   onRenameFile,
   onDelete,
-  onOpenVisualizer
+  onOpenVisualizer,
+  onAssignToAlbum,
+  selectionMode = false,
+  isSelected = false,
+  onToggleSelect
 }) => {
   const meta = useMemo(() => resolveSongListMetadata(song, albums), [song, albums]);
   // Extract first 2-3 lines of lyrics for preview
@@ -68,10 +90,35 @@ export const SongCard: React.FC<SongCardProps> = ({
   };
 
   return (
-    <article className="group relative flex flex-col justify-between p-6 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] hover:border-[var(--accent-border)] hover:bg-[var(--bg-surface-elevated)] shadow-[var(--shadow-card)] transition-all duration-300">
+    <article
+      className={`group relative flex flex-col justify-between p-6 rounded-2xl border shadow-[var(--shadow-card)] transition-all duration-300 ${
+        selectionMode && isSelected
+          ? 'bg-[var(--accent-subtle)]/35 border-[var(--accent-primary)] ring-1 ring-[var(--accent-primary)]/40'
+          : 'bg-[var(--bg-surface)] border-[var(--border-subtle)] hover:border-[var(--accent-border)] hover:bg-[var(--bg-surface-elevated)]'
+      }`}
+    >
       <div>
         {/* Unboxed Header Metadata with typographic separators (NO PILLS) */}
         <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--text-muted)] mb-3 font-medium">
+          {selectionMode && onToggleSelect && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onToggleSelect(song.id);
+              }}
+              aria-pressed={isSelected}
+              aria-label={isSelected ? `Deseleccionar ${song.title}` : `Seleccionar ${song.title}`}
+              className="inline-flex items-center justify-center text-[var(--accent-primary)] hover:opacity-80 cursor-pointer mr-0.5"
+              title="Seleccionar canción para acción en lote"
+            >
+              {isSelected ? (
+                <CheckSquare className="w-4 h-4" />
+              ) : (
+                <Square className="w-4 h-4 text-[var(--text-muted)]" />
+              )}
+            </button>
+          )}
           <span className="text-[var(--accent-primary)] font-semibold">{getStatusText()}</span>
           <span aria-hidden="true">·</span>
           <span>{formatYearMonth(song.year, song.month, 'short')}</span>
@@ -296,9 +343,23 @@ export const SongCard: React.FC<SongCardProps> = ({
             <Download className="w-3.5 h-3.5" />
           </button>
           
-          {/* Author exclusive actions: Version history and Edit */}
+          {/* Author exclusive actions: Album assignment, Version history and Edit */}
           {isAuthor && (
             <>
+              {onAssignToAlbum && (
+                <button
+                  type="button"
+                  onClick={() => onAssignToAlbum(song)}
+                  className="p-1.5 hover:text-[var(--accent-primary)] rounded-md hover:bg-[var(--bg-surface-subtle)] transition-colors cursor-pointer"
+                  title={
+                    meta.albumTitle
+                      ? `Disco: ${meta.albumTitle} · Cambiar o ajustar pista`
+                      : 'Agregar canción a un disco'
+                  }
+                >
+                  <Disc className="w-3.5 h-3.5" />
+                </button>
+              )}
               {onViewHistory && (
                 <button
                   onClick={() => onViewHistory(song)}

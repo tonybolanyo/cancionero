@@ -401,6 +401,25 @@ function CancioneroApp() {
     }
   }, [songsManager, albumsManager]);
 
+  const handleOpenAssignToAlbum = useCallback((target: Song | Song[]) => {
+    if (!isAuthor) {
+      modals.openAuthModal();
+      return;
+    }
+    modals.openAssignToAlbum(Array.isArray(target) ? target : [target]);
+  }, [isAuthor, modals]);
+
+  const handleBatchAddSongsToAlbum = useCallback(async (album: Album, selectedSongs: Song[]) => {
+    await albumsManager.handleAssignSongsToAlbum(
+      { kind: 'existing', albumId: album.id },
+      selectedSongs,
+      {
+        currentSongs: songsManager.songs,
+        onUpdateSongs: songsManager.setSongs
+      }
+    );
+  }, [albumsManager, songsManager.songs, songsManager.setSongs]);
+
   // Active song for SEO meta tags
   const activeDetailSong =
     currentRoute.name === 'song-detail'
@@ -509,6 +528,9 @@ function CancioneroApp() {
             else modals.openAuthModal();
           }}
           onOpenAuthModal={modals.openAuthModal}
+          onBatchAddSongsToAlbum={handleBatchAddSongsToAlbum}
+          onAssignSongToAlbum={handleOpenAssignToAlbum}
+          onBatchAssignToAlbum={handleOpenAssignToAlbum}
         />
       </AppLayout>
 
@@ -550,6 +572,21 @@ function CancioneroApp() {
         onConfirmDeleteAlbum={albumsManager.confirmDeleteAlbum}
         onCancelDeleteAlbum={albumsManager.cancelDeleteAlbum}
         pendingDuplicateCreation={modals.pendingDuplicateCreation}
+        assignAlbumSongs={modals.assignAlbumSongs}
+        onCloseAssignToAlbum={modals.closeAssignToAlbum}
+        onAssignSongsToAlbum={async (target, targetSongs, options) => {
+          await albumsManager.handleAssignSongsToAlbum(target, targetSongs, {
+            ...options,
+            currentSongs: songsManager.songs,
+            onUpdateSongs: songsManager.setSongs
+          });
+        }}
+        onUnlinkSongFromAlbum={async (song, albumId) => {
+          await albumsManager.handleUnlinkSongFromAlbum(song, albumId, {
+            currentSongs: songsManager.songs,
+            onUpdateSongs: songsManager.setSongs
+          });
+        }}
       />
     </>
   );

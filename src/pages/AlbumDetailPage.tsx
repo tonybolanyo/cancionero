@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { Suspense, lazy, useState } from 'react';
 import {
   Disc,
   Calendar,
@@ -9,6 +9,7 @@ import {
   Edit3,
   Trash2,
   Plus,
+  ListPlus,
   Play,
   Pause,
   ChevronRight,
@@ -44,24 +45,35 @@ import {
 } from '../utils/albumDuration';
 import { formatYearMonth } from '../utils/releaseDate';
 
+const BatchAddSongsToAlbumModal = lazy(() =>
+  import('../components/modals/BatchAddSongsToAlbumModal').then((m) => ({
+    default: m.BatchAddSongsToAlbumModal
+  }))
+);
+
 interface AlbumDetailPageProps {
   album: Album;
   songs: Song[];
+  albums?: Album[];
   onEditAlbum?: (album: Album) => void;
   onDeleteAlbum?: (album: Album) => void;
   onSelectSong?: (song: Song) => void;
+  onBatchAddSongs?: (album: Album, selectedSongs: Song[]) => Promise<void> | void;
 }
 
 export const AlbumDetailPage: React.FC<AlbumDetailPageProps> = ({
   album,
   songs,
+  albums = [],
   onEditAlbum,
   onDeleteAlbum,
-  onSelectSong
+  onSelectSong,
+  onBatchAddSongs
 }) => {
   const { navigate, previousRoute } = useAppNavigation();
   const { isAuthor } = useAuth();
   const [copiedLink, setCopiedLink] = useState(false);
+  const [isBatchAddOpen, setIsBatchAddOpen] = useState(false);
   const [playingTrackId, setPlayingTrackId] = useState<string | null>(null);
   const [audioElement, setAudioElement] = useState<HTMLAudioElement | null>(null);
 
@@ -593,14 +605,29 @@ export const AlbumDetailPage: React.FC<AlbumDetailPageProps> = ({
             </span>
           </div>
 
-          {isAuthor && onEditAlbum && (
-            <button
-              onClick={() => onEditAlbum(album)}
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--accent-primary)] hover:text-[var(--accent-hover)] transition-colors cursor-pointer"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>Gestionar pistas del álbum</span>
-            </button>
+          {isAuthor && (onBatchAddSongs || onEditAlbum) && (
+            <div className="flex flex-wrap items-center gap-2.5">
+              {onBatchAddSongs && (
+                <button
+                  type="button"
+                  onClick={() => setIsBatchAddOpen(true)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[var(--accent-primary)] bg-[var(--accent-subtle)] hover:bg-[var(--accent-primary)] hover:text-[var(--accent-text)] border border-[var(--accent-border)] rounded-lg transition-colors cursor-pointer"
+                >
+                  <ListPlus className="w-3.5 h-3.5" />
+                  <span>Añadir en lote</span>
+                </button>
+              )}
+              {onEditAlbum && (
+                <button
+                  type="button"
+                  onClick={() => onEditAlbum(album)}
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--accent-primary)] hover:text-[var(--accent-hover)] transition-colors cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Gestionar pistas del álbum</span>
+                </button>
+              )}
+            </div>
           )}
         </div>
 
@@ -728,17 +755,49 @@ export const AlbumDetailPage: React.FC<AlbumDetailPageProps> = ({
           <div className="p-8 text-center rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)]">
             <Music className="w-8 h-8 text-[var(--text-muted)] mx-auto mb-2" />
             <p className="text-sm text-[var(--text-secondary)] mb-3">Este álbum no tiene canciones añadidas todavía.</p>
-            {isAuthor && onEditAlbum && (
-              <button
-                onClick={() => onEditAlbum(album)}
-                className="px-3.5 py-1.5 text-xs font-semibold text-[var(--accent-text)] bg-[var(--accent-primary)] rounded-lg hover:bg-[var(--accent-hover)] transition-colors cursor-pointer"
-              >
-                Añadir canciones al álbum
-              </button>
+            {isAuthor && (onBatchAddSongs || onEditAlbum) && (
+              <div className="flex flex-wrap items-center justify-center gap-2.5">
+                {onBatchAddSongs && (
+                  <button
+                    type="button"
+                    onClick={() => setIsBatchAddOpen(true)}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-[var(--accent-text)] bg-[var(--accent-primary)] rounded-lg hover:bg-[var(--accent-hover)] transition-colors cursor-pointer"
+                  >
+                    <ListPlus className="w-3.5 h-3.5" />
+                    <span>Añadir canciones en lote</span>
+                  </button>
+                )}
+                {onEditAlbum && (
+                  <button
+                    type="button"
+                    onClick={() => onEditAlbum(album)}
+                    className="px-3.5 py-1.5 text-xs font-semibold text-[var(--text-primary)] bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)] rounded-lg hover:border-[var(--border-medium)] transition-colors cursor-pointer"
+                  >
+                    Ir al editor del álbum
+                  </button>
+                )}
+              </div>
             )}
           </div>
         )}
       </section>
+
+      {isAuthor && onBatchAddSongs && isBatchAddOpen && (
+        <Suspense fallback={null}>
+          <BatchAddSongsToAlbumModal
+            isOpen={isBatchAddOpen}
+            onClose={() => setIsBatchAddOpen(false)}
+            albumTitle={album.title}
+            albumId={album.id}
+            songs={songs}
+            albums={albums.length > 0 ? albums : singleAlbumList}
+            excludedSongIds={(album.tracks || [])
+              .map((t) => t.songId)
+              .filter((id): id is string => Boolean(id))}
+            onConfirmAdd={(selectedSongs) => onBatchAddSongs(album, selectedSongs)}
+          />
+        </Suspense>
+      )}
     </div>
   );
 };

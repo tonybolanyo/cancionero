@@ -6,6 +6,7 @@ import { SONGWRITING_TEMPLATES } from '../../utils/songwriterHelper';
 import { ToastData, GitNotificationToast } from '../GitNotificationToast';
 import { ConfirmDialog } from './ConfirmDialog';
 import { DuplicateTitleModal } from './DuplicateTitleModal';
+import type { AssignAlbumTarget } from './AssignSongsToAlbumModal';
 
 // Lazy-loaded heavy modals so they stay out of the initial bundle
 const GitHubAuthModal = lazy(() =>
@@ -28,6 +29,9 @@ const SongwritingQuickStartModal = lazy(() =>
 );
 const SongVideoVisualizerModal = lazy(() =>
   import('../SongVideoVisualizerModal').then((m) => ({ default: m.SongVideoVisualizerModal }))
+);
+const AssignSongsToAlbumModal = lazy(() =>
+  import('./AssignSongsToAlbumModal').then((m) => ({ default: m.AssignSongsToAlbumModal }))
 );
 
 export interface AppModalsProps {
@@ -89,6 +93,16 @@ export interface AppModalsProps {
     onKeepWithDiscriminator: (resolvedTitle: string, resolvedSlug: string) => void;
     onDiscard: () => void;
   } | null;
+
+  // Assign Songs to Album Modal (single song or batch from catalog)
+  assignAlbumSongs?: Song[] | null;
+  onCloseAssignToAlbum?: () => void;
+  onAssignSongsToAlbum?: (
+    target: AssignAlbumTarget,
+    targetSongs: Song[],
+    options?: { trackNumber?: number }
+  ) => Promise<void> | void;
+  onUnlinkSongFromAlbum?: (song: Song, albumId?: string) => Promise<void> | void;
 }
 
 export const AppModals: React.FC<AppModalsProps> = ({
@@ -134,7 +148,12 @@ export const AppModals: React.FC<AppModalsProps> = ({
   onConfirmDeleteAlbum,
   onCancelDeleteAlbum,
 
-  pendingDuplicateCreation
+  pendingDuplicateCreation,
+
+  assignAlbumSongs,
+  onCloseAssignToAlbum,
+  onAssignSongsToAlbum,
+  onUnlinkSongFromAlbum
 }) => {
   return (
     <>
@@ -198,6 +217,17 @@ export const AppModals: React.FC<AppModalsProps> = ({
             allSongs={songs}
             onSelectOtherSong={onSelectOtherSong}
             onClose={onCloseVisualizer}
+          />
+        )}
+
+        {assignAlbumSongs && assignAlbumSongs.length > 0 && onAssignSongsToAlbum && onCloseAssignToAlbum && (
+          <AssignSongsToAlbumModal
+            isOpen={true}
+            onClose={onCloseAssignToAlbum}
+            targetSongs={assignAlbumSongs}
+            albums={albums || []}
+            onAssign={(target, options) => onAssignSongsToAlbum(target, assignAlbumSongs, options)}
+            onUnlinkSong={onUnlinkSongFromAlbum}
           />
         )}
       </Suspense>

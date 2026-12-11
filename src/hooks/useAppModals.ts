@@ -22,6 +22,7 @@ export function useAppModals() {
     onKeepWithDiscriminator: (resolvedTitle: string, resolvedSlug: string) => void;
     onDiscard: () => void;
   } | null>(null);
+  const [assignAlbumSongs, setAssignAlbumSongs] = useState<Song[] | null>(null);
 
   const openAuthModal = useCallback(() => setIsAuthModalOpen(true), []);
   const closeAuthModal = useCallback(() => setIsAuthModalOpen(false), []);
@@ -68,6 +69,15 @@ export function useAppModals() {
     setVisualizerSong(null);
   }, []);
 
+  const openAssignToAlbum = useCallback((songs: Song[]) => {
+    if (songs.length > 0) {
+      setAssignAlbumSongs(songs);
+    }
+  }, []);
+  const closeAssignToAlbum = useCallback(() => {
+    setAssignAlbumSongs(null);
+  }, []);
+
   const hasOpenModal =
     isHistoryModalOpen ||
     isRenameModalOpen ||
@@ -76,7 +86,8 @@ export function useAppModals() {
     isKeyboardShortcutsOpen ||
     isVisualizerModalOpen ||
     isQuickStartOpen ||
-    Boolean(pendingDuplicateCreation);
+    Boolean(pendingDuplicateCreation) ||
+    Boolean(assignAlbumSongs);
 
   const closeAllModals = useCallback((): boolean => {
     let closedAny = false;
@@ -113,6 +124,10 @@ export function useAppModals() {
       setPendingDuplicateCreation(null);
       closedAny = true;
     }
+    if (assignAlbumSongs) {
+      closeAssignToAlbum();
+      closedAny = true;
+    }
     return closedAny;
   }, [
     isHistoryModalOpen,
@@ -123,13 +138,15 @@ export function useAppModals() {
     isVisualizerModalOpen,
     isQuickStartOpen,
     pendingDuplicateCreation,
+    assignAlbumSongs,
     closeHistory,
     closeRename,
     closeDelete,
     closeAuthModal,
     closeKeyboardShortcuts,
     closeVisualizer,
-    closeQuickStart
+    closeQuickStart,
+    closeAssignToAlbum
   ]);
 
   return {
@@ -174,6 +191,11 @@ export function useAppModals() {
     isVisualizerModalOpen,
     openVisualizer,
     closeVisualizer,
+
+    // Assign songs to album
+    assignAlbumSongs,
+    openAssignToAlbum,
+    closeAssignToAlbum,
 
     // Git Toast
     gitToast,

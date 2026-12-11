@@ -1,7 +1,22 @@
 import React, { useState, useMemo } from 'react';
 import { Song } from '../types/song';
 import { Album } from '../types/album';
-import { Play, FileText, Edit3, Download, History, ArrowUpDown, Disc, Music, ArrowUp, ArrowDown, FileCode, Trash2 } from 'lucide-react';
+import {
+  Play,
+  FileText,
+  Edit3,
+  Download,
+  History,
+  ArrowUpDown,
+  Disc,
+  Music,
+  ArrowUp,
+  ArrowDown,
+  FileCode,
+  Trash2,
+  CheckSquare,
+  Square
+} from 'lucide-react';
 import { isValidPlayableAudioUrl } from '../utils/markdownParser';
 import { resolveSongListMetadata, ResolvedSongListMeta } from '../utils/songListMetadata';
 import { compareYearMonth, formatYearMonth } from '../utils/releaseDate';
@@ -17,6 +32,11 @@ interface SongCompactViewProps {
   onViewHistory?: (song: Song) => void;
   onRenameFile?: (song: Song) => void;
   onDelete?: (song: Song) => void;
+  onAssignToAlbum?: (song: Song) => void;
+  selectionMode?: boolean;
+  selectedSongIds?: Set<string>;
+  onToggleSelect?: (songId: string) => void;
+  onToggleSelectAll?: () => void;
 }
 
 type SortField = 'title' | 'album' | 'duration' | 'year' | 'key' | 'tempo' | 'genre' | 'status';
@@ -32,7 +52,12 @@ export const SongCompactView: React.FC<SongCompactViewProps> = ({
   isAuthor,
   onViewHistory,
   onRenameFile,
-  onDelete
+  onDelete,
+  onAssignToAlbum,
+  selectionMode = false,
+  selectedSongIds,
+  onToggleSelect,
+  onToggleSelectAll
 }) => {
   const [sortField, setSortField] = useState<SortField | null>(null);
   const [sortDirection, setSortDirection] = useState<SortDirection>('asc');
@@ -144,9 +169,28 @@ export const SongCompactView: React.FC<SongCompactViewProps> = ({
         <table className="w-full text-left border-collapse text-xs">
           <thead>
             <tr className="border-b border-[var(--border-subtle)] bg-[var(--bg-surface-subtle)] text-[var(--text-muted)] font-mono uppercase tracking-wider text-[11px]">
+              {selectionMode && (
+                <th className="py-3 pl-4 pr-1 w-9 text-center">
+                  {onToggleSelectAll && (
+                    <button
+                      type="button"
+                      onClick={onToggleSelectAll}
+                      className="inline-flex items-center justify-center text-[var(--accent-primary)] hover:opacity-80 cursor-pointer"
+                      title="Seleccionar o deseleccionar todas las canciones visibles"
+                      aria-label="Seleccionar o deseleccionar todas las canciones visibles"
+                    >
+                      {songs.length > 0 && songs.every((s) => selectedSongIds?.has(s.id)) ? (
+                        <CheckSquare className="w-4 h-4" />
+                      ) : (
+                        <Square className="w-4 h-4 text-[var(--text-muted)]" />
+                      )}
+                    </button>
+                  )}
+                </th>
+              )}
               <th
                 onClick={() => handleSort('status')}
-                className="py-3 pl-4 pr-2 font-semibold cursor-pointer select-none group w-12 text-center"
+                className={`py-3 ${selectionMode ? 'pl-2' : 'pl-4'} pr-2 font-semibold cursor-pointer select-none group w-12 text-center`}
                 title="Ordenar por estado"
               >
                 <div className="flex items-center justify-center gap-1">
@@ -245,13 +289,37 @@ export const SongCompactView: React.FC<SongCompactViewProps> = ({
             {sortedSongs.map((song) => {
               const hasAudio = !!(song.spotifyUrl || song.youtubeUrl || song.soundcloudUrl || isValidPlayableAudioUrl(song.audioUrl));
               const meta = metaBySongId.get(song.id);
+              const isRowSelected = Boolean(selectionMode && selectedSongIds?.has(song.id));
               return (
                 <tr
                   key={song.id}
-                  className="hover:bg-[var(--bg-surface-elevated)] transition-colors group"
+                  className={`transition-colors group ${
+                    isRowSelected
+                      ? 'bg-[var(--accent-subtle)]/35 hover:bg-[var(--accent-subtle)]/55'
+                      : 'hover:bg-[var(--bg-surface-elevated)]'
+                  }`}
                 >
+                  {selectionMode && (
+                    <td className="py-2.5 pl-4 pr-1 text-center align-middle">
+                      {onToggleSelect && (
+                        <button
+                          type="button"
+                          onClick={() => onToggleSelect(song.id)}
+                          aria-pressed={isRowSelected}
+                          aria-label={isRowSelected ? `Deseleccionar ${song.title}` : `Seleccionar ${song.title}`}
+                          className="inline-flex items-center justify-center text-[var(--accent-primary)] hover:opacity-80 cursor-pointer"
+                        >
+                          {isRowSelected ? (
+                            <CheckSquare className="w-4 h-4" />
+                          ) : (
+                            <Square className="w-4 h-4 text-[var(--text-muted)]" />
+                          )}
+                        </button>
+                      )}
+                    </td>
+                  )}
                   {/* Status Indicator */}
-                  <td className="py-2.5 pl-4 pr-2 text-center align-middle">
+                  <td className={`py-2.5 ${selectionMode ? 'pl-2' : 'pl-4'} pr-2 text-center align-middle`}>
                     <div className="flex justify-center items-center">
                       {getStatusDot(song.status)}
                     </div>
@@ -421,6 +489,20 @@ export const SongCompactView: React.FC<SongCompactViewProps> = ({
 
                       {isAuthor && (
                         <>
+                          {onAssignToAlbum && (
+                            <button
+                              type="button"
+                              onClick={() => onAssignToAlbum(song)}
+                              className="p-1 hover:text-[var(--accent-primary)] rounded hover:bg-[var(--bg-surface-subtle)] transition-colors cursor-pointer"
+                              title={
+                                meta?.albumTitle
+                                  ? `Disco: ${meta.albumTitle} · Cambiar o ajustar pista`
+                                  : 'Agregar canción a un disco'
+                              }
+                            >
+                              <Disc className="w-3.5 h-3.5" />
+                            </button>
+                          )}
                           {onViewHistory && (
                             <button
                               onClick={() => onViewHistory(song)}

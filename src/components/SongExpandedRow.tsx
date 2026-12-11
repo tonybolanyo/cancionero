@@ -1,5 +1,20 @@
 import React, { useMemo } from 'react';
-import { Play, FileText, Edit3, Download, History, Music2, Clock, Disc, FileCode, Trash2, Youtube, ExternalLink } from 'lucide-react';
+import {
+  Play,
+  FileText,
+  Edit3,
+  Download,
+  History,
+  Music2,
+  Clock,
+  Disc,
+  FileCode,
+  Trash2,
+  Youtube,
+  ExternalLink,
+  CheckSquare,
+  Square
+} from 'lucide-react';
 import { Song } from '../types/song';
 import { Album } from '../types/album';
 import { isSafeExternalUrl } from '../utils/authConfig';
@@ -21,6 +36,10 @@ interface SongExpandedRowProps {
   onRenameFile?: (song: Song) => void;
   onDelete?: (song: Song) => void;
   onOpenVisualizer?: (song: Song) => void;
+  onAssignToAlbum?: (song: Song) => void;
+  selectionMode?: boolean;
+  isSelected?: boolean;
+  onToggleSelect?: (songId: string) => void;
 }
 
 export const SongExpandedRow: React.FC<SongExpandedRowProps> = ({
@@ -36,7 +55,11 @@ export const SongExpandedRow: React.FC<SongExpandedRowProps> = ({
   selectedTags = [],
   onRenameFile,
   onDelete,
-  onOpenVisualizer
+  onOpenVisualizer,
+  onAssignToAlbum,
+  selectionMode = false,
+  isSelected = false,
+  onToggleSelect
 }) => {
   const meta = useMemo(() => resolveSongListMetadata(song, albums), [song, albums]);
   // Extract up to 3 lines of lyrics for expanded preview
@@ -78,11 +101,36 @@ export const SongExpandedRow: React.FC<SongExpandedRowProps> = ({
   const statusBadge = getStatusBadge();
 
   return (
-    <article className="group p-5 sm:p-6 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] hover:border-[var(--accent-border)] hover:bg-[var(--bg-surface-elevated)] shadow-[var(--shadow-card)] transition-all duration-200 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+    <article
+      className={`group p-5 sm:p-6 rounded-2xl border shadow-[var(--shadow-card)] transition-all duration-200 flex flex-col lg:flex-row lg:items-center justify-between gap-6 ${
+        selectionMode && isSelected
+          ? 'bg-[var(--accent-subtle)]/35 border-[var(--accent-primary)] ring-1 ring-[var(--accent-primary)]/40'
+          : 'bg-[var(--bg-surface)] border-[var(--border-subtle)] hover:border-[var(--accent-border)] hover:bg-[var(--bg-surface-elevated)]'
+      }`}
+    >
       {/* Left/Middle Content block */}
       <div className="flex-1 min-w-0 space-y-3">
         {/* Metadatos superiores */}
         <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-[var(--text-muted)]">
+          {selectionMode && onToggleSelect && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onToggleSelect(song.id);
+              }}
+              aria-pressed={isSelected}
+              aria-label={isSelected ? `Deseleccionar ${song.title}` : `Seleccionar ${song.title}`}
+              className="inline-flex items-center justify-center text-[var(--accent-primary)] hover:opacity-80 cursor-pointer"
+              title="Seleccionar canción para acción en lote"
+            >
+              {isSelected ? (
+                <CheckSquare className="w-4 h-4" />
+              ) : (
+                <Square className="w-4 h-4 text-[var(--text-muted)]" />
+              )}
+            </button>
+          )}
           <span className={`px-2 py-0.5 rounded text-[11px] font-semibold border ${statusBadge.className}`}>
             {statusBadge.label}
           </span>
@@ -349,6 +397,20 @@ export const SongExpandedRow: React.FC<SongExpandedRowProps> = ({
 
           {isAuthor && (
             <>
+              {onAssignToAlbum && (
+                <button
+                  type="button"
+                  onClick={() => onAssignToAlbum(song)}
+                  className="p-2 hover:text-[var(--accent-primary)] rounded-lg hover:bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)] transition-colors cursor-pointer"
+                  title={
+                    meta.albumTitle
+                      ? `Disco: ${meta.albumTitle} · Cambiar o ajustar pista`
+                      : 'Agregar canción a un disco'
+                  }
+                >
+                  <Disc className="w-4 h-4" />
+                </button>
+              )}
               {onViewHistory && (
                 <button
                   onClick={() => onViewHistory(song)}

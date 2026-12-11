@@ -88,6 +88,7 @@ interface SongDetailPageProps {
   onDeleteSong?: (song: Song) => void;
   onViewHistory?: (song: Song) => void;
   onRenameFile?: (song: Song) => void;
+  onAssignToAlbum?: (song: Song) => void;
 }
 
 export const SongDetailPage: React.FC<SongDetailPageProps> = ({
@@ -98,7 +99,8 @@ export const SongDetailPage: React.FC<SongDetailPageProps> = ({
   onDownloadMd,
   isAuthor,
   onSaveSong,
-  onViewHistory
+  onViewHistory,
+  onAssignToAlbum
 }) => {
   const { navigate, goBack, previousRoute, canGoBack } = useAppNavigation();
   const { isGoogleDriveConnected, driveTokenStatus, loginWithGoogle } = useAuth();
@@ -828,6 +830,21 @@ export const SongDetailPage: React.FC<SongDetailPageProps> = ({
                   <History className="w-4 h-4" />
                 </button>
               )}
+              {onAssignToAlbum && (
+                <button
+                  type="button"
+                  onClick={() => onAssignToAlbum(song)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] bg-[var(--bg-surface)] border border-[var(--border-subtle)] hover:border-[var(--accent-border)] hover:text-[var(--accent-primary)] rounded-lg transition-colors whitespace-nowrap cursor-pointer"
+                  title={
+                    linkedAlbum
+                      ? `Cambiar disco o posición de pista (${linkedAlbum.title})`
+                      : 'Añadir esta canción a un disco'
+                  }
+                >
+                  <Disc className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
+                  <span>{linkedAlbum ? 'Cambiar disco' : 'Añadir a disco'}</span>
+                </button>
+              )}
               <button
                 onClick={() => onEdit(song)}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[var(--accent-text)] bg-[var(--accent-primary)] hover:bg-[var(--accent-hover)] rounded-lg transition-colors whitespace-nowrap cursor-pointer"
@@ -921,7 +938,18 @@ export const SongDetailPage: React.FC<SongDetailPageProps> = ({
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2.5">
+            {!linkedAlbum && onAssignToAlbum && (
+              <button
+                type="button"
+                onClick={() => onAssignToAlbum(song)}
+                className="px-3.5 py-1.5 text-xs font-semibold text-[var(--accent-primary)] bg-[var(--accent-subtle)] hover:bg-[var(--accent-primary)] hover:text-[var(--accent-text)] border border-[var(--accent-border)] rounded-lg transition-colors cursor-pointer shadow-xs flex items-center gap-1.5"
+                title="Vincular esta canción a un álbum existente o crear uno nuevo"
+              >
+                <Disc className="w-3.5 h-3.5" />
+                <span>Añadir a un disco</span>
+              </button>
+            )}
             {song.status !== 'published' && onSaveSong && (
               <button
                 onClick={() => {
@@ -949,7 +977,7 @@ export const SongDetailPage: React.FC<SongDetailPageProps> = ({
 
       {/* Album Linkage Banner */}
       {linkedAlbum && (
-        <div className="mb-6 p-3.5 rounded-xl bg-[var(--accent-subtle)]/50 border border-[var(--accent-border)] flex items-center justify-between gap-3 text-xs">
+        <div className="mb-6 p-3.5 rounded-xl bg-[var(--accent-subtle)]/50 border border-[var(--accent-border)] flex flex-wrap items-center justify-between gap-3 text-xs">
           <div className="flex items-center gap-2.5 min-w-0">
             <Disc className="w-4 h-4 text-[var(--accent-primary)] shrink-0" />
             <span className="text-[var(--text-secondary)] truncate">
@@ -957,12 +985,23 @@ export const SongDetailPage: React.FC<SongDetailPageProps> = ({
               {trackInAlbum?.order && <span className="font-mono ml-1 font-semibold">· Pista #{trackInAlbum.order}</span>}
             </span>
           </div>
-          <button
-            onClick={() => navigate({ name: 'album-detail', albumId: linkedAlbum.id })}
-            className="px-2.5 py-1 font-semibold text-[var(--accent-primary)] hover:text-[var(--accent-hover)] hover:bg-[var(--accent-subtle)] rounded transition-colors cursor-pointer shrink-0"
-          >
-            Ver Álbum completo →
-          </button>
+          <div className="flex items-center gap-2 shrink-0">
+            {isAuthor && onAssignToAlbum && (
+              <button
+                type="button"
+                onClick={() => onAssignToAlbum(song)}
+                className="px-2.5 py-1 font-medium text-[var(--text-secondary)] hover:text-[var(--accent-primary)] bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded transition-colors cursor-pointer"
+              >
+                Cambiar disco
+              </button>
+            )}
+            <button
+              onClick={() => navigate({ name: 'album-detail', albumId: linkedAlbum.id })}
+              className="px-2.5 py-1 font-semibold text-[var(--accent-primary)] hover:text-[var(--accent-hover)] hover:bg-[var(--accent-subtle)] rounded transition-colors cursor-pointer"
+            >
+              Ver Álbum completo →
+            </button>
+          </div>
         </div>
       )}
 

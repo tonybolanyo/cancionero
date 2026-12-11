@@ -140,6 +140,8 @@ describe('UX-03: Unified CSS design tokens & accessible dialogs replacing native
     const accessibleModalBackedFiles = [
       'src/components/modals/ConfirmDialog.tsx',
       'src/components/modals/DuplicateTitleModal.tsx',
+      'src/components/modals/BatchAddSongsToAlbumModal.tsx',
+      'src/components/modals/AssignSongsToAlbumModal.tsx',
       'src/components/DeleteSongModal.tsx',
       'src/components/RenameFileModal.tsx',
       'src/components/GitHubAuthModal.tsx',

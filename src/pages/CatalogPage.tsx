@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useEffect, useMemo, useRef } from 'react';
+import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import { Song } from '../types/song';
 import { Album } from '../types/album';
 import { useSongCatalog, CatalogScrollTarget } from '../hooks/useSongCatalog';
@@ -10,7 +10,7 @@ import { SongFilters } from '../components/SongFilters';
 import { SongCard } from '../components/SongCard';
 import { SongExpandedRow } from '../components/SongExpandedRow';
 import { SongCompactView } from '../components/SongCompactView';
-import { Disc, ArrowRight, Plus, Music2, BarChart3, BookOpen } from 'lucide-react';
+import { Disc, ArrowRight, Plus, Music2, BarChart3, BookOpen, CheckSquare, X } from 'lucide-react';
 
 const SongDashboard = lazy(() =>
   import('../components/SongDashboard').then((m) => ({ default: m.SongDashboard }))
@@ -37,6 +37,8 @@ export interface CatalogPageProps {
   onOpenGitSync: () => void;
   onOpenSongbook: () => void;
   onOpenAuthModal: () => void;
+  onAssignSongToAlbum?: (song: Song) => void;
+  onBatchAssignToAlbum?: (songs: Song[]) => void;
 }
 
 export const CatalogPage: React.FC<CatalogPageProps> = ({
@@ -59,7 +61,9 @@ export const CatalogPage: React.FC<CatalogPageProps> = ({
   onExploreAlbums,
   onOpenGitSync,
   onOpenSongbook,
-  onOpenAuthModal
+  onOpenAuthModal,
+  onAssignSongToAlbum,
+  onBatchAssignToAlbum
 }) => {
   const {
     searchQuery,
@@ -106,6 +110,49 @@ export const CatalogPage: React.FC<CatalogPageProps> = ({
   );
 
   const featuredDurationOptions = useStreamingAlbumDurations(featuredAlbums, songs);
+
+  const [isBatchSelectMode, setIsBatchSelectMode] = useState(false);
+  const [selectedSongIds, setSelectedSongIds] = useState<string[]>([]);
+
+  const selectedSongIdSet = useMemo(() => new Set(selectedSongIds), [selectedSongIds]);
+
+  const selectedSongsList = useMemo(() => {
+    const byId = new Map(songs.map((s) => [s.id, s]));
+    return selectedSongIds
+      .map((id) => byId.get(id))
+      .filter((s): s is Song => Boolean(s));
+  }, [songs, selectedSongIds]);
+
+  const toggleSelectSong = (songId: string) => {
+    setSelectedSongIds((prev) =>
+      prev.includes(songId) ? prev.filter((id) => id !== songId) : [...prev, songId]
+    );
+  };
+
+  const selectAllVisible = () => {
+    const visibleIds = filteredSongs.map((s) => s.id);
+    setSelectedSongIds((prev) => {
+      const next = new Set(prev);
+      visibleIds.forEach((id) => next.add(id));
+      return Array.from(next);
+    });
+  };
+
+  const toggleSelectAllVisible = () => {
+    const allVisibleSelected =
+      filteredSongs.length > 0 && filteredSongs.every((s) => selectedSongIdSet.has(s.id));
+    if (allVisibleSelected) {
+      const visibleSet = new Set(filteredSongs.map((s) => s.id));
+      setSelectedSongIds((prev) => prev.filter((id) => !visibleSet.has(id)));
+    } else {
+      selectAllVisible();
+    }
+  };
+
+  const exitBatchSelectMode = () => {
+    setIsBatchSelectMode(false);
+    setSelectedSongIds([]);
+  };
 
   const lastHandledScrollKeyRef = useRef<string | null>(null);
 
@@ -247,9 +294,31 @@ export const CatalogPage: React.FC<CatalogPageProps> = ({
             </h2>
           </div>
 
-          <div className="flex items-center gap-3 text-xs text-[var(--text-muted)]">
+          <div className="flex flex-wrap items-center gap-3 text-xs text-[var(--text-muted)]">
             <span className="font-mono tabular-nums font-semibold text-[var(--text-primary)]">{filteredSongs.length}</span>
             <span>de {isAuthor ? songs.length : counts.published} temas visibles</span>
+            {isAuthor && onBatchAssignToAlbum && (
+              <>
+                <span aria-hidden="true">·</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (isBatchSelectMode) exitBatchSelectMode();
+                    else setIsBatchSelectMode(true);
+                  }}
+                  aria-pressed={isBatchSelectMode}
+                  className={`inline-flex items-center gap-1.5 font-medium transition-colors cursor-pointer ${
+                    isBatchSelectMode
+                      ? 'text-[var(--accent-primary)] font-semibold'
+                      : 'hover:text-[var(--accent-primary)]'
+                  }`}
+                  title="Activar selección múltiple para agregar canciones en lote a un disco"
+                >
+                  <CheckSquare className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
+                  <span>{isBatchSelectMode ? 'Salir de selección en lote' : 'Selección en lote'}</span>
+                </button>
+              </>
+            )}
             {isAuthor && (
               <>
                 <span aria-hidden="true">·</span>
@@ -313,6 +382,58 @@ export const CatalogPage: React.FC<CatalogPageProps> = ({
           filteredCount={filteredSongs.length}
         />
 
+        {/* Batch Selection Action Bar */}
+        {isAuthor && isBatchSelectMode && onBatchAssignToAlbum && (
+          <div className="mb-5 p-3.5 rounded-xl bg-[var(--accent-subtle)]/70 border border-[var(--accent-border)] flex flex-wrap items-center justify-between gap-3 text-xs shadow-xs">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <CheckSquare className="w-4 h-4 text-[var(--accent-primary)] shrink-0" />
+              <span className="font-semibold text-[var(--text-primary)]">
+                {selectedSongsList.length === 0
+                  ? 'Marca una o varias canciones del catálogo'
+                  : `${selectedSongsList.length} ${selectedSongsList.length === 1 ? 'canción seleccionada' : 'canciones seleccionadas'}`}
+              </span>
+              {filteredSongs.length > 0 && (
+                <button
+                  type="button"
+                  onClick={selectAllVisible}
+                  className="text-[var(--accent-primary)] hover:underline font-medium cursor-pointer"
+                >
+                  Seleccionar visibles ({filteredSongs.length})
+                </button>
+              )}
+              {selectedSongsList.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setSelectedSongIds([])}
+                  className="text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
+                >
+                  Limpiar
+                </button>
+              )}
+            </div>
+
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => onBatchAssignToAlbum(selectedSongsList)}
+                disabled={selectedSongsList.length === 0}
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-[var(--accent-text)] bg-[var(--accent-primary)] hover:bg-[var(--accent-hover)] disabled:opacity-45 disabled:cursor-not-allowed rounded-lg transition-colors cursor-pointer shadow-xs"
+              >
+                <Disc className="w-3.5 h-3.5" />
+                <span>Agregar a un disco...</span>
+              </button>
+              <button
+                type="button"
+                onClick={exitBatchSelectMode}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-lg transition-colors cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
+                <span>Cancelar</span>
+              </button>
+            </div>
+          </div>
+        )}
+
         {/* Song Catalog Views */}
         {filteredSongs.length > 0 ? (
           <>
@@ -334,6 +455,10 @@ export const CatalogPage: React.FC<CatalogPageProps> = ({
                     onRenameFile={onRenameSong}
                     onDelete={onDeleteSong}
                     onOpenVisualizer={onOpenVisualizer}
+                    onAssignToAlbum={onAssignSongToAlbum}
+                    selectionMode={isAuthor && isBatchSelectMode}
+                    isSelected={selectedSongIdSet.has(song.id)}
+                    onToggleSelect={toggleSelectSong}
                   />
                 ))}
               </div>
@@ -357,6 +482,10 @@ export const CatalogPage: React.FC<CatalogPageProps> = ({
                     onRenameFile={onRenameSong}
                     onDelete={onDeleteSong}
                     onOpenVisualizer={onOpenVisualizer}
+                    onAssignToAlbum={onAssignSongToAlbum}
+                    selectionMode={isAuthor && isBatchSelectMode}
+                    isSelected={selectedSongIdSet.has(song.id)}
+                    onToggleSelect={toggleSelectSong}
                   />
                 ))}
               </div>
@@ -374,6 +503,11 @@ export const CatalogPage: React.FC<CatalogPageProps> = ({
                 onViewHistory={onViewHistory}
                 onRenameFile={onRenameSong}
                 onDelete={onDeleteSong}
+                onAssignToAlbum={onAssignSongToAlbum}
+                selectionMode={isAuthor && isBatchSelectMode}
+                selectedSongIds={selectedSongIdSet}
+                onToggleSelect={toggleSelectSong}
+                onToggleSelectAll={toggleSelectAllVisible}
               />
             )}
           </>

@@ -14,7 +14,8 @@ import {
   Image as ImageIcon,
   X,
   CheckCircle2,
-  Loader2
+  Loader2,
+  ListPlus
 } from 'lucide-react';
 import {
   Album,
@@ -39,16 +40,19 @@ import {
 import { processAlbumCoverFile } from '../utils/coverImageProcessor';
 import { useStreamingAlbumDurations } from '../hooks/useStreamingAlbumDurations';
 import {
+  buildAlbumTracksFromSongs,
   resolveAlbumDuration,
   resolveTrackDuration,
   resolveUploadedAudioDurationSeconds
 } from '../utils/albumDuration';
 import { formatDurationSeconds } from '../utils/songListMetadata';
 import { MONTH_OPTIONS, normalizeMonth } from '../utils/releaseDate';
+import { BatchAddSongsToAlbumModal } from '../components/modals/BatchAddSongsToAlbumModal';
 
 interface AlbumEditorPageProps {
   album: Album | null;
   songs: Song[];
+  albums?: Album[];
   onSave: (album: Album, coverCommit?: AlbumCoverCommitPayload) => Promise<void> | void;
 }
 
@@ -64,6 +68,7 @@ function slugify(text: string): string {
 export const AlbumEditorPage: React.FC<AlbumEditorPageProps> = ({
   album,
   songs,
+  albums = [],
   onSave
 }) => {
   const { navigate, goBack, previousRoute, canGoBack } = useAppNavigation();
@@ -94,6 +99,7 @@ export const AlbumEditorPage: React.FC<AlbumEditorPageProps> = ({
   const [selectedCatalogSongId, setSelectedCatalogSongId] = useState<string>('');
   const [newCustomTitle, setNewCustomTitle] = useState('');
   const [newCustomDuration, setNewCustomDuration] = useState('');
+  const [isBatchAddOpen, setIsBatchAddOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const previewAlbumId = useMemo(
@@ -774,7 +780,18 @@ export const AlbumEditorPage: React.FC<AlbumEditorPageProps> = ({
 
           {/* Add Track Controls */}
           <div className="p-4 rounded-xl bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)] space-y-3">
-            <div className="text-xs font-semibold text-[var(--text-primary)]">Añadir Canción al Álbum:</div>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="text-xs font-semibold text-[var(--text-primary)]">Añadir Canción al Álbum:</div>
+              <button
+                type="button"
+                onClick={() => setIsBatchAddOpen(true)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[var(--accent-primary)] bg-[var(--accent-subtle)] hover:bg-[var(--accent-primary)] hover:text-[var(--accent-text)] border border-[var(--accent-border)] rounded-lg transition-colors cursor-pointer"
+                title="Seleccionar múltiples canciones del catálogo para añadirlas en lote"
+              >
+                <ListPlus className="w-3.5 h-3.5" />
+                <span>Añadir varias en lote</span>
+              </button>
+            </div>
 
             <div className="grid grid-cols-1 md:grid-cols-[1fr_auto] gap-2.5">
               {/* Option A: Select from existing catalog */}
@@ -973,6 +990,21 @@ export const AlbumEditorPage: React.FC<AlbumEditorPageProps> = ({
           </button>
         </div>
       </form>
+
+      <BatchAddSongsToAlbumModal
+        isOpen={isBatchAddOpen}
+        onClose={() => setIsBatchAddOpen(false)}
+        albumTitle={title.trim() || album?.title || 'Nuevo Álbum'}
+        albumId={album?.id || previewAlbumId}
+        songs={songs}
+        albums={albums.length > 0 ? albums : draftAlbumList}
+        excludedSongIds={tracks.map((t) => t.songId).filter((id): id is string => Boolean(id))}
+        onConfirmAdd={(selectedSongs) => {
+          setTracks((prev) =>
+            buildAlbumTracksFromSongs(prev, selectedSongs, draftAlbumList[0], streamingDurationOptions)
+          );
+        }}
+      />
     </div>
   );
 };
