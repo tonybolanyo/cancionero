@@ -7,6 +7,7 @@ import { songToMarkdown } from '../utils/markdownParser';
 import { ToastData } from '../components/GitNotificationToast';
 import { computePendingPushQueue, PendingPushQueueSummary } from '../utils/offlineQueue';
 import { getSongMdFilename } from '../utils/songSlug';
+import { syncAlbumsWithSavedSong } from '../utils/albumDuration';
 
 const VISIBILITY_SYNC_COOLDOWN_MS = 5000;
 
@@ -151,32 +152,30 @@ export function useSongsManager({
       onOpenAuthModal?.();
       return;
     }
-    const updated = StorageService.upsertSong(song);
+    const previousSong = songs.find(s => s.id === song.id);
+    const updated = StorageService.upsertSong(song, {
+      preserveUpdatedAt: Boolean(pushResult?.success)
+    });
     setSongs(updated);
-    checkGitStatus();
 
-    // If song was linked to an album, ensure album tracklist is synced
-    if (song.albumId && albums && onUpdateAlbums) {
-      const targetAlbum = albums.find(a => a.id === song.albumId);
-      if (targetAlbum) {
-        const hasTrack = targetAlbum.tracks.some(t => t.songId === song.id);
-        if (!hasTrack) {
-          const updatedTracks = [
-            ...targetAlbum.tracks,
-            {
-              id: `track-${Date.now()}`,
-              songId: song.id,
-              title: song.title,
-              order: targetAlbum.tracks.length + 1,
-              duration: song.duration
-            }
-          ];
-          const updatedAlbum: Album = { ...targetAlbum, tracks: updatedTracks };
-          const newAlbums = StorageService.upsertAlbum(updatedAlbum);
-          onUpdateAlbums(newAlbums);
+    // Keep linked/unlinked album tracklists and cached durations synced with saved song
+    if (onUpdateAlbums) {
+      const storedAlbums = StorageService.getAlbums();
+      const baseAlbums = storedAlbums.length > 0 ? storedAlbums : (albums || []);
+      const albumSync = syncAlbumsWithSavedSong(baseAlbums, song, previousSong);
+
+      let latestAlbums = baseAlbums;
+      if (albumSync.changed) {
+        for (const changedAlbum of albumSync.changedAlbums) {
+          latestAlbums = StorageService.upsertAlbum(changedAlbum);
         }
       }
+
+      if (albumSync.changed || latestAlbums !== albums) {
+        onUpdateAlbums(latestAlbums);
+      }
     }
+    checkGitStatus();
     void StorageService.flush();
 
     if (pushResult) {
@@ -211,7 +210,7 @@ export function useSongsManager({
         });
       }
     }
-  }, [isAuthor, onOpenAuthModal, checkGitStatus]);
+  }, [isAuthor, songs, onOpenAuthModal, checkGitStatus]);
 
   const handleDownloadMd = useCallback((song: Song) => {
     const markdown = songToMarkdown(song);

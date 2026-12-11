@@ -1,11 +1,18 @@
 import React from 'react';
 import { Disc, Music, ExternalLink, Calendar, User, Play, ChevronRight } from 'lucide-react';
 import { Album } from '../types/album';
+import { Song } from '../types/song';
 import { ResponsiveAlbumCover } from './ResponsiveAlbumCover';
 import { ALBUM_CARD_COVER_SIZES } from '../utils/albumCover';
+import {
+  ResolveAlbumDurationOptions,
+  resolveAlbumDuration
+} from '../utils/albumDuration';
 
 interface AlbumCardProps {
   album: Album;
+  songs?: Song[];
+  streamingDurationOptions?: ResolveAlbumDurationOptions;
   onSelect: (album: Album) => void;
   onEdit?: (album: Album) => void;
   isAuthor?: boolean;
@@ -13,11 +20,17 @@ interface AlbumCardProps {
 
 export const AlbumCard: React.FC<AlbumCardProps> = ({
   album,
+  songs,
+  streamingDurationOptions,
   onSelect,
   onEdit,
   isAuthor
 }) => {
   const trackCount = album.tracks?.length || 0;
+  const durationSummary = React.useMemo(
+    () => resolveAlbumDuration(album, songs || [], streamingDurationOptions),
+    [album, songs, streamingDurationOptions]
+  );
 
   return (
     <article
@@ -59,7 +72,7 @@ export const AlbumCard: React.FC<AlbumCardProps> = ({
         </div>
 
         {/* Unboxed Metadata (Zero-Pill Discipline) */}
-        <div className="flex items-center gap-2 text-xs text-[var(--text-muted)] mb-1.5">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[var(--text-muted)] mb-1.5">
           {album.year && (
             <>
               <span className="font-mono tabular-nums">{album.year}</span>
@@ -67,6 +80,21 @@ export const AlbumCard: React.FC<AlbumCardProps> = ({
             </>
           )}
           <span>{trackCount} {trackCount === 1 ? 'canción' : 'canciones'}</span>
+          {durationSummary.totalDurationLabel && (
+            <>
+              <span aria-hidden="true">·</span>
+              <span
+                className="font-mono tabular-nums"
+                title={
+                  durationSummary.resolvedTracksCount < durationSummary.totalTracksCount
+                    ? `Duración de ${durationSummary.resolvedTracksCount} de ${durationSummary.totalTracksCount} canciones`
+                    : 'Duración completa del álbum'
+                }
+              >
+                {durationSummary.totalDurationLabel}
+              </span>
+            </>
+          )}
           {album.artist && (
             <>
               <span aria-hidden="true">·</span>

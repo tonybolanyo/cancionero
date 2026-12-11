@@ -4,6 +4,7 @@ import { ScaleFretboard } from '../components/ScaleFretboard';
 import { BaseNoteSelector } from '../components/BaseNoteSelector';
 import { ScaleSuggestions } from '../components/ScaleSuggestions';
 import { ScaleQuiz } from '../components/ScaleQuiz';
+import { PageBackNav } from '../components/routing/PageBackNav';
 import { 
   loadScaleDictionary, 
   getAllScales,
@@ -70,6 +71,9 @@ export const ScaleDictionaryPage: React.FC = () => {
   return (
     <div className="min-h-screen bg-[var(--bg-canvas)] py-8 px-4 sm:px-6 lg:px-8">
       <div className="max-w-6xl mx-auto space-y-8">
+        <div className="pb-4 border-b border-[var(--border-subtle)]">
+          <PageBackNav />
+        </div>
         {/* Header */}
         <div className="text-center space-y-3">
           <div className="flex items-center justify-center gap-3 mb-4">

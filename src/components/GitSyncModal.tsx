@@ -122,6 +122,7 @@ export const GitSyncWorkspace: React.FC<GitSyncWorkspaceProps> = ({
 
     const { commit } = StorageService.createGitCommit(currentMsg, authorName);
     setCommitMessage('');
+    onSongsUpdated(StorageService.getSongs());
 
     if (autoPushAfterCommit) {
       setIsPushing(true);
@@ -136,6 +137,9 @@ export const GitSyncWorkspace: React.FC<GitSyncWorkspaceProps> = ({
           remoteConfig,
           { changedFiles: filesToSync }
         );
+        if (pushResult.success) {
+          onSongsUpdated(StorageService.getSongs());
+        }
         setNotification({
           message: pushResult.success
             ? `Commit [${commit.hash}] registrado y Push atómico a GitHub completado: ${pushResult.message}`
@@ -189,6 +193,9 @@ export const GitSyncWorkspace: React.FC<GitSyncWorkspaceProps> = ({
           deletedPaths: currentStatus.deleted
         }
       );
+      if (pushResult.success) {
+        onSongsUpdated(StorageService.getSongs());
+      }
       setNotification({
         message: pushResult.message,
         type: pushResult.success ? 'success' : 'error'
@@ -214,9 +221,7 @@ export const GitSyncWorkspace: React.FC<GitSyncWorkspaceProps> = ({
         GitHubSyncService.syncAlbumsFromRemote(token, remoteConfig),
         GitHubSyncService.syncSetlistsFromRemote(token, remoteConfig)
       ]);
-      if (result.songs && !result.notModified) {
-        onSongsUpdated(result.songs);
-      }
+      onSongsUpdated(result.songs || StorageService.getSongs());
       if (albumsRes.hasChanges) {
         onAlbumsUpdated?.(albumsRes.albums);
       }

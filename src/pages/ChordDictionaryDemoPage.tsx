@@ -3,6 +3,7 @@ import { ChevronDown, Guitar, AlertCircle, Search } from 'lucide-react';
 import { EnhancedChordDiagramCard } from '../components/EnhancedChordDiagramCard';
 import { loadChordDictionary, getAllChords } from '../services/chordDictionaryService';
 import { StringLabelMode } from '../lib/music/chordDiagrams';
+import { PageBackNav } from '../components/routing/PageBackNav';
 
 const SCALE_KEY_OPTIONS = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'];
 const ROOT_FILTERS = ['Todos', 'C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
@@ -73,6 +74,9 @@ export const ChordDictionaryDemoPage: React.FC = () => {
   return (
     <div className="min-h-screen bg-[var(--bg-canvas)] py-8 px-4 sm:px-6 lg:px-8">
       <div className="max-w-6xl mx-auto space-y-8">
+        <div className="pb-4 border-b border-[var(--border-subtle)]">
+          <PageBackNav />
+        </div>
         {/* Header */}
         <div className="text-center space-y-3">
           <div className="flex items-center justify-center gap-3 mb-4">

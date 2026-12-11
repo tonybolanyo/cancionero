@@ -20,14 +20,46 @@ export type AppRoute =
   | { name: 'chord-dictionary' }
   | { name: 'docs'; slug?: string };
 
+export interface NavigateOptions {
+  replace?: boolean;
+}
+
 interface NavigationContextType {
   currentRoute: AppRoute;
-  navigate: (routeOrPath: AppRoute | string) => void;
+  previousRoute: AppRoute | null;
+  navigate: (routeOrPath: AppRoute | string, options?: NavigateOptions) => void;
   goBack: (fallback?: AppRoute | string) => void;
+  goToCatalog: () => void;
   canGoBack: boolean;
 }
 
 const NavigationContext = createContext<NavigationContextType | undefined>(undefined);
+
+export const HISTORY_STATE_IDX_KEY = '__cancioneroHistoryIdx';
+
+export function readHistoryStateIndex(state: unknown): number | null {
+  if (!state || typeof state !== 'object') return null;
+  const raw = (state as Record<string, unknown>)[HISTORY_STATE_IDX_KEY];
+  if (typeof raw === 'number' && Number.isFinite(raw) && raw >= 0) {
+    return Math.floor(raw);
+  }
+  return null;
+}
+
+export function buildHistoryStateWithIndex(existingState: unknown, idx: number): Record<string, unknown> {
+  const base =
+    existingState && typeof existingState === 'object' && !Array.isArray(existingState)
+      ? (existingState as Record<string, unknown>)
+      : {};
+  return {
+    ...base,
+    [HISTORY_STATE_IDX_KEY]: idx
+  };
+}
+
+export function shouldPopToCatalog(canGoBack: boolean, previousRoute: AppRoute | null): boolean {
+  return Boolean(canGoBack && previousRoute && previousRoute.name === 'catalog');
+}
 
 function matchRelativeRoute(relativePath: string, queryPart?: string): AppRoute {
   const path = relativePath.replace(/^\/+|\/+$/g, '');
@@ -263,36 +295,87 @@ function readWindowRoute(): AppRoute {
 
 export const NavigationProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [currentRoute, setCurrentRoute] = useState<AppRoute>(() => readWindowRoute());
-  const [navigationHistoryCount, setNavigationHistoryCount] = useState<number>(0);
+  const [historyIndex, setHistoryIndex] = useState<number>(() => {
+    if (typeof window === 'undefined') return 0;
+    return readHistoryStateIndex(window.history.state) ?? 0;
+  });
 
-  // Upgrade legacy hash URLs (#/cancion/...) silently to clean History API URLs on load
+  const historyIdxRef = React.useRef<number>(historyIndex);
+  const availableBackStepsRef = React.useRef<number>(historyIndex);
+  const historyStackRef = React.useRef<AppRoute[]>([]);
+  if (historyStackRef.current.length === 0) {
+    historyStackRef.current[historyIdxRef.current] = currentRoute;
+  }
+
+  // Ensure initial history entry carries __cancioneroHistoryIdx and upgrade legacy hash URLs
   useEffect(() => {
     if (typeof window === 'undefined') return;
+    const existingIdx = readHistoryStateIndex(window.history.state);
+    const resolvedIdx = existingIdx ?? 0;
+    historyIdxRef.current = resolvedIdx;
+    availableBackStepsRef.current = resolvedIdx;
+    setHistoryIndex(resolvedIdx);
+
     if (window.location.hash && window.location.hash.startsWith('#/')) {
       const route = parseHashToRoute(window.location.hash);
       const cleanPath = routeToPath(route);
-      window.history.replaceState(null, '', cleanPath);
+      window.history.replaceState(
+        buildHistoryStateWithIndex(window.history.state, resolvedIdx),
+        '',
+        cleanPath
+      );
+      historyStackRef.current[resolvedIdx] = route;
       setCurrentRoute(route);
+    } else if (existingIdx === null) {
+      const initialRoute = readWindowRoute();
+      window.history.replaceState(
+        buildHistoryStateWithIndex(window.history.state, resolvedIdx),
+        '',
+        `${window.location.pathname}${window.location.search}${window.location.hash}`
+      );
+      historyStackRef.current[resolvedIdx] = initialRoute;
     }
   }, []);
 
   useEffect(() => {
-    const syncFromLocation = () => {
+    const syncFromLocation = (event: PopStateEvent | HashChangeEvent) => {
       if (window.location.hash && window.location.hash.startsWith('#/')) {
         const legacyRoute = parseHashToRoute(window.location.hash);
         const cleanPath = routeToPath(legacyRoute);
-        window.history.replaceState(null, '', cleanPath);
+        const stateIdx = readHistoryStateIndex(window.history.state);
+        const nextIdx = stateIdx ?? historyIdxRef.current;
+        window.history.replaceState(
+          buildHistoryStateWithIndex(window.history.state, nextIdx),
+          '',
+          cleanPath
+        );
+        historyIdxRef.current = nextIdx;
+        availableBackStepsRef.current = nextIdx;
+        historyStackRef.current[nextIdx] = legacyRoute;
+        setHistoryIndex(nextIdx);
         setCurrentRoute(legacyRoute);
-        setNavigationHistoryCount((prev) => prev + 1);
         if (!(legacyRoute.name === 'catalog' && legacyRoute.section)) {
           window.scrollTo({ top: 0, behavior: 'instant' });
         }
         return;
       }
 
+      // In-page anchor hash changes (without #/ route prefix) should not corrupt historyIndex
+      if (event.type === 'hashchange' && window.location.hash && !window.location.hash.startsWith('#/')) {
+        return;
+      }
+
       const nextRoute = parsePathToRoute(`${window.location.pathname}${window.location.search}`);
+      const popState = event instanceof PopStateEvent ? event.state : window.history.state;
+      const stateIdx = readHistoryStateIndex(popState);
+      const nextIdx = stateIdx !== null ? stateIdx : 0;
+
+      historyIdxRef.current = nextIdx;
+      availableBackStepsRef.current = nextIdx;
+      historyStackRef.current[nextIdx] = nextRoute;
+      setHistoryIndex(nextIdx);
       setCurrentRoute(nextRoute);
-      setNavigationHistoryCount((prev) => prev + 1);
+
       if (!(nextRoute.name === 'catalog' && nextRoute.section)) {
         window.scrollTo({ top: 0, behavior: 'instant' });
       }
@@ -307,7 +390,7 @@ export const NavigationProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     };
   }, []);
 
-  const navigate = useCallback((routeOrPath: AppRoute | string) => {
+  const navigate = useCallback((routeOrPath: AppRoute | string, options?: NavigateOptions) => {
     const nextRoute =
       typeof routeOrPath === 'string'
         ? parsePathToRoute(routeOrPath)
@@ -324,12 +407,31 @@ export const NavigationProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     const targetPath = `${routeToPath(nextRoute)}${anchorHash}`;
     const currentFull = `${window.location.pathname}${window.location.search}${window.location.hash}`;
 
-    if (currentFull === targetPath) {
+    if (options?.replace) {
+      const idx = historyIdxRef.current;
+      window.history.replaceState(
+        buildHistoryStateWithIndex(window.history.state, idx),
+        '',
+        targetPath
+      );
+      historyStackRef.current[idx] = nextRoute;
+      availableBackStepsRef.current = idx;
+      setCurrentRoute(nextRoute);
+    } else if (currentFull === targetPath) {
+      historyStackRef.current[historyIdxRef.current] = nextRoute;
       setCurrentRoute(nextRoute);
     } else {
-      window.history.pushState(null, '', targetPath);
+      const nextIdx = historyIdxRef.current + 1;
+      window.history.pushState(
+        buildHistoryStateWithIndex(null, nextIdx),
+        '',
+        targetPath
+      );
+      historyIdxRef.current = nextIdx;
+      availableBackStepsRef.current = nextIdx;
+      historyStackRef.current = [...historyStackRef.current.slice(0, nextIdx), nextRoute];
+      setHistoryIndex(nextIdx);
       setCurrentRoute(nextRoute);
-      setNavigationHistoryCount((prev) => prev + 1);
     }
 
     if (anchorHash) {
@@ -346,21 +448,38 @@ export const NavigationProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   }, []);
 
   const goBack = useCallback((fallback?: AppRoute | string) => {
-    if (navigationHistoryCount > 0) {
+    if (historyIdxRef.current > 0 && availableBackStepsRef.current > 0) {
+      availableBackStepsRef.current -= 1;
       window.history.back();
     } else if (fallback) {
-      navigate(fallback);
+      navigate(fallback, { replace: true });
     } else {
-      navigate({ name: 'catalog' });
+      navigate({ name: 'catalog' }, { replace: true });
     }
-  }, [navigationHistoryCount, navigate]);
+  }, [navigate]);
+
+  const previousRoute = useMemo<AppRoute | null>(() => {
+    if (historyIndex <= 0) return null;
+    return historyStackRef.current[historyIndex - 1] ?? null;
+  }, [historyIndex, currentRoute]);
+
+  const goToCatalog = useCallback(() => {
+    if (shouldPopToCatalog(historyIdxRef.current > 0 && availableBackStepsRef.current > 0, previousRoute)) {
+      availableBackStepsRef.current -= 1;
+      window.history.back();
+      return;
+    }
+    navigate({ name: 'catalog' });
+  }, [previousRoute, navigate]);
 
   const value = useMemo(() => ({
     currentRoute,
+    previousRoute,
     navigate,
     goBack,
-    canGoBack: navigationHistoryCount > 0
-  }), [currentRoute, navigate, goBack, navigationHistoryCount]);
+    goToCatalog,
+    canGoBack: historyIndex > 0
+  }), [currentRoute, previousRoute, navigate, goBack, goToCatalog, historyIndex]);
 
   return (
     <NavigationContext.Provider value={value}>

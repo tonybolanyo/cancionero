@@ -1,11 +1,13 @@
 import React, { useMemo, useState } from 'react';
-import { Disc, Plus, Music, ArrowLeft, Search } from 'lucide-react';
+import { Disc, Plus, Search } from 'lucide-react';
 import { Album } from '../types/album';
 import { Song } from '../types/song';
 import { AlbumCard } from '../components/AlbumCard';
 import { useAppNavigation } from '../context/NavigationContext';
+import { PageBackNav } from '../components/routing/PageBackNav';
 import { useAuth } from '../context/AuthContext';
 import { sortAlbumsByPublishedDesc } from '../utils/catalogSorting';
+import { useStreamingAlbumDurations } from '../hooks/useStreamingAlbumDurations';
 
 interface AlbumsPageProps {
   albums: Album[];
@@ -20,7 +22,7 @@ export const AlbumsPage: React.FC<AlbumsPageProps> = ({
   onSelectAlbum,
   onEditAlbum
 }) => {
-  const { navigate, goBack } = useAppNavigation();
+  const { navigate } = useAppNavigation();
   const { isAuthor } = useAuth();
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -28,6 +30,8 @@ export const AlbumsPage: React.FC<AlbumsPageProps> = ({
     () => sortAlbumsByPublishedDesc(albums),
     [albums]
   );
+
+  const streamingDurationOptions = useStreamingAlbumDurations(orderedAlbums, songs);
 
   const filteredAlbums = useMemo(
     () =>
@@ -44,6 +48,10 @@ export const AlbumsPage: React.FC<AlbumsPageProps> = ({
 
   return (
     <div className="max-w-[1920px] 3xl:max-w-[2560px] 4xl:max-w-[3200px] w-full mx-auto px-4 sm:px-6 lg:px-8 xl:px-12 py-8 sm:py-12 animate-fade-in">
+      <div className="mb-5 pb-4 border-b border-[var(--border-subtle)]">
+        <PageBackNav />
+      </div>
+
       {/* Top Breadcrumb & Controls */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8 pb-4 border-b border-[var(--border-subtle)]">
         <div>
@@ -90,6 +98,8 @@ export const AlbumsPage: React.FC<AlbumsPageProps> = ({
             <AlbumCard
               key={album.id}
               album={album}
+              songs={songs}
+              streamingDurationOptions={streamingDurationOptions}
               onSelect={onSelectAlbum}
               onEdit={onEditAlbum}
               isAuthor={isAuthor}

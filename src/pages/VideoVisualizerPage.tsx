@@ -1,11 +1,12 @@
 import React, { useMemo } from 'react';
-import { ArrowLeft, Youtube } from 'lucide-react';
+import { Youtube } from 'lucide-react';
 import { Song } from '../types/song';
 import { Album } from '../types/album';
 import { SongVideoVisualizerWorkspace } from '../components/SongVideoVisualizerModal';
 import { useAppNavigation } from '../context/NavigationContext';
 import { useAuth } from '../context/AuthContext';
 import { AuthorAccessGuard } from '../components/AuthorAccessGuard';
+import { PageBackNav } from '../components/routing/PageBackNav';
 
 export interface VideoVisualizerPageProps {
   songs: Song[];
@@ -20,7 +21,7 @@ export const VideoVisualizerPage: React.FC<VideoVisualizerPageProps> = ({
   initialSongId,
   onOpenAuthModal
 }) => {
-  const { goBack, navigate } = useAppNavigation();
+  const { navigate } = useAppNavigation();
   const { isAuthor } = useAuth();
 
   const activeSong = useMemo(() => {
@@ -45,13 +46,7 @@ export const VideoVisualizerPage: React.FC<VideoVisualizerPageProps> = ({
   return (
     <div className="max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 animate-fade-in">
       <div className="flex items-center justify-between gap-4 mb-5 pb-3 border-b border-[var(--border-subtle)]">
-        <button
-          onClick={() => goBack({ name: 'catalog' })}
-          className="inline-flex items-center gap-2 text-xs sm:text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--accent-primary)] transition-colors cursor-pointer group"
-        >
-          <ArrowLeft className="w-4 h-4 group-hover:-translate-x-1 transition-transform" />
-          <span>Volver al catálogo</span>
-        </button>
+        <PageBackNav />
       </div>
 
       {activeSong ? (

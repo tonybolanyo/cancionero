@@ -31,6 +31,8 @@ export interface SongExportActionsProps {
   openMenu: string | null;
   onSetOpenMenu: (menu: string | null) => void;
   onNavigateBack: () => void;
+  onNavigateToCatalog?: () => void;
+  backLabel?: string;
   fileSlug?: string;
   title: string;
   onTitleChange: (val: string) => void;
@@ -81,6 +83,8 @@ export const SongExportActions: React.FC<SongExportActionsProps> = ({
   openMenu,
   onSetOpenMenu,
   onNavigateBack,
+  onNavigateToCatalog,
+  backLabel = 'Volver',
   fileSlug,
   title,
   onTitleChange,
@@ -137,10 +141,10 @@ export const SongExportActions: React.FC<SongExportActionsProps> = ({
             type="button"
             onClick={onNavigateBack}
             className="px-2 py-1 rounded hover:bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors cursor-pointer flex items-center gap-1 mr-1"
-            title="Volver al catálogo (Esc)"
+            title={backLabel}
           >
             <ArrowLeft className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">Catálogo</span>
+            <span className="hidden sm:inline">{backLabel}</span>
           </button>
 
           <span className="font-mono text-[11px] font-semibold text-[var(--accent-primary)] hidden md:inline border-r border-[var(--border-subtle)] pr-2">
@@ -242,6 +246,18 @@ export const SongExportActions: React.FC<SongExportActionsProps> = ({
                   <kbd className="font-mono text-[10px] opacity-70">MP3/WAV</kbd>
                 </button>
                 <div className="h-px bg-[var(--border-subtle)] my-1" />
+                {onNavigateToCatalog && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onNavigateToCatalog();
+                      onSetOpenMenu(null);
+                    }}
+                    className="w-full text-left px-3 py-1.5 hover:bg-[var(--accent-subtle)] hover:text-[var(--accent-primary)] flex items-center justify-between cursor-pointer"
+                  >
+                    <span>Volver al catálogo</span>
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => {
@@ -250,7 +266,7 @@ export const SongExportActions: React.FC<SongExportActionsProps> = ({
                   }}
                   className="w-full text-left px-3 py-1.5 hover:bg-rose-500/10 text-rose-600 dark:text-rose-400 flex items-center justify-between cursor-pointer"
                 >
-                  <span>Cerrar / Descartar</span>
+                  <span>Cerrar / Volver</span>
                   <kbd className="font-mono text-[10px] opacity-70">Esc</kbd>
                 </button>
               </div>

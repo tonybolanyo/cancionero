@@ -501,6 +501,7 @@ export class StorageService {
 
     const nextSnapshot: Record<string, string> = { ...snapshot };
     let hasChanges = false;
+    let snapshotChanged = false;
     const preservedConflictIds: string[] = [];
 
     const incomingIdSet = new Set(incomingSongs.map(s => s.id));
@@ -521,6 +522,7 @@ export class StorageService {
         localMap.delete(ls.id);
         if (nextSnapshot[ls.id] !== undefined) {
           delete nextSnapshot[ls.id];
+          snapshotChanged = true;
         }
         hasChanges = true;
       } else {
@@ -600,6 +602,7 @@ export class StorageService {
         // New song from repository! Add it seamlessly.
         reconciledSongs.push(resolvedIncoming);
         nextSnapshot[resolvedIncoming.id] = this.getSongMarkdownCached(resolvedIncoming);
+        snapshotChanged = true;
         hasChanges = true;
         continue;
       }
@@ -626,8 +629,14 @@ export class StorageService {
         if (isDifferent) {
           reconciledSongs.push(resolvedIncoming);
           nextSnapshot[resolvedIncoming.id] = incomingMarkdown;
+          snapshotChanged = true;
           hasChanges = true;
         } else {
+          // Heal missing/stale snapshot when local already matches incoming canonical version
+          if (committedMarkdown === undefined || committedMarkdown.trim() !== incomingMarkdown.trim()) {
+            nextSnapshot[resolvedIncoming.id] = incomingMarkdown;
+            snapshotChanged = true;
+          }
           let updatedItem = localSong;
           let itemChanged = false;
           if ((!localSong.tags || localSong.tags.length === 0) && resolvedIncoming.tags && resolvedIncoming.tags.length > 0) {
@@ -721,6 +730,8 @@ export class StorageService {
     if (hasChanges) {
       this.saveSongs(reconciledSongs);
       this.saveRawSnapshot(nextSnapshot);
+    } else if (snapshotChanged) {
+      this.saveRawSnapshot(nextSnapshot);
     }
 
     return {
@@ -728,6 +739,120 @@ export class StorageService {
       hasChanges,
       ...(preservedConflictIds.length > 0 ? { preservedConflictIds } : {})
     };
+  }
+
+  /**
+   * Heals missing snapshot entries when a remote catalog matches local songs verbatim
+   * (e.g. when sync short-circuits via matching remote SHA/hash).
+   */
+  static reconcileMissingSnapshotsWithCatalog(remoteSongs: Song[]): boolean {
+    if (!Array.isArray(remoteSongs) || remoteSongs.length === 0) {
+      return false;
+    }
+
+    const snapshot = this.getSnapshot();
+    const localSongs = this.getSongs();
+    const remoteById = new Map<string, Song>();
+    remoteSongs.forEach(s => {
+      if (s && s.id) remoteById.set(s.id, s);
+    });
+
+    const nextSnapshot: Record<string, string> = { ...snapshot };
+    let changed = false;
+
+    for (const localSong of localSongs) {
+      if (nextSnapshot[localSong.id] !== undefined) continue;
+      const remoteSong = remoteById.get(localSong.id);
+      if (!remoteSong) continue;
+
+      const localMd = this.getSongMarkdownCached(localSong);
+      const remoteMd = this.getSongMarkdownCached(remoteSong);
+      if (localMd.trim() === remoteMd.trim()) {
+        nextSnapshot[localSong.id] = remoteMd;
+        changed = true;
+      }
+    }
+
+    if (changed) {
+      this.saveRawSnapshot(nextSnapshot);
+    }
+    return changed;
+  }
+
+  /**
+   * Updates the committed snapshot immediately after a successful atomic GitHub push,
+   * marking pushed songs/*.md as clean, removing deleted entries, and reconciling
+   * any matching entries from the pushed catalog.json.
+   */
+  static applyCommittedFilesToSnapshot(
+    files: Array<{ path: string; content?: string; encoding?: 'utf8' | 'base64'; delete?: boolean }>
+  ): boolean {
+    if (!Array.isArray(files) || files.length === 0) {
+      return false;
+    }
+
+    const nextSnapshot: Record<string, string> = { ...this.getSnapshot() };
+    let changed = false;
+    let pushedCatalogSongs: Song[] | null = null;
+
+    for (const file of files) {
+      if (!file || !file.path) continue;
+      const match = file.path.match(/^songs\/(.+)\.md$/);
+      if (match) {
+        const songId = match[1];
+        if (file.delete) {
+          if (nextSnapshot[songId] !== undefined) {
+            delete nextSnapshot[songId];
+            changed = true;
+          }
+        } else if (file.encoding !== 'base64' && typeof file.content === 'string') {
+          if (nextSnapshot[songId]?.trim() !== file.content.trim()) {
+            nextSnapshot[songId] = file.content;
+            changed = true;
+          }
+        }
+      } else if (file.path === 'catalog.json' && !file.delete && typeof file.content === 'string') {
+        try {
+          const parsed = JSON.parse(file.content);
+          if (Array.isArray(parsed)) {
+            pushedCatalogSongs = parsed as Song[];
+          }
+        } catch {
+          // ignore malformed JSON
+        }
+      }
+    }
+
+    if (pushedCatalogSongs) {
+      const localSongs = this.getSongs();
+      const localById = new Map(localSongs.map(s => [s.id, s]));
+      const pushedIds = new Set(pushedCatalogSongs.map(s => s.id));
+
+      for (const pushedSong of pushedCatalogSongs) {
+        if (!pushedSong || !pushedSong.id) continue;
+        const localSong = localById.get(pushedSong.id);
+        if (!localSong) continue;
+
+        const localMd = this.getSongMarkdownCached(localSong);
+        const pushedMd = this.getSongMarkdownCached(pushedSong);
+        if (localMd.trim() === pushedMd.trim() && nextSnapshot[pushedSong.id]?.trim() !== pushedMd.trim()) {
+          nextSnapshot[pushedSong.id] = pushedMd;
+          changed = true;
+        }
+      }
+
+      for (const snapId of Object.keys(nextSnapshot)) {
+        if (!pushedIds.has(snapId) && !localById.has(snapId)) {
+          delete nextSnapshot[snapId];
+          changed = true;
+        }
+      }
+    }
+
+    if (changed) {
+      this.saveRawSnapshot(nextSnapshot);
+    }
+    return changed;
   }
 
   /**
@@ -800,15 +925,17 @@ export class StorageService {
   /**
    * Save or update a single song (writes only the modified song record in IndexedDB)
    */
-  static upsertSong(song: Song): Song[] {
+  static upsertSong(song: Song, options?: { preserveUpdatedAt?: boolean }): Song[] {
     this.assertAuthorAuthorized('crear o modificar canciones');
     const songs = this.getSongs();
     const existingIndex = songs.findIndex(s => s.id === song.id);
     const now = new Date().toISOString();
+    const resolvedUpdatedAt =
+      options?.preserveUpdatedAt && song.updatedAt ? song.updatedAt : now;
     const [sanitizedSong] = sanitizeSongsList([{
       ...song,
       createdAt: song.createdAt || (existingIndex >= 0 ? songs[existingIndex].createdAt : now),
-      updatedAt: now
+      updatedAt: resolvedUpdatedAt
     }]);
 
     let updatedList: Song[];
@@ -954,6 +1081,27 @@ export class StorageService {
     this.recordDeletedSongTombstone(oldId, targetSong.updatedAt, renamedSong.updatedAt);
     this.clearDeletedSongTombstone(cleanNewId);
 
+    // Update album track references from oldId -> cleanNewId
+    const currentAlbums = this.getAlbums();
+    let albumsChanged = false;
+    const updatedAlbums = currentAlbums.map(album => {
+      const hasOldTrack = (album.tracks || []).some(t => t.songId === oldId);
+      if (!hasOldTrack) return album;
+      albumsChanged = true;
+      return {
+        ...album,
+        tracks: (album.tracks || []).map(t =>
+          t.songId === oldId
+            ? { ...t, songId: cleanNewId, title: renamedSong.title }
+            : t
+        ),
+        updatedAt: renamedSong.updatedAt
+      };
+    });
+    if (albumsChanged) {
+      this.saveAlbums(updatedAlbums);
+    }
+
     // Update snapshot: move snapshot[oldId] to snapshot[cleanNewId]
     const snapshot = this.getSnapshot();
     if (snapshot[oldId]) {
@@ -994,6 +1142,9 @@ export class StorageService {
       return commits.filter(c => !seedHashes.has(c.hash)).length;
     }
     const lastPushedTime = new Date(lastPushed).getTime();
+    if (!Number.isFinite(lastPushedTime)) {
+      return commits.filter(c => !seedHashes.has(c.hash)).length;
+    }
     return commits.filter(c => new Date(c.timestamp).getTime() > lastPushedTime).length;
   }
 

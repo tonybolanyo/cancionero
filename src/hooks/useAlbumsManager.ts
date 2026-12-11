@@ -17,6 +17,7 @@ export interface UseAlbumsManagerOptions {
   userLogin?: string;
   onOpenAuthModal?: () => void;
   onShowToast?: (toast: ToastData) => void;
+  onGitStatusChanged?: () => void;
 }
 
 export function useAlbumsManager({
@@ -25,7 +26,8 @@ export function useAlbumsManager({
   token,
   userLogin,
   onOpenAuthModal,
-  onShowToast
+  onShowToast,
+  onGitStatusChanged
 }: UseAlbumsManagerOptions) {
   const [albums, setAlbums] = useState<Album[]>(() => StorageService.getAlbums());
   const lastVisibilitySyncAtRef = useRef<number>(0);
@@ -119,28 +121,50 @@ export function useAlbumsManager({
     const updated = StorageService.upsertAlbum(album);
     setAlbums(updated);
 
-    // Sync album title/id on matching songs
+    // Sync album title/id on matching songs and unlink songs removed from tracklist
     let updatedSongsList = songs;
     const changedSongPaths: string[] = [];
-    if (album.tracks && album.tracks.length > 0 && songs && onUpdateSongs) {
+    if (songs && onUpdateSongs) {
       let songsChanged = false;
       const currentSongs = [...songs];
-      album.tracks.forEach(track => {
+      const trackBySongId = new Map<string, number>();
+      (album.tracks || []).forEach((track, idx) => {
         if (track.songId) {
-          const songIndex = currentSongs.findIndex(s => s.id === track.songId);
-          if (songIndex >= 0) {
+          trackBySongId.set(track.songId, track.order || idx + 1);
+        }
+      });
+
+      currentSongs.forEach((candidate, songIndex) => {
+        const assignedOrder = trackBySongId.get(candidate.id);
+        if (assignedOrder !== undefined) {
+          if (
+            candidate.albumId !== album.id ||
+            candidate.albumTitle !== album.title ||
+            candidate.trackNumber !== assignedOrder
+          ) {
             currentSongs[songIndex] = {
-              ...currentSongs[songIndex],
+              ...candidate,
               albumId: album.id,
               albumTitle: album.title,
-              trackNumber: track.order
+              trackNumber: assignedOrder
             };
             StorageService.upsertSong(currentSongs[songIndex]);
             changedSongPaths.push(`songs/${currentSongs[songIndex].id}.md`);
             songsChanged = true;
           }
+        } else if (candidate.albumId === album.id) {
+          currentSongs[songIndex] = {
+            ...candidate,
+            albumId: undefined,
+            albumTitle: undefined,
+            trackNumber: undefined
+          };
+          StorageService.upsertSong(currentSongs[songIndex]);
+          changedSongPaths.push(`songs/${currentSongs[songIndex].id}.md`);
+          songsChanged = true;
         }
       });
+
       if (songsChanged) {
         updatedSongsList = currentSongs;
         onUpdateSongs(currentSongs);
@@ -195,6 +219,7 @@ export function useAlbumsManager({
 
       void pushPromise.then(pushRes => {
         if (pushRes.success) {
+          onGitStatusChanged?.();
           onShowToast?.({
             id: `toast-album-push-${Date.now()}`,
             type: 'success',
@@ -234,7 +259,7 @@ export function useAlbumsManager({
         });
       });
     }
-  }, [isAuthor, token, userLogin, onOpenAuthModal, onShowToast]);
+  }, [isAuthor, token, userLogin, onOpenAuthModal, onShowToast, onGitStatusChanged]);
 
   const [pendingDeleteAlbum, setPendingDeleteAlbum] = useState<{
     album: Album;
@@ -289,7 +314,9 @@ export function useAlbumsManager({
           deletedPaths: coverPathsToDelete
         }
       ).then(pushRes => {
-        if (!pushRes.success) {
+        if (pushRes.success) {
+          onGitStatusChanged?.();
+        } else {
           onShowToast?.({
             id: `toast-album-del-err-${Date.now()}`,
             type: pushRes.requiresPermissions ? 'warning' : 'error',
@@ -302,7 +329,7 @@ export function useAlbumsManager({
         console.warn('Auto-push delete album failed:', err);
       });
     }
-  }, [pendingDeleteAlbum, token, userLogin, onShowToast]);
+  }, [pendingDeleteAlbum, token, userLogin, onShowToast, onGitStatusChanged]);
 
   return {
     albums,

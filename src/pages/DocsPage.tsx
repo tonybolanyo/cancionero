@@ -31,7 +31,7 @@ interface DocsPageProps {
 }
 
 export const DocsPage: React.FC<DocsPageProps> = ({ slug }) => {
-  const { navigate, goBack } = useAppNavigation();
+  const { navigate, goBack, goToCatalog, canGoBack, previousRoute } = useAppNavigation();
   const { theme } = useTheme();
   const allDocs = useMemo(() => getAllFundamentosDocs(), []);
   const activeDoc = useMemo(
@@ -143,7 +143,7 @@ export const DocsPage: React.FC<DocsPageProps> = ({ slug }) => {
       const targetId = decodeURIComponent(hrefAttr.slice(1));
       const el = document.getElementById(targetId);
       if (el) {
-        window.history.replaceState(null, '', `${window.location.pathname}${hrefAttr}`);
+        window.history.replaceState(window.history.state, '', `${window.location.pathname}${hrefAttr}`);
         el.scrollIntoView({ behavior: 'smooth', block: 'start' });
       }
     }
@@ -230,12 +230,27 @@ export const DocsPage: React.FC<DocsPageProps> = ({ slug }) => {
       {/* Top breadcrumb & mobile drawer toggle */}
       <div className="flex flex-wrap items-center justify-between gap-3 mb-6 pb-4 border-b border-[var(--border-subtle)]">
         <div className="flex flex-wrap items-center gap-2 text-xs sm:text-sm text-[var(--text-secondary)]">
+          {canGoBack && previousRoute?.name !== 'catalog' && (
+            <>
+              <button
+                type="button"
+                onClick={() => goBack({ name: 'catalog' })}
+                className="inline-flex items-center gap-1.5 font-medium hover:text-[var(--accent-primary)] transition-colors cursor-pointer group"
+              >
+                <ArrowLeft className="w-4 h-4 group-hover:-translate-x-0.5 transition-transform" />
+                <span>Volver atrás</span>
+              </button>
+              <ChevronRight className="w-3.5 h-3.5 text-[var(--text-muted)]" />
+            </>
+          )}
           <button
             type="button"
-            onClick={() => goBack({ name: 'catalog' })}
+            onClick={goToCatalog}
             className="inline-flex items-center gap-1.5 font-medium hover:text-[var(--accent-primary)] transition-colors cursor-pointer group"
           >
-            <ArrowLeft className="w-4 h-4 group-hover:-translate-x-0.5 transition-transform" />
+            {!(canGoBack && previousRoute?.name !== 'catalog') && (
+              <ArrowLeft className="w-4 h-4 group-hover:-translate-x-0.5 transition-transform" />
+            )}
             <span>Catálogo</span>
           </button>
           <ChevronRight className="w-3.5 h-3.5 text-[var(--text-muted)]" />
@@ -383,7 +398,7 @@ export const DocsPage: React.FC<DocsPageProps> = ({ slug }) => {
                       e.preventDefault();
                       const el = document.getElementById(item.id);
                       if (el) {
-                        window.history.replaceState(null, '', `${window.location.pathname}#${item.id}`);
+                        window.history.replaceState(window.history.state, '', `${window.location.pathname}#${item.id}`);
                         el.scrollIntoView({ behavior: 'smooth', block: 'start' });
                       }
                     }}
@@ -486,7 +501,7 @@ export const DocsPage: React.FC<DocsPageProps> = ({ slug }) => {
                     e.preventDefault();
                     const el = document.getElementById(item.id);
                     if (el) {
-                      window.history.replaceState(null, '', `${window.location.pathname}#${item.id}`);
+                      window.history.replaceState(window.history.state, '', `${window.location.pathname}#${item.id}`);
                       el.scrollIntoView({ behavior: 'smooth', block: 'start' });
                     }
                   }}

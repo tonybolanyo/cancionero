@@ -1,9 +1,9 @@
 import React from 'react';
-import { ArrowLeft } from 'lucide-react';
 import { SpotifyAlbumImportWorkspace } from '../components/SpotifyAlbumImportModal';
 import { useAppNavigation } from '../context/NavigationContext';
 import { useAuth } from '../context/AuthContext';
 import { AuthorAccessGuard } from '../components/AuthorAccessGuard';
+import { PageBackNav } from '../components/routing/PageBackNav';
 import { Song } from '../types/song';
 import { Album } from '../types/album';
 
@@ -18,7 +18,7 @@ export const SpotifyImportPage: React.FC<SpotifyImportPageProps> = ({
   onImport,
   onOpenAuthModal
 }) => {
-  const { goBack } = useAppNavigation();
+  const { goBack, goToCatalog } = useAppNavigation();
   const { isAuthor } = useAuth();
 
   if (!isAuthor) {
@@ -34,18 +34,12 @@ export const SpotifyImportPage: React.FC<SpotifyImportPageProps> = ({
   return (
     <div className="max-w-[1200px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 animate-fade-in">
       <div className="flex items-center justify-between gap-4 mb-6 pb-4 border-b border-[var(--border-subtle)]">
-        <button
-          onClick={() => goBack({ name: 'catalog' })}
-          className="inline-flex items-center gap-2 text-xs sm:text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--accent-primary)] transition-colors cursor-pointer group"
-        >
-          <ArrowLeft className="w-4 h-4 group-hover:-translate-x-1 transition-transform" />
-          <span>Volver al catálogo</span>
-        </button>
+        <PageBackNav />
       </div>
 
       <SpotifyAlbumImportWorkspace
         onImport={onImport}
-        onComplete={() => goBack({ name: 'catalog' })}
+        onComplete={goToCatalog}
         onClose={() => goBack({ name: 'catalog' })}
         existingSongs={songs}
         mode="page"

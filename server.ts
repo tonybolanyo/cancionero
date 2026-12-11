@@ -41,6 +41,7 @@ import {
   fetchSpotifyAlbumDetails,
   isValidSpotifyAlbumId
 } from './src/lib/server/spotifyAlbum';
+import { resolveStreamingDurationsBatch } from './src/lib/server/streamingDurations';
 import {
   MAX_SINGLE_VARIANT_BYTES,
   persistCoverFilesToDisk,
@@ -1063,6 +1064,23 @@ async function startServer() {
     return res.json(result);
   });
 
+  // Public read-only batch lookup for Spotify & SoundCloud durations (SSRF-validated + cached)
+  apiRouter.post('/streaming/durations', async (req, res) => {
+    try {
+      const body = req.body && typeof req.body === 'object' ? req.body : {};
+      const result = await resolveStreamingDurationsBatch({
+        spotifyUrls: body.spotifyUrls,
+        soundcloudUrls: body.soundcloudUrls
+      });
+      return res.json(result);
+    } catch (err: any) {
+      return res.status(502).json({
+        success: false,
+        error: err?.message || 'No se pudieron consultar las duraciones en streaming.'
+      });
+    }
+  });
+
   // Album Cover Resize & Optimization (WebP + JPEG srcset variants)
   apiRouter.post('/albums/process-cover', requireAuthorAuth, handleCoverUpload, async (req, res) => {
     try {
@@ -1482,10 +1500,22 @@ Reglas:
   }
 
   // Direct endpoints to serve fresh catalog.json, albums.json & setlists.json with no-cache headers
+  const isViteModuleRequest = (req: Request) =>
+    !isProd &&
+    ('import' in req.query ||
+      'raw' in req.query ||
+      'url' in req.query ||
+      'inline' in req.query ||
+      'direct' in req.query ||
+      req.headers['sec-fetch-dest'] === 'script');
+
   const catalogRoutes = Array.from(
     new Set(['/catalog.json', `${basePath}catalog.json`, '/cancionero/catalog.json'])
   );
-  app.get(catalogRoutes, (req, res) => {
+  app.get(catalogRoutes, (req, res, next) => {
+    if (isViteModuleRequest(req)) {
+      return next();
+    }
     const catalogPath = path.resolve(__dirname, 'catalog.json');
     res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
     res.setHeader('Pragma', 'no-cache');
@@ -1498,7 +1528,10 @@ Reglas:
     const jsonRoutes = Array.from(
       new Set([`/${jsonFileName}`, `${basePath}${jsonFileName}`, `/cancionero/${jsonFileName}`])
     );
-    app.get(jsonRoutes, (_req, res) => {
+    app.get(jsonRoutes, (req, res, next) => {
+      if (isViteModuleRequest(req)) {
+        return next();
+      }
       const filePath = path.resolve(__dirname, jsonFileName);
       if (!fs.existsSync(filePath)) {
         return res.status(404).json({ success: false, error: `${jsonFileName} not found` });

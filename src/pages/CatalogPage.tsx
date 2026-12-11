@@ -5,6 +5,7 @@ import { useSongCatalog, CatalogScrollTarget } from '../hooks/useSongCatalog';
 import { sortAlbumsByPublishedDesc } from '../utils/catalogSorting';
 import { HeroSection } from '../components/HeroSection';
 import { AlbumCard } from '../components/AlbumCard';
+import { useStreamingAlbumDurations } from '../hooks/useStreamingAlbumDurations';
 import { SongFilters } from '../components/SongFilters';
 import { SongCard } from '../components/SongCard';
 import { SongExpandedRow } from '../components/SongExpandedRow';
@@ -98,6 +99,13 @@ export const CatalogPage: React.FC<CatalogPageProps> = ({
     () => sortAlbumsByPublishedDesc(albums),
     [albums]
   );
+
+  const featuredAlbums = useMemo(
+    () => orderedAlbums.slice(0, 4),
+    [orderedAlbums]
+  );
+
+  const featuredDurationOptions = useStreamingAlbumDurations(featuredAlbums, songs);
 
   const lastHandledScrollKeyRef = useRef<string | null>(null);
 
@@ -211,10 +219,12 @@ export const CatalogPage: React.FC<CatalogPageProps> = ({
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
-              {orderedAlbums.slice(0, 4).map(album => (
+              {featuredAlbums.map(album => (
                 <AlbumCard
                   key={album.id}
                   album={album}
+                  songs={songs}
+                  streamingDurationOptions={featuredDurationOptions}
                   onSelect={onSelectAlbum}
                   onEdit={onEditAlbum}
                   isAuthor={isAuthor}

@@ -18,6 +18,27 @@ export interface SpotifyAlbumDetails {
   tracks: SpotifyAlbumTrack[];
 }
 
+export interface SpotifyTrackDetails {
+  id: string;
+  title: string;
+  artist?: string;
+  durationMs?: number;
+  duration?: string;
+  spotifyUrl: string;
+}
+
+export type SpotifyTrackFetchResult =
+  | {
+      success: true;
+      source: 'spotify_api' | 'spotify_embed';
+      track: SpotifyTrackDetails;
+    }
+  | {
+      success: false;
+      statusCode: number;
+      error: string;
+    };
+
 export type SpotifyAlbumFetchResult =
   | {
       success: true;
@@ -50,6 +71,10 @@ export function isValidSpotifyAlbumId(albumId: unknown): albumId is string {
   return typeof albumId === 'string' && SPOTIFY_ALBUM_ID_REGEX.test(albumId.trim());
 }
 
+export function isValidSpotifyTrackId(trackId: unknown): trackId is string {
+  return typeof trackId === 'string' && SPOTIFY_ALBUM_ID_REGEX.test(trackId.trim());
+}
+
 export function extractSpotifyAlbumId(input: string): string | null {
   if (!input || typeof input !== 'string') return null;
   const trimmed = input.trim();
@@ -67,12 +92,31 @@ export function extractSpotifyAlbumId(input: string): string | null {
   return null;
 }
 
+export function extractSpotifyTrackId(input: string): string | null {
+  if (!input || typeof input !== 'string') return null;
+  const trimmed = input.trim();
+  const urlMatch = trimmed.match(/track\/([a-zA-Z0-9]{10,40})/);
+  if (urlMatch && isValidSpotifyTrackId(urlMatch[1])) {
+    return urlMatch[1];
+  }
+  const uriMatch = trimmed.match(/^spotify:track:([a-zA-Z0-9]{10,40})$/);
+  if (uriMatch && isValidSpotifyTrackId(uriMatch[1])) {
+    return uriMatch[1];
+  }
+  return null;
+}
+
 export function formatDurationMs(durationMs: unknown): string | undefined {
   const num = Number(durationMs);
   if (!Number.isFinite(num) || num <= 0) return undefined;
   const totalSeconds = Math.round(num / 1000);
-  const minutes = Math.floor(totalSeconds / 60);
+  if (totalSeconds <= 0) return undefined;
+  const hours = Math.floor(totalSeconds / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
   const seconds = totalSeconds % 60;
+  if (hours > 0) {
+    return `${hours}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+  }
   return `${minutes}:${String(seconds).padStart(2, '0')}`;
 }
 
@@ -384,5 +428,142 @@ export async function fetchSpotifyAlbumDetails(
     error:
       'No se pudo obtener automáticamente el álbum desde Spotify. Completa los detalles manualmente.',
     fallbackToManual: true
+  };
+}
+
+async function fetchSpotifyTrackViaWebApi(
+  trackId: string,
+  clientId: string,
+  clientSecret: string,
+  fetchImpl: typeof fetch
+): Promise<SpotifyTrackDetails | null> {
+  const token = await getClientCredentialsToken(clientId, clientSecret, fetchImpl);
+  if (!token) return null;
+
+  const trackUrl = `https://api.spotify.com/v1/tracks/${encodeURIComponent(trackId)}?market=ES`;
+  const res = await fetchWithTimeout(fetchImpl, trackUrl, {
+    headers: {
+      Authorization: `Bearer ${token}`,
+      Accept: 'application/json'
+    }
+  });
+  if (!res.ok) return null;
+
+  const data = (await res.json()) as any;
+  if (!data || !data.name) return null;
+
+  const durationMs = typeof data.duration_ms === 'number' && data.duration_ms > 0 ? data.duration_ms : undefined;
+  const artist = Array.isArray(data.artists)
+    ? data.artists.map((a: any) => a?.name).filter(Boolean).join(', ')
+    : undefined;
+
+  return {
+    id: trackId,
+    title: String(data.name).trim(),
+    artist: artist || undefined,
+    durationMs,
+    duration: formatDurationMs(durationMs),
+    spotifyUrl: data.external_urls?.spotify || `https://open.spotify.com/track/${trackId}`
+  };
+}
+
+async function fetchSpotifyTrackViaEmbed(
+  trackId: string,
+  fetchImpl: typeof fetch
+): Promise<SpotifyTrackDetails | null> {
+  const embedUrl = `https://open.spotify.com/embed/track/${encodeURIComponent(trackId)}`;
+  const res = await fetchWithTimeout(fetchImpl, embedUrl, {
+    headers: {
+      Accept: 'text/html,application/xhtml+xml',
+      'User-Agent': 'Mozilla/5.0 (compatible; Cancionero/1.0)'
+    }
+  });
+  if (!res.ok) return null;
+
+  const html = await res.text();
+  const nextDataMatch = html.match(/<script[^>]*id=["']__NEXT_DATA__["'][^>]*>([\s\S]*?)<\/script>/i);
+  if (!nextDataMatch || !nextDataMatch[1]) return null;
+
+  let nextData: any;
+  try {
+    nextData = JSON.parse(nextDataMatch[1]);
+  } catch {
+    return null;
+  }
+
+  const entity = nextData?.props?.pageProps?.state?.data?.entity;
+  if (!entity || (!entity.name && !entity.title)) return null;
+
+  const durationMs = typeof entity.duration === 'number' && entity.duration > 0 ? entity.duration : undefined;
+  if (!durationMs) return null;
+
+  const artistFromList = Array.isArray(entity.artists)
+    ? entity.artists.map((a: any) => a?.name).filter(Boolean).join(', ')
+    : '';
+  const artist = String(artistFromList || entity.subtitle || '').trim() || undefined;
+
+  return {
+    id: trackId,
+    title: String(entity.name || entity.title).trim(),
+    artist,
+    durationMs,
+    duration: formatDurationMs(durationMs),
+    spotifyUrl: `https://open.spotify.com/track/${trackId}`
+  };
+}
+
+export async function fetchSpotifyTrackDetails(
+  rawTrackId: string,
+  options: {
+    clientId?: string;
+    clientSecret?: string;
+    fetchImpl?: typeof fetch;
+  } = {}
+): Promise<SpotifyTrackFetchResult> {
+  const trackId = typeof rawTrackId === 'string' ? rawTrackId.trim() : '';
+  if (!isValidSpotifyTrackId(trackId)) {
+    return {
+      success: false,
+      statusCode: 400,
+      error: 'ID de pista de Spotify inválido.'
+    };
+  }
+
+  const fetchImpl = options.fetchImpl ?? fetch;
+  const clientId = (options.clientId ?? process.env.SPOTIFY_CLIENT_ID ?? '').trim();
+  const clientSecret = (options.clientSecret ?? process.env.SPOTIFY_CLIENT_SECRET ?? '').trim();
+
+  if (clientId && clientSecret) {
+    try {
+      const apiTrack = await fetchSpotifyTrackViaWebApi(trackId, clientId, clientSecret, fetchImpl);
+      if (apiTrack && apiTrack.durationMs) {
+        return {
+          success: true,
+          source: 'spotify_api',
+          track: apiTrack
+        };
+      }
+    } catch {
+      // Fall through to public embed fallback
+    }
+  }
+
+  try {
+    const embedTrack = await fetchSpotifyTrackViaEmbed(trackId, fetchImpl);
+    if (embedTrack && embedTrack.durationMs) {
+      return {
+        success: true,
+        source: 'spotify_embed',
+        track: embedTrack
+      };
+    }
+  } catch {
+    // Fall through
+  }
+
+  return {
+    success: false,
+    statusCode: 502,
+    error: 'No se pudo obtener la duración de la pista desde Spotify.'
   };
 }

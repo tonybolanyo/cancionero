@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-  ArrowLeft,
   Printer,
   FileDown,
   Music,
@@ -21,7 +20,7 @@ import {
   exportSongbookToPdfFile
 } from '../utils/songbookPdf';
 import { siteMetadata } from '../utils/siteConfig';
-import { useAppNavigation } from '../context/NavigationContext';
+import { PageBackNav } from '../components/routing/PageBackNav';
 import { useAuth } from '../context/AuthContext';
 import { StorageService } from '../services/storageService';
 import { GitHubSyncService } from '../services/githubSyncService';
@@ -56,7 +55,6 @@ export const SongbookPage: React.FC<SongbookPageProps> = ({
   songs,
   isAuthor: isAuthorProp
 }) => {
-  const { goBack } = useAppNavigation();
   const { token, user, isAuthor: isAuthContextAuthor } = useAuth();
   const isAuthor = isAuthorProp ?? isAuthContextAuthor;
 
@@ -295,13 +293,7 @@ export const SongbookPage: React.FC<SongbookPageProps> = ({
     <div className="max-w-[1200px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 animate-fade-in">
       {/* Top Header */}
       <div className="flex flex-wrap items-center justify-between gap-4 mb-6 pb-4 border-b border-[var(--border-subtle)]">
-        <button
-          onClick={() => goBack({ name: 'catalog' })}
-          className="inline-flex items-center gap-2 text-xs sm:text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--accent-primary)] transition-colors cursor-pointer group"
-        >
-          <ArrowLeft className="w-4 h-4 group-hover:-translate-x-1 transition-transform" />
-          <span>Volver al catálogo</span>
-        </button>
+        <PageBackNav />
 
         <div className="flex flex-wrap items-center gap-2">
           <button

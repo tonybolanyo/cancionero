@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import {
   Disc,
-  ArrowLeft,
   Calendar,
   User,
   Clock,
@@ -25,6 +24,7 @@ import {
 import { Album } from '../types/album';
 import { Song } from '../types/song';
 import { useAppNavigation } from '../context/NavigationContext';
+import { PageBackNav } from '../components/routing/PageBackNav';
 import { useAuth } from '../context/AuthContext';
 import { isValidPlayableAudioUrl, AccidentalPreference } from '../utils/markdownParser';
 import { isSafeExternalUrl } from '../utils/authConfig';
@@ -37,6 +37,11 @@ import {
   exportSongbookToAtrilPrint
 } from '../utils/songbookPdf';
 import { siteMetadata } from '../utils/siteConfig';
+import { useStreamingAlbumDurations } from '../hooks/useStreamingAlbumDurations';
+import {
+  normalizeTitleForDurationMatch,
+  resolveTrackDuration
+} from '../utils/albumDuration';
 
 interface AlbumDetailPageProps {
   album: Album;
@@ -53,7 +58,7 @@ export const AlbumDetailPage: React.FC<AlbumDetailPageProps> = ({
   onDeleteAlbum,
   onSelectSong
 }) => {
-  const { navigate, goBack } = useAppNavigation();
+  const { navigate, previousRoute } = useAppNavigation();
   const { isAuthor } = useAuth();
   const [copiedLink, setCopiedLink] = useState(false);
   const [playingTrackId, setPlayingTrackId] = useState<string | null>(null);
@@ -72,17 +77,29 @@ export const AlbumDetailPage: React.FC<AlbumDetailPageProps> = ({
     message: string;
   } | null>(null);
 
-  // Map songId to catalog Song
+  // Map songId & normalized title to catalog Song
   const songMap = React.useMemo(() => {
     const map = new Map<string, Song>();
     songs.forEach(s => map.set(s.id, s));
     return map;
   }, [songs]);
 
-  // Resolve album tracks strictly in disc order for Songbook PDF export
+  const songByTitleMap = React.useMemo(() => {
+    const map = new Map<string, Song>();
+    songs.forEach((s) => {
+      const norm = normalizeTitleForDurationMatch(s.title);
+      if (norm && !map.has(norm)) map.set(norm, s);
+    });
+    return map;
+  }, [songs]);
+
+  const singleAlbumList = React.useMemo(() => [album], [album]);
+  const streamingDurationOptions = useStreamingAlbumDurations(singleAlbumList, songs);
+
+  // Resolve album tracks strictly in disc order (with Spotify -> SoundCloud -> audio durations)
   const albumSongbook = React.useMemo(
-    () => resolveAlbumSongsInOrder(album, songs),
-    [album, songs]
+    () => resolveAlbumSongsInOrder(album, songs, streamingDurationOptions),
+    [album, songs, streamingDurationOptions]
   );
 
   const totalDurationText = albumSongbook.totalDurationLabel;
@@ -190,13 +207,24 @@ export const AlbumDetailPage: React.FC<AlbumDetailPageProps> = ({
     <div className="max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10 animate-fade-in">
       {/* Top Breadcrumb Navigation */}
       <div className="flex items-center justify-between gap-4 mb-6 pb-4 border-b border-[var(--border-subtle)]">
-        <button
-          onClick={() => goBack({ name: 'albums' })}
-          className="inline-flex items-center gap-2 text-xs sm:text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--accent-primary)] transition-colors cursor-pointer group"
-        >
-          <ArrowLeft className="w-4 h-4 group-hover:-translate-x-1 transition-transform" />
-          <span>Volver al catálogo</span>
-        </button>
+        <PageBackNav
+          fallback={{ name: 'albums' }}
+          backLabel={previousRoute?.name === 'albums' ? 'Volver a Álbumes' : 'Volver atrás'}
+          extraLink={{
+            label: 'Álbumes',
+            title: 'Ver discografía completa',
+            onClick: () => navigate({ name: 'albums' })
+          }}
+          secondaryLink={
+            previousRoute?.name !== 'albums'
+              ? {
+                  label: 'Álbumes',
+                  title: 'Ver discografía completa',
+                  onClick: () => navigate({ name: 'albums' })
+                }
+              : undefined
+          }
+        />
 
         <div className="flex items-center gap-2">
           <button
@@ -578,10 +606,30 @@ export const AlbumDetailPage: React.FC<AlbumDetailPageProps> = ({
         {album.tracks && album.tracks.length > 0 ? (
           <div className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-2xl overflow-hidden shadow-sm">
             <div className="divide-y divide-[var(--border-subtle)]">
-              {album.tracks.map((track, idx) => {
-                const song = track.songId ? songMap.get(track.songId) : undefined;
+              {albumSongbook.orderedTracks.map((resolvedItem, idx) => {
+                const { track, song: resolvedSong } = resolvedItem;
+                const song =
+                  resolvedSong ||
+                  (track.songId ? songMap.get(track.songId) : undefined) ||
+                  (track.title
+                    ? songByTitleMap.get(normalizeTitleForDurationMatch(track.title))
+                    : undefined);
                 const orderFormatted = String(track.order || idx + 1).padStart(2, '0');
-                const duration = track.duration || song?.duration;
+                const resolvedDuration = resolveTrackDuration(
+                  track,
+                  song,
+                  album,
+                  streamingDurationOptions
+                );
+                const duration = resolvedDuration.duration;
+                const durationSourceTitle =
+                  resolvedDuration.source === 'spotify'
+                    ? 'Duración desde Spotify'
+                    : resolvedDuration.source === 'soundcloud'
+                      ? 'Duración desde SoundCloud'
+                      : resolvedDuration.source === 'audio'
+                        ? 'Duración del archivo de audio subido'
+                        : undefined;
                 const isPlaying = playingTrackId === (track.id || track.songId || `t-${idx}`);
 
                 return (
@@ -634,7 +682,10 @@ export const AlbumDetailPage: React.FC<AlbumDetailPageProps> = ({
                     {/* Right side: Duration + Enlace a la ficha de la canción */}
                     <div className="flex items-center gap-4 shrink-0">
                       {duration && (
-                        <span className="font-mono text-xs tabular-nums text-[var(--text-muted)]">
+                        <span
+                          className="font-mono text-xs tabular-nums text-[var(--text-muted)]"
+                          title={durationSourceTitle}
+                        >
                           {duration}
                         </span>
                       )}

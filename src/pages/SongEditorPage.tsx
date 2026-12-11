@@ -26,6 +26,8 @@ import {
   AccidentalPreference
 } from '../utils/markdownParser';
 import { GitHubSyncService, PushResult } from '../services/githubSyncService';
+import { StorageService } from '../services/storageService';
+import { isServerCookieAuthActive } from '../utils/authConfig';
 import { useAuth } from '../context/AuthContext';
 import { AuthorAccessGuard } from '../components/AuthorAccessGuard';
 import { GoogleDriveService } from '../services/googleDriveService';
@@ -111,6 +113,9 @@ import { LyricsChordEditor } from '../components/editor/LyricsChordEditor';
 import { SongAudioToolsPanel } from '../components/editor/SongAudioToolsPanel';
 import { QuickAudioRecorderMeta } from '../components/editor/QuickAudioRecorder';
 import { SongMetadataForm } from '../components/editor/SongMetadataForm';
+import { getAudioDurationSeconds } from '../lib/audio/duration';
+import { recordProbedSongAudioDuration } from '../hooks/useStreamingAlbumDurations';
+import { syncAlbumsWithSavedSong } from '../utils/albumDuration';
 
 const LrcSyncAssistant = lazy(() =>
   import('../components/LrcSyncAssistant').then((m) => ({ default: m.LrcSyncAssistant }))
@@ -140,7 +145,7 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
   initialAudioFile,
   onSave
 }) => {
-  const { navigate, goBack } = useAppNavigation();
+  const { navigate, goBack, goToCatalog, previousRoute, canGoBack } = useAppNavigation();
   const { register, unregister } = useKeyboardShortcuts();
   const {
     token,
@@ -256,7 +261,7 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
   const draftStorageKeyRef = useRef<string>(`draft-${Date.now()}`);
 
   // Git Push State
-  const [pushToGitHub] = useState(true);
+  const [pushToGitHub] = useState<boolean>(() => GitHubSyncService.isAutoCommitEnabled());
   const [commitMessage, setCommitMessage] = useState('');
   const [isPushing, setIsPushing] = useState(false);
 
@@ -592,6 +597,27 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
       setIsPlayingLocalAudio(false);
       setAudioCurrentTime(0);
 
+      if (options?.durationSeconds && options.durationSeconds > 0) {
+        recordProbedSongAudioDuration(songId, options.durationSeconds);
+      } else {
+        void getAudioDurationSeconds(file)
+          .then((sec) => {
+            if (sec > 0) {
+              setAudioTakes((prev) =>
+                prev.map((t) =>
+                  t.id === takeId && (!t.durationSeconds || t.durationSeconds <= 0)
+                    ? { ...t, durationSeconds: sec }
+                    : t
+                )
+              );
+              recordProbedSongAudioDuration(songId, sec);
+            }
+          })
+          .catch(() => {
+            // Playback element metadata can still fill duration later
+          });
+      }
+
       if (!options?.skipMp3Inspection) {
         try {
           const extracted = await extractMp3Metadata(file);
@@ -710,8 +736,21 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
           const remaining = audioTakes.filter((t) => t.id !== takeId);
           const nextPrimary =
             primaryAudioTakeId === takeId ? remaining[0]?.id : primaryAudioTakeId;
+          const nextPrimaryTake = nextPrimary
+            ? remaining.find((t) => t.id === nextPrimary)
+            : undefined;
           setAudioTakes(remaining);
           setPrimaryAudioTakeId(nextPrimary);
+          setSavedAudioAnalysis((prev) => {
+            if (!prev) return prev;
+            if (remaining.length === 0) {
+              return { ...prev, durationSeconds: undefined };
+            }
+            if (primaryAudioTakeId === takeId) {
+              return { ...prev, durationSeconds: nextPrimaryTake?.durationSeconds };
+            }
+            return prev;
+          });
 
           if (activeTakeId === takeId) {
             if (localAudioRef.current) {
@@ -815,17 +854,62 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
 
   const finalizeSaveSong = useCallback(
     async (songToSave: Song) => {
+      // 1. Persist song (and album link if any) locally FIRST so updatedAt, snapshot,
+      //    and albums.json exactly match what gets pushed to GitHub.
+      let persistedSong = songToSave;
+      let latestSongs = existingSongs;
+      let latestAlbums = albums;
+      const previousSongSnapshot = song || existingSongs.find((s) => s.id === songToSave.id);
+
+      if (isAuthor) {
+        try {
+          latestSongs = StorageService.upsertSong(songToSave, { preserveUpdatedAt: true });
+          persistedSong = latestSongs.find((s) => s.id === songToSave.id) || songToSave;
+
+          const currentAlbums = StorageService.getAlbums();
+          const albumSync = syncAlbumsWithSavedSong(
+            currentAlbums,
+            persistedSong,
+            previousSongSnapshot
+          );
+          if (albumSync.changed) {
+            for (const changedAlbum of albumSync.changedAlbums) {
+              latestAlbums = StorageService.upsertAlbum(changedAlbum);
+            }
+          } else {
+            latestAlbums = currentAlbums;
+          }
+
+          await StorageService.flush();
+        } catch (storageErr) {
+          console.warn('Local persistence warning before push:', storageErr);
+        }
+      }
+
       let pushResult: PushResult | undefined = undefined;
-      if (pushToGitHub && (isAuthenticated || token)) {
+      const canPush =
+        pushToGitHub &&
+        GitHubSyncService.isAutoCommitEnabled() &&
+        (isAuthenticated || Boolean(token?.trim()) || isServerCookieAuthActive());
+
+      if (canPush) {
         setIsPushing(true);
         try {
           const config = GitHubSyncService.getRemoteConfig(user?.login);
+          const defaultCommitMsg = song
+            ? `feat: actualizar ${persistedSong.title}`
+            : `feat: añadir ${persistedSong.title}`;
           pushResult = await GitHubSyncService.pushSongFile(
-            songToSave,
-            commitMessage || `feat: actualizar ${songToSave.title}`,
+            persistedSong,
+            commitMessage || defaultCommitMsg,
             token,
-            config
+            config,
+            {
+              songs: latestSongs,
+              albums: latestAlbums
+            }
           );
+          await StorageService.flush();
         } catch (err) {
           console.warn('Push warning:', err);
         } finally {
@@ -833,10 +917,18 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
         }
       }
 
-      onSave(songToSave, pushResult);
-      navigate({ name: 'song-detail', songId: songToSave.id });
+      onSave(persistedSong, pushResult);
+      if (
+        canGoBack &&
+        previousRoute?.name === 'song-detail' &&
+        previousRoute.songId === persistedSong.id
+      ) {
+        goBack({ name: 'song-detail', songId: persistedSong.id });
+      } else {
+        navigate({ name: 'song-detail', songId: persistedSong.id }, { replace: true });
+      }
     },
-    [pushToGitHub, isAuthenticated, token, user, commitMessage, onSave, navigate]
+    [pushToGitHub, isAuthor, isAuthenticated, token, user, song, existingSongs, albums, commitMessage, onSave, navigate, goBack, canGoBack, previousRoute]
   );
 
   // Save / Submit
@@ -856,11 +948,21 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
           }
           const syncedAudio = syncSongPrimaryAudioFields(audioTakes, primaryAudioTakeId);
           const resolvedId = song?.id || buildUniqueSlugForSong(parsed.title, existingSongs);
+          const previousSpotifyUrl = (song?.spotifyUrl || '').trim();
+          const nextSpotifyUrl = (parsed.spotifyUrl || '').trim();
+          const previousSoundcloudUrl = (song?.soundcloudUrl || '').trim();
+          const nextSoundcloudUrl = (parsed.soundcloudUrl || '').trim();
           songToSave = {
             ...parsed,
             id: resolvedId,
             albumId: selectedAlbumId || undefined,
             trackNumber: typeof trackNumber === 'number' ? trackNumber : undefined,
+            spotifyDuration:
+              parsed.spotifyDuration ??
+              (previousSpotifyUrl === nextSpotifyUrl ? song?.spotifyDuration : undefined),
+            soundcloudDuration:
+              parsed.soundcloudDuration ??
+              (previousSoundcloudUrl === nextSoundcloudUrl ? song?.soundcloudDuration : undefined),
             audioUrl: syncedAudio.audioUrl || parsed.audioUrl || undefined,
             driveFileId: syncedAudio.driveFileId || driveFileId || parsed.driveFileId || undefined,
             driveFileName: syncedAudio.driveFileName || driveFileName || parsed.driveFileName || undefined,
@@ -904,6 +1006,14 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
           timeSignature: timeSignature.trim() || '4/4',
           tuning: tuning.trim() || 'Estándar (EADGBE)',
           duration: duration.trim() || undefined,
+          spotifyDuration:
+            (song?.spotifyUrl || '').trim() === spotifyUrl.trim()
+              ? song?.spotifyDuration
+              : undefined,
+          soundcloudDuration:
+            (song?.soundcloudUrl || '').trim() === soundcloudUrl.trim()
+              ? song?.soundcloudDuration
+              : undefined,
           spotifyUrl: spotifyUrl.trim() || undefined,
           appleMusicUrl: appleMusicUrl.trim() || undefined,
           youtubeUrl: youtubeUrl.trim() || undefined,
@@ -2083,7 +2193,25 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
           menuBarRef={menuBarRef}
           openMenu={openMenu}
           onSetOpenMenu={setOpenMenu}
-          onNavigateBack={() => (song ? navigate({ name: 'song-detail', songId: song.id }) : goBack({ name: 'catalog' }))}
+          onNavigateBack={() => {
+            if (canGoBack) {
+              goBack(song ? { name: 'song-detail', songId: song.id } : { name: 'catalog' });
+            } else if (song) {
+              navigate({ name: 'song-detail', songId: song.id }, { replace: true });
+            } else {
+              goToCatalog();
+            }
+          }}
+          onNavigateToCatalog={goToCatalog}
+          backLabel={
+            canGoBack
+              ? previousRoute?.name === 'song-detail'
+                ? 'Volver a la canción'
+                : 'Volver atrás'
+              : song
+                ? 'Ver canción'
+                : 'Volver al catálogo'
+          }
           fileSlug={liveFileSlug}
           title={title}
           onTitleChange={setTitle}
@@ -2282,7 +2410,26 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
               if (localAudioRef.current) setAudioCurrentTime(localAudioRef.current.currentTime);
             }}
             onLoadedMetadata={() => {
-              if (localAudioRef.current) setAudioDuration(localAudioRef.current.duration);
+              if (localAudioRef.current) {
+                const d = localAudioRef.current.duration;
+                setAudioDuration(d);
+                if (Number.isFinite(d) && d > 0) {
+                  const rounded = Math.round(d);
+                  if (activeTakeId) {
+                    setAudioTakes((prev) =>
+                      prev.map((t) =>
+                        t.id === activeTakeId && (!t.durationSeconds || t.durationSeconds <= 0)
+                          ? { ...t, durationSeconds: rounded }
+                          : t
+                      )
+                    );
+                  }
+                  const targetSongId = song?.id || id;
+                  if (targetSongId) {
+                    recordProbedSongAudioDuration(targetSongId, rounded);
+                  }
+                }
+              }
             }}
             onEnded={() => setIsPlayingLocalAudio(false)}
             onError={(e) => {

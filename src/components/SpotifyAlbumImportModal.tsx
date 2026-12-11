@@ -296,6 +296,8 @@ export const SpotifyAlbumImportWorkspace: React.FC<SpotifyAlbumImportWorkspacePr
         const existingSong = findExistingSong(albumSong.title);
         const isSelected = selectedSongs.has(idx.toString());
 
+        const resolvedSpotifyDuration = !manualMode ? albumSong.duration : undefined;
+
         if (existingSong) {
           const linkedSong: Song = {
             ...existingSong,
@@ -303,6 +305,7 @@ export const SpotifyAlbumImportWorkspace: React.FC<SpotifyAlbumImportWorkspacePr
             albumTitle: albumData.title,
             trackNumber: idx + 1,
             duration: existingSong.duration || albumSong.duration,
+            spotifyDuration: existingSong.spotifyDuration || resolvedSpotifyDuration,
             coverImage: existingSong.coverImage || albumData.coverImage,
             spotifyUrl: existingSong.spotifyUrl || albumSong.spotifyTrackUrl || albumData.spotifyUrl || undefined,
             updatedAt: now
@@ -318,7 +321,8 @@ export const SpotifyAlbumImportWorkspace: React.FC<SpotifyAlbumImportWorkspacePr
             songId: linkedSong.id,
             title: linkedSong.title,
             order: idx + 1,
-            duration: linkedSong.duration
+            duration: linkedSong.duration || resolvedSpotifyDuration,
+            spotifyDuration: linkedSong.spotifyDuration || resolvedSpotifyDuration
           });
           return;
         }
@@ -328,7 +332,8 @@ export const SpotifyAlbumImportWorkspace: React.FC<SpotifyAlbumImportWorkspacePr
             id: `track-${targetAlbumId}-${idx + 1}`,
             title: albumSong.title,
             order: idx + 1,
-            duration: albumSong.duration
+            duration: albumSong.duration,
+            spotifyDuration: resolvedSpotifyDuration
           });
           return;
         }
@@ -341,6 +346,7 @@ export const SpotifyAlbumImportWorkspace: React.FC<SpotifyAlbumImportWorkspacePr
           genre: 'Canción de Autor',
           key: '',
           duration: albumSong.duration,
+          spotifyDuration: resolvedSpotifyDuration,
           albumId: targetAlbumId,
           albumTitle: albumData.title,
           trackNumber: idx + 1,
@@ -363,7 +369,8 @@ export const SpotifyAlbumImportWorkspace: React.FC<SpotifyAlbumImportWorkspacePr
           songId: newSong.id,
           title: newSong.title,
           order: idx + 1,
-          duration: newSong.duration
+          duration: newSong.duration,
+          spotifyDuration: resolvedSpotifyDuration
         });
       });
 

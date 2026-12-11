@@ -1,9 +1,10 @@
 import React from 'react';
-import { ArrowLeft, Wand2 } from 'lucide-react';
+import { Wand2 } from 'lucide-react';
 import { AudioAnalyzerSection } from '../components/AudioAnalyzerSection';
 import { useAppNavigation } from '../context/NavigationContext';
 import { useAuth } from '../context/AuthContext';
 import { AuthorAccessGuard } from '../components/AuthorAccessGuard';
+import { PageBackNav } from '../components/routing/PageBackNav';
 
 import { ChordSegment } from '../lib/audio/chords';
 import { SavedAudioAnalysis } from '../types/song';
@@ -26,7 +27,7 @@ interface AudioAnalyzerPageProps {
 export const AudioAnalyzerPage: React.FC<AudioAnalyzerPageProps> = ({
   onCreateSongFromAudio
 }) => {
-  const { goBack, navigate } = useAppNavigation();
+  const { navigate } = useAppNavigation();
   const { isAuthor } = useAuth();
 
   if (!isAuthor) {
@@ -60,13 +61,7 @@ export const AudioAnalyzerPage: React.FC<AudioAnalyzerPageProps> = ({
   return (
     <div className="max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 animate-fade-in">
       <div className="flex items-center justify-between gap-4 mb-6 pb-4 border-b border-[var(--border-subtle)]">
-        <button
-          onClick={() => goBack({ name: 'catalog' })}
-          className="inline-flex items-center gap-2 text-xs sm:text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--accent-primary)] transition-colors cursor-pointer group"
-        >
-          <ArrowLeft className="w-4 h-4 group-hover:-translate-x-1 transition-transform" />
-          <span>Volver al catálogo</span>
-        </button>
+        <PageBackNav />
       </div>
 
       <div className="mb-8">

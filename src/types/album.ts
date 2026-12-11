@@ -4,6 +4,9 @@ export interface AlbumTrack {
   title: string;
   order: number;
   duration?: string; // e.g. "3:45"
+  spotifyDuration?: string; // Duración obtenida desde Spotify
+  soundcloudDuration?: string; // Duración obtenida desde SoundCloud
+  audioDuration?: string; // Duración obtenida del archivo de audio subido
 }
 
 export interface AlbumCoverVariant {

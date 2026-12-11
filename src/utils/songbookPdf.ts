@@ -23,6 +23,12 @@ import {
 import { resolveAppUrl } from './appUrl';
 import { getSessionCoverPreview, isSafeAlbumCoverSrc } from './albumCover';
 import { GitHubSyncService } from '../services/githubSyncService';
+import {
+  formatAlbumTotalDurationLabel,
+  normalizeTitleForDurationMatch,
+  ResolveAlbumDurationOptions,
+  resolveTrackDuration
+} from './albumDuration';
 
 export type SongbookColumnLayout = 'auto' | 1 | 2;
 
@@ -80,13 +86,14 @@ function normalizeTitleForMatch(title: string): string {
  */
 export function resolveAlbumSongsInOrder(
   album: Album,
-  catalogSongs: Song[]
+  catalogSongs: Song[],
+  options: ResolveAlbumDurationOptions = {}
 ): AlbumSongbookResolution {
   const byId = new Map<string, Song>();
   const byNormalizedTitle = new Map<string, Song>();
   for (const s of catalogSongs) {
     byId.set(s.id, s);
-    const norm = normalizeTitleForMatch(s.title);
+    const norm = normalizeTitleForDurationMatch(s.title);
     if (norm && !byNormalizedTitle.has(norm)) {
       byNormalizedTitle.set(norm, s);
     }
@@ -112,15 +119,13 @@ export function resolveAlbumSongsInOrder(
     const order = typeof track.order === 'number' && track.order > 0 ? track.order : idx + 1;
     let song = track.songId ? byId.get(track.songId) : undefined;
     if (!song && track.title) {
-      song = byNormalizedTitle.get(normalizeTitleForMatch(track.title));
+      song = byNormalizedTitle.get(normalizeTitleForDurationMatch(track.title));
     }
 
-    const duration = track.duration || song?.duration || undefined;
-    if (duration) {
-      const parts = duration.split(':').map(Number);
-      if (parts.length === 2 && Number.isFinite(parts[0]) && Number.isFinite(parts[1])) {
-        totalSeconds += parts[0] * 60 + parts[1];
-      }
+    const resolvedDuration = resolveTrackDuration(track, song, album, options);
+    const duration = resolvedDuration.duration;
+    if (resolvedDuration.durationSeconds && resolvedDuration.durationSeconds > 0) {
+      totalSeconds += resolvedDuration.durationSeconds;
     }
 
     const resolved: ResolvedAlbumTrack = {
@@ -140,12 +145,7 @@ export function resolveAlbumSongsInOrder(
     }
   });
 
-  let totalDurationLabel: string | null = null;
-  if (totalSeconds > 0) {
-    const mins = Math.floor(totalSeconds / 60);
-    const secs = totalSeconds % 60;
-    totalDurationLabel = secs > 0 ? `${mins} min ${secs} s` : `${mins} min`;
-  }
+  const totalDurationLabel = formatAlbumTotalDurationLabel(totalSeconds);
 
   return {
     orderedTracks,

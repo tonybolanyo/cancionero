@@ -37,6 +37,13 @@ import {
   sanitizeAlbumSlug
 } from '../utils/albumCover';
 import { processAlbumCoverFile } from '../utils/coverImageProcessor';
+import { useStreamingAlbumDurations } from '../hooks/useStreamingAlbumDurations';
+import {
+  resolveAlbumDuration,
+  resolveTrackDuration,
+  resolveUploadedAudioDurationSeconds
+} from '../utils/albumDuration';
+import { formatDurationSeconds } from '../utils/songListMetadata';
 
 interface AlbumEditorPageProps {
   album: Album | null;
@@ -58,7 +65,7 @@ export const AlbumEditorPage: React.FC<AlbumEditorPageProps> = ({
   songs,
   onSave
 }) => {
-  const { navigate, goBack } = useAppNavigation();
+  const { navigate, goBack, previousRoute, canGoBack } = useAppNavigation();
   const { isAuthor, token } = useAuth();
   const coverFileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -90,6 +97,28 @@ export const AlbumEditorPage: React.FC<AlbumEditorPageProps> = ({
   const previewAlbumId = useMemo(
     () => album?.id || sanitizeAlbumSlug(title || 'nuevo-album'),
     [album?.id, title]
+  );
+
+  const draftAlbumList = useMemo<Album[]>(
+    () => [
+      {
+        id: previewAlbumId,
+        title: title.trim() || 'Álbum',
+        artist: artist.trim() || undefined,
+        year: typeof year === 'number' && !isNaN(year) ? year : undefined,
+        spotifyUrl: spotifyUrl.trim() || undefined,
+        soundcloudUrl: soundcloudUrl.trim() || undefined,
+        tracks
+      }
+    ],
+    [previewAlbumId, title, artist, year, spotifyUrl, soundcloudUrl, tracks]
+  );
+
+  const streamingDurationOptions = useStreamingAlbumDurations(draftAlbumList, songs);
+
+  const durationSummary = useMemo(
+    () => resolveAlbumDuration(draftAlbumList[0], songs, streamingDurationOptions),
+    [draftAlbumList, songs, streamingDurationOptions]
   );
 
   const handleProcessCoverFile = async (file: File) => {
@@ -162,12 +191,35 @@ export const AlbumEditorPage: React.FC<AlbumEditorPageProps> = ({
     const catalogSong = songs.find(s => s.id === selectedCatalogSongId);
     if (!catalogSong) return;
 
+    const resolved = resolveTrackDuration(
+      {
+        id: 'tmp',
+        songId: catalogSong.id,
+        title: catalogSong.title,
+        order: tracks.length + 1,
+        duration: catalogSong.duration
+      },
+      catalogSong,
+      draftAlbumList[0],
+      streamingDurationOptions
+    );
+    const audioSec = resolveUploadedAudioDurationSeconds(
+      catalogSong,
+      undefined,
+      streamingDurationOptions.probedAudioDurations
+    );
+
     const newTrack: AlbumTrack = {
       id: `track-${Date.now()}`,
       songId: catalogSong.id,
       title: catalogSong.title,
       order: tracks.length + 1,
-      duration: catalogSong.duration || ''
+      duration: catalogSong.duration || resolved.duration || '',
+      spotifyDuration:
+        resolved.source === 'spotify' ? resolved.duration : catalogSong.spotifyDuration,
+      soundcloudDuration:
+        resolved.source === 'soundcloud' ? resolved.duration : catalogSong.soundcloudDuration,
+      audioDuration: audioSec ? formatDurationSeconds(audioSec) : undefined
     };
 
     setTracks([...tracks, newTrack]);
@@ -279,10 +331,29 @@ export const AlbumEditorPage: React.FC<AlbumEditorPageProps> = ({
       appleMusicUrl: appleMusicUrl.trim() || undefined,
       soundcloudUrl: soundcloudUrl.trim() || undefined,
       notes: notes.trim() || undefined,
-      tracks: tracks.map((t, idx) => ({
-        ...t,
-        order: idx + 1
-      })),
+      tracks: tracks.map((t, idx) => {
+        const linkedSong = t.songId ? songs.find(s => s.id === t.songId) : undefined;
+        const resolved = resolveTrackDuration(t, linkedSong, draftAlbumList[0], streamingDurationOptions);
+        const audioSec = resolveUploadedAudioDurationSeconds(
+          linkedSong,
+          t,
+          streamingDurationOptions.probedAudioDurations
+        );
+        return {
+          ...t,
+          order: idx + 1,
+          duration: t.duration?.trim() || resolved.duration || undefined,
+          spotifyDuration:
+            resolved.source === 'spotify'
+              ? resolved.duration
+              : t.spotifyDuration || linkedSong?.spotifyDuration,
+          soundcloudDuration:
+            resolved.source === 'soundcloud'
+              ? resolved.duration
+              : t.soundcloudDuration || linkedSong?.soundcloudDuration,
+          audioDuration: audioSec ? formatDurationSeconds(audioSec) : t.audioDuration
+        };
+      }),
       createdAt: album?.createdAt || new Date().toISOString(),
       updatedAt: new Date().toISOString()
     };
@@ -290,7 +361,11 @@ export const AlbumEditorPage: React.FC<AlbumEditorPageProps> = ({
     setIsSaving(true);
     try {
       await onSave(savedAlbum, coverCommit);
-      navigate({ name: 'album-detail', albumId });
+      if (canGoBack && previousRoute?.name === 'album-detail' && previousRoute.albumId === albumId) {
+        goBack({ name: 'album-detail', albumId });
+      } else {
+        navigate({ name: 'album-detail', albumId }, { replace: true });
+      }
     } finally {
       setIsSaving(false);
     }
@@ -318,7 +393,7 @@ export const AlbumEditorPage: React.FC<AlbumEditorPageProps> = ({
       <div className="flex items-center justify-between gap-4 mb-6 pb-4 border-b border-[var(--border-subtle)]">
         <button
           type="button"
-          onClick={() => (album ? navigate({ name: 'album-detail', albumId: album.id }) : goBack({ name: 'albums' }))}
+          onClick={() => goBack(album ? { name: 'album-detail', albumId: album.id } : { name: 'albums' })}
           className="inline-flex items-center gap-2 text-xs sm:text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--accent-primary)] transition-colors cursor-pointer group"
         >
           <ArrowLeft className="w-4 h-4 group-hover:-translate-x-1 transition-transform" />
@@ -665,6 +740,7 @@ export const AlbumEditorPage: React.FC<AlbumEditorPageProps> = ({
             </div>
             <span className="text-xs font-mono tabular-nums text-[var(--accent-primary)] font-semibold">
               {tracks.length} {tracks.length === 1 ? 'canción' : 'canciones'}
+              {durationSummary.totalDurationLabel ? ` · ${durationSummary.totalDurationLabel}` : ''}
             </span>
           </div>
 
@@ -683,11 +759,26 @@ export const AlbumEditorPage: React.FC<AlbumEditorPageProps> = ({
                   <option value="">-- Seleccionar canción existente del catálogo --</option>
                   {songs
                     .filter(s => !tracks.some(t => t.songId === s.id))
-                    .map(song => (
-                      <option key={song.id} value={song.id}>
-                        {song.title} {song.key ? `(${song.key})` : ''} {song.duration ? `· ${song.duration}` : ''}
-                      </option>
-                    ))}
+                    .map(song => {
+                      const previewResolved = resolveTrackDuration(
+                        {
+                          id: `opt-${song.id}`,
+                          songId: song.id,
+                          title: song.title,
+                          order: 1,
+                          duration: song.duration
+                        },
+                        song,
+                        draftAlbumList[0],
+                        streamingDurationOptions
+                      );
+                      return (
+                        <option key={song.id} value={song.id}>
+                          {song.title} {song.key ? `(${song.key})` : ''}{' '}
+                          {previewResolved.duration ? `· ${previewResolved.duration}` : ''}
+                        </option>
+                      );
+                    })}
                 </select>
                 <button
                   type="button"
@@ -732,6 +823,20 @@ export const AlbumEditorPage: React.FC<AlbumEditorPageProps> = ({
             <div className="border border-[var(--border-subtle)] rounded-xl overflow-hidden divide-y divide-[var(--border-subtle)]">
               {tracks.map((track, idx) => {
                 const song = track.songId ? songs.find(s => s.id === track.songId) : undefined;
+                const resolvedTrack = resolveTrackDuration(
+                  track,
+                  song,
+                  draftAlbumList[0],
+                  streamingDurationOptions
+                );
+                const sourceLabel =
+                  resolvedTrack.source === 'spotify'
+                    ? 'Spotify'
+                    : resolvedTrack.source === 'soundcloud'
+                      ? 'SoundCloud'
+                      : resolvedTrack.source === 'audio'
+                        ? 'Audio'
+                        : null;
                 return (
                   <div
                     key={track.id || idx}
@@ -780,15 +885,25 @@ export const AlbumEditorPage: React.FC<AlbumEditorPageProps> = ({
                     </div>
 
                     {/* Duration input */}
-                    <div className="flex items-center gap-1 shrink-0">
+                    <div className="flex items-center gap-1.5 shrink-0">
                       <Clock className="w-3 h-3 text-[var(--text-muted)]" />
                       <input
                         type="text"
                         value={track.duration || ''}
                         onChange={(e) => handleTrackChange(idx, 'duration', e.target.value)}
-                        placeholder="0:00"
+                        placeholder={resolvedTrack.duration || '0:00'}
+                        title={
+                          sourceLabel && resolvedTrack.duration
+                            ? `Duración detectada (${sourceLabel}: ${resolvedTrack.duration})`
+                            : 'Duración de la pista (mm:ss)'
+                        }
                         className="w-16 px-2 py-1.5 text-xs font-mono text-center rounded bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)] text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none"
                       />
+                      {!track.duration?.trim() && sourceLabel && resolvedTrack.duration && (
+                        <span className="text-[10px] font-mono text-[var(--text-muted)] hidden sm:inline">
+                          {sourceLabel}
+                        </span>
+                      )}
                     </div>
 
                     {/* Delete track button */}
@@ -815,7 +930,7 @@ export const AlbumEditorPage: React.FC<AlbumEditorPageProps> = ({
         <div className="flex items-center justify-end gap-3 pt-4 border-t border-[var(--border-subtle)]">
           <button
             type="button"
-            onClick={() => (album ? navigate({ name: 'album-detail', albumId: album.id }) : goBack({ name: 'albums' }))}
+            onClick={() => goBack(album ? { name: 'album-detail', albumId: album.id } : { name: 'albums' })}
             className="px-4 py-2 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-lg hover:border-[var(--border-medium)] transition-colors cursor-pointer"
           >
             Cancelar

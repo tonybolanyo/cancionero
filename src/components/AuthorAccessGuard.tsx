@@ -14,7 +14,7 @@ export const AuthorAccessGuard: React.FC<AuthorAccessGuardProps> = ({
   description = 'Esta sección de edición, creación, análisis acústico o gestión del cancionero está estrictamente restringida al autor propietario.',
   onOpenAuthModal
 }) => {
-  const { navigate } = useAppNavigation();
+  const { goBack, goToCatalog, canGoBack, previousRoute } = useAppNavigation();
 
   return (
     <div className="max-w-2xl mx-auto my-12 px-4 animate-fade-in">
@@ -62,8 +62,18 @@ export const AuthorAccessGuard: React.FC<AuthorAccessGuardProps> = ({
             </button>
           )}
 
+          {canGoBack && previousRoute?.name !== 'catalog' && (
+            <button
+              onClick={() => goBack({ name: 'catalog' })}
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)] hover:border-[var(--border-medium)] rounded-xl transition-colors cursor-pointer"
+            >
+              <ArrowLeft className="w-4 h-4" />
+              <span>Volver atrás</span>
+            </button>
+          )}
+
           <button
-            onClick={() => navigate({ name: 'catalog' })}
+            onClick={goToCatalog}
             className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)] hover:border-[var(--border-medium)] rounded-xl transition-colors cursor-pointer"
           >
             <ArrowLeft className="w-4 h-4" />

@@ -223,12 +223,110 @@ export class GitHubSyncService {
   /**
    * Record a successful push
    */
-  static recordPushSuccess(): void {
+  static recordPushSuccess(timestampMs?: number): void {
     try {
-      localStorage.setItem(STORAGE_KEY_LAST_PUSH, new Date().toISOString());
+      const resolvedIso =
+        typeof timestampMs === 'number' && Number.isFinite(timestampMs)
+          ? new Date(timestampMs).toISOString()
+          : new Date().toISOString();
+      localStorage.setItem(STORAGE_KEY_LAST_PUSH, resolvedIso);
     } catch {
       // ignore
     }
+  }
+
+  /**
+   * Persist snapshot, local commit history, last-push clock, and sync metadata
+   * atomically after GitHub accepts a push.
+   */
+  private static finalizeSuccessfulPush(params: {
+    targetRepo: string;
+    branch: string;
+    commitMessage: string;
+    fullCommitSha?: string | null;
+    shortCommitSha?: string | null;
+    catalogBlobSha?: string | null;
+    catalogContent?: string | null;
+    filesToCommit: AtomicCommitFile[];
+  }): void {
+    const existingCommits = StorageService.getCommits();
+    let maxExistingCommitMs = 0;
+    for (const commit of existingCommits) {
+      const ts = Date.parse(commit.timestamp || '');
+      if (Number.isFinite(ts) && ts > maxExistingCommitMs) {
+        maxExistingCommitMs = ts;
+      }
+    }
+    const pushTimestampMs = Math.max(Date.now(), maxExistingCommitMs);
+    const pushTimestampIso = new Date(pushTimestampMs).toISOString();
+
+    const hadUnpushedCommits = StorageService.getUnpushedCommitsCount() > 0;
+
+    // Mark pushed songs/*.md as clean in snapshot (and reconcile matching entries from catalog.json)
+    StorageService.applyCommittedFilesToSnapshot(params.filesToCommit);
+
+    // Record a pushed commit entry in local history when pushing directly (e.g. SongEditorPage / manual push)
+    // without duplicating commits already recorded via createGitCommit / deleteSong / renameSongFile.
+    const songPaths = params.filesToCommit
+      .filter(f => f.path.startsWith('songs/') && f.path.endsWith('.md'))
+      .map(f => f.path);
+
+    if (!hadUnpushedCommits && songPaths.length > 0 && StorageService.isAuthorAuthorized()) {
+      const commitHash =
+        params.shortCommitSha ||
+        (params.fullCommitSha ? params.fullCommitSha.substring(0, 7) : null) ||
+        Math.random().toString(16).substring(2, 9);
+
+      const minimalSnapshot: Record<string, string> = {};
+      for (const file of params.filesToCommit) {
+        const m = file.path.match(/^songs\/(.+)\.md$/);
+        if (m && !file.delete && file.encoding !== 'base64' && typeof file.content === 'string') {
+          minimalSnapshot[m[1]] = file.content;
+        }
+      }
+
+      StorageService.saveCommits(
+        [
+          {
+            hash: commitHash,
+            message: params.commitMessage,
+            author: 'Tony (Autor)',
+            timestamp: pushTimestampIso,
+            filesChanged: songPaths,
+            snapshot: minimalSnapshot
+          },
+          ...existingCommits
+        ].slice(0, 50)
+      );
+    }
+
+    this.recordPushSuccess(pushTimestampMs);
+
+    if (params.fullCommitSha) {
+      this.saveRemoteCommitSha(params.fullCommitSha);
+    }
+    if (params.catalogBlobSha) {
+      this.saveRemoteSha(params.catalogBlobSha);
+    }
+
+    let contentHash: string | null = null;
+    if (params.catalogContent !== null && params.catalogContent !== undefined) {
+      try {
+        contentHash = computeContentHash(JSON.stringify(JSON.parse(params.catalogContent)));
+      } catch {
+        contentHash = computeContentHash(params.catalogContent);
+      }
+    }
+
+    this.saveLastSyncMeta({
+      repo: params.targetRepo,
+      branch: params.branch,
+      catalogSha: params.catalogBlobSha || this.getRemoteSha(),
+      commitSha: params.fullCommitSha || this.getRemoteCommitSha(),
+      contentHash,
+      syncedAt: pushTimestampIso
+    });
+    this.clearCatalogETag();
   }
 
   /**
@@ -694,6 +792,7 @@ export class GitHubSyncService {
       if (fetchedSha) {
         this.saveRemoteSha(fetchedSha);
       }
+      StorageService.reconcileMissingSnapshotsWithCatalog(remoteSongs);
       const current = StorageService.getSongs();
       return {
         success: true,
@@ -1067,31 +1166,17 @@ export class GitHubSyncService {
             };
           }
 
-          this.recordPushSuccess();
-          if (proxyData.fullCommitSha) {
-            this.saveRemoteCommitSha(proxyData.fullCommitSha);
-          }
-          if (proxyData.catalogBlobSha) {
-            this.saveRemoteSha(proxyData.catalogBlobSha);
-          }
           const catalogFile = filesToCommit.find(f => f.path === 'catalog.json' && !f.delete);
-          let contentHash: string | null = null;
-          if (catalogFile?.content !== undefined) {
-            try {
-              contentHash = computeContentHash(JSON.stringify(JSON.parse(catalogFile.content)));
-            } catch {
-              contentHash = computeContentHash(catalogFile.content);
-            }
-          }
-          this.saveLastSyncMeta({
-            repo: targetRepo,
+          this.finalizeSuccessfulPush({
+            targetRepo,
             branch: config.branch,
-            catalogSha: proxyData.catalogBlobSha || this.getRemoteSha(),
-            commitSha: proxyData.fullCommitSha || null,
-            contentHash,
-            syncedAt: new Date().toISOString()
+            commitMessage: options.commitMessage,
+            fullCommitSha: proxyData.fullCommitSha || null,
+            shortCommitSha: proxyData.commitSha || null,
+            catalogBlobSha: proxyData.catalogBlobSha || null,
+            catalogContent: catalogFile?.content ?? null,
+            filesToCommit
           });
-          this.clearCatalogETag();
 
           return {
             success: true,
@@ -1369,35 +1454,21 @@ export class GitHubSyncService {
         );
       }
 
-      // Persist sync metadata after atomic commit succeeds
-      this.recordPushSuccess();
-      this.saveRemoteCommitSha(newCommitSha);
-      if (catalogBlobSha) {
-        this.saveRemoteSha(catalogBlobSha);
-      }
-
-      let contentHash: string | null = null;
-      if (catalogContentForHash !== null) {
-        try {
-          contentHash = computeContentHash(JSON.stringify(JSON.parse(catalogContentForHash)));
-        } catch {
-          contentHash = computeContentHash(catalogContentForHash);
-        }
-      }
-
-      this.saveLastSyncMeta({
-        repo: targetRepo,
-        branch: config.branch,
-        catalogSha: catalogBlobSha || this.getRemoteSha(),
-        commitSha: newCommitSha,
-        contentHash,
-        syncedAt: new Date().toISOString()
-      });
-      this.clearCatalogETag();
-
       const shortSha = newCommitSha.substring(0, 7);
       const commitUrl = newCommitData.html_url || `${targetUrl}/commit/${newCommitSha}`;
       const committedPaths = filesToCommit.map(f => f.path);
+
+      // Persist snapshot, commit history & sync metadata after atomic commit succeeds
+      this.finalizeSuccessfulPush({
+        targetRepo,
+        branch: config.branch,
+        commitMessage: options.commitMessage,
+        fullCommitSha: newCommitSha,
+        shortCommitSha: shortSha,
+        catalogBlobSha,
+        catalogContent: catalogContentForHash,
+        filesToCommit
+      });
 
       return {
         success: true,
@@ -1479,11 +1550,13 @@ export class GitHubSyncService {
     });
     includedPaths.add(primaryPath);
 
-    // 2. Include any other dirty songs/*.md from local git status so songs/*.md never drift from catalog.json
+    // 2. Include any other dirty or previously locally-committed unpushed songs/*.md
+    // so songs/*.md never drift from catalog.json
     const gitStatus = StorageService.getGitStatus();
+    const unpushedFiles = StorageService.getUnpushedChangedFiles();
     const songMap = new Map(updatedCatalogSongs.map(s => [s.id, s]));
 
-    for (const relPath of [...gitStatus.modified, ...gitStatus.created]) {
+    for (const relPath of [...gitStatus.modified, ...gitStatus.created, ...unpushedFiles]) {
       if (includedPaths.has(relPath) || deletePathSet.has(relPath)) continue;
       const match = relPath.match(/^songs\/(.+)\.md$/);
       if (match) {
@@ -1492,6 +1565,12 @@ export class GitHubSyncService {
           files.push({
             path: relPath,
             content: songToMarkdown(dirtySong)
+          });
+          includedPaths.add(relPath);
+        } else {
+          files.push({
+            path: relPath,
+            delete: true
           });
           includedPaths.add(relPath);
         }

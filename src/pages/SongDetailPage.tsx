@@ -1,6 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback, Suspense, lazy } from 'react';
 import {
-  ArrowLeft,
   Edit3,
   Download,
   Copy,
@@ -34,6 +33,7 @@ import { SAMPLE_LRC_TEXT } from '../data/sampleLrc';
 import { StorageService } from '../services/storageService';
 import { useAuth } from '../context/AuthContext';
 import { useAppNavigation } from '../context/NavigationContext';
+import { PageBackNav } from '../components/routing/PageBackNav';
 import { calculateSongCompleteness } from '../utils/songwriterHelper';
 import { PitchShiftPlayer, AudioEqMode } from '../lib/audio/pitchShiftPlayer';
 import {
@@ -99,7 +99,7 @@ export const SongDetailPage: React.FC<SongDetailPageProps> = ({
   onSaveSong,
   onViewHistory
 }) => {
-  const { navigate, goBack } = useAppNavigation();
+  const { navigate, goBack, previousRoute, canGoBack } = useAppNavigation();
   const { isGoogleDriveConnected, driveTokenStatus, loginWithGoogle } = useAuth();
   const { register, unregister } = useKeyboardShortcuts();
 
@@ -764,13 +764,36 @@ export const SongDetailPage: React.FC<SongDetailPageProps> = ({
     <div className="max-w-[1440px] 3xl:max-w-[2000px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 animate-fade-in">
       {/* Top Breadcrumb Navigation */}
       <div className="flex flex-wrap items-center justify-between gap-4 mb-6 pb-4 border-b border-[var(--border-subtle)]">
-        <button
-          onClick={() => (linkedAlbum ? navigate({ name: 'album-detail', albumId: linkedAlbum.id }) : goBack({ name: 'catalog' }))}
-          className="inline-flex items-center gap-2 text-xs sm:text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--accent-primary)] transition-colors cursor-pointer group"
-        >
-          <ArrowLeft className="w-4 h-4 group-hover:-translate-x-1 transition-transform" />
-          <span>{linkedAlbum ? `Volver a ${linkedAlbum.title}` : 'Volver al catálogo'}</span>
-        </button>
+        <PageBackNav
+          fallback={
+            canGoBack && previousRoute?.name === 'album-detail' && linkedAlbum && previousRoute.albumId === linkedAlbum.id
+              ? { name: 'album-detail', albumId: linkedAlbum.id }
+              : { name: 'catalog' }
+          }
+          backLabel={
+            previousRoute?.name === 'album-detail' && linkedAlbum && previousRoute.albumId === linkedAlbum.id
+              ? `Volver a ${linkedAlbum.title}`
+              : 'Volver atrás'
+          }
+          extraLink={
+            linkedAlbum
+              ? {
+                  label: linkedAlbum.title,
+                  title: `Ver álbum ${linkedAlbum.title}`,
+                  onClick: () => navigate({ name: 'album-detail', albumId: linkedAlbum.id })
+                }
+              : undefined
+          }
+          secondaryLink={
+            linkedAlbum && !(previousRoute?.name === 'album-detail' && previousRoute.albumId === linkedAlbum.id)
+              ? {
+                  label: linkedAlbum.title,
+                  title: `Ver álbum ${linkedAlbum.title}`,
+                  onClick: () => navigate({ name: 'album-detail', albumId: linkedAlbum.id })
+                }
+              : undefined
+          }
+        />
 
         <div className="flex flex-wrap items-center gap-2">
           <button

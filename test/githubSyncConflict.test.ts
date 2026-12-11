@@ -23,7 +23,8 @@ if (typeof globalThis.localStorage === 'undefined') {
 
 import { GitHubSyncService } from '../src/services/githubSyncService';
 import { StorageService } from '../src/services/storageService';
-import { setRuntimeAuthorSession } from '../src/utils/authConfig';
+import { setRuntimeAuthorSession, setServerCookieAuthActive } from '../src/utils/authConfig';
+import { computePendingPushQueue } from '../src/utils/offlineQueue';
 
 const originalFetch = global.fetch;
 const originalWindow = (globalThis as any).window;
@@ -56,6 +57,7 @@ describe('CAL-03: GitHubSyncService conflict merge & sync resilience', () => {
 
   afterEach(() => {
     setRuntimeAuthorSession(false, null);
+    setServerCookieAuthActive(false);
     global.fetch = originalFetch;
     (globalThis as any).window = originalWindow;
     GitHubSyncService.resetSyncStateForTesting();
@@ -712,6 +714,188 @@ describe('CAL-06: Atomic Git Data API commits, sync reentrancy lock & SHA/timest
     assert.equal(syncRes.success, true);
     assert.equal(syncRes.songs?.some(s => s.id === phantom.id), false);
     assert.equal(syncRes.songs?.filter(s => s.title === 'Compañera').length, 1);
+  });
+
+  it('pushSongFile updates snapshot, clears pending push queue, and records commit without post-push timestamp drift', async () => {
+    setRuntimeAuthorSession(true, 'valid_token');
+    const newSong = makeSong({
+      id: 'otra-vez-de-viaje',
+      title: 'Otra vez de viaje',
+      status: 'draft',
+      key: 'G',
+      tempo: 67,
+      tags: ['acústico', 'maqueta'],
+      lyrics: '## Estrofa 1\n[G] Camino largo por delante',
+      updatedAt: '2026-12-09T19:20:00.000Z'
+    });
+
+    const latestSongs = StorageService.upsertSong(newSong, { preserveUpdatedAt: true });
+    const persisted = latestSongs.find(s => s.id === newSong.id)!;
+    assert.equal(StorageService.getGitStatus().created.includes('songs/otra-vez-de-viaje.md'), true);
+
+    global.fetch = (async (input: string | URL | Request, init?: any) => {
+      const url = String(input);
+      const method = init?.method || 'GET';
+      if (url.endsWith('/git/ref/heads/main')) {
+        return { ok: true, status: 200, json: async () => ({ object: { sha: 'head-ovv-1' } }) } as Response;
+      }
+      if (url.endsWith('/git/commits/head-ovv-1')) {
+        return { ok: true, status: 200, json: async () => ({ sha: 'head-ovv-1', tree: { sha: 'tree-ovv-1' } }) } as Response;
+      }
+      if (url.endsWith('/git/blobs')) {
+        return { ok: true, status: 201, json: async () => ({ sha: 'blob-ovv-1' }) } as Response;
+      }
+      if (url.endsWith('/git/trees')) {
+        return { ok: true, status: 201, json: async () => ({ sha: 'tree-ovv-2' }) } as Response;
+      }
+      if (url.endsWith('/git/commits') && method === 'POST') {
+        return { ok: true, status: 201, json: async () => ({ sha: 'abc1234deadbeef' }) } as Response;
+      }
+      if (url.endsWith('/git/refs/heads/main') && method === 'PATCH') {
+        return { ok: true, status: 200, json: async () => ({ object: { sha: 'abc1234deadbeef' } }) } as Response;
+      }
+      return { ok: false, status: 404, json: async () => ({}) } as Response;
+    }) as typeof fetch;
+
+    const pushRes = await GitHubSyncService.pushSongFile(
+      persisted,
+      'feat: añadir Otra vez de viaje',
+      'valid_token',
+      { owner: 'tonygb', repo: 'cancionero', branch: 'main' },
+      { songs: latestSongs }
+    );
+
+    assert.equal(pushRes.success, true);
+
+    // Simulating handleSaveSong post-push call with preserveUpdatedAt
+    StorageService.upsertSong(persisted, { preserveUpdatedAt: true });
+
+    const gitStatus = StorageService.getGitStatus();
+    const unpushedCount = StorageService.getUnpushedCommitsCount();
+    const pendingQueue = computePendingPushQueue(gitStatus, unpushedCount);
+
+    assert.equal(gitStatus.isClean, true);
+    assert.deepEqual(gitStatus.created, []);
+    assert.deepEqual(gitStatus.modified, []);
+    assert.equal(unpushedCount, 0);
+    assert.equal(pendingQueue.hasPendingPush, false);
+    assert.equal(pendingQueue.totalPendingCount, 0);
+    assert.ok(StorageService.getSnapshot()['otra-vez-de-viaje']);
+    assert.equal(StorageService.getCommits()[0]?.hash, 'abc1234');
+  });
+
+  it('pushFullCatalog via server cookie proxy updates snapshot and clears pending queue', async () => {
+    setRuntimeAuthorSession(true, null);
+    setServerCookieAuthActive(true);
+
+    const localSong = makeSong({ id: 'tema-cookie', title: 'Tema Cookie' });
+    StorageService.saveSongs([localSong]);
+    StorageService.createGitCommit('feat: commit local previo', 'Tony');
+    assert.equal(StorageService.getUnpushedCommitsCount(), 1);
+
+    const editedSong = makeSong({
+      id: 'tema-cookie',
+      title: 'Tema Cookie Editado',
+      lyrics: '[Am] Verso actualizado'
+    });
+    StorageService.upsertSong(editedSong, { preserveUpdatedAt: true });
+
+    global.fetch = (async (input: string | URL | Request) => {
+      const url = String(input);
+      if (url.includes('/api/github/push')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            success: true,
+            commitSha: '9876543',
+            fullCommitSha: '9876543abcdef',
+            catalogBlobSha: 'blob-cat-cookie',
+            filesCommitted: ['songs/tema-cookie.md', 'catalog.json', 'albums.json', 'setlists.json'],
+            message: 'Push completado vía servidor'
+          })
+        } as unknown as Response;
+      }
+      return { ok: false, status: 404, json: async () => ({}) } as Response;
+    }) as typeof fetch;
+
+    const pushRes = await GitHubSyncService.pushFullCatalog(
+      StorageService.getSongs(),
+      'sync: push manual vía cookie',
+      null,
+      { owner: 'tonygb', repo: 'cancionero', branch: 'main' }
+    );
+
+    assert.equal(pushRes.success, true);
+    const gitStatus = StorageService.getGitStatus();
+    const unpushedCount = StorageService.getUnpushedCommitsCount();
+    const pendingQueue = computePendingPushQueue(gitStatus, unpushedCount);
+
+    assert.equal(gitStatus.isClean, true);
+    assert.equal(unpushedCount, 0);
+    assert.equal(pendingQueue.hasPendingPush, false);
+    assert.equal(StorageService.getSnapshot()['tema-cookie']?.trim(), songToMarkdown(editedSong).trim());
+  });
+
+  it('heals missing snapshot entries when remote catalog matches verbatim, including SHA short-circuit syncs, while preserving genuine drafts', async () => {
+    const syncedSong = makeSong({ id: 'cancion-ya-subida', title: 'Ya Subida' });
+    const genuineDraft = makeSong({
+      id: 'borrador-no-subido',
+      title: 'Borrador No Subido',
+      lyrics: '[G] Sólo local'
+    });
+
+    // Simulate legacy bug state: songs exist locally without snapshot entries
+    StorageService.saveSongs([syncedSong, genuineDraft]);
+    StorageService.saveRawSnapshot({});
+    assert.equal(StorageService.getGitStatus().created.length, 2);
+
+    // 1. reconcileWithCatalog heals verbatim match even when hasChanges === false
+    const recRes = StorageService.reconcileWithCatalog(
+      [syncedSong, genuineDraft],
+      [syncedSong],
+      'INITIAL_SONGS',
+      { pruneDeleted: false }
+    );
+    assert.equal(recRes.hasChanges, false);
+    assert.ok(StorageService.getSnapshot()['cancion-ya-subida']);
+    assert.equal(StorageService.getSnapshot()['borrador-no-subido'], undefined);
+
+    // 2. syncCatalogFromRemote SHA short-circuit also heals missing snapshot for remote songs
+    const anotherAlreadyPushed = makeSong({ id: 'otra-ya-subida', title: 'Otra Ya Subida' });
+    StorageService.saveSongs([syncedSong, anotherAlreadyPushed, genuineDraft]);
+    StorageService.saveRawSnapshot({ [syncedSong.id]: songToMarkdown(syncedSong) });
+    assert.equal(StorageService.getGitStatus().created.includes('songs/otra-ya-subida.md'), true);
+
+    GitHubSyncService.saveLastSyncMeta({
+      repo: 'tonygb/cancionero',
+      branch: 'main',
+      catalogSha: 'matching-remote-sha',
+      commitSha: 'commit-1',
+      contentHash: null,
+      syncedAt: '2026-12-09T00:00:00.000Z'
+    });
+
+    global.fetch = (async () => ({
+      ok: true,
+      status: 200,
+      headers: new Headers({ etag: '"etag-match"' }),
+      json: async () => ({
+        sha: 'matching-remote-sha',
+        content: encodeUtf8Base64(JSON.stringify([syncedSong, anotherAlreadyPushed]))
+      })
+    })) as unknown as typeof fetch;
+
+    const syncRes = await GitHubSyncService.syncCatalogFromRemote('ghp_token', {
+      owner: 'tonygb',
+      repo: 'cancionero',
+      branch: 'main'
+    });
+
+    assert.equal(syncRes.success, true);
+    assert.equal(syncRes.notModified, true);
+    assert.ok(StorageService.getSnapshot()['otra-ya-subida']);
+    assert.deepEqual(StorageService.getGitStatus().created, ['songs/borrador-no-subido.md']);
   });
 });
 

@@ -54,7 +54,8 @@ function CancioneroApp() {
     token,
     userLogin: user?.login,
     onOpenAuthModal: modals.openAuthModal,
-    onShowToast: modals.setGitToast
+    onShowToast: modals.setGitToast,
+    onGitStatusChanged: songsManager.checkGitStatus
   });
 
   // Catalog search & filter state
@@ -338,12 +339,13 @@ function CancioneroApp() {
   // Rename & Delete callbacks
   const handleRenameSuccess = useCallback((renamedSong: Song, updatedSongs: Song[]) => {
     songsManager.setSongs(updatedSongs);
+    albumsManager.handleAlbumsUpdated(StorageService.getAlbums());
     songsManager.checkGitStatus();
     modals.closeRename();
     if (currentRoute.name === 'song-detail') {
-      navigate({ name: 'song-detail', songId: renamedSong.id });
+      navigate({ name: 'song-detail', songId: renamedSong.id }, { replace: true });
     }
-  }, [songsManager, modals, currentRoute, navigate]);
+  }, [songsManager, albumsManager, modals, currentRoute, navigate]);
 
   const handleDeleteSuccess = useCallback((deletedSong: Song, updatedSongs: Song[], pushResult?: PushResult) => {
     songsManager.setSongs(updatedSongs);
@@ -351,7 +353,7 @@ function CancioneroApp() {
     songsManager.checkGitStatus();
     modals.closeDelete();
     if (currentRoute.name === 'song-detail' && currentRoute.songId === deletedSong.id) {
-      navigate({ name: 'catalog' });
+      navigate({ name: 'catalog' }, { replace: true });
     }
     if (pushResult) {
       if (pushResult.success) {
@@ -479,7 +481,7 @@ function CancioneroApp() {
             )
           }
           onDeleteAlbum={(album) =>
-            albumsManager.handleDeleteAlbum(album, () => navigate({ name: 'albums' }))
+            albumsManager.handleDeleteAlbum(album, () => navigate({ name: 'albums' }, { replace: true }))
           }
           onCreateSongFromAudio={handleCreateSongFromAudio}
           onImportSongs={handleImportSongsWithAlbum}
