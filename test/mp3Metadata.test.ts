@@ -6,6 +6,7 @@ import {
   normalizeGenre,
   normalizeMusicalKey,
   normalizeYear,
+  normalizeReleaseMonth,
   readSynchsafeInt,
   readUint32BE
 } from '../src/lib/audio/mp3Metadata';
@@ -292,5 +293,34 @@ test('buildComparisonFields supports field-by-field decision workflows (accept a
   assert.equal(selectivePayload.title, undefined);
   assert.equal(selectivePayload.lyrics, undefined);
   assert.equal(Object.keys(selectivePayload).length, 2);
+});
+
+test('extractMp3Metadata extracts optional month only when recording date tag includes month', async () => {
+  assert.equal(normalizeReleaseMonth('2024-05-18'), 5);
+  assert.equal(normalizeReleaseMonth('2024-12'), 12);
+  assert.equal(normalizeReleaseMonth('2024'), undefined);
+
+  const withDateBuffer = createId3v23Buffer([
+    { id: 'TIT2', content: textFrame('Tema con Fecha Completa') },
+    { id: 'TDRC', content: textFrame('2024-05-18') }
+  ]);
+  const extractedWithMonth = await extractMp3Metadata(withDateBuffer);
+  assert.equal(extractedWithMonth.year, 2024);
+  assert.equal(extractedWithMonth.month, 5);
+
+  const fields = buildComparisonFields(extractedWithMonth, { year: 2024 });
+  const monthField = fields.find(f => f.key === 'month');
+  assert.ok(monthField);
+  assert.equal(monthField.extractedValue, 5);
+  assert.equal(monthField.displayValue, 'Mayo');
+  assert.equal(monthField.isEmptyCurrent, true);
+
+  const yearOnlyBuffer = createId3v23Buffer([
+    { id: 'TIT2', content: textFrame('Tema Solo Año') },
+    { id: 'TYER', content: textFrame('2024') }
+  ]);
+  const extractedYearOnly = await extractMp3Metadata(yearOnlyBuffer);
+  assert.equal(extractedYearOnly.year, 2024);
+  assert.equal(extractedYearOnly.month, undefined);
 });
 

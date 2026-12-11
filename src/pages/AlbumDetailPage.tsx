@@ -42,6 +42,7 @@ import {
   normalizeTitleForDurationMatch,
   resolveTrackDuration
 } from '../utils/albumDuration';
+import { formatYearMonth } from '../utils/releaseDate';
 
 interface AlbumDetailPageProps {
   album: Album;
@@ -303,9 +304,9 @@ export const AlbumDetailPage: React.FC<AlbumDetailPageProps> = ({
                 <span aria-hidden="true">·</span>
               </>
             )}
-            {album.year && (
+            {(album.year || album.month) && (
               <>
-                <span className="font-mono tabular-nums">{album.year}</span>
+                <span className="font-mono tabular-nums">{formatYearMonth(album.year, album.month, 'long')}</span>
                 <span aria-hidden="true">·</span>
               </>
             )}

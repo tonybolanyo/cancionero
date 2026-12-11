@@ -9,6 +9,7 @@ import { isServerCookieAuthActive } from '../utils/authConfig';
 import { resolveAppUrl } from '../utils/appUrl';
 import { AccessibleModal } from './modals/AccessibleModal';
 import { buildUniqueSlugForSong, slugifySongTitle } from '../utils/songSlug';
+import { MONTH_OPTIONS, formatYearMonth, normalizeMonth } from '../utils/releaseDate';
 
 export interface SpotifyAlbumImportWorkspaceProps {
   onImport: (songs: Song[], album?: Album) => void;
@@ -30,6 +31,7 @@ interface AlbumData {
   title: string;
   artist: string;
   year: number;
+  month?: number;
   coverImage?: string;
   spotifyUrl: string;
   songs: AlbumSong[];
@@ -57,6 +59,7 @@ export const SpotifyAlbumImportWorkspace: React.FC<SpotifyAlbumImportWorkspacePr
   const [albumTitle, setAlbumTitle] = useState('');
   const [artistName, setArtistName] = useState('');
   const [albumYear, setAlbumYear] = useState(new Date().getFullYear());
+  const [albumMonth, setAlbumMonth] = useState<number | ''>('');
   const [coverImage, setCoverImage] = useState('');
   const [songsList, setSongsList] = useState('');
   const [isLoading, setIsLoading] = useState(false);
@@ -80,15 +83,18 @@ export const SpotifyAlbumImportWorkspace: React.FC<SpotifyAlbumImportWorkspacePr
       title: string;
       artist: string;
       year: number;
+      month?: number;
       coverImage?: string;
       spotifyUrl: string;
       tracks: AlbumSong[];
     },
     warning?: string
   ) => {
+    const safeMonth = normalizeMonth(payload.month);
     setAlbumTitle(payload.title || '');
     setArtistName(payload.artist || '');
     setAlbumYear(payload.year || new Date().getFullYear());
+    setAlbumMonth(safeMonth ?? '');
     setCoverImage(payload.coverImage || '');
     if (payload.spotifyUrl) {
       setSpotifyUrl(payload.spotifyUrl);
@@ -101,6 +107,7 @@ export const SpotifyAlbumImportWorkspace: React.FC<SpotifyAlbumImportWorkspacePr
         title: payload.title,
         artist: payload.artist || 'Tony',
         year: payload.year || new Date().getFullYear(),
+        month: safeMonth,
         coverImage: payload.coverImage,
         spotifyUrl: payload.spotifyUrl || spotifyUrl,
         songs: payload.tracks
@@ -169,6 +176,7 @@ export const SpotifyAlbumImportWorkspace: React.FC<SpotifyAlbumImportWorkspacePr
               title: data.album.title || '',
               artist: data.album.artist || '',
               year: Number(data.album.year) || new Date().getFullYear(),
+              month: normalizeMonth(data.album.month),
               coverImage: data.album.coverImage || undefined,
               spotifyUrl: data.album.spotifyUrl || spotifyUrl,
               tracks: Array.isArray(data.album.tracks) ? data.album.tracks : []
@@ -239,6 +247,7 @@ export const SpotifyAlbumImportWorkspace: React.FC<SpotifyAlbumImportWorkspacePr
       title: albumTitle.trim(),
       artist: artistName.trim(),
       year: albumYear,
+      month: normalizeMonth(albumMonth),
       coverImage: coverImage.trim() || undefined,
       spotifyUrl: spotifyUrl.trim(),
       songs
@@ -299,8 +308,12 @@ export const SpotifyAlbumImportWorkspace: React.FC<SpotifyAlbumImportWorkspacePr
         const resolvedSpotifyDuration = !manualMode ? albumSong.duration : undefined;
 
         if (existingSong) {
+          const resolvedMonth =
+            normalizeMonth(existingSong.month) ??
+            (existingSong.year === albumData.year ? normalizeMonth(albumData.month) : undefined);
           const linkedSong: Song = {
             ...existingSong,
+            ...(resolvedMonth !== undefined ? { month: resolvedMonth } : {}),
             albumId: targetAlbumId,
             albumTitle: albumData.title,
             trackNumber: idx + 1,
@@ -343,6 +356,7 @@ export const SpotifyAlbumImportWorkspace: React.FC<SpotifyAlbumImportWorkspacePr
           title: albumSong.title,
           status: 'draft' as SongStatus,
           year: albumData.year,
+          ...(albumData.month !== undefined ? { month: albumData.month } : {}),
           genre: 'Canción de Autor',
           key: '',
           duration: albumSong.duration,
@@ -385,12 +399,14 @@ export const SpotifyAlbumImportWorkspace: React.FC<SpotifyAlbumImportWorkspacePr
         StorageService.upsertSong(song);
       }
 
+      const resolvedAlbumMonth = normalizeMonth(albumData.month) ?? normalizeMonth(existingAlbum?.month);
       // Create or update Album record linked to those song IDs
       const albumRecord: Album = {
         id: targetAlbumId,
         title: albumData.title,
         artist: albumData.artist || existingAlbum?.artist,
         year: albumData.year,
+        ...(resolvedAlbumMonth !== undefined ? { month: resolvedAlbumMonth } : {}),
         notes:
           existingAlbum?.notes ||
           (albumData.artist ? `Álbum de ${albumData.artist}` : `Álbum "${albumData.title}"`),
@@ -431,6 +447,7 @@ export const SpotifyAlbumImportWorkspace: React.FC<SpotifyAlbumImportWorkspacePr
         setManualMode(false);
         setAlbumTitle('');
         setArtistName('');
+        setAlbumMonth('');
         setCoverImage('');
         setSongsList('');
         setAlbumData(null);
@@ -537,7 +554,7 @@ export const SpotifyAlbumImportWorkspace: React.FC<SpotifyAlbumImportWorkspacePr
                 disabled={isLoading}
               />
               <p className="text-xs text-[var(--text-muted)] mt-1">
-                Pega el enlace del álbum de Spotify para cargar título, portada, año y tracklist automáticamente.
+                Pega el enlace del álbum de Spotify para cargar título, portada, fecha y tracklist automáticamente.
               </p>
             </div>
 
@@ -577,7 +594,7 @@ export const SpotifyAlbumImportWorkspace: React.FC<SpotifyAlbumImportWorkspacePr
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div>
                   <label className="block text-sm font-medium text-[var(--text-secondary)] mb-2">
                     Artista
@@ -600,6 +617,23 @@ export const SpotifyAlbumImportWorkspace: React.FC<SpotifyAlbumImportWorkspacePr
                     onChange={(e) => setAlbumYear(parseInt(e.target.value, 10) || new Date().getFullYear())}
                     className="w-full px-4 py-2 border border-[var(--input-border)] rounded-lg bg-[var(--input-bg)] text-[var(--input-text)] font-mono focus:outline-none focus:border-[var(--input-border-focus)]"
                   />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-[var(--text-secondary)] mb-2">
+                    Mes (opcional)
+                  </label>
+                  <select
+                    value={albumMonth}
+                    onChange={(e) => setAlbumMonth(e.target.value ? parseInt(e.target.value, 10) : '')}
+                    className="w-full px-4 py-2 border border-[var(--input-border)] rounded-lg bg-[var(--input-bg)] text-[var(--input-text)] focus:outline-none focus:border-[var(--input-border-focus)] cursor-pointer"
+                  >
+                    <option value="">Sin especificar</option>
+                    {MONTH_OPTIONS.map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </select>
                 </div>
               </div>
 
@@ -659,7 +693,7 @@ export const SpotifyAlbumImportWorkspace: React.FC<SpotifyAlbumImportWorkspacePr
                   {albumData.title}
                 </h3>
                 <p className="text-sm text-[var(--text-secondary)]">
-                  {albumData.artist} ({albumData.year})
+                  {albumData.artist} ({formatYearMonth(albumData.year, albumData.month, 'short')})
                 </p>
                 <p className="text-xs text-[var(--text-muted)] mt-1 font-mono">
                   {albumData.songs.length} pistas · se creará/actualizará el registro del álbum

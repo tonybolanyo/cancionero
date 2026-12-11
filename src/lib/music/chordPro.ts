@@ -4,6 +4,7 @@ import {
   transposeChord,
   transposeLyrics
 } from '../../utils/markdownParser';
+import { normalizeMonth } from '../../utils/releaseDate';
 import { parsePerformanceCueLine } from '../lyrics/performanceCues';
 
 export interface ChordProExportOptions {
@@ -21,6 +22,7 @@ export interface ParsedChordProSong {
   timeSignature?: string;
   tuning?: string;
   year?: number;
+  month?: number;
   genre?: string;
   notes?: string;
   lyrics: string;
@@ -51,6 +53,7 @@ export function songToChordPro(
     song.tuning ? `{meta: tuning ${song.tuning}}` : '',
     song.genre ? `{meta: genre ${song.genre}}` : '',
     song.year ? `{meta: year ${song.year}}` : '',
+    normalizeMonth(song.month) ? `{meta: month ${normalizeMonth(song.month)}}` : '',
     song.notes ? `{comment: ${song.notes.replace(/\r?\n/g, ' | ')}}` : ''
   ].filter(Boolean);
 
@@ -178,6 +181,9 @@ export function chordProToSong(
             else if (mKey === 'year') {
               const y = parseInt(mVal, 10);
               if (Number.isFinite(y)) result.year = y;
+            } else if (mKey === 'month') {
+              const m = normalizeMonth(mVal);
+              if (m !== undefined) result.month = m;
             }
           }
           break;

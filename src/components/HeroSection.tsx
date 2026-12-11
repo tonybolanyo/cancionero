@@ -3,6 +3,7 @@ import { Play, FolderGit2, Lock, Disc, Plus } from 'lucide-react';
 import { Song } from '../types/song';
 import { siteMetadata } from '../utils/siteConfig';
 import { getLatestPublishedSong } from '../utils/catalogSorting';
+import { formatYearMonth } from '../utils/releaseDate';
 import bannerImage from '../assets/images/songwriter_studio_banner_1792313088629.jpg';
 
 interface HeroSectionProps {
@@ -137,7 +138,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
                         {featuredSong.title}
                       </h2>
                       <p className="text-xs text-stone-300 truncate">
-                        {featuredSong.year} · {featuredSong.genre} · Tonalidad {featuredSong.key}
+                        {formatYearMonth(featuredSong.year, featuredSong.month, 'short')} · {featuredSong.genre} · Tonalidad {featuredSong.key}
                       </p>
                     </div>
                     <button

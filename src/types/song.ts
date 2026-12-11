@@ -70,6 +70,7 @@ export interface Song {
   title: string;
   status: SongStatus;
   year: number;
+  month?: number; // Mes opcional (1-12)
   genre: string;
   key: string; // Musical key e.g. 'Am', 'G', 'D', 'C#m'
   tempo?: number; // BPM

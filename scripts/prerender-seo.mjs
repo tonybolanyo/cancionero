@@ -21,6 +21,44 @@ const siteUrl = (process.env.VITE_SITE_URL || `https://${process.env.DOMAIN || '
 const siteName = 'Cancionero de versos perdidos';
 const artistName = 'Tony García Bernal';
 
+const MONTH_NAMES_ES = [
+  'Enero',
+  'Febrero',
+  'Marzo',
+  'Abril',
+  'Mayo',
+  'Junio',
+  'Julio',
+  'Agosto',
+  'Septiembre',
+  'Octubre',
+  'Noviembre',
+  'Diciembre'
+];
+
+function normalizeMonth(value) {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return undefined;
+  const intMonth = Math.trunc(n);
+  return intMonth >= 1 && intMonth <= 12 ? intMonth : undefined;
+}
+
+function formatYearMonthLong(year, month) {
+  const safeYear = typeof year === 'number' && Number.isFinite(year) ? Math.trunc(year) : undefined;
+  const safeMonth = normalizeMonth(month);
+  if (safeYear && safeMonth) return `${MONTH_NAMES_ES[safeMonth - 1]} ${safeYear}`;
+  if (safeYear) return String(safeYear);
+  if (safeMonth) return MONTH_NAMES_ES[safeMonth - 1];
+  return '';
+}
+
+function formatReleaseIsoDate(year, month) {
+  const safeYear = typeof year === 'number' && Number.isFinite(year) ? Math.trunc(year) : undefined;
+  if (!safeYear) return undefined;
+  const safeMonth = normalizeMonth(month);
+  return safeMonth ? `${safeYear}-${String(safeMonth).padStart(2, '0')}` : `${safeYear}-01-01`;
+}
+
 function escapeHtml(str) {
   return String(str ?? '')
     .replace(/&/g, '&amp;')
@@ -124,11 +162,12 @@ export function prerenderSeoPages() {
     const safeId = encodeURIComponent(song.id);
     const canonicalUrl = `${siteUrl}/cancion/${safeId}/`;
     const title = `${song.title} - ${siteName}`;
+    const songDateLabel = formatYearMonthLong(song.year, song.month);
     const description =
       song.notes ||
       `Canción "${song.title}" en ${song.key || 'Am'} por ${artistName}. ${
         song.genre ? `Género: ${song.genre}. ` : ''
-      }${song.year ? `Año: ${song.year}.` : ''}`.trim();
+      }${songDateLabel ? `${normalizeMonth(song.month) ? 'Fecha' : 'Año'}: ${songDateLabel}.` : ''}`.trim();
     const cleanLyrics = stripChords(song.lyrics);
     const structuredData = {
       '@context': 'https://schema.org',
@@ -136,7 +175,7 @@ export function prerenderSeoPages() {
       name: song.title,
       description,
       url: canonicalUrl,
-      datePublished: song.year ? `${song.year}-01-01` : undefined,
+      datePublished: formatReleaseIsoDate(song.year, song.month),
       genre: song.genre || 'Singer-Songwriter',
       byArtist: {
         '@type': 'MusicGroup',
@@ -148,7 +187,7 @@ export function prerenderSeoPages() {
     const articleHtml = `
       <article data-seo-prerender="true" style="max-width:48rem;margin:2rem auto;padding:1rem;font-family:Georgia,serif;">
         <header>
-          <p>${escapeHtml(song.genre || 'Canción de Autor')} · ${escapeHtml(song.year || '')} · Tono ${escapeHtml(song.key || '')}</p>
+          <p>${escapeHtml(song.genre || 'Canción de Autor')} · ${escapeHtml(songDateLabel)} · Tono ${escapeHtml(song.key || '')}</p>
           <h1>${escapeHtml(song.title)}</h1>
           <p>${escapeHtml(description)}</p>
         </header>
@@ -173,7 +212,8 @@ export function prerenderSeoPages() {
     if (!album || !album.id) continue;
     const canonicalUrl = `${siteUrl}/album/${encodeURIComponent(album.id)}/`;
     const title = `${album.title} - Discografía - ${siteName}`;
-    const description = album.notes || `Álbum "${album.title}" (${album.year || ''}) de ${album.artist || artistName}.`.trim();
+    const albumDateLabel = formatYearMonthLong(album.year, album.month);
+    const description = album.notes || `Álbum "${album.title}" (${albumDateLabel}) de ${album.artist || artistName}.`.trim();
     const tracksHtml = Array.isArray(album.tracks)
       ? album.tracks
           .map((t) => `<li>${escapeHtml(t.order)}. ${escapeHtml(t.title)}</li>`)
@@ -184,6 +224,7 @@ export function prerenderSeoPages() {
       '@type': 'MusicAlbum',
       name: album.title,
       description,
+      datePublished: formatReleaseIsoDate(album.year, album.month),
       url: canonicalUrl,
       byArtist: {
         '@type': 'MusicGroup',

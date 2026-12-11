@@ -12,6 +12,7 @@ export interface SpotifyAlbumDetails {
   title: string;
   artist: string;
   year: number;
+  month?: number;
   releaseDate?: string;
   coverImage?: string;
   spotifyUrl: string;
@@ -129,6 +130,14 @@ function parseReleaseYear(releaseDate: unknown): number {
     }
   }
   return new Date().getFullYear();
+}
+
+export function parseReleaseMonth(releaseDate: unknown): number | undefined {
+  if (typeof releaseDate !== 'string') return undefined;
+  const match = releaseDate.trim().match(/^\d{4}-(\d{2})(?:-\d{2})?/);
+  if (!match) return undefined;
+  const month = Number(match[1]);
+  return Number.isInteger(month) && month >= 1 && month <= 12 ? month : undefined;
 }
 
 function spotifyTrackUriToUrl(uri: unknown): string | undefined {
@@ -253,6 +262,7 @@ async function fetchViaSpotifyWebApi(
     title: String(data.name).trim(),
     artist: albumArtists || 'Artista desconocido',
     year: parseReleaseYear(data.release_date),
+    month: parseReleaseMonth(data.release_date),
     releaseDate: typeof data.release_date === 'string' ? data.release_date : undefined,
     coverImage: Array.isArray(data.images) && data.images[0]?.url ? String(data.images[0].url) : undefined,
     spotifyUrl: data.external_urls?.spotify || `https://open.spotify.com/album/${albumId}`,
@@ -321,6 +331,7 @@ async function fetchViaSpotifyEmbed(
     title,
     artist: artist || 'Artista desconocido',
     year: parseReleaseYear(releaseIso),
+    month: parseReleaseMonth(releaseIso),
     releaseDate: typeof releaseIso === 'string' ? releaseIso : undefined,
     coverImage: bestCover || undefined,
     spotifyUrl: `https://open.spotify.com/album/${albumId}`,

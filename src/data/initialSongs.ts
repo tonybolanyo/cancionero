@@ -1,5 +1,6 @@
 import { Song } from '../types/song';
 import { markdownToSong, isValidPlayableAudioUrl } from '../utils/markdownParser';
+import { compareYearMonth } from '../utils/releaseDate';
 import bundledSongsJson from '../../catalog.json';
 
 /**
@@ -62,7 +63,7 @@ export function loadSongsFromMarkdownFiles(): Song[] {
     const bTs = Date.parse(b.updatedAt || new Date(0).toISOString());
     const aTs = Date.parse(a.updatedAt || new Date(0).toISOString());
     if (bTs !== aTs) return bTs - aTs;
-    return (b.year || 0) - (a.year || 0);
+    return compareYearMonth(b, a);
   });
 }
 

@@ -39,6 +39,7 @@ interface Mp3MetadataComparisonModalProps {
     key?: string;
     tempo?: number | string;
     year?: number;
+    month?: number;
     genre?: string;
     notes?: string;
     timeSignature?: string;
@@ -173,6 +174,7 @@ export const Mp3MetadataComparisonModal: React.FC<Mp3MetadataComparisonModalProp
       case 'tempo':
         return <Sliders className="w-4 h-4 text-rose-500" />;
       case 'year':
+      case 'month':
         return <Calendar className="w-4 h-4 text-cyan-500" />;
       case 'genre':
         return <Tag className="w-4 h-4 text-indigo-500" />;

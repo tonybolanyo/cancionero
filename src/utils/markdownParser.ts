@@ -2,6 +2,7 @@ import { Song, SongStatus, SavedAudioAnalysis, SavedSetlist, AudioTake } from '.
 import { Album } from '../types/album';
 import { INITIAL_ALBUMS } from '../data/initialAlbums';
 import { slugifySongTitle } from './songSlug';
+import { normalizeMonth } from './releaseDate';
 import * as yaml from 'js-yaml';
 
 // Musical notes scale for chord transposition
@@ -355,6 +356,7 @@ export function songToMarkdown(song: Song): string {
   const safeTitle = song?.title || 'Sin título';
   const safeStatus = song?.status || 'draft';
   const safeYear = typeof song?.year === 'number' && Number.isFinite(song.year) ? song.year : new Date().getFullYear();
+  const safeMonth = normalizeMonth(song?.month);
   const safeGenre = song?.genre || 'Canción de Autor';
   const safeKey = song?.key || 'Am';
   const safeCreatedAt = song?.createdAt || new Date().toISOString();
@@ -367,6 +369,7 @@ export function songToMarkdown(song: Song): string {
     `title: ${quoteYamlString(safeTitle)}`,
     `status: ${quoteYamlString(safeStatus)}`,
     `year: ${safeYear}`,
+    safeMonth !== undefined ? `month: ${safeMonth}` : null,
     `genre: ${quoteYamlString(safeGenre)}`,
     `key: ${quoteYamlString(safeKey)}`,
     typeof song?.tempo === 'number' && Number.isFinite(song.tempo) && song.tempo > 0 ? `tempo: ${song.tempo}` : null,
@@ -549,6 +552,8 @@ export function markdownToSong(markdown: string, fallbackId?: string): Song {
           ? true
           : undefined;
 
+  const parsedMonth = normalizeMonth(meta.month);
+
   return {
     id,
     title: rawTitle || 'Sin título',
@@ -557,6 +562,7 @@ export function markdownToSong(markdown: string, fallbackId?: string): Song {
     albumTitle: asOptionalString(meta.albumTitle) || undefined,
     trackNumber: parseOptionalInt(meta.trackNumber),
     year: parseOptionalInt(meta.year) ?? new Date().getFullYear(),
+    ...(parsedMonth !== undefined ? { month: parsedMonth } : {}),
     genre: asOptionalString(meta.genre) || 'Acústica',
     key: asOptionalString(meta.key) || 'Am',
     tempo: parseOptionalInt(meta.tempo),

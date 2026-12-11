@@ -6,6 +6,7 @@ import { songToMarkdown, markdownToSong, isValidPlayableAudioUrl } from '../util
 import { isStoredSessionAuthorized, AUTHORIZED_GITHUB_USER } from '../utils/authConfig';
 import { IndexedDbStore, KV_KEYS, MigrationBundle, DeletedSongTombstone } from './indexedDbStore';
 import { sortAlbumsByPublishedDesc } from '../utils/catalogSorting';
+import { compareYearMonth } from '../utils/releaseDate';
 import {
   LEGACY_RENAMED_SONG_ID_MAP,
   sanitizeCustomSongSlug,
@@ -720,7 +721,7 @@ export class StorageService {
       const bTs = Date.parse(b.updatedAt || new Date(0).toISOString());
       const aTs = Date.parse(a.updatedAt || new Date(0).toISOString());
       if (bTs !== aTs) return bTs - aTs;
-      return (b.year || 0) - (a.year || 0);
+      return compareYearMonth(b, a);
     });
 
     if (deletedSongsChanged) {

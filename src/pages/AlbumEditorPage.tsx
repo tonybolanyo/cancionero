@@ -44,6 +44,7 @@ import {
   resolveUploadedAudioDurationSeconds
 } from '../utils/albumDuration';
 import { formatDurationSeconds } from '../utils/songListMetadata';
+import { MONTH_OPTIONS, normalizeMonth } from '../utils/releaseDate';
 
 interface AlbumEditorPageProps {
   album: Album | null;
@@ -73,6 +74,7 @@ export const AlbumEditorPage: React.FC<AlbumEditorPageProps> = ({
   const [title, setTitle] = useState(album?.title || '');
   const [artist, setArtist] = useState(album?.artist || 'Tony Bolaño');
   const [year, setYear] = useState<number | ''>(album?.year ?? new Date().getFullYear());
+  const [month, setMonth] = useState<number | ''>(() => normalizeMonth(album?.month) ?? '');
   const [coverImage, setCoverImage] = useState(album?.coverImage || '');
   const [coverSrcSet, setCoverSrcSet] = useState<AlbumCoverSet | undefined>(album?.coverSrcSet);
   const [pendingProcessedCover, setPendingProcessedCover] = useState<ProcessedAlbumCoverResult | null>(null);
@@ -106,12 +108,13 @@ export const AlbumEditorPage: React.FC<AlbumEditorPageProps> = ({
         title: title.trim() || 'Álbum',
         artist: artist.trim() || undefined,
         year: typeof year === 'number' && !isNaN(year) ? year : undefined,
+        month: normalizeMonth(month),
         spotifyUrl: spotifyUrl.trim() || undefined,
         soundcloudUrl: soundcloudUrl.trim() || undefined,
         tracks
       }
     ],
-    [previewAlbumId, title, artist, year, spotifyUrl, soundcloudUrl, tracks]
+    [previewAlbumId, title, artist, year, month, spotifyUrl, soundcloudUrl, tracks]
   );
 
   const streamingDurationOptions = useStreamingAlbumDurations(draftAlbumList, songs);
@@ -324,6 +327,7 @@ export const AlbumEditorPage: React.FC<AlbumEditorPageProps> = ({
       title: title.trim(),
       artist: artist.trim() || undefined,
       year: typeof year === 'number' && !isNaN(year) ? year : undefined,
+      month: normalizeMonth(month),
       coverImage: finalCoverImage,
       coverSrcSet: finalCoverSrcSet,
       spotifyUrl: spotifyUrl.trim() || undefined,
@@ -468,20 +472,44 @@ export const AlbumEditorPage: React.FC<AlbumEditorPageProps> = ({
               />
             </div>
 
-            {/* Año de publicación (Opcional) */}
-            <div>
-              <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1.5">
-                Año de Publicación <span className="text-[var(--text-muted)] font-normal">(Opcional)</span>
-              </label>
-              <input
-                type="number"
-                value={year}
-                onChange={(e) => setYear(e.target.value === '' ? '' : parseInt(e.target.value, 10))}
-                placeholder="ej. 2024"
-                min="1900"
-                max="2100"
-                className="w-full px-3.5 py-2.5 text-sm font-mono rounded-lg bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)] focus:border-[var(--accent-primary)] focus:outline-none transition-colors text-[var(--text-primary)]"
-              />
+            {/* Año y Mes de publicación (Opcionales) */}
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1.5">
+                  Año de Publicación <span className="text-[var(--text-muted)] font-normal">(Opcional)</span>
+                </label>
+                <input
+                  type="number"
+                  value={year}
+                  onChange={(e) => setYear(e.target.value === '' ? '' : parseInt(e.target.value, 10))}
+                  placeholder="ej. 2024"
+                  min="1900"
+                  max="2100"
+                  className="w-full px-3.5 py-2.5 text-sm font-mono rounded-lg bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)] focus:border-[var(--accent-primary)] focus:outline-none transition-colors text-[var(--text-primary)]"
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="album-release-month"
+                  className="block text-xs font-medium text-[var(--text-secondary)] mb-1.5"
+                >
+                  Mes <span className="text-[var(--text-muted)] font-normal">(Opcional)</span>
+                </label>
+                <select
+                  id="album-release-month"
+                  value={month}
+                  onChange={(e) => setMonth(normalizeMonth(e.target.value) ?? '')}
+                  className="w-full px-3 py-2.5 text-sm rounded-lg bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)] focus:border-[var(--accent-primary)] focus:outline-none transition-colors text-[var(--text-primary)]"
+                >
+                  <option value="">-- Sin mes --</option>
+                  {MONTH_OPTIONS.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
             </div>
 
             {/* Portada / Cover Image Upload + Responsive SrcSet */}

@@ -66,6 +66,15 @@ function parseMarkdownFile(filePath) {
       delete metadata.audioUrl;
     }
 
+    if (metadata.month !== undefined && metadata.month !== null && metadata.month !== '') {
+      const m = Number(metadata.month);
+      if (Number.isInteger(m) && m >= 1 && m <= 12) {
+        metadata.month = m;
+      } else {
+        delete metadata.month;
+      }
+    }
+
     metadata.lyrics = body;
     return metadata;
   } catch (err) {
@@ -105,7 +114,9 @@ function generateCatalog() {
       const bTs = Date.parse(b.updatedAt || new Date(0).toISOString());
       const aTs = Date.parse(a.updatedAt || new Date(0).toISOString());
       if (bTs !== aTs) return bTs - aTs;
-      return (b.year || 0) - (a.year || 0);
+      const yearDiff = (b.year || 0) - (a.year || 0);
+      if (yearDiff !== 0) return yearDiff;
+      return (b.month || 0) - (a.month || 0);
     });
 
     // Write to single canonical root catalog.json

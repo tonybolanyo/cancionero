@@ -53,6 +53,7 @@ export interface Album {
   title: string; // Required (Solo el título es obligatorio)
   artist?: string; // Artista del álbum (opcional)
   year?: number; // Año de publicación (opcional)
+  month?: number; // Mes de publicación (opcional, 1-12)
   coverImage?: string; // Enlace o ruta relativa de portada (opcional)
   coverSrcSet?: AlbumCoverSet; // Variantes responsive (srcset WebP + fallback) guardadas en git
   spotifyUrl?: string; // Enlace a Spotify (opcional)

@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { SEO_CONFIG, getSiteUrl, getCanonicalUrl } from '../utils/seoConfig';
+import { formatReleaseIsoDate } from '../utils/releaseDate';
 
 export interface MetaTagsConfig {
   title?: string;
@@ -134,6 +135,7 @@ export function generateSongSchema(song: {
   title: string;
   description?: string;
   year?: number;
+  month?: number;
   duration?: string;
   genre?: string;
   spotifyUrl?: string;
@@ -147,7 +149,7 @@ export function generateSongSchema(song: {
     name: song.title,
     description: song.description || '',
     url: songUrl,
-    datePublished: song.year ? `${song.year}-01-01` : undefined,
+    datePublished: formatReleaseIsoDate(song.year, song.month),
     duration: song.duration ? `PT${song.duration}` : undefined,
     genre: song.genre || 'Singer-Songwriter',
     byArtist: {

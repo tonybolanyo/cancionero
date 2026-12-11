@@ -13,12 +13,14 @@
 
 import { isLrcContent, stripLrcTimestamps } from '../lyrics/parseLrc';
 import { formatLrcTimestamp } from '../../types/lyrics';
+import { MONTH_NAMES_ES, normalizeMonth } from '../../utils/releaseDate';
 
 export interface ExtractedMp3Metadata {
   title?: string;
   artist?: string;
   album?: string;
   year?: number;
+  month?: number;
   genre?: string;
   key?: string; // Musical key (e.g. 'Am', 'C', 'F#m')
   tempo?: number; // BPM
@@ -40,6 +42,7 @@ export type Mp3FieldKey =
   | 'key'
   | 'tempo'
   | 'year'
+  | 'month'
   | 'genre'
   | 'notes'
   | 'timeSignature'
@@ -279,6 +282,17 @@ export function normalizeYear(rawYear: string): number | undefined {
 }
 
 /**
+ * Extracts optional recording month (1..12) from ISO/date tags such as "2024-05-18" or "2024-05".
+ */
+export function normalizeReleaseMonth(rawDate: string): number | undefined {
+  if (!rawDate) return undefined;
+  const trimmed = rawDate.trim();
+  const match = trimmed.match(/^(?:19\d{2}|20\d{2})[-/.](0?[1-9]|1[0-2])(?:[-/.]\d{1,2})?(?:[T\s].*)?$/);
+  if (!match) return undefined;
+  return normalizeMonth(parseInt(match[1], 10));
+}
+
+/**
  * Converts ID3 SYLT (Synchronized Lyrics) tokens into standardized LRC format.
  */
 function parseSyltToLrc(
@@ -470,6 +484,8 @@ function parseId3v2(bytes: Uint8Array): Partial<ExtractedMp3Metadata> | null {
       const val = decodeTextSlice(payload.slice(1), encoding);
       const parsedYear = normalizeYear(val);
       if (parsedYear && !result.year) result.year = parsedYear;
+      const parsedMonth = normalizeReleaseMonth(val);
+      if (parsedMonth && !result.month) result.month = parsedMonth;
     } else if (
       frameId === 'TCON' || frameId === 'TCO' // Content Type / Genre
     ) {
@@ -677,6 +693,7 @@ export async function extractMp3Metadata(
     artist: id3v2Data?.artist || id3v1Data?.artist,
     album: id3v2Data?.album || id3v1Data?.album,
     year: id3v2Data?.year || id3v1Data?.year,
+    ...(id3v2Data?.month ? { month: id3v2Data.month } : {}),
     genre: id3v2Data?.genre || id3v1Data?.genre,
     key: id3v2Data?.key,
     tempo: id3v2Data?.tempo,
@@ -699,6 +716,7 @@ export async function extractMp3Metadata(
   if (merged.key) count++;
   if (merged.tempo) count++;
   if (merged.year) count++;
+  if (merged.month) count++;
   if (merged.genre) count++;
   if (merged.notes) count++;
   if (merged.timeSignature) count++;
@@ -723,6 +741,7 @@ export function buildComparisonFields(
     key?: string;
     tempo?: number | string;
     year?: number;
+    month?: number;
     genre?: string;
     notes?: string;
     timeSignature?: string;
@@ -850,6 +869,26 @@ export function buildComparisonFields(
       isDifferent: isDiff,
       isEmptyCurrent: curVal === undefined
     });
+  }
+
+  // 6b. Month
+  if (extracted.month) {
+    const safeExtractedMonth = normalizeMonth(extracted.month);
+    if (safeExtractedMonth) {
+      const curMonth = normalizeMonth(current.month);
+      const isDiff = curMonth === undefined || curMonth !== safeExtractedMonth;
+      fields.push({
+        key: 'month',
+        label: 'Mes de Composición',
+        description: 'Mes incluido en la fecha de grabación',
+        extractedValue: safeExtractedMonth,
+        displayValue: MONTH_NAMES_ES[safeExtractedMonth - 1],
+        currentValue: curMonth,
+        currentDisplayValue: curMonth ? MONTH_NAMES_ES[curMonth - 1] : '',
+        isDifferent: isDiff,
+        isEmptyCurrent: curMonth === undefined
+      });
+    }
   }
 
   // 7. Genre

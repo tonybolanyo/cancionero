@@ -7,6 +7,7 @@ import {
 } from '../hooks/useMetaTags';
 import { Song } from '../types/song';
 import { SEO_CONFIG, getCanonicalUrl, getSiteUrl } from '../utils/seoConfig';
+import { formatYearMonth } from '../utils/releaseDate';
 import type { AppRoute } from '../context/NavigationContext';
 
 interface SeoHelperProps {
@@ -89,11 +90,12 @@ export function SeoHelper({
   const seoConfig = useMemo<MetaTagsConfig>(() => {
     if (song) {
       const songTitle = `${song.title} - ${SEO_CONFIG.site.name}`;
+      const songDateLabel = formatYearMonth(song.year, song.month, 'long');
       const songDescription =
         song.notes ||
         `Canción en ${song.key} por ${SEO_CONFIG.artist.name}. ${
           song.genre ? `Género: ${song.genre}. ` : ''
-        }${song.year ? `Año: ${song.year}. ` : ''}`;
+        }${songDateLabel ? `${song.month ? 'Fecha' : 'Año'}: ${songDateLabel}. ` : ''}`;
       const songUrl = getCanonicalUrl(`/cancion/${encodeURIComponent(song.id)}/`);
 
       return {
@@ -120,6 +122,7 @@ export function SeoHelper({
           title: song.title,
           description: songDescription,
           year: song.year,
+          month: song.month,
           duration: song.duration,
           genre: song.genre,
           spotifyUrl: song.spotifyUrl,

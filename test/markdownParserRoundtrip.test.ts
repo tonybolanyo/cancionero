@@ -188,6 +188,42 @@ describe('CAL-03: markdownParser.ts roundtrip & helpers', () => {
     );
     assert.equal(getSpotifyEmbedUrl('https://open.spotify.com/album/abc'), null);
   });
+
+  it('preserves optional month in Markdown and ChordPro roundtrips without emitting it when unset', async () => {
+    const { songToChordPro, chordProToSong } = await import('../src/lib/music/chordPro');
+
+    const withMonth: Song = {
+      id: 'tema-con-mes',
+      title: 'Tema de Mayo',
+      status: 'published',
+      year: 2026,
+      month: 5,
+      genre: 'Canción de Autor',
+      key: 'Am',
+      lyrics: '[Am]Verso de mayo',
+      createdAt: '2026-05-01T00:00:00.000Z',
+      updatedAt: '2026-05-01T00:00:00.000Z'
+    };
+
+    const mdWithMonth = songToMarkdown(withMonth);
+    assert.match(mdWithMonth, /^month: 5$/m);
+    const parsedWithMonth = markdownToSong(mdWithMonth);
+    assert.equal(parsedWithMonth.month, 5);
+    assert.equal(songToMarkdown(parsedWithMonth), mdWithMonth);
+
+    const withoutMonth: Song = { ...withMonth, id: 'tema-sin-mes', month: undefined };
+    const mdWithoutMonth = songToMarkdown(withoutMonth);
+    assert.equal(/^month:/m.test(mdWithoutMonth), false);
+    assert.equal(markdownToSong(mdWithoutMonth).month, undefined);
+
+    const invalidMonthMd = mdWithoutMonth.replace('year: 2026', 'year: 2026\nmonth: 13');
+    assert.equal(markdownToSong(invalidMonthMd).month, undefined);
+
+    const choText = songToChordPro(withMonth);
+    assert.ok(choText.includes('{meta: month 5}'));
+    const parsedCho = chordProToSong(choText);
+    assert.equal(parsedCho.month, 5);
+  });
 });
 
 describe('CAL-08: Robust js-yaml frontmatter parsing & lossless escaping', () => {

@@ -4,6 +4,7 @@ import { Album } from '../types/album';
 import { Play, FileText, Edit3, Download, History, ArrowUpDown, Disc, Music, ArrowUp, ArrowDown, FileCode, Trash2 } from 'lucide-react';
 import { isValidPlayableAudioUrl } from '../utils/markdownParser';
 import { resolveSongListMetadata, ResolvedSongListMeta } from '../utils/songListMetadata';
+import { compareYearMonth, formatYearMonth } from '../utils/releaseDate';
 
 interface SongCompactViewProps {
   songs: Song[];
@@ -96,7 +97,7 @@ export const SongCompactView: React.FC<SongCompactViewProps> = ({
           break;
         }
         case 'year':
-          comparison = a.year - b.year;
+          comparison = compareYearMonth(a, b);
           break;
         case 'key':
           comparison = (a.key || '').localeCompare(b.key || '');
@@ -222,11 +223,11 @@ export const SongCompactView: React.FC<SongCompactViewProps> = ({
 
               <th
                 onClick={() => handleSort('year')}
-                className="py-3 px-3 font-semibold cursor-pointer select-none group text-center w-20 hidden lg:table-cell"
-                title="Ordenar por año"
+                className="py-3 px-3 font-semibold cursor-pointer select-none group text-center w-24 hidden lg:table-cell"
+                title="Ordenar por fecha (año y mes)"
               >
                 <div className="flex items-center justify-center gap-1.5">
-                  <span>Año</span>
+                  <span>Fecha</span>
                   {renderSortIcon('year')}
                 </div>
               </th>
@@ -284,7 +285,7 @@ export const SongCompactView: React.FC<SongCompactViewProps> = ({
                           </span>
                         )}
                         <span className="sm:hidden">
-                          {(meta?.albumTitle || meta?.duration) ? '· ' : ''}{song.genre} · {song.year}
+                          {(meta?.albumTitle || meta?.duration) ? '· ' : ''}{song.genre} · {formatYearMonth(song.year, song.month, 'short')}
                           {song.tempo ? ` · ${song.tempo} BPM` : ''}
                         </span>
                       </div>
@@ -367,9 +368,9 @@ export const SongCompactView: React.FC<SongCompactViewProps> = ({
                     {song.genre}
                   </td>
 
-                  {/* Year */}
-                  <td className="py-2.5 px-3 text-center align-middle hidden lg:table-cell font-mono tabular-nums text-[var(--text-secondary)]">
-                    {song.year}
+                  {/* Year / Month */}
+                  <td className="py-2.5 px-3 text-center align-middle hidden lg:table-cell font-mono tabular-nums text-[var(--text-secondary)] whitespace-nowrap">
+                    {formatYearMonth(song.year, song.month, 'short')}
                   </td>
 
                   {/* Audio badges */}

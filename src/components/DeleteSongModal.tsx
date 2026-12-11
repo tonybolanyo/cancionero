@@ -5,6 +5,7 @@ import { StorageService } from '../services/storageService';
 import { GitHubSyncService, PushResult } from '../services/githubSyncService';
 import { useAuth } from '../context/AuthContext';
 import { AccessibleModal } from './modals/AccessibleModal';
+import { formatYearMonth } from '../utils/releaseDate';
 
 interface DeleteSongModalProps {
   song: Song | null;
@@ -132,7 +133,7 @@ export const DeleteSongModal: React.FC<DeleteSongModalProps> = ({
             <div className="flex items-center justify-between">
               <span className="font-semibold text-[var(--text-primary)]">{song.title}</span>
               <span className="font-mono text-[11px] text-[var(--accent-primary)] font-semibold">
-                Tono {song.key} · {song.year}
+                Tono {song.key} · {formatYearMonth(song.year, song.month, 'short')}
               </span>
             </div>
             <div className="flex items-center gap-2 text-[var(--text-muted)] font-mono text-[11px]">

@@ -5,6 +5,7 @@ import { Album } from '../types/album';
 import { isSafeExternalUrl } from '../utils/authConfig';
 import { isValidPlayableAudioUrl } from '../utils/markdownParser';
 import { resolveSongListMetadata } from '../utils/songListMetadata';
+import { formatYearMonth } from '../utils/releaseDate';
 
 interface SongExpandedRowProps {
   song: Song;
@@ -86,7 +87,7 @@ export const SongExpandedRow: React.FC<SongExpandedRowProps> = ({
             {statusBadge.label}
           </span>
           <span aria-hidden="true" className="text-[var(--border-subtle)]">·</span>
-          <span>{song.year}</span>
+          <span>{formatYearMonth(song.year, song.month, 'short')}</span>
           <span aria-hidden="true" className="text-[var(--border-subtle)]">·</span>
           <span className="text-[var(--text-secondary)]">{song.genre}</span>
 

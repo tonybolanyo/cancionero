@@ -29,6 +29,7 @@ import {
   ResolveAlbumDurationOptions,
   resolveTrackDuration
 } from './albumDuration';
+import { formatYearMonth } from './releaseDate';
 
 export type SongbookColumnLayout = 'auto' | 1 | 2;
 
@@ -626,7 +627,7 @@ export function generateSongbookHtml(
           <div class="musician-song-header">
             <div class="musician-song-kicker-row">
               <span class="musician-song-kicker">CANCIONERO DE AUTOR · EDICIÓN ATRIL</span>
-              <span class="musician-song-genre-year">${escapeHtml(song.genre)} · ${song.year}</span>
+              <span class="musician-song-genre-year">${escapeHtml(song.genre)}${formatYearMonth(song.year, song.month, 'short') ? ` · ${escapeHtml(formatYearMonth(song.year, song.month, 'short'))}` : ''}</span>
             </div>
             <div class="musician-song-title-row">
               <span class="musician-song-num">${displayNum}.</span>
@@ -2125,7 +2126,8 @@ export async function buildSongbookPdfDocument(
     const metaParts: string[] = [];
     metaParts.push(`${songs.length} ${songs.length === 1 ? 'canción' : 'canciones'}`);
     if (totalDurationText) metaParts.push(totalDurationText);
-    if (album?.year) metaParts.push(String(album.year));
+    const albumDateLabel = formatYearMonth(album?.year, album?.month, 'long');
+    if (albumDateLabel) metaParts.push(albumDateLabel);
     else metaParts.push(String(new Date().getFullYear()));
 
     doc.setFont('helvetica', 'normal');
@@ -2187,8 +2189,9 @@ export async function buildSongbookPdfDocument(
     doc.setFont('times', 'italic');
     doc.setFontSize(11);
     doc.setTextColor(...PDF_COLORS.slate);
+    const creditsAlbumDateLabel = formatYearMonth(album?.year, album?.month, 'long');
     doc.text(
-      sanitizePdfText(`${author}${album?.year ? ` · Publicado en ${album.year}` : ''}`),
+      sanitizePdfText(`${author}${creditsAlbumDateLabel ? ` · Publicado en ${creditsAlbumDateLabel}` : ''}`),
       margin,
       cy
     );
@@ -2812,9 +2815,10 @@ export async function buildSongbookPdfDocument(
 
     doc.setFont('helvetica', 'normal');
     doc.setTextColor(...PDF_COLORS.slate);
+    const songDateShort = formatYearMonth(song.year, song.month, 'short');
     const rightHeader = album
       ? `${sanitizePdfText(album.title)} · ${sanitizePdfText(song.genre)}`
-      : `${sanitizePdfText(song.genre)} · ${song.year}`;
+      : `${sanitizePdfText(song.genre)}${songDateShort ? ` · ${songDateShort}` : ''}`;
     doc.text(rightHeader, pageWidth - margin, topHeaderY, { align: 'right' });
 
     doc.setDrawColor(...PDF_COLORS.ruleLight);

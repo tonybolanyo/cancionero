@@ -135,7 +135,7 @@ export const SongFilters: React.FC<SongFiltersProps> = ({
             type="text"
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}
-            placeholder="Buscar por título, álbum, verso, tonalidad, género, año..."
+            placeholder="Buscar por título, álbum, verso, tonalidad, género, fecha..."
             className="w-full pl-10 pr-20 py-2.5 bg-[var(--bg-input)] border border-[var(--border-subtle)] rounded-xl text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--accent-primary)] focus:ring-1 focus:ring-[var(--accent-primary)] transition-colors shadow-sm"
           />
           <div className="absolute right-3 top-1/2 -translate-y-1/2 flex items-center gap-1.5">
@@ -224,8 +224,8 @@ export const SongFilters: React.FC<SongFiltersProps> = ({
             <option value="title-desc">Título: Z–A</option>
             <option value="updated-desc">Orden: Más recientes</option>
             <option value="updated-asc">Orden: Más antiguas</option>
-            <option value="year-desc">Año: Reciente a antiguo</option>
-            <option value="year-asc">Año: Antiguo a reciente</option>
+            <option value="year-desc">Fecha: Reciente a antiguo</option>
+            <option value="year-asc">Fecha: Antiguo a reciente</option>
             <option value="tempo-asc">BPM: Lento a rápido</option>
             <option value="tempo-desc">BPM: Rápido a lento</option>
             <option value="default">Orden original</option>

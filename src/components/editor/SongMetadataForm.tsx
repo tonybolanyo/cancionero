@@ -1,6 +1,7 @@
 import React from 'react';
 import { Disc, SlidersHorizontal } from 'lucide-react';
 import { Album } from '../../types/album';
+import { MONTH_OPTIONS, formatYearMonth, normalizeMonth } from '../../utils/releaseDate';
 
 export const COMMON_TUNINGS = [
   'Estándar (EADGBE)',
@@ -19,6 +20,8 @@ export interface SongMetadataFormProps {
   onTrackNumberChange: (val: number | '') => void;
   year: number;
   onYearChange: (val: number) => void;
+  month?: number;
+  onMonthChange?: (val: number | undefined) => void;
   genre: string;
   onGenreChange: (val: string) => void;
   tuning: string;
@@ -49,6 +52,8 @@ export const SongMetadataForm: React.FC<SongMetadataFormProps> = ({
   onTrackNumberChange,
   year,
   onYearChange,
+  month,
+  onMonthChange,
   genre,
   onGenreChange,
   tuning,
@@ -100,11 +105,14 @@ export const SongMetadataForm: React.FC<SongMetadataFormProps> = ({
               className="w-full px-2.5 py-1.5 text-xs rounded-md bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)] text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent-primary)]"
             >
               <option value="">-- Sin álbum (Tema independiente) --</option>
-              {albums.map((alb) => (
-                <option key={alb.id} value={alb.id}>
-                  {alb.title} {alb.year ? `(${alb.year})` : ''}
-                </option>
-              ))}
+              {albums.map((alb) => {
+                const dateLabel = formatYearMonth(alb.year, alb.month, 'short');
+                return (
+                  <option key={alb.id} value={alb.id}>
+                    {alb.title} {dateLabel ? `(${dateLabel})` : ''}
+                  </option>
+                );
+              })}
             </select>
           </div>
 
@@ -134,6 +142,28 @@ export const SongMetadataForm: React.FC<SongMetadataFormProps> = ({
               onChange={(e) => onYearChange(parseInt(e.target.value, 10) || new Date().getFullYear())}
               className="w-full px-2.5 py-1.5 text-xs font-mono rounded-md bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)] text-[var(--text-primary)] focus:outline-none"
             />
+          </div>
+
+          <div>
+            <label
+              htmlFor="song-composition-month"
+              className="block text-xs font-medium text-[var(--text-secondary)] mb-1"
+            >
+              Mes de Composición <span className="text-[var(--text-muted)] font-normal">(Opcional)</span>
+            </label>
+            <select
+              id="song-composition-month"
+              value={normalizeMonth(month) ?? ''}
+              onChange={(e) => onMonthChange?.(normalizeMonth(e.target.value))}
+              className="w-full px-2.5 py-1.5 text-xs rounded-md bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)] text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent-primary)]"
+            >
+              <option value="">-- Sin especificar --</option>
+              {MONTH_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
           </div>
 
           <div>

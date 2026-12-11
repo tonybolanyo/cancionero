@@ -8,6 +8,7 @@ import {
   ResolveAlbumDurationOptions,
   resolveAlbumDuration
 } from '../utils/albumDuration';
+import { formatYearMonth } from '../utils/releaseDate';
 
 interface AlbumCardProps {
   album: Album;
@@ -73,9 +74,9 @@ export const AlbumCard: React.FC<AlbumCardProps> = ({
 
         {/* Unboxed Metadata (Zero-Pill Discipline) */}
         <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[var(--text-muted)] mb-1.5">
-          {album.year && (
+          {(album.year || album.month) && (
             <>
-              <span className="font-mono tabular-nums">{album.year}</span>
+              <span className="font-mono tabular-nums">{formatYearMonth(album.year, album.month, 'short')}</span>
               <span aria-hidden="true">·</span>
             </>
           )}

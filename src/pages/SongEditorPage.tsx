@@ -25,6 +25,7 @@ import {
   syncSongPrimaryAudioFields,
   AccidentalPreference
 } from '../utils/markdownParser';
+import { normalizeMonth } from '../utils/releaseDate';
 import { GitHubSyncService, PushResult } from '../services/githubSyncService';
 import { StorageService } from '../services/storageService';
 import { isServerCookieAuthActive } from '../utils/authConfig';
@@ -172,6 +173,7 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
   const [selectedAlbumId, setSelectedAlbumId] = useState<string>(initialAlbumId || '');
   const [trackNumber, setTrackNumber] = useState<number | ''>('');
   const [year, setYear] = useState<number>(new Date().getFullYear());
+  const [month, setMonth] = useState<number | undefined>(() => normalizeMonth(song?.month));
   const [genre, setGenre] = useState('');
   const [key, setKey] = useState('Am');
   const [tempo, setTempo] = useState<string>('96');
@@ -293,6 +295,7 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
       setSelectedAlbumId(song.albumId || initialAlbumId || '');
       setTrackNumber(song.trackNumber ?? '');
       setYear(song.year);
+      setMonth(normalizeMonth(song.month));
       setGenre(song.genre || 'Canción de Autor');
       setKey(song.key || 'Am');
       setTempo(song.tempo ? song.tempo.toString() : '96');
@@ -331,6 +334,7 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
       setSelectedAlbumId(initialAlbumId || '');
       setTrackNumber('');
       setYear(new Date().getFullYear());
+      setMonth(undefined);
       setGenre('Canción de Autor');
       setKey('Am');
       setTempo('96');
@@ -1000,6 +1004,7 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
           albumTitle: chosenAlbum?.title || undefined,
           trackNumber: typeof trackNumber === 'number' && !isNaN(trackNumber) ? trackNumber : undefined,
           year: year || new Date().getFullYear(),
+          month: normalizeMonth(month),
           genre: genre.trim() || 'Canción de Autor',
           key: key.trim() || 'Am',
           tempo: tempo ? parseInt(tempo, 10) : undefined,
@@ -1067,6 +1072,7 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
       albums,
       status,
       year,
+      month,
       genre,
       key,
       tempo,
@@ -1457,6 +1463,7 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
       lyrics,
       notes: notes || undefined,
       year,
+      month: normalizeMonth(month),
       createdAt: song?.createdAt || new Date().toISOString(),
       updatedAt: new Date().toISOString()
     };
@@ -1542,6 +1549,7 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
       lyrics,
       notes: notes || undefined,
       year,
+      month: normalizeMonth(month),
       createdAt: song?.createdAt || new Date().toISOString(),
       updatedAt: new Date().toISOString()
     };
@@ -1567,6 +1575,7 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
       if (parsed.tuning) setTuning(parsed.tuning);
       if (parsed.genre) setGenre(parsed.genre);
       if (parsed.year) setYear(parsed.year);
+      if (parsed.month !== undefined) setMonth(parsed.month);
       if (parsed.notes) {
         setNotes((prev) => (prev ? `${prev}\n${parsed.notes}` : parsed.notes || ''));
       }
@@ -1606,6 +1615,10 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
     if (selectedFields.year !== undefined) {
       setYear(Number(selectedFields.year));
       updatedNames.push('Año');
+    }
+    if (selectedFields.month !== undefined) {
+      setMonth(normalizeMonth(selectedFields.month));
+      updatedNames.push('Mes');
     }
     if (selectedFields.genre !== undefined) {
       setGenre(String(selectedFields.genre));
@@ -2126,6 +2139,7 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
           status,
           albumId: selectedAlbumId || undefined,
           year: year || new Date().getFullYear(),
+          month: normalizeMonth(month),
           genre,
           key,
           tempo: tempo ? parseInt(tempo, 10) : undefined,
@@ -2152,6 +2166,8 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
         setTitle(parsed.title);
         setLyrics(parsed.lyrics);
         setStatus(parsed.status);
+        setYear(parsed.year);
+        setMonth(normalizeMonth(parsed.month));
         if (parsed.key) setKey(parsed.key);
         if (parsed.tempo) setTempo(parsed.tempo.toString());
         if (parsed.audioTakes && parsed.audioTakes.length > 0) {
@@ -2577,6 +2593,8 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
                 onTrackNumberChange={setTrackNumber}
                 year={year}
                 onYearChange={setYear}
+                month={month}
+                onMonthChange={setMonth}
                 genre={genre}
                 onGenreChange={setGenre}
                 tuning={tuning}
@@ -2746,6 +2764,7 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
               key,
               tempo,
               year,
+              month,
               genre,
               notes,
               timeSignature,

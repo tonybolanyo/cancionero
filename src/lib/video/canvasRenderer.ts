@@ -1,6 +1,7 @@
 import { Song } from '../../types/song';
 import { CHORD_BRACKET_REGEX } from '../lyrics/parseLrc';
 import { ResolvedSongAlbumContext } from './albumResolver';
+import { formatYearMonth } from '../../utils/releaseDate';
 import { renderChordDiagramOnCanvas } from './chordDiagramCanvas';
 import {
   formatVideoTime,
@@ -514,7 +515,10 @@ function drawMetadataLayer(
   const line1Tokens: string[] = [];
   if (fields.has('artist') && albumCtx.artistName) line1Tokens.push(albumCtx.artistName);
   if (fields.has('albumTitle') && albumCtx.albumTitle) line1Tokens.push(albumCtx.albumTitle);
-  if (fields.has('year') && albumCtx.year) line1Tokens.push(String(albumCtx.year));
+  if (fields.has('year') && (albumCtx.year || albumCtx.month)) {
+    const dateLabel = formatYearMonth(albumCtx.year, albumCtx.month, 'short');
+    if (dateLabel) line1Tokens.push(dateLabel);
+  }
   if (fields.has('trackNumber') && albumCtx.trackNumber) line1Tokens.push(`Pista ${albumCtx.trackNumber}`);
 
   if (line1Tokens.length > 0 && cursorY + subSize <= rect.y + rect.h) {

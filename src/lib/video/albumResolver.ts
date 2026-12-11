@@ -3,6 +3,7 @@ import { Album } from '../../types/album';
 import { resolveAppUrl } from '../../utils/appUrl';
 import { getSessionCoverPreview, isSafeAlbumCoverSrc } from '../../utils/albumCover';
 import { GitHubSyncService } from '../../services/githubSyncService';
+import { normalizeMonth } from '../../utils/releaseDate';
 import { VideoColorPalette } from './types';
 
 export interface ResolvedSongAlbumContext {
@@ -12,6 +13,7 @@ export interface ResolvedSongAlbumContext {
   artistName: string;
   albumTitle: string;
   year?: number;
+  month?: number;
   trackNumber?: number;
 }
 
@@ -71,6 +73,9 @@ export function resolveSongAlbumContext(song: Song, albums: Album[] = []): Resol
     artistName: matchedAlbum?.artist || 'Tony GB',
     albumTitle: song.albumTitle || matchedAlbum?.title || '',
     year: song.year || matchedAlbum?.year,
+    month:
+      normalizeMonth(song.month) ??
+      (!song.year || song.year === matchedAlbum?.year ? normalizeMonth(matchedAlbum?.month) : undefined),
     trackNumber: song.trackNumber ?? trackMatch?.order
   };
 }

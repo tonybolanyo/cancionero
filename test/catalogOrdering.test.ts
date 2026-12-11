@@ -1,7 +1,8 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { getLatestPublishedSong, sortAlbumsByPublishedDesc } from '../src/utils/catalogSorting';
-import { DEFAULT_CATALOG_SORT, filterSongsList } from '../src/hooks/useSongCatalog';
+import { DEFAULT_CATALOG_SORT, filterSongsList, sortSongsList } from '../src/hooks/useSongCatalog';
+import { formatYearMonth, formatReleaseIsoDate } from '../src/utils/releaseDate';
 import { INITIAL_ALBUMS } from '../src/data/initialAlbums';
 import { INITIAL_SONGS } from '../src/data/initialSongs';
 import { Song } from '../src/types/song';
@@ -139,5 +140,57 @@ describe('Default catalog ordering & featured song selection', () => {
       filteredDefault.map(s => s.id),
       ['a', 'e-tilde', 'm', 'z']
     );
+  });
+
+  it('orders songs and albums by year and optional month and searches by month name', () => {
+    const sameYearAlbums: Album[] = [
+      { id: 'feb', title: 'Disco Febrero', year: 2026, month: 2, tracks: [] },
+      { id: 'no-month', title: 'Disco Sin Mes', year: 2026, tracks: [] },
+      { id: 'nov', title: 'Disco Noviembre', year: 2026, month: 11, tracks: [] }
+    ];
+
+    assert.deepStrictEqual(
+      sortAlbumsByPublishedDesc(sameYearAlbums).map(a => a.id),
+      ['nov', 'feb', 'no-month']
+    );
+
+    const sameYearSongs: Song[] = [
+      makeSong({ id: 'mar', title: 'Marzo', year: 2026, month: 3 }),
+      makeSong({ id: 'none', title: 'Solo año', year: 2026 }),
+      makeSong({ id: 'oct', title: 'Octubre', year: 2026, month: 10 })
+    ];
+
+    assert.deepStrictEqual(
+      sortSongsList(sameYearSongs, 'year-desc').map(s => s.id),
+      ['oct', 'mar', 'none']
+    );
+    assert.deepStrictEqual(
+      sortSongsList(sameYearSongs, 'year-asc').map(s => s.id),
+      ['none', 'mar', 'oct']
+    );
+
+    const searchByMonthName = filterSongsList(sameYearSongs, true, {
+      searchQuery: 'octubre',
+      statusFilter: 'all',
+      platformFilter: 'all',
+      keyFilter: 'all',
+      tagFilter: 'all'
+    });
+    assert.deepStrictEqual(searchByMonthName.map(s => s.id), ['oct']);
+
+    const searchByIso = filterSongsList(sameYearSongs, true, {
+      searchQuery: '2026-03',
+      statusFilter: 'all',
+      platformFilter: 'all',
+      keyFilter: 'all',
+      tagFilter: 'all'
+    });
+    assert.deepStrictEqual(searchByIso.map(s => s.id), ['mar']);
+
+    assert.strictEqual(formatYearMonth(2026, 5, 'short'), 'May 2026');
+    assert.strictEqual(formatYearMonth(2026, 5, 'long'), 'Mayo 2026');
+    assert.strictEqual(formatYearMonth(2026, undefined, 'short'), '2026');
+    assert.strictEqual(formatReleaseIsoDate(2026, 5), '2026-05');
+    assert.strictEqual(formatReleaseIsoDate(2026, undefined), '2026-01-01');
   });
 });

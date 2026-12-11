@@ -26,6 +26,7 @@ import { StorageService } from '../services/storageService';
 import { GitHubSyncService } from '../services/githubSyncService';
 import { isServerCookieAuthActive } from '../utils/authConfig';
 import { StageModeOverlay } from '../components/StageModeOverlay';
+import { formatYearMonth } from '../utils/releaseDate';
 
 interface SongbookPageProps {
   songs: Song[];
@@ -495,7 +496,7 @@ export const SongbookPage: React.FC<SongbookPageProps> = ({
                         <div className="text-[11px] text-[var(--text-muted)] flex items-center gap-2">
                           {song.key && <span className="font-mono">[{song.key}]</span>}
                           {song.duration && <span className="font-mono">{song.duration}</span>}
-                          {song.year && <span>{song.year}</span>}
+                          {(song.year || song.month) && <span>{formatYearMonth(song.year, song.month, 'short')}</span>}
                           {song.status !== 'published' && (
                             <span className="text-amber-500 font-mono">({song.status})</span>
                           )}

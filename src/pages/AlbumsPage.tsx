@@ -8,6 +8,7 @@ import { PageBackNav } from '../components/routing/PageBackNav';
 import { useAuth } from '../context/AuthContext';
 import { sortAlbumsByPublishedDesc } from '../utils/catalogSorting';
 import { useStreamingAlbumDurations } from '../hooks/useStreamingAlbumDurations';
+import { matchesYearMonthQuery } from '../utils/releaseDate';
 
 interface AlbumsPageProps {
   albums: Album[];
@@ -41,7 +42,8 @@ export const AlbumsPage: React.FC<AlbumsPageProps> = ({
         const titleMatch = album.title.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').includes(q);
         const artistMatch = album.artist?.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').includes(q);
         const notesMatch = album.notes?.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').includes(q);
-        return titleMatch || artistMatch || notesMatch;
+        const dateMatch = matchesYearMonthQuery(q, album.year, album.month);
+        return titleMatch || artistMatch || notesMatch || dateMatch;
       }),
     [orderedAlbums, searchQuery]
   );

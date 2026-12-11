@@ -4,6 +4,7 @@ import { Album } from '../types/album';
 import { isLrcContent } from '../lib/lyrics/parseLrc';
 import { isValidPlayableAudioUrl } from '../utils/markdownParser';
 import { resolveSongListMetadata } from '../utils/songListMetadata';
+import { compareYearMonth, getYearMonthTimestamp, matchesYearMonthQuery } from '../utils/releaseDate';
 
 export type PlatformFilter = 'all' | 'spotify' | 'youtube' | 'soundcloud' | 'audio';
 export type BpmRangeFilter = 'all' | 'slow' | 'medium' | 'fast' | 'unspecified';
@@ -57,7 +58,7 @@ export function sortSongsList(songs: Song[], sortBy: CatalogSortOption): Song[] 
       const ts = Date.parse(raw);
       if (Number.isFinite(ts)) return ts;
     }
-    return song.year ? Date.UTC(song.year, 0, 1) : 0;
+    return getYearMonthTimestamp(song.year, song.month);
   };
 
   return [...songs].sort((a, b) => {
@@ -71,11 +72,11 @@ export function sortSongsList(songs: Song[], sortBy: CatalogSortOption): Song[] 
         return diff !== 0 ? diff : a.title.localeCompare(b.title, 'es', { sensitivity: 'base' });
       }
       case 'year-desc': {
-        const diff = (b.year || 0) - (a.year || 0);
+        const diff = compareYearMonth(b, a);
         return diff !== 0 ? diff : a.title.localeCompare(b.title, 'es', { sensitivity: 'base' });
       }
       case 'year-asc': {
-        const diff = (a.year || 0) - (b.year || 0);
+        const diff = compareYearMonth(a, b);
         return diff !== 0 ? diff : a.title.localeCompare(b.title, 'es', { sensitivity: 'base' });
       }
       case 'title-asc':
@@ -192,12 +193,12 @@ export function filterSongsList(
       const inNotes = song.notes ? normalize(song.notes).includes(query) : false;
       const inTags = song.tags?.some(t => normalize(t).includes(query));
       const inKey = song.key ? normalize(song.key).includes(query) : false;
-      const inYear = song.year ? song.year.toString().includes(query) : false;
+      const inYearMonth = matchesYearMonthQuery(query, song.year, song.month);
       const inTuning = song.tuning ? normalize(song.tuning).includes(query) : false;
       const resolvedAlbumTitle = resolveSongListMetadata(song, albums).albumTitle;
       const inAlbum = resolvedAlbumTitle ? normalize(resolvedAlbumTitle).includes(query) : false;
 
-      return inTitle || inGenre || inLyrics || inNotes || !!inTags || inKey || inYear || inTuning || inAlbum;
+      return inTitle || inGenre || inLyrics || inNotes || !!inTags || inKey || inYearMonth || inTuning || inAlbum;
     }
 
     return true;

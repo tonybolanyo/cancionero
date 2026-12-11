@@ -25,6 +25,7 @@ import {
   getSongAudioTakes,
   AccidentalPreference
 } from '../utils/markdownParser';
+import { formatYearMonth } from '../utils/releaseDate';
 import { isSafeExternalUrl } from '../utils/authConfig';
 import { exportSongToPdf } from '../utils/pdfGenerator';
 import { SyncedLyricLine, LrcMetadata } from '../types/lyrics';
@@ -972,7 +973,7 @@ export const SongDetailPage: React.FC<SongDetailPageProps> = ({
             {song.status === 'published' ? 'Publicada' : song.status === 'draft' ? 'Borrador' : 'Inédita Privada'}
           </span>
           <span aria-hidden="true">·</span>
-          <span>{song.year}</span>
+          <span>{formatYearMonth(song.year, song.month, 'long')}</span>
           <span aria-hidden="true">·</span>
           <span>{song.genre}</span>
           <span aria-hidden="true">·</span>

@@ -5,6 +5,7 @@ import { Album } from '../types/album';
 import { isSafeExternalUrl } from '../utils/authConfig';
 import { isValidPlayableAudioUrl } from '../utils/markdownParser';
 import { resolveSongListMetadata } from '../utils/songListMetadata';
+import { formatYearMonth } from '../utils/releaseDate';
 
 interface SongCardProps {
   song: Song;
@@ -73,7 +74,7 @@ export const SongCard: React.FC<SongCardProps> = ({
         <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--text-muted)] mb-3 font-medium">
           <span className="text-[var(--accent-primary)] font-semibold">{getStatusText()}</span>
           <span aria-hidden="true">·</span>
-          <span>{song.year}</span>
+          <span>{formatYearMonth(song.year, song.month, 'short')}</span>
           <span aria-hidden="true">·</span>
           <span>{song.genre}</span>
           {song.key && (

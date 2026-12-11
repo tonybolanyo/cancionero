@@ -536,6 +536,7 @@ describe('FUNC-01: Spotify Album Metadata Lookup (Client Credentials, Embed & oE
       assert.equal(result.album.title, 'Cartas Sin Sello');
       assert.equal(result.album.artist, 'Tony Bolaño');
       assert.equal(result.album.year, 2024);
+      assert.equal(result.album.month, 11);
       assert.equal(result.album.coverImage, 'https://i.scdn.co/image/cover123');
       assert.equal(result.album.tracks.length, 2);
       assert.equal(result.album.tracks[0].duration, '3:30');
@@ -585,6 +586,7 @@ describe('FUNC-01: Spotify Album Metadata Lookup (Client Credentials, Embed & oE
       assert.equal(embedResult.source, 'spotify_embed');
       assert.equal(embedResult.album.title, 'Ruido Blanco');
       assert.equal(embedResult.album.year, 2023);
+      assert.equal(embedResult.album.month, 5);
       assert.equal(embedResult.album.tracks.length, 1);
       assert.equal(embedResult.album.tracks[0].title, 'Mapa de Papel');
     }
