@@ -1,5 +1,10 @@
 import { syllabifyWord } from './syllableAnalysis';
 import { parsePerformanceCueLine } from './performanceCues';
+import {
+  isCompactTabLine,
+  isFencedTabStartLine,
+  stripInlineTabTokens
+} from '../music/tabNotation';
 
 export type SpanishStressType = 'aguda' | 'llana' | 'esdrujula';
 export type RhymeType = 'consonante' | 'asonante' | 'libre';
@@ -244,10 +249,66 @@ export function analyzePoeticMetrics(rawLyrics: string): PoeticAnalysisSummary {
 
   let currentStanza = 0;
   let currentTitle: string | undefined;
+  let inTabFence = false;
+  let inChordProTab = false;
+
+  const pushEmptyResult = (lineNumber: number, rawLine: string) => {
+    results.push({
+      lineNumber,
+      rawLine,
+      cleanText: '',
+      isSectionHeader: false,
+      isEmpty: true,
+      grammaticalSyllables: 0,
+      sinalefas: 0,
+      stressType: 'llana',
+      stressAdjustment: 0,
+      metricSyllables: 0,
+      verseName: '',
+      rhymeLetter: '',
+      rhymeType: 'libre',
+      rhymeTailConsonant: '',
+      rhymeTailAssonant: '',
+      stanzaIndex: currentStanza
+    });
+  };
 
   for (let i = 0; i < rawLines.length; i++) {
     const rawLine = rawLines[i];
     const trimmed = rawLine.trim();
+
+    if (inTabFence) {
+      if (trimmed.startsWith('```')) {
+        inTabFence = false;
+      }
+      pushEmptyResult(i + 1, rawLine);
+      continue;
+    }
+
+    if (inChordProTab) {
+      if (/^\{(?:end_of_tab|eot)\}$/i.test(trimmed)) {
+        inChordProTab = false;
+      }
+      pushEmptyResult(i + 1, rawLine);
+      continue;
+    }
+
+    if (isFencedTabStartLine(trimmed)) {
+      inTabFence = true;
+      pushEmptyResult(i + 1, rawLine);
+      continue;
+    }
+
+    if (/^\{(?:start_of_tab|sot)(?:\s*:.*)?\}$/i.test(trimmed)) {
+      inChordProTab = true;
+      pushEmptyResult(i + 1, rawLine);
+      continue;
+    }
+
+    if (isCompactTabLine(trimmed)) {
+      pushEmptyResult(i + 1, rawLine);
+      continue;
+    }
 
     if (/^#{1,3}\s+/.test(trimmed)) {
       if (stanzaMeta.has(currentStanza) && (stanzaMeta.get(currentStanza)?.indices.length ?? 0) > 0) {
@@ -276,29 +337,15 @@ export function analyzePoeticMetrics(rawLyrics: string): PoeticAnalysisSummary {
     }
 
     if (parsePerformanceCueLine(trimmed)) {
-      results.push({
-        lineNumber: i + 1,
-        rawLine,
-        cleanText: '',
-        isSectionHeader: false,
-        isEmpty: true,
-        grammaticalSyllables: 0,
-        sinalefas: 0,
-        stressType: 'llana',
-        stressAdjustment: 0,
-        metricSyllables: 0,
-        verseName: '',
-        rhymeLetter: '',
-        rhymeType: 'libre',
-        rhymeTailConsonant: '',
-        rhymeTailAssonant: '',
-        stanzaIndex: currentStanza
-      });
+      pushEmptyResult(i + 1, rawLine);
       continue;
     }
 
-    // Strip [Chords] and [*cues]
-    const cleanText = trimmed.replace(/\[[^\]]+\]/g, '').replace(/\s+/g, ' ').trim();
+    // Strip [tab: ...], [Chords] and [*cues]
+    const cleanText = stripInlineTabTokens(trimmed)
+      .replace(/\[[^\]]+\]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
     if (!cleanText) {
       if (stanzaMeta.has(currentStanza) && (stanzaMeta.get(currentStanza)?.indices.length ?? 0) > 0) {
         currentStanza++;

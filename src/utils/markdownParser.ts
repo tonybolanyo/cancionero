@@ -4,6 +4,7 @@ import { INITIAL_ALBUMS } from '../data/initialAlbums';
 import { slugifySongTitle } from './songSlug';
 import { normalizeMonth } from './releaseDate';
 import * as yaml from 'js-yaml';
+import { transposeTabsInLyrics } from '../lib/music/tabNotation';
 
 // Musical notes scale for chord transposition
 const CHROMATIC_SCALE_SHARPS = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
@@ -101,12 +102,16 @@ export interface LyricSegment {
 export function transposeLyrics(
   lyrics: string,
   semitones: number,
-  preference?: AccidentalPreference | 'auto'
+  preference?: AccidentalPreference | 'auto',
+  songTuning?: string
 ): string {
   if (semitones === 0 && !preference) return lyrics;
-  return lyrics.replace(/\[([A-G][#b]?[^\]]*)\]/g, (_, chord) => {
+  const chordsTransposed = lyrics.replace(/\[([A-G][#b]?[^\]]*)\]/g, (_, chord) => {
     return `[${transposeChord(chord, semitones, preference)}]`;
   });
+  return semitones !== 0
+    ? transposeTabsInLyrics(chordsTransposed, semitones, songTuning)
+    : chordsTransposed;
 }
 
 /**

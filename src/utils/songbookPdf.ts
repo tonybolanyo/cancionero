@@ -13,6 +13,17 @@ import {
   parsePerformanceCueLine,
   tokenizeLineWithChordsAndCues
 } from '../lib/lyrics/performanceCues';
+import {
+  computeTabVectorLayout,
+  hasInlineTabTokens,
+  isFencedTabStartLine,
+  ParsedTabBlock,
+  parseTabStringOrFence,
+  splitLineInlineTabs,
+  stripInlineTabTokens,
+  TAB_INSTRUMENT_LABELS
+} from '../lib/music/tabNotation';
+import { renderTabSvgMarkup } from '../lib/music/tabSvg';
 import { siteMetadata } from './siteConfig';
 import {
   extractUniqueChordsFromLyrics,
@@ -315,6 +326,14 @@ function evaluateTwoColumnForHtml(
       for (const line of stanza) {
         const trimmed = line.trim();
         if (!trimmed) continue;
+        const tabBlock = parseTabStringOrFence(line);
+        if (tabBlock) {
+          if (showChords) {
+            singleColUnits += 4.2;
+            twoColUnits += 4.8;
+          }
+          continue;
+        }
         const cueLine = parsePerformanceCueLine(trimmed);
         if (cueLine) {
           const singleWraps = Math.max(1, Math.ceil(cueLine.text.length / (80 / fontScaleNum)));
@@ -486,9 +505,23 @@ export function generateSongbookHtml(
   }
 
   // Build Songs HTML
-  const renderHtmlLine = (line: string): string => {
+  const renderHtmlLine = (
+    line: string,
+    useTwoColumns: boolean,
+    songTuning?: string
+  ): string => {
     if (!line.trim()) {
       return '<div class="musician-empty-gap"></div>';
+    }
+
+    const tabBlock = parseTabStringOrFence(line, songTuning);
+    if (tabBlock) {
+      if (!showChords) return '';
+      return renderTabSvgMarkup(tabBlock, {
+        maxWidth: useTwoColumns ? 260 : 530,
+        compact: false,
+        showHeader: true
+      });
     }
 
     const cueLine = parsePerformanceCueLine(line);
@@ -499,63 +532,91 @@ export function generateSongbookHtml(
       return `<div class="musician-cue-line">${escapeHtml(cueLine.text)}</div>`;
     }
 
-    const lineHasChords = hasChordBrackets(line);
-    const lineHasCues = hasInlinePerformanceCues(line);
+    const renderTextSegmentHtml = (segLine: string): string => {
+      const lineHasChords = hasChordBrackets(segLine);
+      const lineHasCues = hasInlinePerformanceCues(segLine);
 
-    if ((showChords && lineHasChords) || lineHasCues) {
-      if (chordPosition === 'above') {
-        const segments = parseLyricLineWithCues(line, {
-          includeChords: showChords && lineHasChords
-        });
-        const segsHtml = segments
-          .map((segment) => {
-            const hasChord = !!segment.chord;
-            const hasCue = !!segment.cue;
-            let topHtml = `<span class="musician-chord-text is-spacer">&nbsp;</span>`;
-            if (hasChord && hasCue) {
-              topHtml = `<span class="musician-chord-text musician-seg-top-duo"><span>${escapeHtml(segment.chord!)}</span><span class="musician-cue-above">${escapeHtml(segment.cue!)}</span></span>`;
-            } else if (hasChord) {
-              topHtml = `<span class="musician-chord-text">${escapeHtml(segment.chord!)}</span>`;
-            } else if (hasCue) {
-              topHtml = `<span class="musician-cue-above">${escapeHtml(segment.cue!)}</span>`;
+      if ((showChords && lineHasChords) || lineHasCues) {
+        if (chordPosition === 'above') {
+          const segments = parseLyricLineWithCues(segLine, {
+            includeChords: showChords && lineHasChords
+          });
+          const segsHtml = segments
+            .map((segment) => {
+              const hasChord = !!segment.chord;
+              const hasCue = !!segment.cue;
+              let topHtml = `<span class="musician-chord-text is-spacer">&nbsp;</span>`;
+              if (hasChord && hasCue) {
+                topHtml = `<span class="musician-chord-text musician-seg-top-duo"><span>${escapeHtml(segment.chord!)}</span><span class="musician-cue-above">${escapeHtml(segment.cue!)}</span></span>`;
+              } else if (hasChord) {
+                topHtml = `<span class="musician-chord-text">${escapeHtml(segment.chord!)}</span>`;
+              } else if (hasCue) {
+                topHtml = `<span class="musician-cue-above">${escapeHtml(segment.cue!)}</span>`;
+              }
+              return `
+              <span class="musician-chord-segment">
+                ${topHtml}
+                <span class="musician-lyric-text">${escapeHtml(segment.text || (hasChord || hasCue ? '\u00A0' : ''))}</span>
+              </span>
+            `;
+            })
+            .join('');
+
+          return `<div class="musician-line-above">${segsHtml}</div>`;
+        }
+
+        const tokens = tokenizeLineWithChordsAndCues(segLine, { includeChords: showChords });
+        const inlinePartsHtml = tokens
+          .map((token) => {
+            if (token.type === 'chord') {
+              return `<strong class="musician-chord-inline">${escapeHtml(token.value)}</strong>`;
             }
-            return `
-            <span class="musician-chord-segment">
-              ${topHtml}
-              <span class="musician-lyric-text">${escapeHtml(segment.text || (hasChord || hasCue ? '\u00A0' : ''))}</span>
-            </span>
-          `;
+            if (token.type === 'cue') {
+              return `<span class="musician-cue-inline">${escapeHtml(token.value)}</span>`;
+            }
+            return `<span class="musician-lyric-text">${escapeHtml(token.value)}</span>`;
           })
           .join('');
 
-        return `<div class="musician-line-above">${segsHtml}</div>`;
+        return `<p class="musician-line-inline">${inlinePartsHtml}</p>`;
       }
 
-      // Inline chords & cues
-      const tokens = tokenizeLineWithChordsAndCues(line, { includeChords: showChords });
-      const inlinePartsHtml = tokens
-        .map((token) => {
-          if (token.type === 'chord') {
-            return `<strong class="musician-chord-inline">${escapeHtml(token.value)}</strong>`;
+      return `<p class="musician-line-plain">${escapeHtml(segLine)}</p>`;
+    };
+
+    if (hasInlineTabTokens(line)) {
+      const frags = splitLineInlineTabs(line, { songTuning });
+      const htmlParts = frags
+        .map((frag) => {
+          if (frag.type === 'tab' && frag.tab) {
+            if (!showChords) return '';
+            return renderTabSvgMarkup(frag.tab, {
+              maxWidth: useTwoColumns ? 190 : 240,
+              compact: true,
+              showHeader: false
+            });
           }
-          if (token.type === 'cue') {
-            return `<span class="musician-cue-inline">${escapeHtml(token.value)}</span>`;
-          }
-          return `<span class="musician-lyric-text">${escapeHtml(token.value)}</span>`;
+          const txt = frag.rawText || '';
+          if (!txt) return '';
+          return `<span class="musician-inline-frag">${renderTextSegmentHtml(txt)}</span>`;
         })
         .join('');
-
-      return `<p class="musician-line-inline">${inlinePartsHtml}</p>`;
+      return `<div class="musician-inline-tab-row">${htmlParts}</div>`;
     }
 
-    return `<p class="musician-line-plain">${escapeHtml(line)}</p>`;
+    return renderTextSegmentHtml(line);
   };
 
   const songsHtml = songs
     .map((song, songIdx) => {
       const semitones = semitonesMap[song.id] ?? defaultSemitones;
       const currentKey = transposeChord(song.key, semitones, accidentalPreference);
-      const displayedLyrics = transposeLyrics(song.lyrics, semitones, accidentalPreference);
+      const displayedLyrics = transposeLyrics(
+        song.lyrics,
+        semitones,
+        accidentalPreference,
+        song.tuning
+      );
       const displayNum = trackNumbers[song.id] ?? songIdx + 1;
 
       const sections = parseLyricsWithStanzas(displayedLyrics);
@@ -586,7 +647,9 @@ export function generateSongbookHtml(
 
           const stanzasHtml = sec.stanzas
             .map((stanzaLines) => {
-              const linesHtml = stanzaLines.map(renderHtmlLine).join('\n');
+              const linesHtml = stanzaLines
+                .map((stLine) => renderHtmlLine(stLine, useTwoColumns, song.tuning))
+                .join('\n');
               return `<div class="musician-stanza-block">${linesHtml}</div>`;
             })
             .join('\n');
@@ -1209,6 +1272,61 @@ export function generateSongbookHtml(
       page-break-inside: avoid !important;
     }
 
+    /* Vector Tablature Blocks */
+    .musician-tab-block {
+      break-inside: avoid !important;
+      page-break-inside: avoid !important;
+      margin: 0.45rem 0 0.65rem 0;
+      padding: 0.35rem 0.5rem;
+      border: 1px solid #d6d3d1;
+      border-radius: 6px;
+      background: #ffffff;
+    }
+
+    .musician-tab-header {
+      font-family: var(--font-sans);
+      font-size: 10px;
+      font-weight: 700;
+      color: #57534e;
+      margin-bottom: 0.25rem;
+      letter-spacing: 0.02em;
+    }
+
+    .musician-tab-svg {
+      max-width: 100%;
+      height: auto;
+      display: block;
+    }
+
+    .musician-inline-tab-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      gap: 4px;
+      margin: 3px 0;
+      break-inside: avoid !important;
+      page-break-inside: avoid !important;
+    }
+
+    .musician-inline-frag {
+      display: inline-flex;
+      align-items: flex-end;
+    }
+
+    .musician-inline-frag > p,
+    .musician-inline-frag > div {
+      margin: 0;
+    }
+
+    .musician-inline-tab {
+      display: inline-block;
+      vertical-align: middle;
+      padding: 2px 4px;
+      border: 1px solid #e7e5e4;
+      border-radius: 4px;
+      background: #fafaf9;
+    }
+
     .musician-lyrics-flow.is-two-columns .musician-line-plain {
       font-size: calc(14.5px * ${fontScale});
       line-height: 1.32;
@@ -1478,8 +1596,50 @@ function parseLyricsIntoSections(lyrics: string): ParsedSection[] {
   const sections: ParsedSection[] = [];
   let current: ParsedSection = { isChorus: false, isInstrumental: false, lines: [] };
 
-  for (const line of lines) {
+  let i = 0;
+  while (i < lines.length) {
+    const line = lines[i];
     const trimmed = line.trim();
+
+    // Group fenced ```tab ... ``` or ChordPro {sot}...{eot} blocks atomically
+    if (isFencedTabStartLine(trimmed)) {
+      const fenceLines: string[] = [line];
+      let j = i + 1;
+      let closed = false;
+      while (j < lines.length) {
+        fenceLines.push(lines[j]);
+        if (lines[j].trim().startsWith('```')) {
+          closed = true;
+          break;
+        }
+        j++;
+      }
+      if (closed) {
+        current.lines.push(fenceLines.join('\n'));
+        i = j + 1;
+        continue;
+      }
+    }
+
+    if (/^\{(?:start_of_tab|sot)(?:\s*:.*)?\}$/i.test(trimmed)) {
+      const sotLines: string[] = [line];
+      let j = i + 1;
+      let closed = false;
+      while (j < lines.length) {
+        sotLines.push(lines[j]);
+        if (/^\{(?:end_of_tab|eot)\}$/i.test(lines[j].trim())) {
+          closed = true;
+          break;
+        }
+        j++;
+      }
+      if (closed) {
+        current.lines.push(sotLines.join('\n'));
+        i = j + 1;
+        continue;
+      }
+    }
+
     if (trimmed.startsWith('##') || trimmed.startsWith('#')) {
       if (current.lines.length > 0 || current.title) {
         sections.push(current);
@@ -1497,6 +1657,7 @@ function parseLyricsIntoSections(lyrics: string): ParsedSection[] {
     } else {
       current.lines.push(line);
     }
+    i++;
   }
   if (current.lines.length > 0 || current.title) {
     sections.push(current);
@@ -2402,6 +2563,15 @@ export async function buildSongbookPdfDocument(
     const trimmed = line.trim();
     if (!trimmed) return 0;
 
+    if (parseTabStringOrFence(line)) {
+      return 38;
+    }
+
+    if (hasInlineTabTokens(line)) {
+      const stripped = stripInlineTabTokens(line);
+      return stripped ? measureLyricLineWidth(stripped, typo) + 18 : 28;
+    }
+
     const cueLine = parsePerformanceCueLine(trimmed);
     if (cueLine) {
       doc.setFont('helvetica', 'oblique');
@@ -2468,13 +2638,210 @@ export async function buildSongbookPdfDocument(
     return doc.getTextWidth(cleanLine);
   };
 
+  const measureTabPdfBlock = (
+    tab: ParsedTabBlock,
+    effectiveWidth: number,
+    compact: boolean = false
+  ) => {
+    const innerMaxW = Math.max(24, effectiveWidth - (compact ? 2 : 5));
+    const layout = computeTabVectorLayout(tab, {
+      maxWidth: innerMaxW,
+      compact,
+      stringSpacing: compact ? 2.1 : 2.55,
+      stepWidth: compact ? 3.8 : 4.6,
+      barWidth: compact ? 1.8 : 2.3,
+      labelWidth: compact ? 4.4 : 5.4,
+      verticalPad: compact ? 1.8 : 2.3,
+      systemGap: compact ? 2.2 : 3.2,
+      fontSize: compact ? 5.6 : 6.4
+    });
+    const hasHeader = !compact && Boolean(tab.title || tab.instrument);
+    const headerH = hasHeader ? 4.2 : 0;
+    const boxPadY = compact ? 1.5 : 2.6;
+    return {
+      layout,
+      hasHeader,
+      headerH,
+      boxPadY,
+      totalHeight: headerH + layout.totalHeight + boxPadY * 2
+    };
+  };
+
+  const drawTabPdfVector = (
+    tab: ParsedTabBlock,
+    x: number,
+    y: number,
+    effectiveWidth: number,
+    compact: boolean = false
+  ): number => {
+    const { layout, hasHeader, headerH, boxPadY, totalHeight } = measureTabPdfBlock(
+      tab,
+      effectiveWidth,
+      compact
+    );
+    const boxW = Math.max(layout.totalWidth + (compact ? 2 : 5), compact ? layout.totalWidth + 2 : Math.min(effectiveWidth, layout.totalWidth + 6));
+
+    // Container box
+    doc.setFillColor(...PDF_COLORS.paperTint);
+    doc.setDrawColor(...PDF_COLORS.ruleLight);
+    doc.setLineWidth(0.22);
+    doc.roundedRect(x, y, boxW, totalHeight, 1.1, 1.1, 'FD');
+
+    let curY = y + boxPadY;
+
+    if (hasHeader) {
+      const headerParts: string[] = [];
+      if (tab.title) headerParts.push(sanitizePdfText(tab.title));
+      headerParts.push(sanitizePdfText(TAB_INSTRUMENT_LABELS[tab.instrument]));
+      if (tab.transpositionMeta && tab.transpositionMeta.octavesShifted !== 0) {
+        headerParts.push('Octava ajustada');
+      }
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(6.6);
+      doc.setTextColor(...PDF_COLORS.slate);
+      doc.text(headerParts.join(' · '), x + 2.4, curY + 2.2);
+      curY += headerH;
+    }
+
+    const originX = x + (compact ? 1 : 2.4);
+
+    for (const sys of layout.systems) {
+      const nutX = originX + sys.leftPad;
+      const endX = originX + sys.rightX;
+      const sysTopY = curY + sys.topY;
+      const sysBottomY = curY + sys.bottomY;
+
+      // Nut & closing bar
+      doc.setDrawColor(...PDF_COLORS.ruleDark);
+      doc.setLineWidth(0.35);
+      doc.line(nutX, sysTopY, nutX, sysBottomY);
+      doc.setLineWidth(0.24);
+      doc.line(endX, sysTopY, endX, sysBottomY);
+
+      // String lines and tuning labels
+      sys.stringY.forEach((syOffset, sIdx) => {
+        const sy = curY + syOffset;
+        const sLabel = sanitizePdfText(tab.stringNames[sIdx] || '');
+        doc.setFont('courier', 'bold');
+        doc.setFontSize(Math.max(5.2, layout.fontSize - 0.8));
+        doc.setTextColor(...PDF_COLORS.slate);
+        doc.text(sLabel, nutX - 1.3, sy + 0.8, { align: 'right' });
+
+        doc.setDrawColor(168, 162, 158);
+        doc.setLineWidth(0.18);
+        doc.line(nutX, sy, endX, sy);
+      });
+
+      // Measure barlines
+      doc.setDrawColor(...PDF_COLORS.ruleDark);
+      doc.setLineWidth(0.24);
+      for (const bxOffset of sys.barlinesX) {
+        doc.line(originX + bxOffset, sysTopY, originX + bxOffset, sysBottomY);
+      }
+
+      // Ligatures, slurs, slides, and bends
+      for (const note of sys.notes) {
+        if (!note.linkToNext || note.nextX === undefined || note.nextY === undefined) continue;
+        const sx = originX + note.x;
+        const sy = curY + note.y;
+        const nx = originX + note.nextX;
+        const ny = curY + note.nextY;
+
+        doc.setDrawColor(...PDF_COLORS.accent);
+        doc.setLineWidth(0.26);
+
+        if (note.linkToNext === 'h' || note.linkToNext === 'p') {
+          const p0x = sx + 0.7;
+          const p0y = sy - 0.7;
+          const p2x = nx - 0.7;
+          const p2y = ny - 0.7;
+          const pcx = (p0x + p2x) / 2;
+          const pcy = sy - layout.stringSpacing * 0.75;
+          // Convert quadratic Bezier to cubic Bezier relative coords for jsPDF
+          const cp1x = p0x + (2 / 3) * (pcx - p0x);
+          const cp1y = p0y + (2 / 3) * (pcy - p0y);
+          const cp2x = p2x + (2 / 3) * (pcx - p2x);
+          const cp2y = p2y + (2 / 3) * (pcy - p2y);
+          doc.lines(
+            [[cp1x - p0x, cp1y - p0y, cp2x - p0x, cp2y - p0y, p2x - p0x, p2y - p0y]],
+            p0x,
+            p0y
+          );
+          doc.setFont('helvetica', 'boldoblique');
+          doc.setFontSize(4.6);
+          doc.setTextColor(...PDF_COLORS.accent);
+          doc.text(note.linkToNext, pcx, pcy - 0.2, { align: 'center' });
+        } else if (note.linkToNext === '/' || note.linkToNext === '\\') {
+          const dy = note.linkToNext === '/' ? 0.55 : -0.55;
+          doc.line(sx + 1.1, sy + dy, nx - 1.1, ny - dy);
+        } else if (note.linkToNext === 'b') {
+          const p0x = sx + 0.8;
+          const p0y = sy - 0.3;
+          const p2x = nx - 0.8;
+          const p2y = ny - 0.5;
+          const pcx = (p0x + p2x) / 2;
+          const pcy = sy - 1.8;
+          const cp1x = p0x + (2 / 3) * (pcx - p0x);
+          const cp1y = p0y + (2 / 3) * (pcy - p0y);
+          const cp2x = p2x + (2 / 3) * (pcx - p2x);
+          const cp2y = p2y + (2 / 3) * (pcy - p2y);
+          doc.lines(
+            [[cp1x - p0x, cp1y - p0y, cp2x - p0x, cp2y - p0y, p2x - p0x, p2y - p0y]],
+            p0x,
+            p0y
+          );
+        }
+      }
+
+      // Fret masks & digits
+      for (const note of sys.notes) {
+        const nx = originX + note.x;
+        const ny = curY + note.y;
+        const disp = sanitizePdfText(
+          `${note.label === '×' ? 'x' : note.label}${
+            note.ornament === '~' ? '~' : note.ornament === 'b' ? '^' : ''
+          }`
+        );
+        const boxW = disp.length > 1 ? 2.9 : 2.1;
+        const boxH = 2.2;
+        doc.setFillColor(...PDF_COLORS.paperTint);
+        doc.rect(nx - boxW / 2, ny - boxH / 2, boxW, boxH, 'F');
+
+        doc.setFont('courier', 'bold');
+        doc.setFontSize(layout.fontSize);
+        doc.setTextColor(...PDF_COLORS.ink);
+        doc.text(disp, nx, ny + 0.72, { align: 'center' });
+      }
+    }
+
+    return totalHeight;
+  };
+
   const measureLineHeightInWidth = (
     line: string,
     effectiveWidth: number,
-    typo: PdfTypoParams
+    typo: PdfTypoParams,
+    songTuning?: string
   ): number => {
     const trimmed = line.trim();
     if (!trimmed) return 2.8;
+
+    const tabBlock = parseTabStringOrFence(line, songTuning);
+    if (tabBlock) {
+      if (!showChords) return 0;
+      return measureTabPdfBlock(tabBlock, effectiveWidth, false).totalHeight + 2.2;
+    }
+
+    if (hasInlineTabTokens(line)) {
+      const textOnly = stripInlineTabTokens(line);
+      const baseH = textOnly ? measureLineHeightInWidth(textOnly, effectiveWidth, typo, songTuning) : 0;
+      if (!showChords) return baseH;
+      const frags = splitLineInlineTabs(line, { songTuning });
+      const tabsH = frags
+        .filter((f): f is { type: 'tab'; tab: ParsedTabBlock } => f.type === 'tab' && Boolean(f.tab))
+        .reduce((acc, f) => acc + measureTabPdfBlock(f.tab, effectiveWidth, true).totalHeight + 1.5, 0);
+      return baseH + tabsH;
+    }
 
     const cueLine = parsePerformanceCueLine(trimmed);
     if (cueLine) {
@@ -2595,12 +2962,13 @@ export async function buildSongbookPdfDocument(
   const measureBlockHeight = (
     block: PdfRenderBlock,
     boxWidth: number,
-    typo: PdfTypoParams
+    typo: PdfTypoParams,
+    songTuning?: string
   ): number => {
     const effectiveWidth = block.isChorus ? boxWidth - typo.chorusIndent : boxWidth;
     const headerH = block.title ? 7.8 : 0;
     const bodyH = block.lines.reduce(
-      (acc, line) => acc + measureLineHeightInWidth(line, effectiveWidth, typo),
+      (acc, line) => acc + measureLineHeightInWidth(line, effectiveWidth, typo, songTuning),
       0
     );
     return headerH + bodyH + typo.blockGap;
@@ -2652,9 +3020,10 @@ export async function buildSongbookPdfDocument(
     blocks: PdfRenderBlock[],
     lyricsStartY: number,
     notesText: string | null,
-    typo: PdfTypoParams
+    typo: PdfTypoParams,
+    songTuning?: string
   ): TwoColLayoutPlan => {
-    const heights = blocks.map((b) => measureBlockHeight(b, colWidth, typo));
+    const heights = blocks.map((b) => measureBlockHeight(b, colWidth, typo, songTuning));
     const p1Cap = bottomSafeY - lyricsStartY;
     const pNextCap = bottomSafeY - contentStartY;
 
@@ -2753,9 +3122,10 @@ export async function buildSongbookPdfDocument(
     blocks: PdfRenderBlock[],
     lyricsStartY: number,
     notesText: string | null,
-    typo: PdfTypoParams
+    typo: PdfTypoParams,
+    songTuning?: string
   ): { pageCount: number; totalHeight: number } => {
-    const heights = blocks.map((b) => measureBlockHeight(b, contentWidth, typo));
+    const heights = blocks.map((b) => measureBlockHeight(b, contentWidth, typo, songTuning));
     const totalHeight = heights.reduce((a, b) => a + b, 0);
     const maxSinglePageHeight = bottomSafeY - contentStartY;
 
@@ -2800,7 +3170,12 @@ export async function buildSongbookPdfDocument(
     const trackNum = resolvedTrackNumbers[song.id] ?? songIdx + 1;
     const semitones = semitonesMap[song.id] ?? defaultSemitones;
     const currentKey = transposeChord(song.key, semitones, accidentalPreference);
-    const displayedLyrics = transposeLyrics(song.lyrics, semitones, accidentalPreference);
+    const displayedLyrics = transposeLyrics(
+      song.lyrics,
+      semitones,
+      accidentalPreference,
+      song.tuning
+    );
 
     let cursorY = contentStartY;
 
@@ -2974,7 +3349,7 @@ export async function buildSongbookPdfDocument(
     const versesFitTwoColumns =
       longLineCount <= maxAllowedLongLines && maxLineWidth <= colEffectiveWidth * 1.16;
 
-    const singleSim = simulateSingleColumnPages(blocks, lyricsStartY, notesText, singleColTypo);
+    const singleSim = simulateSingleColumnPages(blocks, lyricsStartY, notesText, singleColTypo, song.tuning);
 
     let chosenTwoPlan: TwoColLayoutPlan | null = null;
     if (columnLayout === 2 || (columnLayout === 'auto' && versesFitTwoColumns)) {
@@ -2982,7 +3357,8 @@ export async function buildSongbookPdfDocument(
         blocks,
         lyricsStartY,
         notesText,
-        twoColStandardTypo
+        twoColStandardTypo,
+        song.tuning
       );
       chosenTwoPlan = standardTwoPlan;
 
@@ -2992,7 +3368,8 @@ export async function buildSongbookPdfDocument(
           blocks,
           lyricsStartY,
           notesText,
-          twoColCompactTypo
+          twoColCompactTypo,
+          song.tuning
         );
         if (compactTwoPlan.totalPages < standardTwoPlan.totalPages) {
           chosenTwoPlan = compactTwoPlan;
@@ -3074,6 +3451,44 @@ export async function buildSongbookPdfDocument(
         const trimmed = line.trim();
         if (!trimmed) {
           y += 2.8;
+          return;
+        }
+
+        const tabBlock = parseTabStringOrFence(line, song.tuning);
+        if (tabBlock) {
+          if (!showChords) return;
+          const tabMetrics = measureTabPdfBlock(tabBlock, effectiveW, false);
+          ensureBoxSpace(tabMetrics.totalHeight + 2.2);
+          const drawnH = drawTabPdfVector(tabBlock, indentX, y - 2.2, effectiveW, false);
+          y += drawnH + 2.2;
+          return;
+        }
+
+        if (hasInlineTabTokens(line)) {
+          const textOnly = stripInlineTabTokens(line);
+          if (textOnly) {
+            const cleanText = sanitizePdfText(textOnly.replace(/\[([A-G][#b]?[^\]]*)\]/g, showChords ? '[$1]' : ''));
+            doc.setFont('times', 'normal');
+            doc.setFontSize(typo.lyricFontPt);
+            doc.setTextColor(...PDF_COLORS.ink);
+            const splitLines = doc.splitTextToSize(cleanText, Math.max(20, effectiveW));
+            splitLines.forEach((sLine: string) => {
+              ensureBoxSpace(typo.plainLineStep + 1);
+              doc.text(sLine, indentX, y);
+              y += typo.plainLineStep;
+            });
+          }
+          if (showChords) {
+            const frags = splitLineInlineTabs(line, { songTuning: song.tuning });
+            for (const frag of frags) {
+              if (frag.type === 'tab' && frag.tab) {
+                const tabMetrics = measureTabPdfBlock(frag.tab, effectiveW, true);
+                ensureBoxSpace(tabMetrics.totalHeight + 1.5);
+                const drawnH = drawTabPdfVector(frag.tab, indentX, y - 2.0, effectiveW, true);
+                y += drawnH + 1.5;
+              }
+            }
+          }
           return;
         }
 

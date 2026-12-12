@@ -7,6 +7,7 @@ import {
   Download,
   Eraser,
   Feather,
+  Guitar,
   MessageSquareText,
   Music,
   Pause,
@@ -42,6 +43,13 @@ import {
   SuggestedChordOption,
   formatVerseStampLabel
 } from '../../lib/lyrics/tapToSync';
+import {
+  hasInlineTabTokens,
+  parseLyricsDocumentBlocks,
+  splitLineInlineTabs
+} from '../../lib/music/tabNotation';
+import { TabDiagramBlock } from '../TabDiagramBlock';
+import { TabBuilderModal } from './TabBuilderModal';
 
 export interface LyricsChordEditorProps {
   keySignature: string;
@@ -58,6 +66,7 @@ export interface LyricsChordEditorProps {
   onAddCustomChord: () => void;
   onInsertSection: (sectionName: string) => void;
   onInsertCue: (cueText: string, mode: 'inline' | 'block' | 'box') => void;
+  onInsertTab: (snippet: string) => void;
   onApplyTemplate: (templateId: string) => void;
   hasDetectedChords: boolean;
   detectedChordsCount: number;
@@ -121,6 +130,7 @@ export const LyricsChordEditor: React.FC<LyricsChordEditorProps> = ({
   onAddCustomChord,
   onInsertSection,
   onInsertCue,
+  onInsertTab,
   onApplyTemplate,
   hasDetectedChords,
   detectedChordsCount,
@@ -170,6 +180,7 @@ export const LyricsChordEditor: React.FC<LyricsChordEditorProps> = ({
   const [rightPaneTab, setRightPaneTab] = useState<'stand' | 'tap-sync'>('tap-sync');
   const [customCueText, setCustomCueText] = useState('');
   const [customCueMode, setCustomCueMode] = useState<'inline' | 'block' | 'box'>('inline');
+  const [isTabBuilderOpen, setIsTabBuilderOpen] = useState(false);
 
   const inlineCuePresets = PERFORMANCE_CUE_PRESETS.filter((p) => p.mode === 'inline');
   const blockCuePresets = PERFORMANCE_CUE_PRESETS.filter((p) => p.mode !== 'inline');
@@ -184,24 +195,28 @@ export const LyricsChordEditor: React.FC<LyricsChordEditorProps> = ({
   const activeTapVerse = tapSyncVerses[activeTapVerseIndex] || null;
   const stampedVersesCount = tapSyncVerses.filter((v) => v.timestamp !== null).length;
 
+  const parsedTempoValue = Number.isFinite(parseInt(tempo, 10)) && parseInt(tempo, 10) > 0
+    ? parseInt(tempo, 10)
+    : 96;
+
   const renderLyricsStandPreview = () => {
-    const lines = lyrics.split('\n');
+    const blocks = parseLyricsDocumentBlocks(lyrics, tuning);
     let currentSecId = 'section-0';
     let chordIndexInSec = 0;
 
-    return lines.map((line, idx) => {
-      if (line.startsWith('##') || line.startsWith('#')) {
-        const heading = line.replace(/^#+\s*/, '').trim();
+    return blocks.map((block, bIdx) => {
+      if (block.type === 'heading') {
+        const heading = block.title;
         const matchedSec = sectionProgressions.find(
           (s) => s.title.toLowerCase() === heading.toLowerCase()
         );
-        currentSecId = matchedSec?.id || `heading-${idx}`;
+        currentSecId = matchedSec?.id || `heading-${block.lineIndex}`;
         chordIndexInSec = 0;
         const isPlayingThisSec = matchedSec && playingProgressionId === matchedSec.id;
 
         return (
           <div
-            key={idx}
+            key={`head-${bIdx}`}
             className="flex items-center justify-between gap-2 mt-5 mb-1.5 border-b border-[var(--border-subtle)] pb-0.5"
           >
             <h4 className="text-xs font-mono uppercase tracking-wider text-[var(--accent-primary)] font-bold">
@@ -233,8 +248,15 @@ export const LyricsChordEditor: React.FC<LyricsChordEditorProps> = ({
           </div>
         );
       }
-      if (!line.trim()) return <div key={idx} className="h-3" />;
 
+      if (block.type === 'empty') return <div key={`empty-${bIdx}`} className="h-3" />;
+
+      if (block.type === 'tab') {
+        return <TabDiagramBlock key={`tab-${block.tab.id}-${bIdx}`} tab={block.tab} tempo={parsedTempoValue} />;
+      }
+
+      const line = block.rawLine;
+      const idx = block.lineIndex;
       const metricInfo = poeticAnalysis?.lines[idx];
       const renderMetricTag = () => {
         if (!showPoeticAnalysis || !metricInfo || metricInfo.isEmpty || metricInfo.isSectionHeader) {
@@ -283,7 +305,7 @@ export const LyricsChordEditor: React.FC<LyricsChordEditorProps> = ({
       if (cueLine) {
         return (
           <div
-            key={idx}
+            key={`cue-${bIdx}`}
             className={`my-1.5 px-2.5 py-1 rounded-md border font-sans text-xs inline-flex flex-wrap items-baseline gap-1.5 max-w-full ${
               cueLine.variant === 'box'
                 ? 'border-[var(--accent-border)] bg-[var(--accent-subtle)] text-[var(--text-primary)] font-medium'
@@ -300,51 +322,90 @@ export const LyricsChordEditor: React.FC<LyricsChordEditorProps> = ({
         );
       }
 
-      if (hasChordBrackets(line) || hasInlinePerformanceCues(line)) {
-        const segments = parseLyricLineWithCues(line, { includeChords: true });
-        return (
-          <div key={idx} className="flex items-end justify-between gap-3 my-0.5">
-            <div className="flex flex-wrap items-end font-mono leading-none min-w-0">
-              {segments.map((segment, sIdx) => {
-                let isStepActive = false;
-                if (segment.chord) {
-                  const thisChordIdx = chordIndexInSec;
-                  chordIndexInSec++;
-                  isStepActive =
-                    activeProgressionStep !== null &&
-                    activeProgressionStep.id === currentSecId &&
-                    activeProgressionStep.index === thisChordIdx;
-                }
-                return (
-                  <span key={sIdx} className="inline-flex flex-col mr-1">
-                    {segment.chord || segment.cue ? (
-                      <span className="inline-flex items-center gap-1 h-4 select-none">
-                        {segment.chord && (
-                          <span
-                            className={`text-[11px] font-bold h-3.5 rounded px-0.5 transition-colors ${
-                              isStepActive
-                                ? 'bg-[var(--accent-primary)] text-[var(--accent-text)]'
-                                : 'text-[var(--accent-primary)]'
-                            }`}
-                          >
-                            {segment.chord}
-                          </span>
-                        )}
-                        {segment.cue && (
-                          <span className="px-1 rounded bg-[var(--state-warning-bg)] border border-[var(--state-warning-border)] text-[var(--state-warning-text)] font-sans italic font-medium text-[9px] leading-tight whitespace-nowrap">
-                            {segment.cue}
-                          </span>
-                        )}
+      const renderTextFragment = (textFragment: string, keyPrefix: string) => {
+        if (hasChordBrackets(textFragment) || hasInlinePerformanceCues(textFragment)) {
+          const segments = parseLyricLineWithCues(textFragment, { includeChords: true });
+          return segments.map((segment, sIdx) => {
+            let isStepActive = false;
+            if (segment.chord) {
+              const thisChordIdx = chordIndexInSec;
+              chordIndexInSec++;
+              isStepActive =
+                activeProgressionStep !== null &&
+                activeProgressionStep.id === currentSecId &&
+                activeProgressionStep.index === thisChordIdx;
+            }
+            return (
+              <span key={`${keyPrefix}-${sIdx}`} className="inline-flex flex-col mr-1">
+                {segment.chord || segment.cue ? (
+                  <span className="inline-flex items-center gap-1 h-4 select-none">
+                    {segment.chord && (
+                      <span
+                        className={`text-[11px] font-bold h-3.5 rounded px-0.5 transition-colors ${
+                          isStepActive
+                            ? 'bg-[var(--accent-primary)] text-[var(--accent-text)]'
+                            : 'text-[var(--accent-primary)]'
+                        }`}
+                      >
+                        {segment.chord}
                       </span>
-                    ) : (
-                      <span className="text-[11px] font-bold select-none h-4">{'\u00A0'}</span>
                     )}
-                    <span className="font-serif text-sm text-[var(--text-primary)] leading-normal">
-                      {segment.text || '\u00A0'}
-                    </span>
+                    {segment.cue && (
+                      <span className="px-1 rounded bg-[var(--state-warning-bg)] border border-[var(--state-warning-border)] text-[var(--state-warning-text)] font-sans italic font-medium text-[9px] leading-tight whitespace-nowrap">
+                        {segment.cue}
+                      </span>
+                    )}
                   </span>
-                );
-              })}
+                ) : (
+                  <span className="text-[11px] font-bold select-none h-4">{'\u00A0'}</span>
+                )}
+                <span className="font-serif text-sm text-[var(--text-primary)] leading-normal">
+                  {segment.text || '\u00A0'}
+                </span>
+              </span>
+            );
+          });
+        }
+        return (
+          <span key={`${keyPrefix}-plain`} className="font-serif text-sm text-[var(--text-secondary)] leading-relaxed">
+            {textFragment}
+          </span>
+        );
+      };
+
+      if (hasInlineTabTokens(line)) {
+        const fragments = splitLineInlineTabs(line, {
+          idPrefix: `preview-inline-${idx}`,
+          songTuning: tuning
+        });
+        return (
+          <div key={`inline-tab-${bIdx}`} className="flex items-end justify-between gap-3 my-0.5">
+            <div className="flex flex-wrap items-end gap-1.5 min-w-0">
+              {fragments.map((frag, fIdx) =>
+                frag.type === 'tab' && frag.tab ? (
+                  <TabDiagramBlock
+                    key={`it-${bIdx}-${fIdx}`}
+                    tab={frag.tab}
+                    tempo={parsedTempoValue}
+                    compact
+                  />
+                ) : (
+                  <span key={`txt-${bIdx}-${fIdx}`} className="inline-flex flex-wrap items-end font-mono leading-none">
+                    {renderTextFragment(frag.rawText || '', `frag-${bIdx}-${fIdx}`)}
+                  </span>
+                )
+              )}
+            </div>
+            {renderMetricTag()}
+          </div>
+        );
+      }
+
+      if (hasChordBrackets(line) || hasInlinePerformanceCues(line)) {
+        return (
+          <div key={`line-${bIdx}`} className="flex items-end justify-between gap-3 my-0.5">
+            <div className="flex flex-wrap items-end font-mono leading-none min-w-0">
+              {renderTextFragment(line, `line-${bIdx}`)}
             </div>
             {renderMetricTag()}
           </div>
@@ -352,7 +413,7 @@ export const LyricsChordEditor: React.FC<LyricsChordEditorProps> = ({
       }
 
       return (
-        <div key={idx} className="flex items-baseline justify-between gap-3 my-0.5">
+        <div key={`plain-${bIdx}`} className="flex items-baseline justify-between gap-3 my-0.5">
           <p className="font-serif text-sm text-[var(--text-secondary)] leading-relaxed min-w-0">
             {line}
           </p>
@@ -701,6 +762,18 @@ export const LyricsChordEditor: React.FC<LyricsChordEditorProps> = ({
               title="Insertar nota de interpretación en la posición del cursor"
             >
               + Nota
+            </button>
+
+            <div className="h-3.5 w-px bg-[var(--border-subtle)] mx-0.5 shrink-0" />
+
+            <button
+              type="button"
+              onClick={() => setIsTabBuilderOpen(true)}
+              className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded bg-[var(--accent-subtle)] border border-[var(--accent-border)] text-[var(--accent-primary)] hover:bg-[var(--accent-primary)] hover:text-[var(--accent-text)] font-semibold text-[11px] whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+              title="Abrir constructor interactivo de punteos y tablaturas SVG (Guitarra, Bajo, Ukelele)"
+            >
+              <Guitar className="w-3.5 h-3.5" />
+              <span>+ Punteo / Tab</span>
             </button>
           </div>
         </div>
@@ -1118,6 +1191,14 @@ export const LyricsChordEditor: React.FC<LyricsChordEditorProps> = ({
           </div>
         )}
       </div>
+
+      <TabBuilderModal
+        isOpen={isTabBuilderOpen}
+        onClose={() => setIsTabBuilderOpen(false)}
+        tuning={tuning}
+        tempo={parsedTempoValue}
+        onInsertTab={onInsertTab}
+      />
     </div>
   );
 };

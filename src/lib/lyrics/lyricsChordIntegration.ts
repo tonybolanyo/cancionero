@@ -22,6 +22,12 @@ import {
   reconstructLineWithChords
 } from './syllableAnalysis';
 import { parsePerformanceCueLine, stripInlinePerformanceCues } from './performanceCues';
+import {
+  isCompactTabLine,
+  isFencedTabStartLine,
+  stripAllTabsFromLyrics,
+  stripInlineTabTokens
+} from '../music/tabNotation';
 
 export type ChordPerformanceRole = 'intro' | 'vocal' | 'instrumental';
 
@@ -790,9 +796,75 @@ export function insertChordsIntoSyllables(
   let hasIntroHeaderOrBlock = false;
   let hasInstrumentalHeaderOrBlock = false;
   let hasOutroHeaderOrBlock = false;
+  let inTabFence = false;
+  let inChordProTab = false;
 
   const lineMetas: LineMeta[] = rawLines.map(raw => {
     const trimmed = raw.trim();
+    if (inTabFence) {
+      if (trimmed.startsWith('```')) {
+        inTabFence = false;
+      }
+      return {
+        raw,
+        trimmed,
+        isHeader: false,
+        headerKind: runningKind,
+        isBlank: true,
+        isInstrumentalLine: false,
+        isSung: false
+      };
+    }
+    if (inChordProTab) {
+      if (/^\{(?:end_of_tab|eot)\}$/i.test(trimmed)) {
+        inChordProTab = false;
+      }
+      return {
+        raw,
+        trimmed,
+        isHeader: false,
+        headerKind: runningKind,
+        isBlank: true,
+        isInstrumentalLine: false,
+        isSung: false
+      };
+    }
+    if (isFencedTabStartLine(trimmed)) {
+      inTabFence = true;
+      return {
+        raw,
+        trimmed,
+        isHeader: false,
+        headerKind: runningKind,
+        isBlank: true,
+        isInstrumentalLine: false,
+        isSung: false
+      };
+    }
+    if (/^\{(?:start_of_tab|sot)(?:\s*:.*)?\}$/i.test(trimmed)) {
+      inChordProTab = true;
+      return {
+        raw,
+        trimmed,
+        isHeader: false,
+        headerKind: runningKind,
+        isBlank: true,
+        isInstrumentalLine: false,
+        isSung: false
+      };
+    }
+    if (isCompactTabLine(trimmed)) {
+      return {
+        raw,
+        trimmed,
+        isHeader: false,
+        headerKind: runningKind,
+        isBlank: true,
+        isInstrumentalLine: false,
+        isSung: false
+      };
+    }
+
     if (!trimmed) {
       return {
         raw,
@@ -1316,14 +1388,14 @@ export function analyzeLyricsStructure(lyrics: string): Array<{
   syllableCount: number;
 }> {
   try {
-    const validated = validateLyricsInput(lyrics);
+    const validated = stripAllTabsFromLyrics(validateLyricsInput(lyrics));
     const lines = validated
       .split('\n')
       .map(l => l.trim())
       .filter(l => l.length > 0 && !l.startsWith('#') && !parsePerformanceCueLine(l));
 
     return lines.map((text, idx) => {
-      const clean = stripInlinePerformanceCues(stripChordsFromText(text));
+      const clean = stripInlinePerformanceCues(stripChordsFromText(stripInlineTabTokens(text)));
       const syllabized = syllabifyLine(clean);
       return {
         lineNumber: idx + 1,
@@ -1350,7 +1422,7 @@ export function estimateLyricsTimings(
   }
 ): Array<{ text: string; startTime: number; endTime: number }> {
   try {
-    const validated = validateLyricsInput(lyrics);
+    const validated = stripAllTabsFromLyrics(validateLyricsInput(lyrics));
     const lines = validated
       .split('\n')
       .map(l => l.trim())

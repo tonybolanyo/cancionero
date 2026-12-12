@@ -29,6 +29,7 @@ import {
   parseLyricLineWithCues,
   parsePerformanceCueLine
 } from '../lib/lyrics/performanceCues';
+import { stripInlineTabTokens } from '../lib/music/tabNotation';
 import { LrcSyncAssistant } from './LrcSyncAssistant';
 import { LyricsTranscriptionService } from '../services/lyricsTranscriptionService';
 import { LocalTranscriptionSupport, LyricsTranscriptionResult } from '../types/transcription';
@@ -339,7 +340,8 @@ export const SyncedLyrics: React.FC<SyncedLyricsProps> = ({
     setIsEditing(false);
   };
 
-  const renderLineTextWithChords = (text: string, isCurrent: boolean) => {
+  const renderLineTextWithChords = (rawText: string, isCurrent: boolean) => {
+    const text = stripInlineTabTokens(rawText);
     if (!text.trim()) return <span className="text-[var(--text-muted)] italic">···</span>;
 
     const cueLine = parsePerformanceCueLine(text);

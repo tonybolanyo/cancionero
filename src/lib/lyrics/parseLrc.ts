@@ -1,5 +1,10 @@
 import { LrcMetadata, ParsedLrc, SyncedLyricLine, formatLrcTimestamp } from '../../types/lyrics';
 import { parsePerformanceCueLine, stripInlinePerformanceCues } from './performanceCues';
+import {
+  isCompactTabLine,
+  isFencedTabStartLine,
+  stripInlineTabTokens
+} from '../music/tabNotation';
 
 /**
  * Expresión regular para metadatos LRC estándar: [tag:valor]
@@ -262,9 +267,35 @@ export const CHORD_BRACKET_REGEX =
 export function stripChordsFromText(text: string, options?: { cleanMarkdownHeaders?: boolean }): string {
   if (!text) return '';
   const lines = cleanRawText(text).split('\n');
+  let inTabFence = false;
+  let inChordProTab = false;
 
   const cleanedLines = lines.map(line => {
     const trimmed = line.trim();
+    if (inTabFence) {
+      if (trimmed.startsWith('```')) {
+        inTabFence = false;
+      }
+      return line;
+    }
+    if (inChordProTab) {
+      if (/^\{(?:end_of_tab|eot)\}$/i.test(trimmed)) {
+        inChordProTab = false;
+      }
+      return line;
+    }
+    if (isFencedTabStartLine(trimmed)) {
+      inTabFence = true;
+      return line;
+    }
+    if (/^\{(?:start_of_tab|sot)(?:\s*:.*)?\}$/i.test(trimmed)) {
+      inChordProTab = true;
+      return line;
+    }
+    if (isCompactTabLine(trimmed)) {
+      return line;
+    }
+
     if (!trimmed) return '';
 
     // Si es cabecera markdown (## Intro, ## Estrofa 1)
@@ -354,15 +385,41 @@ export function copyLyricsToLrcFormat(
 ): string {
   const rawLines = cleanRawText(lyrics).split('\n');
   const rawLyricLines: string[] = [];
+  let inTabFence = false;
+  let inChordProTab = false;
 
   for (const line of rawLines) {
     const trimmed = line.trim();
     if (!trimmed) continue;
+
+    if (inTabFence) {
+      if (trimmed.startsWith('```')) {
+        inTabFence = false;
+      }
+      continue;
+    }
+    if (inChordProTab) {
+      if (/^\{(?:end_of_tab|eot)\}$/i.test(trimmed)) {
+        inChordProTab = false;
+      }
+      continue;
+    }
+    if (isFencedTabStartLine(trimmed)) {
+      inTabFence = true;
+      continue;
+    }
+    if (/^\{(?:start_of_tab|sot)(?:\s*:.*)?\}$/i.test(trimmed)) {
+      inChordProTab = true;
+      continue;
+    }
+    if (isCompactTabLine(trimmed)) continue;
+
     // Omitir cabeceras markdown (## Intro, ## Estrofa 1, etc.) y notas de interpretación (> ...) ya que no son versos cantados
     if (trimmed.startsWith('#') || parsePerformanceCueLine(trimmed)) continue;
 
-    // Quitar acordes y notas inline [*nota]
-    const withoutChords = trimmed.replace(CHORD_BRACKET_REGEX, '');
+    // Quitar tabs inline, acordes y notas inline [*nota]
+    const withoutTabs = stripInlineTabTokens(trimmed);
+    const withoutChords = withoutTabs.replace(CHORD_BRACKET_REGEX, '');
     const stripped = stripInlinePerformanceCues(withoutChords).trim().replace(/[ \t]{2,}/g, ' ');
     if (stripped.length > 0) {
       rawLyricLines.push(stripped);

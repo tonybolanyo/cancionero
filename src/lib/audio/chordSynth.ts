@@ -358,3 +358,191 @@ export function playChordProgression(
   };
 }
 
+export interface TabPlayOptions {
+  tempo?: number;
+  loop?: boolean;
+  onColumnChange?: (columnIndex: number) => void;
+  onEnded?: () => void;
+}
+
+export interface TabPlaybackHandle {
+  stop: () => void;
+}
+
+/**
+ * Plays a parsed tablature block (`ParsedTabBlock`) in real time using Karplus-Strong
+ * plucked-string synthesis with bass/guitar/ukulele timbre profiles, slides, bends,
+ * legato hammer-ons/pull-offs, and muted hits.
+ */
+export function playTabSequence(
+  block: import('../music/tabNotation').ParsedTabBlock,
+  options: TabPlayOptions = {}
+): TabPlaybackHandle {
+  const playableColumns = block.columns
+    .map((col, idx) => ({ col, idx }))
+    .filter((item) => !item.col.isBarline && item.col.notes.length > 0);
+
+  if (playableColumns.length === 0) {
+    options.onEnded?.();
+    return { stop: () => {} };
+  }
+
+  const ctx = getAudioContext();
+  if (!ctx) {
+    options.onEnded?.();
+    return { stop: () => {} };
+  }
+
+  const tempo = Math.max(40, Math.min(240, options.tempo || 96));
+  const beatSec = 60 / tempo;
+  let stopped = false;
+  const activeTimers: number[] = [];
+
+  const masterGain = ctx.createGain();
+  masterGain.gain.setValueAtTime(0.48, ctx.currentTime);
+  masterGain.connect(ctx.destination);
+
+  const isBass = block.instrument === 'bass';
+  const isUke = block.instrument === 'ukulele';
+  const baseDamping = isBass ? 0.9978 : isUke ? 0.9942 : 0.9962;
+
+  const schedulePass = (passStartTime: number) => {
+    if (stopped) return;
+    let offsetSec = 0;
+
+    for (let p = 0; p < playableColumns.length; p++) {
+      const { col, idx } = playableColumns[p];
+      const stepDur = Math.max(0.14, col.durationBeats * beatSec);
+      const startTime = passStartTime + offsetSec;
+      const delayMs = Math.max(0, (startTime - ctx.currentTime) * 1000);
+
+      const timer = window.setTimeout(() => {
+        if (stopped) return;
+        options.onColumnChange?.(idx);
+      }, delayMs);
+      activeTimers.push(timer);
+
+      const perNoteGain = Math.min(0.28, 0.85 / Math.max(1, col.notes.length));
+
+      col.notes.forEach((note, nIdx) => {
+        const openMidi = block.openMidi[note.stringIndex] ?? 64;
+
+        if (note.fret === 'x') {
+          // Short percussive muted pluck
+          const mutedFreq = midiToFrequency(openMidi + 2);
+          const buf = createKarplusStrongBuffer(ctx, mutedFreq, 0.08, 0.84);
+          const src = ctx.createBufferSource();
+          src.buffer = buf;
+          const g = ctx.createGain();
+          g.gain.setValueAtTime(perNoteGain * 0.65, startTime);
+          g.gain.exponentialRampToValueAtTime(0.001, startTime + 0.07);
+          src.connect(g);
+          g.connect(masterGain);
+          src.start(startTime);
+          src.stop(startTime + 0.09);
+          return;
+        }
+
+        const midi = openMidi + note.fret;
+        const freq = midiToFrequency(midi);
+        const ringDur = Math.min(2.2, Math.max(stepDur * 1.45, 0.55));
+        const buf = createKarplusStrongBuffer(ctx, freq, ringDur, baseDamping);
+        const src = ctx.createBufferSource();
+        src.buffer = buf;
+
+        // Check if previous note on same string linked into this note via hammer/pull/slide
+        let linkedFromPrev = false;
+        let linkedAsSlide = false;
+        if (p > 0) {
+          const prevCol = playableColumns[p - 1].col;
+          const prevSameString = prevCol.notes.find(
+            (pn) => pn.stringIndex === note.stringIndex && typeof pn.fret === 'number'
+          );
+          if (prevSameString?.linkToNext) {
+            linkedFromPrev = true;
+            linkedAsSlide =
+              prevSameString.linkToNext === '/' ||
+              prevSameString.linkToNext === '\\' ||
+              prevSameString.linkToNext === 'b';
+          }
+        }
+
+        // Apply pitch glide if this note slides or bends into next note on same string
+        if (note.linkToNext === '/' || note.linkToNext === '\\' || note.linkToNext === 'b') {
+          const nextCol = playableColumns[p + 1]?.col;
+          const nextSame = nextCol?.notes.find(
+            (nn) => nn.stringIndex === note.stringIndex && typeof nn.fret === 'number'
+          );
+          if (nextSame && typeof nextSame.fret === 'number') {
+            const targetFreq = midiToFrequency(openMidi + nextSame.fret);
+            const ratio = Math.max(0.5, Math.min(2.0, targetFreq / Math.max(30, freq)));
+            src.playbackRate.setValueAtTime(1, startTime);
+            src.playbackRate.linearRampToValueAtTime(ratio, startTime + stepDur * 0.88);
+          }
+        } else if (note.ornament === 'b') {
+          src.playbackRate.setValueAtTime(1, startTime);
+          src.playbackRate.linearRampToValueAtTime(1.122, startTime + Math.min(0.22, stepDur * 0.65));
+        }
+
+        const noteGain = ctx.createGain();
+        const attackScale = linkedAsSlide ? 0.72 : linkedFromPrev ? 0.82 : 1.0;
+        const strumDelay = nIdx * 0.012;
+        if (linkedFromPrev) {
+          noteGain.gain.setValueAtTime(0.001, startTime + strumDelay);
+          noteGain.gain.linearRampToValueAtTime(perNoteGain * attackScale, startTime + strumDelay + 0.018);
+        } else {
+          noteGain.gain.setValueAtTime(perNoteGain * attackScale, startTime + strumDelay);
+        }
+        noteGain.gain.exponentialRampToValueAtTime(0.001, startTime + strumDelay + ringDur);
+
+        const filter = ctx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(
+          isBass ? Math.min(2200, freq * 5.2) : Math.min(4800, freq * 6.5),
+          startTime
+        );
+        filter.Q.setValueAtTime(0.7, startTime);
+
+        src.connect(filter);
+        filter.connect(noteGain);
+        noteGain.connect(masterGain);
+
+        src.start(startTime + strumDelay);
+        src.stop(startTime + strumDelay + ringDur + 0.05);
+      });
+
+      offsetSec += stepDur;
+    }
+
+    const endMs = Math.max(0, (passStartTime + offsetSec - ctx.currentTime) * 1000);
+    const endTimer = window.setTimeout(() => {
+      if (stopped) return;
+      if (options.loop) {
+        schedulePass(ctx.currentTime + 0.05);
+      } else {
+        options.onEnded?.();
+      }
+    }, endMs);
+    activeTimers.push(endTimer);
+  };
+
+  schedulePass(ctx.currentTime + 0.03);
+
+  return {
+    stop: () => {
+      if (stopped) return;
+      stopped = true;
+      activeTimers.forEach((id) => clearTimeout(id));
+      activeTimers.length = 0;
+      try {
+        masterGain.gain.cancelScheduledValues(ctx.currentTime);
+        masterGain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.04);
+      } catch {
+        // ignore audio context teardown errors
+      }
+      options.onEnded?.();
+    }
+  };
+}
+
+

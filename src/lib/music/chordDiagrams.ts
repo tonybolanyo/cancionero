@@ -1,5 +1,6 @@
 import { AccidentalPreference, transposeChord } from '../../utils/markdownParser';
 import { parsePerformanceCueLine } from '../lyrics/performanceCues';
+import { stripAllTabsFromLyrics } from './tabNotation';
 
 export type InstrumentType = 'guitar' | 'ukulele' | 'piano';
 
@@ -1343,7 +1344,8 @@ export function resolveSongChordVoicings(
  */
 export function extractUniqueChordsFromLyrics(lyrics: string): string[] {
   if (!lyrics) return [];
-  const filteredLyrics = lyrics
+  const withoutTabs = stripAllTabsFromLyrics(lyrics);
+  const filteredLyrics = withoutTabs
     .split('\n')
     .filter((line) => !parsePerformanceCueLine(line))
     .join('\n');

@@ -2,6 +2,7 @@ import { Song } from '../types/song';
 import { transposeChord } from './markdownParser';
 import { buildHarmonicPalette, MusicalMode } from '../lib/music/harmonyEngine';
 import { parsePerformanceCueLine } from '../lib/lyrics/performanceCues';
+import { stripAllTabsFromLyrics } from '../lib/music/tabNotation';
 
 /**
  * Returns the most natural chord palette for any musical key and optional mode
@@ -62,7 +63,7 @@ export function calculateSongCompleteness(song: {
   const hasTitle = Boolean(song.title && song.title.trim().length > 0 && !song.title.includes('Nueva Composición') && !song.title.includes('Sin título'));
   
   const rawLyrics = song.lyrics || '';
-  const nonCueLines = rawLyrics
+  const nonCueLines = stripAllTabsFromLyrics(rawLyrics)
     .split('\n')
     .filter((l) => l.trim().length > 0 && !parsePerformanceCueLine(l));
   const lines = nonCueLines.filter((l) => !l.trim().startsWith('#'));

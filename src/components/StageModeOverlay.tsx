@@ -33,6 +33,13 @@ import {
   extractUniqueChordsFromLyrics,
   resolveSongChordVoicings
 } from '../lib/music/chordDiagrams';
+import {
+  hasInlineTabTokens,
+  parseLyricsDocumentBlocks,
+  splitLineInlineTabs,
+  transposeTabBlock
+} from '../lib/music/tabNotation';
+import { TabDiagramBlock } from './TabDiagramBlock';
 import { chordToFunctionalSymbol } from '../lib/music/harmonyEngine';
 import { playChordPreview } from '../lib/audio/chordSynth';
 import { ChordDiagramCard, HarmonicNotationView } from './ChordDiagramCard';
@@ -250,7 +257,7 @@ export const StageModeOverlay: React.FC<StageModeOverlayProps> = ({
   );
 
   const transposedLyrics = useMemo(
-    () => (song ? transposeLyrics(song.lyrics, semitones, accidentalPreference) : ''),
+    () => (song ? transposeLyrics(song.lyrics, semitones, accidentalPreference, song.tuning) : ''),
     [song, semitones, accidentalPreference]
   );
 
@@ -675,18 +682,35 @@ export const StageModeOverlay: React.FC<StageModeOverlayProps> = ({
         className="flex-1 overflow-y-auto touch-pan-y px-6 sm:px-12 py-8"
       >
         <div className="max-w-4xl mx-auto space-y-2 pb-28">
-          {transposedLyrics.split('\n').map((line, idx) => {
-            if (line.startsWith('##') || line.startsWith('#')) {
+          {parseLyricsDocumentBlocks(transposedLyrics, song.tuning).map((block, idx) => {
+            if (block.type === 'heading') {
               return (
                 <h3
                   key={idx}
                   className="text-xs sm:text-sm font-mono uppercase tracking-widest text-[var(--accent-primary)] font-bold pt-6 pb-1 border-b border-[var(--border-subtle)]"
                 >
-                  {line.replace(/^#+\s*/, '')}
+                  {block.title}
                 </h3>
               );
             }
-            if (!line.trim()) return <div key={idx} className="h-4" />;
+            if (block.type === 'empty') return <div key={idx} className="h-4" />;
+
+            if (block.type === 'tab') {
+              const displayedTab =
+                capoFret > 0 && block.tab.instrument !== 'bass'
+                  ? transposeTabBlock(block.tab, -capoFret)
+                  : block.tab;
+              return (
+                <TabDiagramBlock
+                  key={block.tab.id || idx}
+                  tab={displayedTab}
+                  tempo={song.tempo || 96}
+                  maxWidth={760}
+                />
+              );
+            }
+
+            const line = block.rawLine;
 
             const cueLine = parsePerformanceCueLine(line);
             if (cueLine) {
@@ -705,6 +729,61 @@ export const StageModeOverlay: React.FC<StageModeOverlayProps> = ({
                     </span>
                   )}
                   <span className={cueLine.variant === 'box' ? 'italic' : ''}>{cueLine.text}</span>
+                </div>
+              );
+            }
+
+            if (hasInlineTabTokens(line)) {
+              const frags = splitLineInlineTabs(line, {
+                idPrefix: `stage-line-${idx}`,
+                songTuning: song.tuning
+              });
+              return (
+                <div key={idx} className="flex flex-wrap items-end gap-2 my-1.5">
+                  {frags.map((frag, fIdx) => {
+                    if (frag.type === 'tab' && frag.tab) {
+                      const displayedTab =
+                        capoFret > 0 && frag.tab.instrument !== 'bass'
+                          ? transposeTabBlock(frag.tab, -capoFret)
+                          : frag.tab;
+                      return (
+                        <TabDiagramBlock
+                          key={`stab-${fIdx}`}
+                          tab={displayedTab}
+                          tempo={song.tempo || 96}
+                          compact
+                        />
+                      );
+                    }
+                    const segText = frag.rawText || '';
+                    if (!segText) return null;
+                    if (hasChordBrackets(segText) || hasInlinePerformanceCues(segText)) {
+                      const segments = parseLyricLineWithCues(segText, { includeChords: true });
+                      return (
+                        <span key={`stxt-${fIdx}`} className="inline-flex flex-wrap items-end">
+                          {segments.map((seg, sIdx) => (
+                            <span key={sIdx} className="inline-flex flex-col mr-1.5">
+                              {seg.chord ? (
+                                <span className={`font-mono font-bold text-[var(--accent-primary)] ${chordSizeClass}`}>
+                                  {formatChordForStage(seg.chord)}
+                                </span>
+                              ) : (
+                                <span className={`font-mono font-bold select-none ${chordSizeClass}`}>{'\u00A0'}</span>
+                              )}
+                              <span className={`font-serif text-[var(--text-primary)] ${lyricSizeClass}`}>
+                                {seg.text || '\u00A0'}
+                              </span>
+                            </span>
+                          ))}
+                        </span>
+                      );
+                    }
+                    return (
+                      <span key={`stxt-${fIdx}`} className={`font-serif text-[var(--text-primary)] ${lyricSizeClass}`}>
+                        {segText}
+                      </span>
+                    );
+                  })}
                 </div>
               );
             }

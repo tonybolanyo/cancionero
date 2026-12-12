@@ -1402,6 +1402,53 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
     }, 0);
   };
 
+  const handleInsertTab = (snippet: string) => {
+    const cleanSnippet = snippet.trim();
+    if (!cleanSnippet) return;
+    const isBlockSnippet = cleanSnippet.startsWith('```') || cleanSnippet.startsWith('{');
+    const textarea = lyricsTextareaRef.current;
+
+    if (!textarea) {
+      setLyrics((prev) => {
+        if (!prev.trim()) return cleanSnippet;
+        return isBlockSnippet ? `${prev.trimEnd()}\n\n${cleanSnippet}\n` : `${prev} ${cleanSnippet}`;
+      });
+      showFeedback('Punteo / tablatura añadido');
+      return;
+    }
+
+    const start = textarea.selectionStart;
+    const end = textarea.selectionEnd;
+    const prevScrollTop = textarea.scrollTop;
+    let insertStr = cleanSnippet;
+
+    if (isBlockSnippet) {
+      const before = lyrics.slice(0, start);
+      const after = lyrics.slice(end);
+      const needsLeadingNewline = before.length > 0 && !before.endsWith('\n');
+      const needsTrailingNewline = after.length > 0 && !after.startsWith('\n');
+      insertStr = `${needsLeadingNewline ? '\n' : ''}${cleanSnippet}${needsTrailingNewline ? '\n' : ''}`;
+    } else {
+      const beforeChar = start > 0 ? lyrics[start - 1] : '';
+      const afterChar = end < lyrics.length ? lyrics[end] : '';
+      const padLeft = beforeChar && !/\s/.test(beforeChar) ? ' ' : '';
+      const padRight = afterChar && !/\s/.test(afterChar) ? ' ' : '';
+      insertStr = `${padLeft}${cleanSnippet}${padRight}`;
+    }
+
+    const nextText = lyrics.slice(0, start) + insertStr + lyrics.slice(end);
+    const nextCursorPos = start + insertStr.length;
+    setLyrics(nextText);
+    showFeedback('Punteo / tablatura insertado en la letra');
+
+    setTimeout(() => {
+      textarea.scrollTop = prevScrollTop;
+      textarea.setSelectionRange(nextCursorPos, nextCursorPos);
+      textarea.focus();
+      updateCursorPosition();
+    }, 0);
+  };
+
   const handleApplyTemplate = (templateKey: string) => {
     const tpl = SONGWRITING_TEMPLATES.find((t) => t.id === templateKey);
     if (!tpl) return;
@@ -1431,7 +1478,7 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
   const handleTransposeLyrics = (delta: number) => {
     const nextKey = transposeChord(key || 'Am', delta, accidentalPreference);
     setKey(nextKey);
-    setLyrics(transposeLyrics(lyrics, delta, accidentalPreference));
+    setLyrics(transposeLyrics(lyrics, delta, accidentalPreference, tuning));
     showFeedback(`Tono transmutado a ${nextKey} (${delta > 0 ? `+${delta}` : delta} semitono)`);
   };
 
@@ -2474,6 +2521,7 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
                 onAddCustomChord={handleAddCustomChord}
                 onInsertSection={handleInsertSection}
                 onInsertCue={handleInsertCue}
+                onInsertTab={handleInsertTab}
                 onApplyTemplate={handleApplyTemplate}
                 hasDetectedChords={hasDetectedChords}
                 detectedChordsCount={detectedChordsCount}

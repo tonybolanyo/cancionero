@@ -2,6 +2,7 @@ import { getChordVoicing, InstrumentType } from './chordDiagrams';
 import type { ChordSegment } from '../audio/chords';
 import type { Song } from '../../types/song';
 import { parsePerformanceCueLine } from '../lyrics/performanceCues';
+import { stripAllTabsFromLyrics } from './tabNotation';
 
 export interface MidiChordEvent {
   chord: string;
@@ -76,7 +77,7 @@ function parseTimeSignatureValues(ts?: string): { numerator: number; denominator
 export function extractSectionProgressions(lyrics: string): SectionProgression[] {
   if (!lyrics || !lyrics.trim()) return [];
 
-  const lines = lyrics.split('\n');
+  const lines = stripAllTabsFromLyrics(lyrics).split('\n');
   const sections: SectionProgression[] = [];
   let current: SectionProgression = {
     id: 'section-0',
@@ -138,7 +139,7 @@ export function buildTimedChordEventsFromSong(
   const barDurationSec = (quarterBeatsPerBar * 60) / bpm;
 
   const events: MidiChordEvent[] = [];
-  const lines = (song.lyrics || '').split('\n');
+  const lines = stripAllTabsFromLyrics(song.lyrics || '').split('\n');
   let cursorSec = 0;
   let currentSection = '';
   let pendingSectionForNextEvent = '';

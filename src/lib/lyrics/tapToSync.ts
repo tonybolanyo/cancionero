@@ -14,6 +14,12 @@ import {
 } from './parseLrc';
 import { reconstructLineWithChords, syllabifyLine } from './syllableAnalysis';
 import { INLINE_CUE_REGEX, parsePerformanceCueLine, stripInlinePerformanceCues } from './performanceCues';
+import {
+  INLINE_TAB_TOKEN_REGEX,
+  isCompactTabLine,
+  isFencedTabStartLine,
+  stripInlineTabTokens
+} from '../music/tabNotation';
 
 export interface EditorVerseLine {
   rawLineIndex: number;
@@ -82,11 +88,37 @@ export function parseEditorVerseLines(lyrics: string, lrc?: string): EditorVerse
 
   const verses: EditorVerseLine[] = [];
   let currentSection: string | undefined;
+  let inTabFence = false;
+  let inChordProTab = false;
 
   for (let i = 0; i < rawLines.length; i++) {
     const raw = rawLines[i];
     const trimmed = raw.trim();
     if (!trimmed) continue;
+
+    if (inTabFence) {
+      if (trimmed.startsWith('```')) {
+        inTabFence = false;
+      }
+      continue;
+    }
+    if (inChordProTab) {
+      if (/^\{(?:end_of_tab|eot)\}$/i.test(trimmed)) {
+        inChordProTab = false;
+      }
+      continue;
+    }
+    if (isFencedTabStartLine(trimmed)) {
+      inTabFence = true;
+      continue;
+    }
+    if (/^\{(?:start_of_tab|sot)(?:\s*:.*)?\}$/i.test(trimmed)) {
+      inChordProTab = true;
+      continue;
+    }
+    if (isCompactTabLine(trimmed)) {
+      continue;
+    }
 
     if (trimmed.startsWith('#')) {
       currentSection = trimmed.replace(/^#+\s*/, '').trim() || undefined;
@@ -97,7 +129,7 @@ export function parseEditorVerseLines(lyrics: string, lrc?: string): EditorVerse
       continue;
     }
 
-    const clean = stripInlinePerformanceCues(stripChordsFromText(trimmed))
+    const clean = stripInlinePerformanceCues(stripChordsFromText(stripInlineTabTokens(trimmed)))
       .replace(/^\[\d{1,2}:[0-5]?\d(?:\.\d{1,3})?\]\s*/, '')
       .trim();
 
@@ -234,15 +266,18 @@ function maskInlineCues(line: string): {
 } {
   const placeholders = new Map<string, string>();
   let nextCode = 0xe100;
-  INLINE_CUE_REGEX.lastIndex = 0;
-  const masked = line.replace(INLINE_CUE_REGEX, (match) => {
+  const allocatePlaceholder = (match: string) => {
     let token = String.fromCharCode(nextCode++);
     while (line.includes(token)) {
       token = String.fromCharCode(nextCode++);
     }
     placeholders.set(token, match);
     return token;
-  });
+  };
+  INLINE_CUE_REGEX.lastIndex = 0;
+  let masked = line.replace(INLINE_CUE_REGEX, allocatePlaceholder);
+  INLINE_TAB_TOKEN_REGEX.lastIndex = 0;
+  masked = masked.replace(INLINE_TAB_TOKEN_REGEX, allocatePlaceholder);
   return { masked, placeholders };
 }
 
@@ -309,7 +344,13 @@ export function placeChordInLyricLine(
   if (!cleanChord) return rawLine;
 
   const trimmed = rawLine.trim();
-  if (!trimmed || trimmed.startsWith('#') || parsePerformanceCueLine(trimmed)) {
+  if (
+    !trimmed ||
+    trimmed.startsWith('#') ||
+    parsePerformanceCueLine(trimmed) ||
+    isCompactTabLine(trimmed) ||
+    isFencedTabStartLine(trimmed)
+  ) {
     return rawLine;
   }
 

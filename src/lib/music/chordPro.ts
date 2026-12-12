@@ -6,6 +6,14 @@ import {
 } from '../../utils/markdownParser';
 import { normalizeMonth } from '../../utils/releaseDate';
 import { parsePerformanceCueLine } from '../lyrics/performanceCues';
+import {
+  FENCED_TAB_START_REGEX,
+  isCompactTabLine,
+  normalizeTabInstrument,
+  parseAsciiTabLines,
+  parseCompactTabLine,
+  serializeTabBlockToAscii
+} from './tabNotation';
 
 export interface ChordProExportOptions {
   semitones?: number;
@@ -41,7 +49,7 @@ export function songToChordPro(
   const capo = options.capoFret ?? 0;
 
   const effectiveKey = transposeChord(song.key || 'Am', semitones, pref);
-  const effectiveLyrics = transposeLyrics(song.lyrics || '', semitones, pref);
+  const effectiveLyrics = transposeLyrics(song.lyrics || '', semitones, pref, song.tuning);
 
   const header: string[] = [
     `{title: ${song.title || 'Sin título'}}`,
@@ -67,8 +75,49 @@ export function songToChordPro(
     }
   };
 
-  for (const rawLine of effectiveLyrics.split('\n')) {
+  const lines = effectiveLyrics.split('\n');
+  for (let i = 0; i < lines.length; i++) {
+    const rawLine = lines[i];
     const trimmed = rawLine.trim();
+
+    const fenceMatch = trimmed.match(FENCED_TAB_START_REGEX);
+    if (fenceMatch) {
+      const instrument = fenceMatch[1] ? normalizeTabInstrument(fenceMatch[1]) : undefined;
+      const title = fenceMatch[2]?.trim() || undefined;
+      const tabLines: string[] = [];
+      let j = i + 1;
+      let closed = false;
+      while (j < lines.length) {
+        if (lines[j].trim().startsWith('```')) {
+          closed = true;
+          break;
+        }
+        tabLines.push(lines[j]);
+        j++;
+      }
+      if (closed) {
+        closeOpenBlock();
+        const parsed = parseAsciiTabLines(tabLines, { instrument, title, songTuning: song.tuning });
+        const ascii = parsed ? serializeTabBlockToAscii(parsed, false) : tabLines.join('\n');
+        bodyLines.push(title ? `{start_of_tab: ${title}}` : '{start_of_tab}');
+        bodyLines.push(ascii);
+        bodyLines.push('{end_of_tab}');
+        i = j;
+        continue;
+      }
+    }
+
+    if (isCompactTabLine(trimmed)) {
+      const parsed = parseCompactTabLine(trimmed, { songTuning: song.tuning });
+      if (parsed) {
+        closeOpenBlock();
+        bodyLines.push(parsed.title ? `{start_of_tab: ${parsed.title}}` : '{start_of_tab}');
+        bodyLines.push(serializeTabBlockToAscii(parsed, false));
+        bodyLines.push('{end_of_tab}');
+        continue;
+      }
+    }
+
     if (/^#{1,3}\s+/.test(trimmed)) {
       closeOpenBlock();
       if (bodyLines.length > 0 && bodyLines[bodyLines.length - 1] !== '') {
@@ -128,6 +177,7 @@ export function chordProToSong(
 
   const lines = (content || '').replace(/\r\n/g, '\n').split('\n');
   let inOpenSectionBlock = false;
+  let inTabBlock = false;
 
   for (const line of lines) {
     const trimmed = line.trim();
@@ -206,7 +256,8 @@ export function chordProToSong(
         case 'start_of_tab':
         case 'sot':
           inOpenSectionBlock = true;
-          lyricLines.push(`## ${val || 'Tablatura / Riff'}`);
+          inTabBlock = true;
+          lyricLines.push(val ? `\`\`\`tab "${val}"` : '```tab');
           break;
         case 'end_of_chorus':
         case 'eoc':
@@ -214,9 +265,18 @@ export function chordProToSong(
         case 'eov':
         case 'end_of_bridge':
         case 'eob':
+          inOpenSectionBlock = false;
+          if (lyricLines.length > 0 && lyricLines[lyricLines.length - 1] !== '') {
+            lyricLines.push('');
+          }
+          break;
         case 'end_of_tab':
         case 'eot':
           inOpenSectionBlock = false;
+          if (inTabBlock) {
+            lyricLines.push('```');
+            inTabBlock = false;
+          }
           if (lyricLines.length > 0 && lyricLines[lyricLines.length - 1] !== '') {
             lyricLines.push('');
           }

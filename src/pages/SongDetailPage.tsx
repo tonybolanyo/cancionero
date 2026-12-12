@@ -618,7 +618,7 @@ export const SongDetailPage: React.FC<SongDetailPageProps> = ({
   };
 
   const currentKey = transposeChord(song.key || 'Am', semitones, accidentalPreference);
-  const transposedLyrics = transposeLyrics(song.lyrics, semitones, accidentalPreference);
+  const transposedLyrics = transposeLyrics(song.lyrics, semitones, accidentalPreference, song.tuning);
   const uniqueSongChords = useMemo(
     () => extractUniqueChordsFromLyrics(transposedLyrics),
     [transposedLyrics]
@@ -1200,6 +1200,9 @@ export const SongDetailPage: React.FC<SongDetailPageProps> = ({
             showChords={showChords}
             chordPosition={chordPosition}
             fontSize={fontSize}
+            tempo={song.tempo}
+            tuning={song.tuning}
+            capoFret={capoFret}
             sectionProgressions={sectionProgressions}
             playingProgressionId={playingProgressionId}
             activeProgressionStep={activeProgressionStep}
