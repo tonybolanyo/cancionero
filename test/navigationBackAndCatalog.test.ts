@@ -84,7 +84,8 @@ describe('Navigation history tracking, goBack, and direct return to catalog', ()
         'src/pages/SpotifyImportPage.tsx',
         'src/pages/AlbumsPage.tsx',
         'src/pages/ScaleDictionaryPage.tsx',
-        'src/pages/ChordDictionaryDemoPage.tsx'
+        'src/pages/ChordDictionaryDemoPage.tsx',
+        'src/pages/AuthorGuidePage.tsx'
       ]) {
         const src = readSrc(page);
         assert.ok(src.includes('<PageBackNav'), `${page} should render PageBackNav`);

@@ -33,6 +33,7 @@ export interface AppLayoutProps {
   onOpenChordDictionary?: () => void;
   onOpenScaleDictionary?: () => void;
   onOpenDocs?: () => void;
+  onOpenAuthorGuide?: () => void;
 }
 
 const EMPTY_QUEUE: PendingPushQueueSummary = {
@@ -64,7 +65,8 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
   onOpenVideoVisualizer,
   onOpenChordDictionary,
   onOpenScaleDictionary,
-  onOpenDocs
+  onOpenDocs,
+  onOpenAuthorGuide
 }) => {
   const { isOnline, isOfflineReady, reconnectedRecently, dismissReconnected } = useOnlineStatus();
 
@@ -103,6 +105,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
         onOpenVideoVisualizer={onOpenVideoVisualizer}
         onOpenChordDictionary={onOpenChordDictionary}
         onOpenScaleDictionary={onOpenScaleDictionary}
+        onOpenAuthorGuide={onOpenAuthorGuide}
       />
 
       {/* Discreet Offline & Pending GitHub Push Queue Indicator */}
@@ -130,6 +133,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
         onAboutClick={onOpenAbout}
         onSongbookClick={onOpenSongbook}
         onDocsClick={onOpenDocs}
+        onAuthorGuideClick={onOpenAuthorGuide}
       />
     </div>
   );

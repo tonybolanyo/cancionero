@@ -23,6 +23,7 @@ export interface NavigationModelInput {
   hasSongbook?: boolean;
   hasChordDictionary?: boolean;
   hasScaleDictionary?: boolean;
+  hasAuthorGuide?: boolean;
 }
 
 export function isCatalogRoute(activeRouteName?: AppRoute['name']): boolean {
@@ -133,6 +134,15 @@ export function getAuthorStudioItems(input: NavigationModelInput): NavItemDescri
       title: 'Generar vídeo para YouTube con letra sincronizada',
       isActive: input.activeRouteName === 'video-visualizer',
       tone: 'danger'
+    });
+  }
+
+  if (input.hasAuthorGuide) {
+    items.push({
+      id: 'author-guide',
+      label: 'Guía de Codificación',
+      title: 'Referencia rápida para codificar canciones en Markdown, acordes y tablatura',
+      isActive: input.activeRouteName === 'author-guide'
     });
   }
 

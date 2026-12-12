@@ -18,7 +18,8 @@ import {
   FolderPlus,
   Guitar,
   Compass,
-  Feather
+  Feather,
+  FileCode2
 } from 'lucide-react';
 import { useTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/AuthContext';
@@ -51,6 +52,7 @@ export interface HeaderProps {
   onOpenVideoVisualizer?: () => void;
   onOpenScaleDictionary?: () => void;
   onOpenChordDictionary?: () => void;
+  onOpenAuthorGuide?: () => void;
 }
 
 type DesktopDropdown = 'resources' | 'tools' | null;
@@ -72,7 +74,8 @@ export const Header: React.FC<HeaderProps> = ({
   onOpenSongbook,
   onOpenVideoVisualizer,
   onOpenScaleDictionary,
-  onOpenChordDictionary
+  onOpenChordDictionary,
+  onOpenAuthorGuide
 }) => {
   const { theme, toggleTheme } = useTheme();
   const { isAuthor, user } = useAuth();
@@ -144,7 +147,8 @@ export const Header: React.FC<HeaderProps> = ({
       hasVideoVisualizer: Boolean(onOpenVideoVisualizer),
       hasSongbook: Boolean(onOpenSongbook),
       hasChordDictionary: Boolean(onOpenChordDictionary),
-      hasScaleDictionary: Boolean(onOpenScaleDictionary)
+      hasScaleDictionary: Boolean(onOpenScaleDictionary),
+      hasAuthorGuide: Boolean(onOpenAuthorGuide)
     }),
     [
       isAuthor,
@@ -157,7 +161,8 @@ export const Header: React.FC<HeaderProps> = ({
       onOpenVideoVisualizer,
       onOpenSongbook,
       onOpenChordDictionary,
-      onOpenScaleDictionary
+      onOpenScaleDictionary,
+      onOpenAuthorGuide
     ]
   );
 
@@ -217,6 +222,9 @@ export const Header: React.FC<HeaderProps> = ({
         case 'about':
           onOpenAbout();
           break;
+        case 'author-guide':
+          onOpenAuthorGuide?.();
+          break;
       }
     },
     [
@@ -231,7 +239,8 @@ export const Header: React.FC<HeaderProps> = ({
       onOpenSongbook,
       onOpenChordDictionary,
       onOpenScaleDictionary,
-      onOpenAbout
+      onOpenAbout,
+      onOpenAuthorGuide
     ]
   );
 
@@ -264,6 +273,8 @@ export const Header: React.FC<HeaderProps> = ({
         return <Compass className="w-4 h-4 text-[var(--accent-primary)] shrink-0" />;
       case 'about':
         return <Feather className="w-4 h-4 text-[var(--accent-primary)] shrink-0" />;
+      case 'author-guide':
+        return <FileCode2 className="w-4 h-4 text-[var(--accent-primary)] shrink-0" />;
       default:
         return <Music2 className="w-4 h-4 text-[var(--accent-primary)] shrink-0" />;
     }
@@ -585,7 +596,7 @@ export const Header: React.FC<HeaderProps> = ({
                     </p>
                     {authorToolDropdownItems
                       .filter((i) =>
-                        ['audio-analyzer', 'spotify-import', 'video-visualizer'].includes(i.id)
+                        ['audio-analyzer', 'spotify-import', 'video-visualizer', 'author-guide'].includes(i.id)
                       )
                       .map((item) => (
                         <button

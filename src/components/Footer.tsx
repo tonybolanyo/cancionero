@@ -1,8 +1,9 @@
 import React from 'react';
-import { Music2, FolderGit2, Lock, BarChart3, BookOpen, GraduationCap } from 'lucide-react';
+import { Music2, FolderGit2, Lock, BarChart3, BookOpen, GraduationCap, FileCode2 } from 'lucide-react';
 import { siteMetadata } from '../utils/siteConfig';
 import { DISPLAY_VERSION, BUILD_BRANCH } from '../config/version';
 import { getDocRoutePath } from '../lib/docs/fundamentosMeta';
+import { routeToPath } from '../context/NavigationContext';
 
 interface FooterProps {
   isAuthor: boolean;
@@ -12,6 +13,7 @@ interface FooterProps {
   onAboutClick: () => void;
   onSongbookClick?: () => void;
   onDocsClick?: () => void;
+  onAuthorGuideClick?: () => void;
 }
 
 export function Footer({
@@ -21,9 +23,11 @@ export function Footer({
   onAuthClick,
   onAboutClick,
   onSongbookClick,
-  onDocsClick
+  onDocsClick,
+  onAuthorGuideClick
 }: FooterProps) {
   const docsHref = getDocRoutePath();
+  const authorGuideHref = routeToPath({ name: 'author-guide' });
 
   return (
     <footer className="mt-auto border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] py-10 transition-colors duration-200">
@@ -95,6 +99,21 @@ export function Footer({
             >
               <GraduationCap className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
               <span>Documentación MIR &amp; DSP</span>
+            </a>
+
+            <a
+              href={authorGuideHref}
+              onClick={(e) => {
+                if (onAuthorGuideClick) {
+                  e.preventDefault();
+                  onAuthorGuideClick();
+                }
+              }}
+              className="flex items-center gap-1.5 hover:text-[var(--accent-primary)] transition-colors"
+              aria-label="Guía de codificación para el autor"
+            >
+              <FileCode2 className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
+              <span>Guía de Codificación</span>
             </a>
 
             <button

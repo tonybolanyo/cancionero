@@ -103,6 +103,9 @@ function CancioneroApp() {
       return;
     } else if (currentRoute.name === 'docs') {
       return;
+    } else if (currentRoute.name === 'author-guide') {
+      document.title = `Guía de Codificación del Autor - Cancionero de versos perdidos`;
+      return;
     }
     document.title = `Cancionero de versos perdidos`;
   }, [currentRoute, songsManager.songs, albumsManager.albums]);
@@ -473,6 +476,7 @@ function CancioneroApp() {
         onOpenChordDictionary={() => navigate({ name: 'chord-dictionary' })}
         onOpenScaleDictionary={() => navigate({ name: 'scale-dictionary' })}
         onOpenDocs={() => navigate({ name: 'docs' })}
+        onOpenAuthorGuide={() => navigate({ name: 'author-guide' })}
       >
         <AppRouter
           currentRoute={currentRoute}

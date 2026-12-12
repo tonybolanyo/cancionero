@@ -4,6 +4,7 @@ import {
   BookOpen,
   Columns,
   Cpu,
+  ExternalLink,
   Hand,
   HelpCircle,
   Mic,
@@ -19,6 +20,7 @@ import {
 import { SongStatus } from '../../types/song';
 import { AccidentalPreference } from '../../utils/markdownParser';
 import { AccessibleModal } from '../modals/AccessibleModal';
+import { routeToPath } from '../../context/NavigationContext';
 
 export type EditorWorkbenchTab = 'lyrics.md' | 'audio-studio.dsp' | 'sync.lrc' | 'metadata.json';
 
@@ -608,7 +610,17 @@ export const SongExportActions: React.FC<SongExportActionsProps> = ({
               Ayuda
             </button>
             {openMenu === 'ayuda' && (
-              <div className="absolute left-0 top-full mt-1 w-64 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-subtle)] shadow-xl z-50 py-1 text-xs">
+              <div className="absolute left-0 top-full mt-1 w-72 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-subtle)] shadow-xl z-50 py-1 text-xs">
+                <a
+                  href={routeToPath({ name: 'author-guide' })}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => onSetOpenMenu(null)}
+                  className="w-full text-left px-3 py-1.5 hover:bg-[var(--accent-subtle)] hover:text-[var(--accent-primary)] flex items-center justify-between gap-2 cursor-pointer text-[var(--text-primary)]"
+                >
+                  <span className="font-medium">Guía rápida de codificación</span>
+                  <ExternalLink className="w-3 h-3 opacity-70 shrink-0" />
+                </a>
                 <button
                   type="button"
                   onClick={() => {
@@ -623,6 +635,9 @@ export const SongExportActions: React.FC<SongExportActionsProps> = ({
                 <div className="px-3 py-2 text-[11px] text-[var(--text-muted)] border-t border-[var(--border-subtle)] mt-1 space-y-1">
                   <p>
                     Acordes sobre sílaba: <code>[Am] verso</code>
+                  </p>
+                  <p>
+                    Punteos: <code>{'{tab "Intro": e:0-2-3 B:1}'}</code>
                   </p>
                   <p>
                     Notas puntuales: <code>[*hablado]</code>, <code>[*sincopado]</code>, <code>[*pp]</code>

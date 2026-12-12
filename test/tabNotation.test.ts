@@ -194,7 +194,7 @@ describe('Lyric analyzers, exports, and PDF protection with hybrid tabs', () => 
     assert.equal(poetic.totalVerses, 2);
   });
 
-  it('roundtrips ChordPro {start_of_tab}/{end_of_tab} and embeds vector tabs in HTML & PDF', () => {
+  it('roundtrips ChordPro {start_of_tab}/{end_of_tab} and embeds vector tabs in HTML & PDF', async () => {
     const song: Song = {
       id: 'cancion-tab-test',
       title: 'Canción con Punteo',
@@ -221,7 +221,7 @@ describe('Lyric analyzers, exports, and PDF protection with hybrid tabs', () => 
     assert.ok(html.includes('<svg'));
     assert.ok(html.includes('tab-block'));
 
-    const pdf = buildSongbookPdfDocument([song], { showChords: true });
-    assert.ok(pdf.getNumberOfPages() >= 1);
+    const pdf = await buildSongbookPdfDocument([song], { showChords: true });
+    assert.ok(pdf.internal.pages.length - 1 >= 1);
   });
 });

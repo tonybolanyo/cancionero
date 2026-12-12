@@ -21,7 +21,8 @@ import {
   Sun,
   Moon,
   Lock,
-  ShieldCheck
+  ShieldCheck,
+  FileCode2
 } from 'lucide-react';
 import { NavItemDescriptor } from './navigationModel';
 import { siteMetadata } from '../../utils/siteConfig';
@@ -59,7 +60,8 @@ const ITEM_ICONS: Record<string, React.ReactNode> = {
   songbook: <BookOpen className="w-4 h-4 shrink-0" />,
   'chord-dictionary': <Guitar className="w-4 h-4 shrink-0" />,
   'scale-dictionary': <Compass className="w-4 h-4 shrink-0" />,
-  about: <Feather className="w-4 h-4 shrink-0" />
+  about: <Feather className="w-4 h-4 shrink-0" />,
+  'author-guide': <FileCode2 className="w-4 h-4 shrink-0" />
 };
 
 export const MobileNavDrawer: React.FC<MobileNavDrawerProps> = ({

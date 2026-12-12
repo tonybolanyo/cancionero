@@ -53,6 +53,9 @@ const ScaleDictionaryPage = lazy(() =>
 const DocsPage = lazy(() =>
   import('../../pages/DocsPage').then((m) => ({ default: m.DocsPage }))
 );
+const AuthorGuidePage = lazy(() =>
+  import('../../pages/AuthorGuidePage').then((m) => ({ default: m.AuthorGuidePage }))
+);
 
 const RouteLoadingFallback: React.FC = () => (
   <div className="max-w-md mx-auto py-20 text-center space-y-3" role="status" aria-live="polite">
@@ -334,6 +337,16 @@ export const AppRouter: React.FC<AppRouterProps> = ({
 
       case 'docs':
         return <DocsPage slug={currentRoute.slug} />;
+
+      case 'author-guide':
+        return (
+          <AuthorGuidePage
+            isAuthor={isAuthor}
+            onOpenNewSong={onOpenNewSong}
+            onOpenChordDictionary={() => navigate({ name: 'chord-dictionary' })}
+            onOpenScaleDictionary={() => navigate({ name: 'scale-dictionary' })}
+          />
+        );
 
       case 'catalog':
       default:

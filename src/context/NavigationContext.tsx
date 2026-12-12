@@ -18,7 +18,8 @@ export type AppRoute =
   | { name: 'video-visualizer'; songId?: string }
   | { name: 'scale-dictionary' }
   | { name: 'chord-dictionary' }
-  | { name: 'docs'; slug?: string };
+  | { name: 'docs'; slug?: string }
+  | { name: 'author-guide' };
 
 export interface NavigateOptions {
   replace?: boolean;
@@ -167,6 +168,16 @@ function matchRelativeRoute(relativePath: string, queryPart?: string): AppRoute 
     return { name: 'docs', slug: cleanSlug };
   }
 
+  if (
+    path === 'guia-autor' ||
+    path === 'ayuda-autor' ||
+    path === 'ayuda' ||
+    path === 'guia-codificacion' ||
+    path === 'guia'
+  ) {
+    return { name: 'author-guide' };
+  }
+
   return { name: 'catalog' };
 }
 
@@ -268,6 +279,8 @@ export function routeToRelativePath(route: AppRoute): string {
       }
       return `fundamentos/${encodeURIComponent(cleanSlug)}/`;
     }
+    case 'author-guide':
+      return 'guia-autor';
   }
 }
 
