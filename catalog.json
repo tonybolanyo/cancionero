@@ -1,5 +1,25 @@
 [
   {
+    "id": "cancion-de-autor-clasica",
+    "title": "Canción de Autor Clásica",
+    "status": "draft",
+    "year": 2026,
+    "genre": "Canción de Autor",
+    "key": "Am",
+    "tempo": 92,
+    "timeSignature": "4/4",
+    "tuning": "Estándar (EADGBE)",
+    "isPrivateDemo": true,
+    "notes": "Estructura poética con dos estrofas, estribillo que eleva la emoción y puente reflexivo.",
+    "tags": [
+      "acústico",
+      "composición"
+    ],
+    "lyrics": "## Intro\n[Am]  [F]  [C]  [G]\n\n## Estrofa 1\n[Am] Hay una luz que no sabe apagarse,\n[F] un mapa viejo trazado en la piel.\n[C] Todo lo dicho comienza a doblarse\n[G] como una carta sin nadie a quien ver.\n\n## Estrofa 2\n[Am] Cruza la calle con paso ligero,\n[F] guarda en el pecho la duda y la fe.\n[C] No pide nada quien sabe de enero\n[G] que la verdad nunca vuelve a doler.\n\n## Estribillo\n[F] Y si la voz se desarma en el aire,\n[C] déjala libre que aprenda a volar.\n[G] No hay más abrigo que no ser cobarde,\n[Am] no hay más camino que echar a andar.\n\n## Puente\n[Dm] Todo lo que fuimos queda en esta cuerda,\n[Am] vibrando despacio, buscando su luz.\n[E7] Antes que el silencio vuelva a recordarte...\n\n{tab: 60.62.64.50}\n\n## Estribillo Final\n[F] Y si la voz se desarma en el aire,\n[C] déjala libre que aprenda a volar.\n[G] No hay más abrigo que no ser cobarde,\n[Am] no hay más camino que echar a andar.\n\n## Outro\n[F]  [C]  [G]  [Am]",
+    "createdAt": "2026-12-13T19:30:17.145Z",
+    "updatedAt": "2026-12-13T19:32:25.114Z"
+  },
+  {
     "id": "la-suerte-a-su-modo",
     "title": "La suerte, a su modo",
     "status": "published",
@@ -34821,11 +34841,6 @@
     ],
     "primaryAudioTakeId": "take-1796926784827-o1wl",
     "notes": "Álbum original: 7 motivos",
-    "tags": [
-      "acústico",
-      "maqueta"
-    ],
-    "lyrics": "Hay belleza en lo que no termina,\nen la canción que queda a mitad,\nen la taza sin beber,\nen la puerta que no se cierra del todo.\n\nEn Japón existe una palabra\npara lo imperfecto, para lo incompleto,\nwabi-sabi, llaman belleza\na lo roto, a lo que se deshace.\n\nLo incompleto no es fracaso,\nes respiración, es espacio,\nes el lugar donde cabe la esperanza,\ndonde florece lo inesperado.\nDéjame ser inacabado,\ndéjame ser borrador,\nque en mis líneas borrosas\nvive la verdad más limpia.\n\nMi vecino pinta cuadros sin terminar,\nlos deja a medio hacer,\ndice que el ojo del que mira\ncompleta lo que su pincel no afina\n\nAsí soy yo: un verso sin punto,\nuna pregunta sin respuesta,\nun silencio que invita\na que otro lo haga canción.\n\nLo incompleto no es fracaso,\nes respiración, es espacio,\nlugar donde cabe la esperanza,\ndonde florece lo inesperado.\nDéjame ser inacabado,\ndéjame ser borrador,\nque en mis líneas borrosas\nvive la verdad más limpia.\n\nPerfección es museo,\nincompleto es oportunidad,\nPerfección es tumba,\nimperfección es latido.\n\nSoy inacabado y estoy vivo,\nsoy borrador y estoy completo.",
     "lrc": "[00:16.16]Hay belleza en lo que no termina,\n[00:19.78]en la canción que queda a mitad,\n[00:23.89]en la taza sin beber,\n[00:27.26]en la puerta que no se cierra del todo.\n\n[00:33.07]En Japón existe una palabra\n[00:36.75]para lo imperfecto, para lo incompleto,\n[00:40.54]wabi-sabi, llaman belleza\n[00:44.01]a lo roto, a lo que se deshace.\n\n[00:47.90]Lo incompleto no es fracaso,\n[00:50.10]es respiración, es espacio,\n[00:52.11]es el lugar donde cabe la esperanza,\n[00:54.53]donde florece lo inesperado.\n[00:56.78]Déjame ser inacabado,\n[00:58.68]déjame ser borrador,\n[01:00.34]que en mis líneas borrosas\n[01:02.89]vive la verdad más limpia.\n\n[01:08.94]Mi vecino pinta cuadros sin terminar,\n[01:12.04]los deja a medio hacer,\n[01:15.08]dice que el ojo del que mira\n[01:18.04]completa lo que su pincel no afina\n\n[01:24.10]Así soy yo: un verso sin punto,\n[01:27.29]una pregunta sin respuesta,\n[01:29.47]un silencio que invita\n[01:31.93]a que otro lo haga canción.\n\n[01:37.18]Lo incompleto no es fracaso,\n[01:39.23]es respiración, es espacio,\n[01:41.29]lugar donde cabe la esperanza,\n[01:43.72]donde florece lo inesperado.\n[01:45.85]Déjame ser inacabado,\n[01:47.69]déjame ser borrador,\n[01:49.54]que en mis líneas borrosas\n[01:51.94]vive la verdad más limpia.\n\n[01:57.18]Perfección es museo,\n[01:59.01]incompleto es oportunidad,\n[02:01.55]Perfección es tumba,\n[02:03.47]imperfección es latido.\n\n[02:07.13]Soy inacabado y estoy vivo,\n[02:11.19]soy borrador y estoy completo.",
     "audioAnalysis": {
       "analyzedAt": "2026-12-10T18:19:59.566Z",
@@ -35684,6 +35699,11 @@
       ],
       "musicalNotes": "Tonalidad B analizada con Essentia WASM."
     },
+    "tags": [
+      "acústico",
+      "maqueta"
+    ],
+    "lyrics": "Hay belleza en lo que no termina,\nen la canción que queda a mitad,\nen la taza sin beber,\nen la puerta que no se cierra del todo.\n\nEn Japón existe una palabra\npara lo imperfecto, para lo incompleto,\nwabi-sabi, llaman belleza\na lo roto, a lo que se deshace.\n\nLo incompleto no es fracaso,\nes respiración, es espacio,\nes el lugar donde cabe la esperanza,\ndonde florece lo inesperado.\nDéjame ser inacabado,\ndéjame ser borrador,\nque en mis líneas borrosas\nvive la verdad más limpia.\n\nMi vecino pinta cuadros sin terminar,\nlos deja a medio hacer,\ndice que el ojo del que mira\ncompleta lo que su pincel no afina\n\nAsí soy yo: un verso sin punto,\nuna pregunta sin respuesta,\nun silencio que invita\na que otro lo haga canción.\n\nLo incompleto no es fracaso,\nes respiración, es espacio,\nlugar donde cabe la esperanza,\ndonde florece lo inesperado.\nDéjame ser inacabado,\ndéjame ser borrador,\nque en mis líneas borrosas\nvive la verdad más limpia.\n\nPerfección es museo,\nincompleto es oportunidad,\nPerfección es tumba,\nimperfección es latido.\n\nSoy inacabado y estoy vivo,\nsoy borrador y estoy completo.",
     "createdAt": "2026-12-10T18:20:05.235Z",
     "updatedAt": "2026-12-10T18:20:14.311Z"
   },
@@ -46264,11 +46284,6 @@
     ],
     "primaryAudioTakeId": "take-1796926211532-k6si",
     "notes": "Álbum original: Inéditas",
-    "tags": [
-      "acústico",
-      "maqueta"
-    ],
-    "lyrics": "Suena el día, ya son las seis,\nel portátil brilla antes de la luz.\nCafé frío en la mesa, el reloj apura,\nel silencio se cuela en mi blues.\nMensajes flotan, la pantalla me envuelve,\nel tiempo se escurre, ¿dónde estoy?\nAtrapado en la rueda,\ntecleando sin parar,\nla silla es mi condena,\nmi casa, un club de jazz.\n\nSe me escapan los días\nentre teclas y café,\nsoy preso de la rutina\ny no sé cómo volver.\n\nComida entre acordes, migas en el teclado,\nafuera hay un mundo y aquí todo es cuadrado.\nEl reloj se burla, la espalda se queja,\ny el eco en el pasillo me invita a pensar.\n\nNotificaciones, el chat no descansa,\nprometí desconectar, vuelvo a caer.\n\nAtrapado en la rueda,\ntecleando sin parar,\nla silla es mi condena,\nmi casa, un club de jazz.\nQuizá si cierro todo,\nquizá si apago el ruido,\npueda oír mi nombre\ny salir del laberinto.\n\nPero el miedo a perder\nme vuelve a encadenar,\ny sigo aquí sentado\nsin saber cómo escapar.\n\nAtrapado en la rueda,\ntecleando sin parar,\nla silla es mi condena,\nmi casa, un club de jazz.\nSé que puedo ser libre,\nvolver a improvisar,\nhay vida más allá,\ny la quiero abrazar.",
     "lrc": "[00:09.07]Suena el día, ya son las seis,\n[00:12.75]el portátil brilla antes de la luz.\n[00:16.87]Café frío en la mesa, el reloj apura,\n[00:20.98]el silencio se cuela en mi blues.\n[00:24.19]\n[00:25.41]Mensajes flotan, la pantalla me envuelve,\n[00:29.45]el tiempo se escurre, ¿dónde estoy?\n[00:32.25]\n[00:33.53]Atrapado en la rueda,\n[00:35.66]tecleando sin parar,\n[00:37.77]la silla es mi condena,\n[00:39.80]mi casa, un club de jazz.\n\n[00:42.12]Se me escapan los días\n[00:43.82]entre teclas y café,\n[00:46.08]soy preso de la rutina\n[00:48.86]y no sé cómo volver.\n\n[00:52.66]Comida entre acordes, migas en el teclado,\n[00:56.58]afuera hay un mundo y aquí todo es cuadrado.\n[01:00.25]El reloj se burla, la espalda se queja,\n[01:04.51]y el eco en el pasillo me invita a pensar.\n\n[01:08.57]Notificaciones, el chat no descansa,\n[01:12.61]prometí desconectar, vuelvo a caer.\n\n[01:16.90]Atrapado en la rueda,\n[01:19.14]tecleando sin parar,\n[01:21.23]la silla es mi condena,\n[01:23.24]mi casa, un club de jazz.\n[01:26.16]\n[01:33.44]Quizá si cierro todo,\n[01:37.28]quizá si apago el ruido,\n[01:41.45]pueda oír mi nombre\n[01:44.60]y salir del laberinto.\n\n[01:49.88]Pero el miedo a perder\n[01:52.31]me vuelve a encadenar,\n[01:54.45]y sigo aquí sentado\n[01:56.18]sin saber cómo escapar.\n\n[01:58.24]Atrapado en la rueda,\n[02:00.51]tecleando sin parar,\n[02:02.65]la silla es mi condena,\n[02:04.64]mi casa, un club de jazz.\n[02:07.33]\n[02:14.14]Sé que puedo ser libre,\n[02:16.39]volver a improvisar,\n[02:18.61]hay vida más allá,\n[02:20.42]y la quiero abrazar.",
     "audioAnalysis": {
       "analyzedAt": "2026-12-10T18:10:51.225Z",
@@ -47410,6 +47425,11 @@
       ],
       "musicalNotes": "Tonalidad G analizada con Essentia WASM."
     },
+    "tags": [
+      "acústico",
+      "maqueta"
+    ],
+    "lyrics": "Suena el día, ya son las seis,\nel portátil brilla antes de la luz.\nCafé frío en la mesa, el reloj apura,\nel silencio se cuela en mi blues.\nMensajes flotan, la pantalla me envuelve,\nel tiempo se escurre, ¿dónde estoy?\nAtrapado en la rueda,\ntecleando sin parar,\nla silla es mi condena,\nmi casa, un club de jazz.\n\nSe me escapan los días\nentre teclas y café,\nsoy preso de la rutina\ny no sé cómo volver.\n\nComida entre acordes, migas en el teclado,\nafuera hay un mundo y aquí todo es cuadrado.\nEl reloj se burla, la espalda se queja,\ny el eco en el pasillo me invita a pensar.\n\nNotificaciones, el chat no descansa,\nprometí desconectar, vuelvo a caer.\n\nAtrapado en la rueda,\ntecleando sin parar,\nla silla es mi condena,\nmi casa, un club de jazz.\nQuizá si cierro todo,\nquizá si apago el ruido,\npueda oír mi nombre\ny salir del laberinto.\n\nPero el miedo a perder\nme vuelve a encadenar,\ny sigo aquí sentado\nsin saber cómo escapar.\n\nAtrapado en la rueda,\ntecleando sin parar,\nla silla es mi condena,\nmi casa, un club de jazz.\nSé que puedo ser libre,\nvolver a improvisar,\nhay vida más allá,\ny la quiero abrazar.",
     "createdAt": "2026-12-10T18:10:54.329Z",
     "updatedAt": "2026-12-10T18:11:02.876Z"
   },
