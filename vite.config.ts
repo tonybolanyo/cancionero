@@ -328,9 +328,11 @@ export default defineConfig(() => {
       alias: {
         '@': path.resolve(rootDir, '.')
       },
-      dedupe: ['react', 'react-dom']
+      dedupe: ['react', 'react-dom', 'react/jsx-runtime', 'react/jsx-dev-runtime']
     },
     optimizeDeps: {
+      entries: ['index.html', 'src/main.tsx'],
+      holdUntilCrawlEnd: true,
       include: [
         'react',
         'react-dom',
@@ -344,7 +346,13 @@ export default defineConfig(() => {
         'recharts',
         'firebase/app',
         'firebase/auth',
-        'web-audio-beat-detector'
+        'web-audio-beat-detector',
+        '@audio/beat',
+        'katex',
+        'marked',
+        'mermaid',
+        'essentia.js/dist/essentia.js-core.es.js',
+        'essentia.js/dist/essentia-wasm.web.js'
       ],
       exclude: ['@huggingface/transformers']
     },
