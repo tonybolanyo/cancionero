@@ -155,7 +155,8 @@ describe('UX-03: Unified CSS design tokens & accessible dialogs replacing native
       'src/components/LrcSyncAssistant.tsx',
       'src/components/ChromaticTunerModal.tsx',
       'src/components/SyncedLyrics.tsx',
-      'src/components/editor/SongExportActions.tsx'
+      'src/components/editor/SongExportActions.tsx',
+      'src/components/editor/TabBuilderModal.tsx'
     ];
 
     it('wraps all application modal components in AccessibleModal', () => {

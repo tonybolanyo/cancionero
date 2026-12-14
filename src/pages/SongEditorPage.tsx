@@ -138,6 +138,82 @@ interface SongEditorPageProps {
   onDelete?: (song: Song) => void;
 }
 
+export interface SongFormSignatureInput {
+  editorMode: 'studio' | 'markdown';
+  rawMarkdown: string;
+  title: string;
+  status: SongStatus;
+  selectedAlbumId: string;
+  trackNumber: number | '';
+  year: number;
+  month: number | undefined;
+  genre: string;
+  key: string;
+  tempo: string;
+  timeSignature: string;
+  tuning: string;
+  duration: string;
+  spotifyUrl: string;
+  appleMusicUrl: string;
+  youtubeUrl: string;
+  soundcloudUrl: string;
+  audioUrl: string;
+  driveFileId: string;
+  driveFileName: string;
+  isPrivateDemo: boolean;
+  primaryAudioTakeId: string | undefined;
+  audioTakesCount: number;
+  notes: string;
+  tags: string[];
+  lyrics: string;
+  lrc: string;
+  savedAudioAnalysisAt: string;
+}
+
+function buildSongEditorSignature(input: SongFormSignatureInput): string {
+  if (input.editorMode === 'markdown') {
+    return JSON.stringify({
+      mode: 'markdown',
+      rawMarkdown: input.rawMarkdown,
+      selectedAlbumId: input.selectedAlbumId,
+      trackNumber: input.trackNumber,
+      primaryAudioTakeId: input.primaryAudioTakeId || '',
+      audioTakesCount: input.audioTakesCount
+    });
+  }
+  const normalizedAudioUrl = input.audioUrl.startsWith('blob:') ? '' : input.audioUrl;
+  return JSON.stringify({
+    mode: 'studio',
+    title: input.title,
+    status: input.status,
+    selectedAlbumId: input.selectedAlbumId,
+    trackNumber: input.trackNumber,
+    year: input.year,
+    month: input.month ?? null,
+    genre: input.genre,
+    key: input.key,
+    tempo: input.tempo,
+    timeSignature: input.timeSignature,
+    tuning: input.tuning,
+    duration: input.duration,
+    spotifyUrl: input.spotifyUrl,
+    appleMusicUrl: input.appleMusicUrl,
+    youtubeUrl: input.youtubeUrl,
+    soundcloudUrl: input.soundcloudUrl,
+    audioUrl: normalizedAudioUrl,
+    driveFileId: input.driveFileId,
+    driveFileName: input.driveFileName,
+    isPrivateDemo: input.isPrivateDemo,
+    primaryAudioTakeId: input.primaryAudioTakeId || '',
+    audioTakesCount: input.audioTakesCount,
+    notes: input.notes,
+    tags: input.tags,
+    lyrics: input.lyrics,
+    lrc: input.lrc,
+    savedAudioAnalysisAt: input.savedAudioAnalysisAt
+  });
+}
+
 export const SongEditorPage: React.FC<SongEditorPageProps> = ({
   song,
   existingSongs = [],
@@ -146,7 +222,7 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
   initialAudioFile,
   onSave
 }) => {
-  const { navigate, goBack, goToCatalog, previousRoute, canGoBack } = useAppNavigation();
+  const { navigate, goBack, goToCatalog, previousRoute, canGoBack, registerNavigationGuard } = useAppNavigation();
   const { register, unregister } = useKeyboardShortcuts();
   const {
     token,
@@ -285,55 +361,120 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
   const chordProInputRef = useRef<HTMLInputElement | null>(null);
   const feedbackTimeoutRef = useRef<number | null>(null);
   const processedInitialAudioRef = useRef<File | null>(null);
+  const dirtyBypassRef = useRef<boolean>(false);
+  const [baselineSignature, setBaselineSignature] = useState<string>('');
 
   // Initialize fields on load or change
   useEffect(() => {
+    dirtyBypassRef.current = false;
     if (song) {
+      const resolvedAlbumId = song.albumId || initialAlbumId || '';
+      const resolvedTrackNumber = song.trackNumber ?? '';
+      const resolvedMonth = normalizeMonth(song.month);
+      const resolvedGenre = song.genre || 'Canción de Autor';
+      const resolvedKey = song.key || 'Am';
+      const resolvedTempo = song.tempo ? song.tempo.toString() : '96';
+      const resolvedTimeSig = song.timeSignature || '4/4';
+      const resolvedTuning = song.tuning || 'Estándar (EADGBE)';
+      const resolvedDuration = song.duration || '';
+      const resolvedSpotify = song.spotifyUrl || '';
+      const resolvedApple = song.appleMusicUrl || '';
+      const resolvedYoutube = song.youtubeUrl || '';
+      const resolvedSoundcloud = song.soundcloudUrl || '';
+      const initialTakes = getSongAudioTakes(song);
+      const initialPrimaryId = song.primaryAudioTakeId || initialTakes[0]?.id;
+      const resolvedAudioUrl = song.audioUrl || '';
+      const resolvedDriveFileId = song.driveFileId || '';
+      const resolvedDriveFileName = song.driveFileName || '';
+      const resolvedPrivateDemo = song.isPrivateDemo ?? true;
+      const resolvedNotes = song.notes || '';
+      const resolvedLrc = song.lrc || '';
+      const resolvedTags = song.tags || [];
+      const resolvedMd = songToMarkdown(song);
+
       setId(song.id);
       setTitle(song.title);
       setStatus(song.status);
-      setSelectedAlbumId(song.albumId || initialAlbumId || '');
-      setTrackNumber(song.trackNumber ?? '');
+      setSelectedAlbumId(resolvedAlbumId);
+      setTrackNumber(resolvedTrackNumber);
       setYear(song.year);
-      setMonth(normalizeMonth(song.month));
-      setGenre(song.genre || 'Canción de Autor');
-      setKey(song.key || 'Am');
-      setTempo(song.tempo ? song.tempo.toString() : '96');
-      setTimeSignature(song.timeSignature || '4/4');
-      setTuning(song.tuning || 'Estándar (EADGBE)');
-      setDuration(song.duration || '');
-      setSpotifyUrl(song.spotifyUrl || '');
-      setAppleMusicUrl(song.appleMusicUrl || '');
-      setYoutubeUrl(song.youtubeUrl || '');
-      setSoundcloudUrl(song.soundcloudUrl || '');
-      const initialTakes = getSongAudioTakes(song);
-      const initialPrimaryId = song.primaryAudioTakeId || initialTakes[0]?.id;
+      setMonth(resolvedMonth);
+      setGenre(resolvedGenre);
+      setKey(resolvedKey);
+      setTempo(resolvedTempo);
+      setTimeSignature(resolvedTimeSig);
+      setTuning(resolvedTuning);
+      setDuration(resolvedDuration);
+      setSpotifyUrl(resolvedSpotify);
+      setAppleMusicUrl(resolvedApple);
+      setYoutubeUrl(resolvedYoutube);
+      setSoundcloudUrl(resolvedSoundcloud);
       setAudioTakes(initialTakes);
       setPrimaryAudioTakeId(initialPrimaryId);
       setActiveTakeId(initialPrimaryId || null);
-      setAudioUrl(song.audioUrl || '');
-      setDriveFileId(song.driveFileId || '');
-      setDriveFileName(song.driveFileName || '');
-      setIsPrivateDemo(song.isPrivateDemo ?? true);
-      setNotes(song.notes || '');
+      setAudioUrl(resolvedAudioUrl);
+      setDriveFileId(resolvedDriveFileId);
+      setDriveFileName(resolvedDriveFileName);
+      setIsPrivateDemo(resolvedPrivateDemo);
+      setNotes(resolvedNotes);
       setLyrics(song.lyrics);
-      setLrc(song.lrc || '');
-      setTags(song.tags || []);
-      setRawMarkdown(songToMarkdown(song));
+      setLrc(resolvedLrc);
+      setTags(resolvedTags);
+      setRawMarkdown(resolvedMd);
       setCommitMessage(`feat: actualizar canción "${song.title}"`);
       setSavedAudioAnalysis(song.audioAnalysis || null);
       setLyricsUndoHistory(null);
       if (song.audioAnalysis?.chords && song.audioAnalysis.chords.length > 0) {
         setDetectedChords(song.audioAnalysis.chords);
       }
+
+      setBaselineSignature(
+        buildSongEditorSignature({
+          editorMode: 'studio',
+          rawMarkdown: resolvedMd,
+          title: song.title,
+          status: song.status,
+          selectedAlbumId: resolvedAlbumId,
+          trackNumber: resolvedTrackNumber,
+          year: song.year,
+          month: resolvedMonth,
+          genre: resolvedGenre,
+          key: resolvedKey,
+          tempo: resolvedTempo,
+          timeSignature: resolvedTimeSig,
+          tuning: resolvedTuning,
+          duration: resolvedDuration,
+          spotifyUrl: resolvedSpotify,
+          appleMusicUrl: resolvedApple,
+          youtubeUrl: resolvedYoutube,
+          soundcloudUrl: resolvedSoundcloud,
+          audioUrl: resolvedAudioUrl,
+          driveFileId: resolvedDriveFileId,
+          driveFileName: resolvedDriveFileName,
+          isPrivateDemo: resolvedPrivateDemo,
+          primaryAudioTakeId: initialPrimaryId,
+          audioTakesCount: initialTakes.length,
+          notes: resolvedNotes,
+          tags: resolvedTags,
+          lyrics: song.lyrics,
+          lrc: resolvedLrc,
+          savedAudioAnalysisAt: song.audioAnalysis?.analyzedAt || ''
+        })
+      );
     } else {
       draftStorageKeyRef.current = `draft-${Date.now()}`;
+      const defaultYear = new Date().getFullYear();
+      const defaultAlbumId = initialAlbumId || '';
+      const defaultLyrics =
+        `## Intro\n[Am]  [G]  [F]  [E7]\n\n## Estrofa 1\n[Am] Escribe aquí el primer verso de la canción...\n[G] Segundo verso con acordes anotados\n\n## Estribillo\n[C] Y aquí el estribillo que eleva la voz...\n[G] Con notas claras y verdades pequeñas.`;
+      const defaultTags = ['acústico', 'maqueta'];
+
       setId('');
       setTitle('');
       setStatus('draft');
-      setSelectedAlbumId(initialAlbumId || '');
+      setSelectedAlbumId(defaultAlbumId);
       setTrackNumber('');
-      setYear(new Date().getFullYear());
+      setYear(defaultYear);
       setMonth(undefined);
       setGenre('Canción de Autor');
       setKey('Am');
@@ -353,15 +494,47 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
       setDriveFileName('');
       setIsPrivateDemo(true);
       setNotes('');
-      setLyrics(
-        `## Intro\n[Am]  [G]  [F]  [E7]\n\n## Estrofa 1\n[Am] Escribe aquí el primer verso de la canción...\n[G] Segundo verso con acordes anotados\n\n## Estribillo\n[C] Y aquí el estribillo que eleva la voz...\n[G] Con notas claras y verdades pequeñas.`
-      );
+      setLyrics(defaultLyrics);
       setLrc('');
-      setTags(['acústico', 'maqueta']);
+      setTags(defaultTags);
       setCommitMessage('feat: nueva composición en el cancionero');
       setSavedAudioAnalysis(null);
       setLyricsUndoHistory(null);
       setDetectedChords([]);
+
+      setBaselineSignature(
+        buildSongEditorSignature({
+          editorMode: 'studio',
+          rawMarkdown: '',
+          title: '',
+          status: 'draft',
+          selectedAlbumId: defaultAlbumId,
+          trackNumber: '',
+          year: defaultYear,
+          month: undefined,
+          genre: 'Canción de Autor',
+          key: 'Am',
+          tempo: '96',
+          timeSignature: '4/4',
+          tuning: 'Estándar (EADGBE)',
+          duration: '',
+          spotifyUrl: '',
+          appleMusicUrl: '',
+          youtubeUrl: '',
+          soundcloudUrl: '',
+          audioUrl: '',
+          driveFileId: '',
+          driveFileName: '',
+          isPrivateDemo: true,
+          primaryAudioTakeId: undefined,
+          audioTakesCount: 0,
+          notes: '',
+          tags: defaultTags,
+          lyrics: defaultLyrics,
+          lrc: '',
+          savedAudioAnalysisAt: ''
+        })
+      );
     }
   }, [song, initialAlbumId]);
 
@@ -922,6 +1095,7 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
       }
 
       onSave(persistedSong, pushResult);
+      dirtyBypassRef.current = true;
       if (
         canGoBack &&
         previousRoute?.name === 'song-detail' &&
@@ -934,6 +1108,88 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
     },
     [pushToGitHub, isAuthor, isAuthenticated, token, user, song, existingSongs, albums, commitMessage, onSave, navigate, goBack, canGoBack, previousRoute]
   );
+
+  const currentSignature = useMemo(
+    () =>
+      buildSongEditorSignature({
+        editorMode,
+        rawMarkdown,
+        title,
+        status,
+        selectedAlbumId,
+        trackNumber,
+        year,
+        month,
+        genre,
+        key,
+        tempo,
+        timeSignature,
+        tuning,
+        duration,
+        spotifyUrl,
+        appleMusicUrl,
+        youtubeUrl,
+        soundcloudUrl,
+        audioUrl,
+        driveFileId,
+        driveFileName,
+        isPrivateDemo,
+        primaryAudioTakeId,
+        audioTakesCount: audioTakes.length,
+        notes,
+        tags,
+        lyrics,
+        lrc,
+        savedAudioAnalysisAt: savedAudioAnalysis?.analyzedAt || ''
+      }),
+    [
+      editorMode,
+      rawMarkdown,
+      title,
+      status,
+      selectedAlbumId,
+      trackNumber,
+      year,
+      month,
+      genre,
+      key,
+      tempo,
+      timeSignature,
+      tuning,
+      duration,
+      spotifyUrl,
+      appleMusicUrl,
+      youtubeUrl,
+      soundcloudUrl,
+      audioUrl,
+      driveFileId,
+      driveFileName,
+      isPrivateDemo,
+      primaryAudioTakeId,
+      audioTakes.length,
+      notes,
+      tags,
+      lyrics,
+      lrc,
+      savedAudioAnalysis?.analyzedAt
+    ]
+  );
+
+  const isDirty = Boolean(baselineSignature && currentSignature !== baselineSignature);
+
+  useEffect(() => {
+    if (!isAuthor) return;
+    return registerNavigationGuard(
+      'song-editor',
+      () => !dirtyBypassRef.current && isDirty
+    );
+  }, [isAuthor, isDirty, registerNavigationGuard]);
+
+  const editorSyncStatusText = useMemo(() => {
+    if (!song) return 'Nuevo borrador local';
+    if (isAuthenticated || token) return 'Guardado localmente';
+    return 'Guardado en navegador';
+  }, [song, isAuthenticated, token]);
 
   // Save / Submit
   const handleSubmit = useCallback(
@@ -2306,6 +2562,8 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
           onExportMidi={handleExportCurrentMidi}
           onSubmit={() => void handleSubmit()}
           isPushing={isPushing}
+          isDirty={isDirty}
+          syncStatusText={editorSyncStatusText}
           onInsertSection={handleInsertSection}
           hasDetectedChords={hasDetectedChords}
           detectedChordsCount={detectedChordsCount}

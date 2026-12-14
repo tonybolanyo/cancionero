@@ -382,6 +382,38 @@ export class IndexedDbStore {
     await txDone;
   }
 
+  /**
+   * Removes orphaned audio blobs not referenced by any song/take,
+   * sparing very recent blobs (< 5 min) in case an editor save is pending.
+   */
+  static async pruneOrphanAudioBlobs(
+    activeBlobKeys: Set<string>,
+    minAgeMs: number = 5 * 60 * 1000
+  ): Promise<number> {
+    if (!this.isAvailable()) return 0;
+    const db = await this.open();
+    if (!db.objectStoreNames.contains(STORE_AUDIO_BLOBS)) return 0;
+
+    const tx = db.transaction(STORE_AUDIO_BLOBS, 'readwrite');
+    const txDone = transactionToPromise(tx);
+    const store = tx.objectStore(STORE_AUDIO_BLOBS);
+    const records = await requestToPromise<StoredAudioBlobRecord[]>(store.getAll());
+    const cutoffMs = Date.now() - minAgeMs;
+    let deletedCount = 0;
+
+    for (const rec of records || []) {
+      if (!rec?.id || activeBlobKeys.has(rec.id)) continue;
+      const createdMs = Date.parse(rec.createdAt || '');
+      if (!Number.isFinite(createdMs) || createdMs <= cutoffMs) {
+        store.delete(rec.id);
+        deletedCount++;
+      }
+    }
+
+    await txDone;
+    return deletedCount;
+  }
+
   static async clearAll(): Promise<void> {
     if (!this.isAvailable()) return;
     const db = await this.open();
@@ -399,4 +431,16 @@ export class IndexedDbStore {
     }
     await txDone;
   }
+}
+
+export function isQuotaExceededError(err: unknown): boolean {
+  if (!err || typeof err !== 'object') return false;
+  const e = err as { name?: string; code?: number; message?: string };
+  return (
+    e.name === 'QuotaExceededError' ||
+    e.name === 'NS_ERROR_DOM_QUOTA_REACHED' ||
+    e.code === 22 ||
+    e.code === 1014 ||
+    String(e.message || '').toLowerCase().includes('quota')
+  );
 }

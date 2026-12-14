@@ -25,6 +25,7 @@ import {
 } from '../lib/docs/fundamentosContent';
 import { getDocRoutePath } from '../lib/docs/fundamentosMeta';
 import { renderFundamentosMarkdownToHtml } from '../lib/docs/markdownHtml';
+import { ErrorBoundary } from '../components/ErrorBoundary';
 
 interface DocsPageProps {
   slug?: string;
@@ -416,12 +417,18 @@ export const DocsPage: React.FC<DocsPageProps> = ({ slug }) => {
           )}
 
           {/* Rendered Markdown HTML */}
-          <div
-            ref={articleRef}
-            onClick={handleArticleClick}
-            className="doc-prose"
-            dangerouslySetInnerHTML={{ __html: renderedHtml }}
-          />
+          <ErrorBoundary
+            compact
+            resetKey={`${activeDoc.slug || 'index'}-${theme}`}
+            title="No se pudo renderizar esta sección del documento"
+          >
+            <div
+              ref={articleRef}
+              onClick={handleArticleClick}
+              className="doc-prose"
+              dangerouslySetInnerHTML={{ __html: renderedHtml }}
+            />
+          </ErrorBoundary>
 
           {/* Previous / Next Chapter Pagination */}
           {(activeDoc.prev || activeDoc.next) && (

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useId, useMemo, useState } from 'react';
 import { Guitar, Plus, RotateCcw, Trash2, X } from 'lucide-react';
 import {
   ParsedTabBlock,
@@ -13,6 +13,7 @@ import {
   TabOrnament
 } from '../../lib/music/tabNotation';
 import { TabDiagramBlock } from '../TabDiagramBlock';
+import { AccessibleModal } from '../modals/AccessibleModal';
 
 export type TabOutputFormat = 'compact-block' | 'inline' | 'ascii-block';
 
@@ -84,19 +85,8 @@ export const TabBuilderModal: React.FC<TabBuilderModalProps> = ({
   const [activeLinkFromPrev, setActiveLinkFromPrev] = useState<TabLinkTechnique | null>(null);
   const [vibratoActive, setVibratoActive] = useState<boolean>(false);
 
+  const titleId = useId();
   const profile = useMemo(() => resolveTabProfile(instrument, tuning), [instrument, tuning]);
-
-  useEffect(() => {
-    if (!isOpen) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.stopPropagation();
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isOpen, onClose]);
 
   const switchInstrument = (nextInst: TabInstrument) => {
     const nextProfile = resolveTabProfile(nextInst, tuning);
@@ -233,23 +223,20 @@ export const TabBuilderModal: React.FC<TabBuilderModalProps> = ({
     : null;
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/60 backdrop-blur-xs"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Constructor interactivo de punteos y tablaturas"
-      onClick={onClose}
+    <AccessibleModal
+      isOpen={isOpen}
+      onClose={onClose}
+      titleId={titleId}
+      zIndexClass="z-50"
+      backdropClassName="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/70 backdrop-blur-sm animate-fadeIn"
+      panelClassName="w-full max-w-4xl max-h-[92vh] flex flex-col rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-strong)] shadow-2xl overflow-hidden text-[var(--text-primary)]"
     >
-      <div
-        className="w-full max-w-4xl max-h-[92vh] flex flex-col rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-strong)] shadow-2xl overflow-hidden"
-        onClick={(e) => e.stopPropagation()}
-      >
         {/* Header */}
         <div className="px-5 py-3.5 border-b border-[var(--border-subtle)] bg-[var(--bg-surface-subtle)] flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
             <Guitar className="w-4 h-4 text-[var(--accent-primary)] shrink-0" />
             <div className="min-w-0">
-              <h3 className="text-sm font-bold text-[var(--text-primary)] truncate">
+              <h3 id={titleId} className="text-sm font-bold text-[var(--text-primary)] truncate">
                 Constructor de Punteos y Arreglos
               </h3>
               <p className="text-[11px] text-[var(--text-muted)] truncate">
@@ -549,7 +536,6 @@ export const TabBuilderModal: React.FC<TabBuilderModalProps> = ({
             </button>
           </div>
         </div>
-      </div>
-    </div>
+    </AccessibleModal>
   );
 };

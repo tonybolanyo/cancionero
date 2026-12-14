@@ -4,7 +4,7 @@ import { INITIAL_SONGS } from '../data/initialSongs';
 import { INITIAL_ALBUMS } from '../data/initialAlbums';
 import { songToMarkdown, markdownToSong, isValidPlayableAudioUrl } from '../utils/markdownParser';
 import { isStoredSessionAuthorized, AUTHORIZED_GITHUB_USER } from '../utils/authConfig';
-import { IndexedDbStore, KV_KEYS, MigrationBundle, DeletedSongTombstone } from './indexedDbStore';
+import { IndexedDbStore, KV_KEYS, MigrationBundle, DeletedSongTombstone, isQuotaExceededError } from './indexedDbStore';
 import { sortAlbumsByPublishedDesc } from '../utils/catalogSorting';
 import { compareYearMonth } from '../utils/releaseDate';
 import {
@@ -19,6 +19,11 @@ import {
   encodeBackupArchive,
   decodeBackupArchive
 } from '../utils/backupCompression';
+import {
+  sanitizeRemoteAlbums,
+  sanitizeRemoteSetlists,
+  sanitizeRemoteSongs
+} from '../utils/catalogValidation';
 
 export const STORAGE_KEY_SONGS = 'tony_cancionero_songs_v1';
 export const STORAGE_KEY_ALBUMS = 'tony_cancionero_albums_v1';
@@ -124,11 +129,24 @@ function safeReadLocalStorageJson<T>(key: string): T | null {
   }
 }
 
+let lastQuotaToastAt = 0;
+
+function notifyStorageQuotaExceeded(context: string): void {
+  if (typeof window === 'undefined' || typeof window.dispatchEvent !== 'function') return;
+  const now = Date.now();
+  if (now - lastQuotaToastAt < 30_000) return;
+  lastQuotaToastAt = now;
+  window.dispatchEvent(new CustomEvent('cancionero:storage-quota-exceeded', { detail: { context } }));
+}
+
 function safeWriteLocalStorageJson(key: string, value: unknown): void {
   try {
     if (typeof localStorage === 'undefined') return;
     localStorage.setItem(key, JSON.stringify(value));
   } catch (err) {
+    if (isQuotaExceededError(err)) {
+      notifyStorageQuotaExceeded(`localStorage:${key}`);
+    }
     console.warn(`Failed to write localStorage key "${key}":`, err);
   }
 }
@@ -205,11 +223,28 @@ export class StorageService {
     return md;
   }
 
+  private static collectReferencedAudioBlobKeys(songs: Song[]): Set<string> {
+    const keys = new Set<string>();
+    for (const song of songs || []) {
+      if (Array.isArray(song.audioTakes)) {
+        for (const take of song.audioTakes) {
+          if (take?.localBlobKey && typeof take.localBlobKey === 'string') {
+            keys.add(take.localBlobKey);
+          }
+        }
+      }
+    }
+    return keys;
+  }
+
   private static enqueueDbWrite(task: () => Promise<void>): void {
     if (!IndexedDbStore.isAvailable()) return;
     this.writeQueue = this.writeQueue
       .then(() => task())
       .catch(err => {
+        if (isQuotaExceededError(err)) {
+          notifyStorageQuotaExceeded('indexedDB');
+        }
         console.warn('IndexedDB persistence write failed:', err);
       });
   }
@@ -453,6 +488,10 @@ export class StorageService {
 
     this.isHydrated = true;
     await this.writeQueue;
+
+    // Best-effort pruning of orphaned local audio blobs not referenced by any remaining song
+    const activeBlobKeys = this.collectReferencedAudioBlobKeys(this.cache.songs || []);
+    void IndexedDbStore.pruneOrphanAudioBlobs(activeBlobKeys).catch(() => {});
   }
 
   private static buildSnapshotRecord(songs: Song[]): Record<string, string> {
@@ -973,6 +1012,10 @@ export class StorageService {
     if (IndexedDbStore.isAvailable()) {
       const orderIds = filtered.map(s => s.id);
       this.enqueueDbWrite(() => IndexedDbStore.deleteSong(id, orderIds));
+      const activeBlobKeys = this.collectReferencedAudioBlobKeys(filtered);
+      this.enqueueDbWrite(async () => {
+        await IndexedDbStore.pruneOrphanAudioBlobs(activeBlobKeys, 0);
+      });
     } else {
       safeWriteLocalStorageJson(STORAGE_KEY_SONGS, filtered);
     }
@@ -1519,26 +1562,25 @@ export class StorageService {
       );
 
       let addedOrUpdated = 0;
-      if (incomingSongs.length > 0) {
+      const cleanIncomingSongs = sanitizeRemoteSongs(incomingSongs);
+      if (cleanIncomingSongs.length > 0) {
         const existing = this.getSongs();
         const existingMap = new Map(existing.map(s => [s.id, s]));
         const deletedMap = { ...this.getDeletedSongs() };
         let deletedChanged = false;
 
-        incomingSongs.forEach(item => {
-          if (item && item.id && item.title) {
-            existingMap.set(item.id, {
-              ...item,
-              status: item.status || 'draft',
-              lyrics: item.lyrics || '',
-              updatedAt: item.updatedAt || new Date().toISOString()
-            });
-            if (deletedMap[item.id]) {
-              delete deletedMap[item.id];
-              deletedChanged = true;
-            }
-            addedOrUpdated++;
+        cleanIncomingSongs.forEach(item => {
+          existingMap.set(item.id, {
+            ...item,
+            status: item.status || 'draft',
+            lyrics: item.lyrics || '',
+            updatedAt: item.updatedAt || new Date().toISOString()
+          });
+          if (deletedMap[item.id]) {
+            delete deletedMap[item.id];
+            deletedChanged = true;
           }
+          addedOrUpdated++;
         });
 
         if (deletedChanged) {
@@ -1550,7 +1592,7 @@ export class StorageService {
 
       let albumsCount = 0;
       if (incomingAlbums && incomingAlbums.length > 0) {
-        const validAlbums = incomingAlbums.filter(a => a && a.id && a.title);
+        const validAlbums = sanitizeRemoteAlbums(incomingAlbums);
         if (validAlbums.length > 0) {
           const existingAlbums = this.getAlbums();
           const albumMap = new Map(existingAlbums.map(a => [a.id, a]));
@@ -1568,7 +1610,7 @@ export class StorageService {
 
       let setlistsCount = 0;
       if (incomingSetlists && incomingSetlists.length > 0) {
-        const validSetlists = incomingSetlists.filter(s => s && s.id && s.name && Array.isArray(s.songIds));
+        const validSetlists = sanitizeRemoteSetlists(incomingSetlists);
         if (validSetlists.length > 0) {
           const existingSetlists = this.getSetlists();
           const setlistMap = new Map(existingSetlists.map(s => [s.id, s]));

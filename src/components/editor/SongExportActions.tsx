@@ -1,7 +1,9 @@
 import React from 'react';
 import {
+  AlertCircle,
   ArrowLeft,
   BookOpen,
+  CheckCircle2,
   Columns,
   Cpu,
   ExternalLink,
@@ -66,6 +68,8 @@ export interface SongExportActionsProps {
   onExportMidi: () => void;
   onSubmit: () => void;
   isPushing: boolean;
+  isDirty?: boolean;
+  syncStatusText?: string;
   onInsertSection: (section: string) => void;
   hasDetectedChords: boolean;
   detectedChordsCount: number;
@@ -118,6 +122,8 @@ export const SongExportActions: React.FC<SongExportActionsProps> = ({
   onExportMidi,
   onSubmit,
   isPushing,
+  isDirty = false,
+  syncStatusText,
   onInsertSection,
   hasDetectedChords,
   detectedChordsCount,
@@ -684,6 +690,28 @@ export const SongExportActions: React.FC<SongExportActionsProps> = ({
             <Save className="w-3.5 h-3.5" />
             <span>{isPushing ? 'Guardando...' : 'Guardar'}</span>
           </button>
+
+          {isDirty ? (
+            <span
+              role="status"
+              aria-live="polite"
+              className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-[var(--state-warning-bg)] text-[var(--state-warning-text)] border border-[var(--state-warning-border)] text-[11px] font-medium whitespace-nowrap shrink-0"
+              title="Tienes cambios sin guardar en el navegador"
+            >
+              <AlertCircle className="w-3 h-3 shrink-0" />
+              <span className="hidden lg:inline">Cambios sin guardar</span>
+              <span className="lg:hidden">Sin guardar</span>
+            </span>
+          ) : syncStatusText ? (
+            <span
+              role="status"
+              aria-live="polite"
+              className="hidden xl:inline-flex items-center gap-1 px-2 py-1 rounded-md bg-[var(--bg-surface-subtle)] text-[var(--text-secondary)] border border-[var(--border-subtle)] text-[11px] font-medium whitespace-nowrap shrink-0"
+            >
+              <CheckCircle2 className="w-3 h-3 text-emerald-500 shrink-0" />
+              <span>{syncStatusText}</span>
+            </span>
+          ) : null}
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5 text-xs">

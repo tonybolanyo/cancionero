@@ -718,9 +718,13 @@ describe('CAL-06: Atomic Git Data API commits, sync reentrancy lock & SHA/timest
 
   it('pushSongFile updates snapshot, clears pending push queue, and records commit without post-push timestamp drift', async () => {
     setRuntimeAuthorSession(true, 'valid_token');
+    const existingBase = makeSong({ id: 'base-repo-song', title: 'Base Repo' });
+    StorageService.saveSongs([existingBase]);
+    StorageService.saveSnapshot([existingBase]);
+
     const newSong = makeSong({
-      id: 'otra-vez-de-viaje',
-      title: 'Otra vez de viaje',
+      id: 'otra-vez-de-viaje-borrador',
+      title: 'Otra vez de viaje (borrador)',
       status: 'draft',
       key: 'G',
       tempo: 67,
@@ -731,7 +735,7 @@ describe('CAL-06: Atomic Git Data API commits, sync reentrancy lock & SHA/timest
 
     const latestSongs = StorageService.upsertSong(newSong, { preserveUpdatedAt: true });
     const persisted = latestSongs.find(s => s.id === newSong.id)!;
-    assert.equal(StorageService.getGitStatus().created.includes('songs/otra-vez-de-viaje.md'), true);
+    assert.equal(StorageService.getGitStatus().created.includes('songs/otra-vez-de-viaje-borrador.md'), true);
 
     global.fetch = (async (input: string | URL | Request, init?: any) => {
       const url = String(input);
@@ -780,7 +784,7 @@ describe('CAL-06: Atomic Git Data API commits, sync reentrancy lock & SHA/timest
     assert.equal(unpushedCount, 0);
     assert.equal(pendingQueue.hasPendingPush, false);
     assert.equal(pendingQueue.totalPendingCount, 0);
-    assert.ok(StorageService.getSnapshot()['otra-vez-de-viaje']);
+    assert.ok(StorageService.getSnapshot()['otra-vez-de-viaje-borrador']);
     assert.equal(StorageService.getCommits()[0]?.hash, 'abc1234');
   });
 

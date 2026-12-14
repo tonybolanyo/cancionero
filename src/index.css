@@ -237,8 +237,8 @@
   /* Texto */
   --text-primary: #f3f4f6;
   --text-secondary: #a1a1aa;
-  --text-tertiary: #71717a;
-  --text-muted: #52525b;
+  --text-tertiary: #8e8e98;
+  --text-muted: #9494a1;
   --text-inverse: #1c1917;
   --text-disabled: #3f3f46;
 
@@ -314,7 +314,7 @@
   --input-border: rgba(255, 255, 255, 0.16);
   --input-border-hover: rgba(255, 255, 255, 0.25);
   --input-border-focus: #fbbf24;
-  --input-placeholder: #52525b;
+  --input-placeholder: #828290;
   --input-disabled-bg: #2a2b35;
   --input-disabled-text: #3f3f46;
 

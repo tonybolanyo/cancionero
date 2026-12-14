@@ -7,6 +7,7 @@ import { ToastData, GitNotificationToast } from '../GitNotificationToast';
 import { ConfirmDialog } from './ConfirmDialog';
 import { DuplicateTitleModal } from './DuplicateTitleModal';
 import type { AssignAlbumTarget } from './AssignSongsToAlbumModal';
+import { ErrorBoundary } from '../ErrorBoundary';
 
 // Lazy-loaded heavy modals so they stay out of the initial bundle
 const GitHubAuthModal = lazy(() =>
@@ -211,13 +212,15 @@ export const AppModals: React.FC<AppModalsProps> = ({
         )}
 
         {isVisualizerModalOpen && visualizerSong && (
-          <SongVideoVisualizerModal
-            song={visualizerSong}
-            albums={albums}
-            allSongs={songs}
-            onSelectOtherSong={onSelectOtherSong}
-            onClose={onCloseVisualizer}
-          />
+          <ErrorBoundary compact onReset={onCloseVisualizer}>
+            <SongVideoVisualizerModal
+              song={visualizerSong}
+              albums={albums}
+              allSongs={songs}
+              onSelectOtherSong={onSelectOtherSong}
+              onClose={onCloseVisualizer}
+            />
+          </ErrorBoundary>
         )}
 
         {assignAlbumSongs && assignAlbumSongs.length > 0 && onAssignSongsToAlbum && onCloseAssignToAlbum && (

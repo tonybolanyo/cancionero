@@ -13,7 +13,8 @@ import {
   ScrollText,
   Pause,
   Guitar,
-  SunMedium
+  SunMedium,
+  SlidersHorizontal
 } from 'lucide-react';
 import { Song } from '../types/song';
 import {
@@ -103,6 +104,7 @@ export const StageModeOverlay: React.FC<StageModeOverlayProps> = ({
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
   const [wakeLockActive, setWakeLockActive] = useState<boolean>(false);
   const [swipeFeedback, setSwipeFeedback] = useState<string | null>(null);
+  const [showMobileStageTools, setShowMobileStageTools] = useState<boolean>(false);
 
   const containerRef = useRef<HTMLDivElement>(null);
   const scrollBodyRef = useRef<HTMLDivElement>(null);
@@ -346,9 +348,10 @@ export const StageModeOverlay: React.FC<StageModeOverlayProps> = ({
     touchStartRef.current = null;
 
     const isHorizontalSwipe =
-      elapsed < 700 &&
-      Math.abs(dx) >= 64 &&
-      Math.abs(dx) > Math.abs(dy) * 1.5;
+      elapsed < 650 &&
+      Math.abs(dx) >= 80 &&
+      Math.abs(dx) > Math.abs(dy) * 2.0 &&
+      Math.abs(dy) < 60;
 
     if (!isHorizontalSwipe) return;
 
@@ -388,81 +391,122 @@ export const StageModeOverlay: React.FC<StageModeOverlayProps> = ({
       aria-modal="true"
       aria-label={`Modo Escenario: ${song.title}`}
     >
-      {/* Top Stage Header */}
-      <header className="px-4 sm:px-6 py-3 bg-[var(--bg-surface)] border-b border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-3 shrink-0">
-        <div className="flex items-center gap-3 min-w-0">
-          {items.length > 1 && (
-            <div className="flex items-center gap-1">
-              <button
-                type="button"
-                disabled={currentIndex === 0}
-                onClick={goToPreviousSong}
-                className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-subtle)] disabled:opacity-35 cursor-pointer disabled:cursor-not-allowed"
-                title="Canción anterior (← / PageUp / Deslizar derecha)"
-                aria-label="Canción anterior"
-              >
-                <ChevronLeft className="w-4 h-4" />
-              </button>
-              <span className="font-mono tabular-nums text-xs px-2 text-[var(--text-muted)]">
-                {currentIndex + 1}/{items.length}
-              </span>
-              <button
-                type="button"
-                disabled={currentIndex >= items.length - 1}
-                onClick={goToNextSong}
-                className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-subtle)] disabled:opacity-35 cursor-pointer disabled:cursor-not-allowed"
-                title="Siguiente canción (→ / PageDown / Deslizar izquierda)"
-                aria-label="Siguiente canción"
-              >
-                <ChevronRight className="w-4 h-4" />
-              </button>
-            </div>
-          )}
+      {/* Top Stage Header — Compact on mobile with collapsible secondary tools */}
+      <header className="px-3 sm:px-6 py-2 sm:py-3 bg-[var(--bg-surface)] border-b border-[var(--border-subtle)] flex flex-col gap-2 shrink-0">
+        <div className="flex items-center justify-between gap-2 sm:gap-3">
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
+            {items.length > 1 && (
+              <div className="flex items-center gap-1 shrink-0">
+                <button
+                  type="button"
+                  disabled={currentIndex === 0}
+                  onClick={goToPreviousSong}
+                  className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-subtle)] disabled:opacity-35 cursor-pointer disabled:cursor-not-allowed"
+                  title="Canción anterior (← / PageUp / Deslizar derecha)"
+                  aria-label="Canción anterior"
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                </button>
+                <span className="font-mono tabular-nums text-xs px-1.5 sm:px-2 text-[var(--text-muted)]">
+                  {currentIndex + 1}/{items.length}
+                </span>
+                <button
+                  type="button"
+                  disabled={currentIndex >= items.length - 1}
+                  onClick={goToNextSong}
+                  className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-subtle)] disabled:opacity-35 cursor-pointer disabled:cursor-not-allowed"
+                  title="Siguiente canción (→ / PageDown / Deslizar izquierda)"
+                  aria-label="Siguiente canción"
+                >
+                  <ChevronRight className="w-4 h-4" />
+                </button>
+              </div>
+            )}
 
-          <div className="min-w-0">
-            <h1 className="font-serif font-bold text-lg sm:text-xl truncate">
-              {song.title}
-            </h1>
-            <div className="text-xs font-mono text-[var(--text-muted)] flex flex-wrap items-center gap-2">
-              <span>
-                Tono: {soundingKey}
-                {semitones !== 0 && ` (${semitones > 0 ? `+${semitones}` : semitones} st)`}
-              </span>
-              {capoFret > 0 && (
-                <>
-                  <span aria-hidden="true">·</span>
-                  <span className="text-[var(--accent-primary)] font-semibold">
-                    Cejilla {capoFret} ({chordShapeWithCapo(soundingKey, capoFret, accidentalPreference)})
-                  </span>
-                </>
-              )}
-              {song.tuning && (
-                <>
-                  <span aria-hidden="true">·</span>
-                  <span>{song.tuning}</span>
-                </>
-              )}
-              {song.tempo && (
-                <>
-                  <span aria-hidden="true">·</span>
-                  <span className="tabular-nums">{song.tempo} BPM</span>
-                </>
-              )}
-              {wakeLockActive && (
-                <>
-                  <span aria-hidden="true">·</span>
-                  <span className="inline-flex items-center gap-1 text-emerald-500">
+            <div className="min-w-0">
+              <h1 className="font-serif font-bold text-base sm:text-xl truncate">
+                {song.title}
+              </h1>
+              <div className="text-[11px] sm:text-xs font-mono text-[var(--text-muted)] flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                <span>
+                  Tono: {soundingKey}
+                  {semitones !== 0 && ` (${semitones > 0 ? `+${semitones}` : semitones} st)`}
+                </span>
+                {capoFret > 0 && (
+                  <>
+                    <span aria-hidden="true">·</span>
+                    <span className="text-[var(--accent-primary)] font-semibold">
+                      Cejilla {capoFret} ({chordShapeWithCapo(soundingKey, capoFret, accidentalPreference)})
+                    </span>
+                  </>
+                )}
+                {song.tuning && (
+                  <span className="hidden sm:inline">· {song.tuning}</span>
+                )}
+                {song.tempo && (
+                  <span className="hidden sm:inline tabular-nums">· {song.tempo} BPM</span>
+                )}
+                {wakeLockActive && (
+                  <span className="hidden md:inline-flex items-center gap-1 text-emerald-500">
+                    <span aria-hidden="true">·</span>
                     <SunMedium className="w-3 h-3" />
                     Pantalla activa
                   </span>
-                </>
-              )}
+                )}
+              </div>
             </div>
+          </div>
+
+          {/* Always-visible essential live actions on mobile + toggle for extra stage controls */}
+          <div className="flex items-center gap-1.5 sm:gap-2 text-xs shrink-0">
+            <button
+              type="button"
+              onClick={() => setIsAutoScrolling(s => !s)}
+              className={`min-h-[44px] px-3 rounded-lg border whitespace-nowrap inline-flex items-center gap-1.5 font-semibold cursor-pointer ${
+                isAutoScrolling
+                  ? 'bg-emerald-600 border-emerald-700 text-white'
+                  : 'bg-[var(--bg-surface-subtle)] border-[var(--border-subtle)] text-[var(--text-primary)]'
+              }`}
+              title="Autodesplazamiento inteligente (Espacio)"
+              aria-label={isAutoScrolling ? 'Pausar desplazamiento automático' : 'Activar desplazamiento automático'}
+            >
+              {isAutoScrolling ? <Pause className="w-3.5 h-3.5" /> : <ScrollText className="w-3.5 h-3.5" />}
+              <span className="hidden sm:inline">{isAutoScrolling ? 'Pausar Scroll' : 'Auto-Scroll'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setShowMobileStageTools(v => !v)}
+              aria-expanded={showMobileStageTools}
+              aria-label="Herramientas de tono, cejilla y fuente"
+              title="Ajustes de atril (tono, cejilla, metrónomo, fuente)"
+              className={`md:hidden min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg border transition-colors cursor-pointer ${
+                showMobileStageTools
+                  ? 'bg-[var(--accent-subtle)] border-[var(--accent-border)] text-[var(--accent-primary)]'
+                  : 'bg-[var(--bg-surface-subtle)] border-[var(--border-subtle)] text-[var(--text-secondary)]'
+              }`}
+            >
+              <SlidersHorizontal className="w-4 h-4" />
+            </button>
+
+            <button
+              type="button"
+              onClick={onClose}
+              className="min-h-[44px] inline-flex items-center gap-1.5 px-3 sm:px-3.5 rounded-lg bg-[var(--text-primary)] text-[var(--bg-canvas)] font-semibold whitespace-nowrap cursor-pointer"
+              title="Salir de Modo Escenario (Esc)"
+            >
+              <X className="w-4 h-4" />
+              <span className="hidden sm:inline">Salir</span>
+            </button>
           </div>
         </div>
 
-        {/* Stage Controls */}
-        <div className="flex flex-wrap items-center gap-2 text-xs">
+        {/* Stage Secondary Controls (always visible on md+, collapsible drawer on mobile) */}
+        <div
+          className={`${
+            showMobileStageTools ? 'flex' : 'hidden'
+          } md:flex flex-wrap items-center gap-2 text-xs pt-2 md:pt-0 border-t md:border-t-0 border-[var(--border-subtle)]`}
+        >
           {/* Transposition Quick Control */}
           <div
             className="inline-flex items-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-subtle)]"
@@ -575,20 +619,6 @@ export const StageModeOverlay: React.FC<StageModeOverlayProps> = ({
             ))}
           </div>
 
-          <button
-            type="button"
-            onClick={() => setIsAutoScrolling(s => !s)}
-            className={`min-h-[44px] px-3.5 rounded-lg border whitespace-nowrap inline-flex items-center gap-1.5 font-semibold cursor-pointer ${
-              isAutoScrolling
-                ? 'bg-emerald-600 border-emerald-700 text-white'
-                : 'bg-[var(--bg-surface-subtle)] border-[var(--border-subtle)] text-[var(--text-primary)]'
-            }`}
-            title="Autodesplazamiento inteligente (Espacio)"
-          >
-            {isAutoScrolling ? <Pause className="w-3.5 h-3.5" /> : <ScrollText className="w-3.5 h-3.5" />}
-            <span>{isAutoScrolling ? 'Pausar Scroll' : 'Auto-Scroll'}</span>
-          </button>
-
           {isAutoScrolling && (
             <select
               value={scrollSpeedMultiplier}
@@ -611,16 +641,6 @@ export const StageModeOverlay: React.FC<StageModeOverlayProps> = ({
             aria-label={isFullscreen ? 'Salir de pantalla completa' : 'Pantalla completa'}
           >
             {isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
-          </button>
-
-          <button
-            type="button"
-            onClick={onClose}
-            className="min-h-[44px] inline-flex items-center gap-1.5 px-3.5 rounded-lg bg-[var(--text-primary)] text-[var(--bg-canvas)] font-semibold whitespace-nowrap cursor-pointer"
-            title="Salir de Modo Escenario (Esc)"
-          >
-            <X className="w-4 h-4" />
-            <span>Salir</span>
           </button>
         </div>
       </header>

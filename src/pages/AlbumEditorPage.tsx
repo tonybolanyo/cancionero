@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   Save,
@@ -71,9 +71,10 @@ export const AlbumEditorPage: React.FC<AlbumEditorPageProps> = ({
   albums = [],
   onSave
 }) => {
-  const { navigate, goBack, previousRoute, canGoBack } = useAppNavigation();
+  const { navigate, goBack, previousRoute, canGoBack, registerNavigationGuard } = useAppNavigation();
   const { isAuthor, token } = useAuth();
   const coverFileInputRef = useRef<HTMLInputElement | null>(null);
+  const dirtyBypassRef = useRef<boolean>(false);
 
   // Form states - ONLY title is mandatory
   const [title, setTitle] = useState(album?.title || '');
@@ -101,6 +102,35 @@ export const AlbumEditorPage: React.FC<AlbumEditorPageProps> = ({
   const [newCustomDuration, setNewCustomDuration] = useState('');
   const [isBatchAddOpen, setIsBatchAddOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const currentAlbumSignature = useMemo(
+    () =>
+      JSON.stringify({
+        title,
+        artist,
+        year,
+        month,
+        coverImage,
+        hasPendingCover: Boolean(pendingProcessedCover),
+        spotifyUrl,
+        youtubeUrl,
+        appleMusicUrl,
+        soundcloudUrl,
+        notes,
+        tracks: tracks.map((t) => ({ id: t.id, songId: t.songId, title: t.title, duration: t.duration || '' }))
+      }),
+    [title, artist, year, month, coverImage, pendingProcessedCover, spotifyUrl, youtubeUrl, appleMusicUrl, soundcloudUrl, notes, tracks]
+  );
+  const [baselineAlbumSignature] = useState<string>(currentAlbumSignature);
+  const isDirty = currentAlbumSignature !== baselineAlbumSignature;
+
+  useEffect(() => {
+    if (!isAuthor) return;
+    return registerNavigationGuard(
+      'album-editor',
+      () => !dirtyBypassRef.current && isDirty
+    );
+  }, [isAuthor, isDirty, registerNavigationGuard]);
 
   const previewAlbumId = useMemo(
     () => album?.id || sanitizeAlbumSlug(title || 'nuevo-album'),
@@ -371,6 +401,7 @@ export const AlbumEditorPage: React.FC<AlbumEditorPageProps> = ({
     setIsSaving(true);
     try {
       await onSave(savedAlbum, coverCommit);
+      dirtyBypassRef.current = true;
       if (canGoBack && previousRoute?.name === 'album-detail' && previousRoute.albumId === albumId) {
         goBack({ name: 'album-detail', albumId });
       } else {
@@ -410,15 +441,27 @@ export const AlbumEditorPage: React.FC<AlbumEditorPageProps> = ({
           <span>Volver</span>
         </button>
 
-        <button
-          type="button"
-          onClick={handleSubmit}
-          disabled={isSaving || isProcessingCover}
-          className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-[var(--accent-text)] bg-[var(--accent-primary)] hover:bg-[var(--accent-hover)] disabled:opacity-50 rounded-lg transition-colors cursor-pointer shadow-sm"
-        >
-          {isSaving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-          <span>{isSaving ? 'Guardando...' : 'Guardar Álbum'}</span>
-        </button>
+        <div className="flex items-center gap-2.5">
+          {isDirty && (
+            <span
+              role="status"
+              aria-live="polite"
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[var(--state-warning-bg)] text-[var(--state-warning-text)] border border-[var(--state-warning-border)] text-[11px] font-medium whitespace-nowrap"
+            >
+              <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+              <span>Cambios sin guardar</span>
+            </span>
+          )}
+          <button
+            type="button"
+            onClick={handleSubmit}
+            disabled={isSaving || isProcessingCover}
+            className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-[var(--accent-text)] bg-[var(--accent-primary)] hover:bg-[var(--accent-hover)] disabled:opacity-50 rounded-lg transition-colors cursor-pointer shadow-sm"
+          >
+            {isSaving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+            <span>{isSaving ? 'Guardando...' : 'Guardar Álbum'}</span>
+          </button>
+        </div>
       </div>
 
       <div className="mb-6">

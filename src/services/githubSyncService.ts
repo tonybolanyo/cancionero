@@ -4,6 +4,17 @@ import { StorageService } from './storageService';
 import { songToMarkdown } from '../utils/markdownParser';
 import { AUTHORIZED_GITHUB_USER, isServerCookieAuthActive } from '../utils/authConfig';
 import { resolveAppUrl } from '../utils/appUrl';
+import {
+  sanitizeRemoteAlbums,
+  sanitizeRemoteSetlists,
+  sanitizeRemoteSongs
+} from '../utils/catalogValidation';
+
+function notifyGitHubAuthInvalidIfNeeded(status: number, hadToken: boolean): void {
+  if (status === 401 && hadToken && typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+    window.dispatchEvent(new CustomEvent('cancionero:github-auth-invalid', { detail: { status } }));
+  }
+}
 
 export interface RemoteConfig {
   owner: string;
@@ -502,7 +513,9 @@ export class GitHubSyncService {
           }
         );
 
-        if (response.status === 304) {
+        if (response.status === 401) {
+          notifyGitHubAuthInvalidIfNeeded(401, true);
+        } else if (response.status === 304) {
           matchedEtag = true;
           matchedSource = `GitHub API (${targetRepo})`;
           const respEtag = response.headers.get('etag');
@@ -518,8 +531,9 @@ export class GitHubSyncService {
           if (data?.content) {
             const jsonStr = base64ToUtf8(data.content);
             const parsed = JSON.parse(jsonStr);
-            if (Array.isArray(parsed) && parsed.length > 0) {
-              remoteSongs = parsed;
+            const sanitized = sanitizeRemoteSongs(parsed);
+            if (sanitized.length > 0) {
+              remoteSongs = sanitized;
               sourceLabel = `GitHub API (${targetRepo})`;
               fetchedSha = data.sha || null;
             }
@@ -556,11 +570,14 @@ export class GitHubSyncService {
               this.saveCatalogETag(proxyData.etag);
             }
           } else if (Array.isArray(proxyData?.songs) && proxyData.songs.length > 0) {
-            remoteSongs = proxyData.songs;
-            sourceLabel = `GitHub API vía servidor (${targetRepo})`;
-            fetchedSha = proxyData.sha || null;
-            if (proxyData.etag) {
-              newEtagToSave = proxyData.etag;
+            const sanitized = sanitizeRemoteSongs(proxyData.songs);
+            if (sanitized.length > 0) {
+              remoteSongs = sanitized;
+              sourceLabel = `GitHub API vía servidor (${targetRepo})`;
+              fetchedSha = proxyData.sha || null;
+              if (proxyData.etag) {
+                newEtagToSave = proxyData.etag;
+              }
             }
           }
         }
@@ -607,8 +624,9 @@ export class GitHubSyncService {
             newEtagToSave = rawEtag;
           }
           const parsed = await rawRes.json();
-          if (Array.isArray(parsed) && parsed.length > 0) {
-            remoteSongs = parsed;
+          const sanitized = sanitizeRemoteSongs(parsed);
+          if (sanitized.length > 0) {
+            remoteSongs = sanitized;
             sourceLabel = `GitHub CDN (${targetRepo}@${config.branch})`;
           }
         }
@@ -672,8 +690,9 @@ export class GitHubSyncService {
               newEtagToSave = staticEtag;
             }
             const parsed = await staticRes.json();
-            if (Array.isArray(parsed) && parsed.length > 0) {
-              remoteSongs = parsed;
+            const sanitized = sanitizeRemoteSongs(parsed);
+            if (sanitized.length > 0) {
+              remoteSongs = sanitized;
               sourceLabel = `Catálogo estático desplegado (${url})`;
               break;
             }
@@ -729,8 +748,9 @@ export class GitHubSyncService {
           if (data?.content) {
             const jsonStr = base64ToUtf8(data.content);
             const parsed = JSON.parse(jsonStr);
-            if (Array.isArray(parsed) && parsed.length > 0) {
-              remoteSongs = parsed;
+            const sanitized = sanitizeRemoteSongs(parsed);
+            if (sanitized.length > 0) {
+              remoteSongs = sanitized;
               sourceLabel = `GitHub API pública (${targetRepo})`;
               fetchedSha = data.sha || null;
             }
@@ -1003,7 +1023,8 @@ export class GitHubSyncService {
       if (!items) {
         return { success: true, albums: localAlbums, hasChanges: false, source: 'local' as const };
       }
-      const { albums, hasChanges } = StorageService.reconcileAlbums(localAlbums, items);
+      const sanitizedAlbums = sanitizeRemoteAlbums(items);
+      const { albums, hasChanges } = StorageService.reconcileAlbums(localAlbums, sanitizedAlbums);
       if (hasChanges) {
         await StorageService.flush();
       }
@@ -1031,7 +1052,8 @@ export class GitHubSyncService {
     if (!items) {
       return { success: true, setlists: localSetlists, hasChanges: false, source: 'local' };
     }
-    const { setlists, hasChanges } = StorageService.reconcileSetlists(localSetlists, items);
+    const sanitizedSetlists = sanitizeRemoteSetlists(items);
+    const { setlists, hasChanges } = StorageService.reconcileSetlists(localSetlists, sanitizedSetlists);
     return { success: true, setlists, hasChanges, source: 'remote', sourceLabel };
   }
 
@@ -1086,6 +1108,9 @@ export class GitHubSyncService {
     }
 
     if (status === 401 || status === 403) {
+      if (status === 401) {
+        notifyGitHubAuthInvalidIfNeeded(401, true);
+      }
       return {
         success: false,
         requiresPermissions: true,

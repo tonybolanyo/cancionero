@@ -49,6 +49,12 @@ import {
 } from './src/lib/server/albumCover';
 import { MAX_COVER_UPLOAD_BYTES, sanitizeAlbumSlug } from './src/utils/albumCover';
 import { ALLOWED_ALBUM_COVER_PATH_REGEX } from './src/lib/server/authSession';
+import {
+  HashedTokenVerificationCache,
+  SlidingWindowRateLimiter,
+  cleanupStaleTempAudioFiles,
+  resolveClientIp
+} from './src/lib/server/requestSecurity';
 
 dotenv.config();
 
@@ -69,44 +75,39 @@ if (isProdEnv && (!serverAuthConfig.isGithubConfigured || !serverAuthConfig.isEm
   );
 }
 
-// In-memory token verification cache to avoid excessive external API roundtrips
-interface CachedTokenVerification {
-  authorized: boolean;
-  userIdentifier: string;
-  expiresAt: number;
-}
-const tokenVerificationCache = new Map<string, CachedTokenVerification>();
+// HMAC-keyed, bounded token verification cache (never stores raw PATs as Map keys)
+const tokenVerificationCache = new HashedTokenVerificationCache(sessionSecretKey, 500);
 
-// Rate limiter storage: IP -> Array of timestamps in ms
-const rateLimitMap = new Map<string, number[]>();
-const RATE_LIMIT_WINDOW_MS = 60 * 1000; // 1 minute
-const RATE_LIMIT_MAX_REQUESTS = 30; // Max 30 requests per minute
+// Bounded sliding-window rate limiters (uses Express trust-proxy req.ip)
+const generalApiLimiter = new SlidingWindowRateLimiter(60 * 1000, 40, 2000);
+const authLoginRateLimiter = new SlidingWindowRateLimiter(5 * 60 * 1000, 10, 1000);
 
 /**
  * Middleware: Rate limiter for API endpoints to prevent DoS & credit abuse
  */
 function apiRateLimiter(req: Request, res: Response, next: NextFunction) {
-  const ip = (req.headers['x-forwarded-for'] as string) || req.socket.remoteAddress || 'unknown';
-  const now = Date.now();
-  const timestamps = rateLimitMap.get(ip) || [];
-
-  // Filter timestamps within current window
-  const activeTimestamps = timestamps.filter(ts => now - ts < RATE_LIMIT_WINDOW_MS);
-  if (activeTimestamps.length >= RATE_LIMIT_MAX_REQUESTS) {
+  const ip = resolveClientIp(req);
+  const verdict = generalApiLimiter.consume(ip);
+  if (!verdict.allowed) {
+    res.setHeader('Retry-After', String(verdict.retryAfterSeconds));
     return res.status(429).json({
       success: false,
       error: 'Demasiadas solicitudes al servidor. Por favor, inténtalo de nuevo en un minuto.'
     });
   }
+  next();
+}
 
-  activeTimestamps.push(now);
-  rateLimitMap.set(ip, activeTimestamps);
-
-  // Periodic cleanup
-  if (rateLimitMap.size > 2000) {
-    rateLimitMap.clear();
+function strictAuthRateLimiter(req: Request, res: Response, next: NextFunction) {
+  const ip = resolveClientIp(req);
+  const verdict = authLoginRateLimiter.consume(ip);
+  if (!verdict.allowed) {
+    res.setHeader('Retry-After', String(verdict.retryAfterSeconds));
+    return res.status(429).json({
+      success: false,
+      error: 'Demasiados intentos de autenticación. Espera unos minutos antes de reintentar.'
+    });
   }
-
   next();
 }
 
@@ -128,7 +129,7 @@ async function verifyGitHubTokenIdentity(
   }
 
   const cached = tokenVerificationCache.get(token);
-  if (cached && Date.now() < cached.expiresAt) {
+  if (cached) {
     return {
       authorized: cached.authorized,
       login: cached.userIdentifier,
@@ -188,7 +189,7 @@ async function verifyAuthorRequest(
 
     // 1. Check cache
     const cached = tokenVerificationCache.get(token);
-    if (cached && Date.now() < cached.expiresAt) {
+    if (cached) {
       return {
         authorized: cached.authorized,
         githubToken: cached.authorized ? token : undefined,
@@ -315,6 +316,10 @@ function sanitizeFileName(filename: unknown): string {
 
 const AUDIO_UPLOAD_TMP_DIR = path.join(os.tmpdir(), 'cancionero-audio-uploads');
 fs.mkdirSync(AUDIO_UPLOAD_TMP_DIR, { recursive: true });
+void cleanupStaleTempAudioFiles(AUDIO_UPLOAD_TMP_DIR, 60 * 60 * 1000);
+setInterval(() => {
+  void cleanupStaleTempAudioFiles(AUDIO_UPLOAD_TMP_DIR, 60 * 60 * 1000);
+}, 15 * 60 * 1000).unref();
 
 const audioUpload = multer({
   storage: multer.diskStorage({
@@ -412,12 +417,56 @@ async function startServer() {
   const isProd = process.env.NODE_ENV === 'production';
   const PORT = isProd ? Number(process.env.PORT) || 3000 : 3000;
 
+  // Compute inline script hashes from dist/index.html in production so strict CSP preserves the SPA restore script
+  const prodInlineScriptHashes: string[] = [];
+  if (isProd) {
+    try {
+      const distIndexPath = path.resolve(process.cwd(), 'dist', 'index.html');
+      if (fs.existsSync(distIndexPath)) {
+        const html = fs.readFileSync(distIndexPath, 'utf-8');
+        const inlineScriptRegex = /<script\b([^>]*)>([\s\S]*?)<\/script>/gi;
+        let match: RegExpExecArray | null;
+        while ((match = inlineScriptRegex.exec(html)) !== null) {
+          const attrs = match[1] || '';
+          const body = match[2] || '';
+          if (/\bsrc\s*=/.test(attrs)) continue;
+          if (/type\s*=\s*["']application\/ld\+json["']/i.test(attrs)) continue;
+          if (!body.trim()) continue;
+          const hash = crypto.createHash('sha256').update(body, 'utf8').digest('base64');
+          prodInlineScriptHashes.push(`'sha256-${hash}'`);
+        }
+      }
+    } catch {
+      // Ignore if dist/index.html is not yet generated
+    }
+  }
+
   // Security Headers Middleware
   app.use((req, res, next) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
     res.setHeader('Permissions-Policy', 'camera=(), microphone=(self), geolocation=()');
-    res.setHeader('X-XSS-Protection', '1; mode=block');
+    res.setHeader(
+      'Content-Security-Policy',
+      [
+        "default-src 'self'",
+        isProd
+          ? [
+              "script-src 'self' 'wasm-unsafe-eval' https://apis.google.com https://accounts.google.com https://www.googletagmanager.com",
+              ...prodInlineScriptHashes
+            ].join(' ')
+          : "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://apis.google.com https://accounts.google.com https://www.googletagmanager.com",
+        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+        "font-src 'self' https://fonts.gstatic.com data:",
+        "img-src 'self' data: blob: https:",
+        "media-src 'self' blob: data: https:",
+        "worker-src 'self' blob:",
+        "connect-src 'self' https://api.github.com https://raw.githubusercontent.com https://cdn.jsdelivr.net https://huggingface.co https://*.hf.co https://open.spotify.com https://*.googleapis.com https://*.firebaseio.com https://*.firebaseapp.com https://accounts.google.com https://securetoken.googleapis.com https://identitytoolkit.googleapis.com https://fonts.googleapis.com https://fonts.gstatic.com https://www.googletagmanager.com https://www.google-analytics.com",
+        "frame-src 'self' https://www.youtube.com https://www.youtube-nocookie.com https://open.spotify.com https://*.firebaseapp.com https://accounts.google.com",
+        "object-src 'none'",
+        "base-uri 'self'"
+      ].join('; ')
+    );
     next();
   });
 
@@ -533,7 +582,7 @@ async function startServer() {
   });
 
   // Auth Login: Validates GitHub PAT server-side and stores it ONLY in an encrypted HttpOnly cookie
-  apiRouter.post('/auth/github', async (req, res) => {
+  apiRouter.post('/auth/github', strictAuthRateLimiter, async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     const csrf = verifyCsrfRequest(req);
     if (!csrf.ok) {

@@ -1,12 +1,62 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
+import crypto from 'crypto';
 import path from 'path';
 import fs from 'fs';
 import { fileURLToPath } from 'url';
-import { defineConfig } from 'vite';
+import { defineConfig, type Plugin } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
 const rootDir = path.dirname(fileURLToPath(import.meta.url));
+
+function buildStaticCspMetaPlugin(): Plugin {
+  return {
+    name: 'static-csp-meta-plugin',
+    apply: 'build',
+    enforce: 'post',
+    transformIndexHtml(html) {
+      // Remove any pre-existing CSP meta tag to guarantee idempotency
+      const cleanedHtml = html.replace(
+        /\s*<meta\s+http-equiv=["']Content-Security-Policy["'][^>]*>\s*/gi,
+        '\n'
+      );
+
+      const scriptHashes: string[] = [];
+      const inlineScriptRegex = /<script\b([^>]*)>([\s\S]*?)<\/script>/gi;
+      let match: RegExpExecArray | null;
+      while ((match = inlineScriptRegex.exec(cleanedHtml)) !== null) {
+        const attrs = match[1] || '';
+        const body = match[2] || '';
+        if (/\bsrc\s*=/.test(attrs)) continue;
+        if (/type\s*=\s*["']application\/ld\+json["']/i.test(attrs)) continue;
+        if (!body.trim()) continue;
+        const hash = crypto.createHash('sha256').update(body, 'utf8').digest('base64');
+        scriptHashes.push(`'sha256-${hash}'`);
+      }
+
+      const cspDirectives = [
+        "default-src 'self'",
+        [
+          "script-src 'self' 'wasm-unsafe-eval' https://apis.google.com https://accounts.google.com https://www.googletagmanager.com",
+          ...scriptHashes
+        ].join(' '),
+        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+        "font-src 'self' https://fonts.gstatic.com data:",
+        "img-src 'self' data: blob: https:",
+        "media-src 'self' blob: data: https:",
+        "worker-src 'self' blob:",
+        "connect-src 'self' https://api.github.com https://raw.githubusercontent.com https://cdn.jsdelivr.net https://huggingface.co https://*.hf.co https://open.spotify.com https://*.googleapis.com https://*.firebaseio.com https://*.firebaseapp.com https://accounts.google.com https://securetoken.googleapis.com https://identitytoolkit.googleapis.com https://fonts.googleapis.com https://fonts.gstatic.com https://www.googletagmanager.com https://www.google-analytics.com",
+        "frame-src 'self' https://www.youtube.com https://www.youtube-nocookie.com https://open.spotify.com https://*.firebaseapp.com https://accounts.google.com",
+        "object-src 'none'",
+        "base-uri 'self'"
+      ].join('; ');
+
+      const escapedCsp = cspDirectives.replace(/"/g, '&quot;');
+      const cspMetaTag = `    <meta http-equiv="Content-Security-Policy" content="${escapedCsp}" />`;
+      return cleanedHtml.replace('<head>', `<head>\n${cspMetaTag}`);
+    }
+  };
+}
 
 export default defineConfig(() => {
   const rawBase =
@@ -21,7 +71,7 @@ export default defineConfig(() => {
       react(),
       tailwindcss(),
       VitePWA({
-        registerType: 'autoUpdate',
+        registerType: 'prompt',
         injectRegister: 'auto',
         includeAssets: [
           'icon.svg',
@@ -75,12 +125,10 @@ export default defineConfig(() => {
         workbox: {
           maximumFileSizeToCacheInBytes: 15 * 1024 * 1024,
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2,wasm}', 'data/*.json'],
-          globIgnores: ['**/sitemap*.xml', 'cancionero/**', '404.html', '**/ort-wasm*.wasm'],
+          globIgnores: ['**/sitemap*.xml', 'cancionero/**', '404.html', '**/ort-wasm*.wasm', '**/*.map'],
           navigateFallback: 'index.html',
           navigateFallbackDenylist: [/\/api\//, /\.(?:json|wasm|xml|txt|webmanifest)$/i],
           cleanupOutdatedCaches: true,
-          clientsClaim: true,
-          skipWaiting: true,
           runtimeCaching: [
             {
               urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
@@ -176,20 +224,30 @@ export default defineConfig(() => {
           enabled: false
         }
       }),
+      buildStaticCspMetaPlugin(),
       {
         name: 'sync-assets-plugin',
         buildStart() {
+          const copyIfChanged = (src: string, dst: string) => {
+            if (!fs.existsSync(src)) return;
+            if (fs.existsSync(dst)) {
+              const s = fs.statSync(src);
+              const d = fs.statSync(dst);
+              if (s.size === d.size && s.mtimeMs <= d.mtimeMs) return;
+            }
+            fs.copyFileSync(src, dst);
+          };
+
           try {
             const publicDir = path.resolve(rootDir, 'public');
             if (!fs.existsSync(publicDir)) {
               fs.mkdirSync(publicDir, { recursive: true });
             }
             for (const jsonFile of ['catalog.json', 'albums.json', 'setlists.json']) {
-              const srcJson = path.resolve(rootDir, jsonFile);
-              const dstJson = path.resolve(publicDir, jsonFile);
-              if (fs.existsSync(srcJson)) {
-                fs.copyFileSync(srcJson, dstJson);
-              }
+              copyIfChanged(
+                path.resolve(rootDir, jsonFile),
+                path.resolve(publicDir, jsonFile)
+              );
             }
             const wasmSource = path.resolve(rootDir, 'node_modules/essentia.js/dist/essentia-wasm.web.wasm');
             const publicWasm = path.resolve(publicDir, 'essentia-wasm.web.wasm');
@@ -201,11 +259,10 @@ export default defineConfig(() => {
               fs.mkdirSync(publicDataDir, { recursive: true });
             }
             for (const dictFile of ['chord-dictionary.json', 'scale-dictionary.json']) {
-              const srcDict = path.resolve(rootDir, 'data', dictFile);
-              const dstDict = path.resolve(publicDataDir, dictFile);
-              if (fs.existsSync(srcDict)) {
-                fs.copyFileSync(srcDict, dstDict);
-              }
+              copyIfChanged(
+                path.resolve(rootDir, 'data', dictFile),
+                path.resolve(publicDataDir, dictFile)
+              );
             }
           } catch (err) {
             console.warn('Vite assets sync plugin notice:', err);
@@ -213,6 +270,60 @@ export default defineConfig(() => {
         }
       }
     ],
+    build: {
+      rollupOptions: {
+        output: {
+          manualChunks(id) {
+            if (!id.includes('node_modules')) return undefined;
+            if (
+              id.includes('node_modules/react/') ||
+              id.includes('node_modules/react-dom/') ||
+              id.includes('node_modules/scheduler/')
+            ) {
+              return 'vendor-react';
+            }
+            if (id.includes('node_modules/firebase/') || id.includes('node_modules/@firebase/')) {
+              return 'vendor-firebase';
+            }
+            if (
+              id.includes('node_modules/recharts/') ||
+              id.includes('node_modules/d3-') ||
+              id.includes('node_modules/victory-vendor/')
+            ) {
+              return 'vendor-charts';
+            }
+            if (id.includes('node_modules/marked/')) {
+              return 'vendor-marked';
+            }
+            if (id.includes('node_modules/katex/')) {
+              return 'vendor-katex';
+            }
+            if (id.includes('node_modules/mermaid/')) {
+              return 'vendor-mermaid';
+            }
+            if (id.includes('node_modules/jspdf/') || id.includes('node_modules/jszip/')) {
+              return 'vendor-export';
+            }
+            if (id.includes('node_modules/motion/') || id.includes('node_modules/framer-motion/')) {
+              return 'vendor-motion';
+            }
+            if (id.includes('node_modules/lucide-react/')) {
+              return 'vendor-icons';
+            }
+            if (
+              id.includes('node_modules/@huggingface/transformers/') ||
+              id.includes('node_modules/onnxruntime-web/') ||
+              id.includes('node_modules/essentia.js/') ||
+              id.includes('node_modules/web-audio-beat-detector/') ||
+              id.includes('node_modules/@audio/beat/')
+            ) {
+              return 'vendor-audio';
+            }
+            return undefined;
+          }
+        }
+      }
+    },
     resolve: {
       alias: {
         '@': path.resolve(rootDir, '.')

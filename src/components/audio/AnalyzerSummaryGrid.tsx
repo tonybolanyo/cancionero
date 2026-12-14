@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import {
   Check,
   CheckCircle2,
@@ -112,6 +112,19 @@ export const AnalyzerSummaryGrid: React.FC<AnalyzerSummaryGridProps> = ({
   activeKpiEditor,
   setActiveKpiEditor
 }) => {
+  useEffect(() => {
+    if (!showExportMenu) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        setShowExportMenu(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown, true);
+    return () => window.removeEventListener('keydown', handleKeyDown, true);
+  }, [showExportMenu, setShowExportMenu]);
+
   return (
     <>
       {/* Summary Header & Primary CTAs */}
@@ -143,6 +156,8 @@ export const AnalyzerSummaryGrid: React.FC<AnalyzerSummaryGridProps> = ({
               <button
                 type="button"
                 onClick={() => setShowExportMenu((prev) => !prev)}
+                aria-expanded={showExportMenu}
+                aria-haspopup="menu"
                 className="min-h-[44px] sm:min-h-[34px] px-3 py-1.5 rounded-lg text-xs font-medium bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-subtle)] text-[var(--text-primary)] border border-[var(--border-subtle)] flex items-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap"
               >
                 <Download className="w-3.5 h-3.5 text-emerald-500" />
@@ -153,7 +168,11 @@ export const AnalyzerSummaryGrid: React.FC<AnalyzerSummaryGridProps> = ({
               {showExportMenu && (
                 <>
                   {/* Desktop Popover */}
-                  <div className="hidden sm:block absolute right-0 mt-1.5 w-44 rounded-xl bg-[var(--bg-modal)] border border-[var(--border-medium)] shadow-lg py-1 z-30">
+                  <div
+                    role="menu"
+                    aria-label="Exportar acordes"
+                    className="hidden sm:block absolute right-0 mt-1.5 w-44 rounded-xl bg-[var(--bg-modal)] border border-[var(--border-medium)] shadow-lg py-1 z-30"
+                  >
                     <button
                       type="button"
                       onClick={onExportMIDI}

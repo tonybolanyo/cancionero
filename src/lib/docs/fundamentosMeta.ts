@@ -243,22 +243,63 @@ export interface RewrittenDocHref {
   hash?: string;
 }
 
+export function sanitizeExternalHref(rawHref: string): string | null {
+  const trimmed = String(rawHref || '').trim();
+  if (!trimmed) return null;
+  const compact = trimmed.replace(/[\u0000-\u0020\u007F]+/g, '');
+  if (!/^(https?:\/\/|mailto:)/i.test(compact)) {
+    return null;
+  }
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol === 'http:' || parsed.protocol === 'https:' || parsed.protocol === 'mailto:') {
+      return parsed.href;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export function isSafeDocImageHref(rawHref: string): boolean {
+  const trimmed = String(rawHref || '').trim();
+  if (!trimmed || /[\u0000-\u001F\u007F]/.test(trimmed)) return false;
+  if (sanitizeExternalHref(trimmed) && !/^mailto:/i.test(trimmed)) {
+    return true;
+  }
+  if (/^data:image\/(?:png|jpeg|jpg|webp|gif|avif);base64,[A-Za-z0-9+/=]+$/i.test(trimmed)) {
+    return true;
+  }
+  if (trimmed.startsWith('//')) return false;
+  if (/^(\/|\.\/|\.\.\/)/.test(trimmed)) {
+    return true;
+  }
+  return !/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(trimmed);
+}
+
 /**
  * Rewrites markdown `.md` relative links to clean HTML application routes while keeping
- * external URLs and intra-page `#anchor` links intact.
+ * external URLs and intra-page `#anchor` links intact, rejecting unsafe URI schemes.
  */
 export function rewriteDocHref(rawHref: string, baseUrl?: string): RewrittenDocHref {
   const trimmed = String(rawHref || '').trim();
-  if (!trimmed) {
+  if (!trimmed || /[\u0000-\u001F\u007F]/.test(trimmed)) {
     return { href: '#', isExternal: false, isInternalDoc: false };
   }
 
-  if (/^https?:\/\//i.test(trimmed) || /^mailto:/i.test(trimmed)) {
-    return { href: trimmed, isExternal: true, isInternalDoc: false };
+  const safeExternal = sanitizeExternalHref(trimmed);
+  if (safeExternal) {
+    return { href: safeExternal, isExternal: true, isInternalDoc: false };
   }
 
   if (trimmed.startsWith('#')) {
     return { href: trimmed, isExternal: false, isInternalDoc: false, hash: trimmed };
+  }
+
+  // Reject protocol-relative URLs (//evil.com) or unknown/dangerous URI schemes (javascript:, vbscript:, data:, etc.)
+  const beforeDelimiter = trimmed.split(/[/?#]/, 1)[0] || '';
+  if (trimmed.startsWith('//') || /^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(beforeDelimiter)) {
+    return { href: '#', isExternal: false, isInternalDoc: false };
   }
 
   const [pathPart, hashPart] = trimmed.split('#');

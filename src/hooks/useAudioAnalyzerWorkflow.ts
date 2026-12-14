@@ -92,6 +92,19 @@ export function useAudioAnalyzerWorkflow({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const playerRef = useRef<PitchShiftPlayer | null>(null);
+  const ownedObjectUrlRef = useRef<string | null>(null);
+  const analysisAbortRef = useRef<AbortController | null>(null);
+
+  const revokeOwnedObjectUrl = () => {
+    if (ownedObjectUrlRef.current && ownedObjectUrlRef.current.startsWith('blob:')) {
+      try {
+        URL.revokeObjectURL(ownedObjectUrlRef.current);
+      } catch {
+        // ignore
+      }
+      ownedObjectUrlRef.current = null;
+    }
+  };
 
   // Tempo & Beats states
   const [tempoAnalysis, setTempoAnalysis] = useState<TempoAnalysis | null>(null);
@@ -128,6 +141,8 @@ export function useAudioAnalyzerWorkflow({
 
   useEffect(() => {
     return () => {
+      analysisAbortRef.current?.abort();
+      revokeOwnedObjectUrl();
       playerRef.current?.dispose();
     };
   }, []);
@@ -198,10 +213,13 @@ export function useAudioAnalyzerWorkflow({
     }
 
     if (decodedAudioBuffer && keyAnalysis?.chords && keyAnalysis.chords.length > 0) {
-      let cancelled = false;
+      const controller = new AbortController();
+      analysisAbortRef.current?.abort();
+      analysisAbortRef.current = controller;
       setIsAnalyzingStructure(true);
       analyzeStructureWithWorker({
         audioBuffer: decodedAudioBuffer,
+        signal: controller.signal,
         options: {
           beats: beatAnalysis?.beats,
           downbeats: meterAnalysis?.downbeats,
@@ -210,16 +228,18 @@ export function useAudioAnalyzerWorkflow({
         }
       })
         .then((structRes) => {
-          if (!cancelled) setStructureAnalysis(structRes);
+          if (!controller.signal.aborted) setStructureAnalysis(structRes);
         })
         .catch((err) => {
-          console.warn('Refined structure analysis warning:', err);
+          if (!controller.signal.aborted) {
+            console.warn('Refined structure analysis warning:', err);
+          }
         })
         .finally(() => {
-          if (!cancelled) setIsAnalyzingStructure(false);
+          if (!controller.signal.aborted) setIsAnalyzingStructure(false);
         });
       return () => {
-        cancelled = true;
+        controller.abort();
       };
     }
   }, [keyAnalysis?.chords]);
@@ -600,8 +620,22 @@ export function useAudioAnalyzerWorkflow({
       return;
     }
 
+    if (selectedFile.size === 0) {
+      setError('El archivo de audio seleccionado está vacío (0 bytes).');
+      return;
+    }
+
+    const MAX_AUDIO_FILE_BYTES = 150 * 1024 * 1024;
+    if (selectedFile.size > MAX_AUDIO_FILE_BYTES) {
+      setError('El archivo de audio supera el límite seguro de 150 MB en navegador. Comprime o recorta la maqueta antes de analizarla.');
+      return;
+    }
+
+    analysisAbortRef.current?.abort();
+    revokeOwnedObjectUrl();
     setFile(selectedFile);
     const objectUrl = URL.createObjectURL(selectedFile);
+    ownedObjectUrlRef.current = objectUrl;
     setAudioUrl(objectUrl);
 
     if (notifyParent && onAudioFileSelected) {
@@ -611,7 +645,19 @@ export function useAudioAnalyzerWorkflow({
     void handleCalculateTempo(selectedFile);
   };
 
+  const handleCancelAnalysis = () => {
+    analysisAbortRef.current?.abort();
+    analysisAbortRef.current = null;
+    setIsAnalyzing(false);
+    setIsCalculatingTempo(false);
+    setIsAnalyzingBeats(false);
+    setIsAnalyzingStructure(false);
+    setProgressMessage('');
+  };
+
   const handleClearFile = () => {
+    analysisAbortRef.current?.abort();
+    revokeOwnedObjectUrl();
     setFile(null);
     setAudioUrl('');
     setAnalysisResult(null);
@@ -967,6 +1013,7 @@ export function useAudioAnalyzerWorkflow({
     handleSeek,
     handleFileSelected,
     handleClearFile,
+    handleCancelAnalysis,
     handleDrop,
     handleRunAnalysis,
     handleApplyOnlyTempo,

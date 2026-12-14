@@ -14,6 +14,7 @@ export interface AnalyzeStructureInput {
   audioBuffer?: AudioBuffer;
   windowedChroma?: WindowedChroma[];
   options?: StructureAnalysisOptions;
+  signal?: AbortSignal;
 }
 
 /**
@@ -23,7 +24,11 @@ export interface AnalyzeStructureInput {
 export async function analyzeStructureWithWorker(
   input: AnalyzeStructureInput
 ): Promise<StructureAnalysisResult> {
-  const { audioBuffer, windowedChroma, options } = input;
+  const { audioBuffer, windowedChroma, options, signal } = input;
+
+  if (signal?.aborted) {
+    throw new DOMException('Operación cancelada', 'AbortError');
+  }
 
   // Fallback for non-browser / Node.js environments
   if (typeof Worker === 'undefined') {
@@ -47,9 +52,21 @@ export async function analyzeStructureWithWorker(
       const worker = new StructureWorker();
       const requestId = `structure-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`;
 
+      const cleanup = () => {
+        worker.removeEventListener('message', handleMessage);
+        worker.removeEventListener('error', handleError);
+        signal?.removeEventListener('abort', handleAbort);
+      };
+
+      const handleAbort = () => {
+        cleanup();
+        worker.terminate();
+        reject(new DOMException('Análisis cancelado', 'AbortError'));
+      };
+
       const handleMessage = (e: MessageEvent<StructureWorkerResponse>) => {
         if (e.data.id === requestId) {
-          worker.removeEventListener('message', handleMessage);
+          cleanup();
           worker.terminate();
           if (e.data.success && e.data.result) {
             resolve(e.data.result);
@@ -60,11 +77,12 @@ export async function analyzeStructureWithWorker(
       };
 
       const handleError = (err: ErrorEvent) => {
-        worker.removeEventListener('error', handleError);
+        cleanup();
         worker.terminate();
         reject(new Error(`Fallo en el Web Worker de estructura musical: ${err.message}`));
       };
 
+      signal?.addEventListener('abort', handleAbort, { once: true });
       worker.addEventListener('message', handleMessage);
       worker.addEventListener('error', handleError);
 
@@ -91,6 +109,7 @@ export async function analyzeStructureWithWorker(
         };
         worker.postMessage(request, [channelData.buffer]);
       } else {
+        cleanup();
         worker.terminate();
         reject(new Error('Se requiere audioBuffer o windowedChroma para analizar la estructura musical.'));
       }

@@ -394,11 +394,27 @@ export const ScaleQuiz: React.FC<ScaleQuizProps> = ({ onScaleSelect }) => {
   );
 };
 
+let scaleQuizAudioCtx: AudioContext | null = null;
+
+function getScaleQuizAudioContext(): AudioContext | null {
+  if (typeof window === 'undefined') return null;
+  const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+  if (!AudioCtx) return null;
+  if (!scaleQuizAudioCtx || scaleQuizAudioCtx.state === 'closed') {
+    scaleQuizAudioCtx = new AudioCtx();
+  }
+  if (scaleQuizAudioCtx.state === 'suspended') {
+    void scaleQuizAudioCtx.resume().catch(() => {});
+  }
+  return scaleQuizAudioCtx;
+}
+
 /**
  * Play scale audio using Web Audio API
  */
 function playScaleAudio(intervals: number[]) {
-  const audioContext = new (window.AudioContext || (window as any).webkitAudioContext)();
+  const audioContext = getScaleQuizAudioContext();
+  if (!audioContext) return;
   const baseFrequency = 261.63; // C4
   const noteDuration = 0.3;
   const gap = 0.05;

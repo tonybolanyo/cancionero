@@ -149,34 +149,10 @@ async function getFallbackCryptoKey(): Promise<CryptoKey | null> {
   if (memoryFallbackKey) return memoryFallbackKey;
 
   try {
-    // Derive a per-origin/session key when IndexedDB CryptoKey storage is unavailable
-    const originSeed =
-      typeof window !== 'undefined' && window.location?.origin
-        ? window.location.origin
-        : 'cancionero-static-vault';
-
-    let sessionSaltB64: string | null = null;
-    try {
-      const ss = getStorageArea(false);
-      if (ss) {
-        sessionSaltB64 = ss.getItem('tony_cancionero_vault_salt_v1');
-        if (!sessionSaltB64) {
-          const saltBytes = new Uint8Array(16);
-          globalThis.crypto.getRandomValues(saltBytes);
-          sessionSaltB64 = toBase64(saltBytes);
-          ss.setItem('tony_cancionero_vault_salt_v1', sessionSaltB64);
-        }
-      }
-    } catch {
-      // ignore storage errors
-    }
-
-    const materialInput = new TextEncoder().encode(`${originSeed}:${sessionSaltB64 || 'ephemeral'}`);
-    const digest = await globalThis.crypto.subtle.digest('SHA-256', materialInput);
-    memoryFallbackKey = await globalThis.crypto.subtle.importKey(
-      'raw',
-      digest,
-      { name: 'AES-GCM' },
+    // Generate a random, non-extractable ephemeral AES-256-GCM key in memory
+    // when IndexedDB CryptoKey storage is unavailable.
+    memoryFallbackKey = await globalThis.crypto.subtle.generateKey(
+      { name: 'AES-GCM', length: 256 },
       false,
       ['encrypt', 'decrypt']
     );

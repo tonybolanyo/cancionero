@@ -1,5 +1,6 @@
-import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { getAppBaseUrl } from '../utils/appUrl';
+import { ConfirmDialog } from '../components/modals/ConfirmDialog';
 
 export type AppRoute =
   | { name: 'catalog'; section?: 'catalog' | 'dashboard' }
@@ -23,6 +24,7 @@ export type AppRoute =
 
 export interface NavigateOptions {
   replace?: boolean;
+  skipGuard?: boolean;
 }
 
 interface NavigationContextType {
@@ -32,6 +34,7 @@ interface NavigationContextType {
   goBack: (fallback?: AppRoute | string) => void;
   goToCatalog: () => void;
   canGoBack: boolean;
+  registerNavigationGuard: (id: string, isDirtyFn: () => boolean) => () => void;
 }
 
 const NavigationContext = createContext<NavigationContextType | undefined>(undefined);
@@ -313,12 +316,79 @@ export const NavigationProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     return readHistoryStateIndex(window.history.state) ?? 0;
   });
 
-  const historyIdxRef = React.useRef<number>(historyIndex);
-  const availableBackStepsRef = React.useRef<number>(historyIndex);
-  const historyStackRef = React.useRef<AppRoute[]>([]);
+  const historyIdxRef = useRef<number>(historyIndex);
+  const availableBackStepsRef = useRef<number>(historyIndex);
+  const historyStackRef = useRef<AppRoute[]>([]);
   if (historyStackRef.current.length === 0) {
     historyStackRef.current[historyIdxRef.current] = currentRoute;
   }
+
+  const guardsRef = useRef<Map<string, () => boolean>>(new Map());
+  const skipNextPopGuardRef = useRef(false);
+  const committedStateRef = useRef<unknown>(
+    typeof window !== 'undefined' ? window.history.state : null
+  );
+  const committedPathRef = useRef<string>(
+    typeof window !== 'undefined'
+      ? `${window.location.pathname}${window.location.search}${window.location.hash}`
+      : '/'
+  );
+  const pendingNavActionRef = useRef<(() => void) | null>(null);
+  const [isLeaveConfirmOpen, setIsLeaveConfirmOpen] = useState(false);
+
+  const registerNavigationGuard = useCallback((id: string, isDirtyFn: () => boolean) => {
+    guardsRef.current.set(id, isDirtyFn);
+    return () => {
+      guardsRef.current.delete(id);
+    };
+  }, []);
+
+  const hasActiveDirtyGuard = useCallback((): boolean => {
+    for (const guard of guardsRef.current.values()) {
+      try {
+        if (guard()) return true;
+      } catch {
+        // Ignore broken guard callback
+      }
+    }
+    return false;
+  }, []);
+
+  const syncCommittedLocation = useCallback(() => {
+    if (typeof window === 'undefined') return;
+    committedStateRef.current = window.history.state;
+    committedPathRef.current = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+  }, []);
+
+  const requestGuardedLeave = useCallback((proceed: () => void) => {
+    pendingNavActionRef.current = proceed;
+    setIsLeaveConfirmOpen(true);
+  }, []);
+
+  const handleConfirmLeave = useCallback(() => {
+    const action = pendingNavActionRef.current;
+    pendingNavActionRef.current = null;
+    setIsLeaveConfirmOpen(false);
+    action?.();
+  }, []);
+
+  const handleCancelLeave = useCallback(() => {
+    pendingNavActionRef.current = null;
+    setIsLeaveConfirmOpen(false);
+  }, []);
+
+  // Warn before closing/reloading browser tab when an editor has unsaved changes
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      if (hasActiveDirtyGuard()) {
+        e.preventDefault();
+        e.returnValue = '';
+      }
+    };
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+  }, [hasActiveDirtyGuard]);
 
   // Ensure initial history entry carries __cancioneroHistoryIdx and upgrade legacy hash URLs
   useEffect(() => {
@@ -348,10 +418,33 @@ export const NavigationProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       );
       historyStackRef.current[resolvedIdx] = initialRoute;
     }
-  }, []);
+    syncCommittedLocation();
+  }, [syncCommittedLocation]);
 
   useEffect(() => {
     const syncFromLocation = (event: PopStateEvent | HashChangeEvent) => {
+      // In-page anchor hash changes (without #/ route prefix) should not corrupt historyIndex
+      if (event.type === 'hashchange' && window.location.hash && !window.location.hash.startsWith('#/')) {
+        return;
+      }
+
+      if (event.type === 'popstate') {
+        if (skipNextPopGuardRef.current) {
+          skipNextPopGuardRef.current = false;
+        } else if (hasActiveDirtyGuard()) {
+          // Restore current committed URL without triggering route unmount, then prompt user
+          const targetFullPath = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+          if (targetFullPath !== committedPathRef.current) {
+            window.history.pushState(committedStateRef.current, '', committedPathRef.current);
+            requestGuardedLeave(() => {
+              skipNextPopGuardRef.current = true;
+              window.history.back();
+            });
+            return;
+          }
+        }
+      }
+
       if (window.location.hash && window.location.hash.startsWith('#/')) {
         const legacyRoute = parseHashToRoute(window.location.hash);
         const cleanPath = routeToPath(legacyRoute);
@@ -367,14 +460,10 @@ export const NavigationProvider: React.FC<{ children: React.ReactNode }> = ({ ch
         historyStackRef.current[nextIdx] = legacyRoute;
         setHistoryIndex(nextIdx);
         setCurrentRoute(legacyRoute);
+        syncCommittedLocation();
         if (!(legacyRoute.name === 'catalog' && legacyRoute.section)) {
           window.scrollTo({ top: 0, behavior: 'instant' });
         }
-        return;
-      }
-
-      // In-page anchor hash changes (without #/ route prefix) should not corrupt historyIndex
-      if (event.type === 'hashchange' && window.location.hash && !window.location.hash.startsWith('#/')) {
         return;
       }
 
@@ -388,6 +477,7 @@ export const NavigationProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       historyStackRef.current[nextIdx] = nextRoute;
       setHistoryIndex(nextIdx);
       setCurrentRoute(nextRoute);
+      syncCommittedLocation();
 
       if (!(nextRoute.name === 'catalog' && nextRoute.section)) {
         window.scrollTo({ top: 0, behavior: 'instant' });
@@ -401,9 +491,9 @@ export const NavigationProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       window.removeEventListener('popstate', syncFromLocation);
       window.removeEventListener('hashchange', syncFromLocation);
     };
-  }, []);
+  }, [hasActiveDirtyGuard, requestGuardedLeave, syncCommittedLocation]);
 
-  const navigate = useCallback((routeOrPath: AppRoute | string, options?: NavigateOptions) => {
+  const performNavigate = useCallback((routeOrPath: AppRoute | string, options?: NavigateOptions) => {
     const nextRoute =
       typeof routeOrPath === 'string'
         ? parsePathToRoute(routeOrPath)
@@ -447,6 +537,8 @@ export const NavigationProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       setCurrentRoute(nextRoute);
     }
 
+    syncCommittedLocation();
+
     if (anchorHash) {
       const targetId = decodeURIComponent(anchorHash.slice(1));
       window.requestAnimationFrame(() => {
@@ -458,32 +550,72 @@ export const NavigationProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     } else if (!(nextRoute.name === 'catalog' && nextRoute.section)) {
       window.scrollTo({ top: 0, behavior: 'instant' });
     }
-  }, []);
+  }, [syncCommittedLocation]);
 
-  const goBack = useCallback((fallback?: AppRoute | string) => {
+  const navigate = useCallback((routeOrPath: AppRoute | string, options?: NavigateOptions) => {
+    const nextRoute =
+      typeof routeOrPath === 'string'
+        ? parsePathToRoute(routeOrPath)
+        : routeOrPath;
+    const currentBasePath = routeToPath(currentRoute);
+    const nextBasePath = routeToPath(nextRoute);
+
+    if (!options?.skipGuard && currentBasePath !== nextBasePath && hasActiveDirtyGuard()) {
+      requestGuardedLeave(() => {
+        performNavigate(routeOrPath, options);
+      });
+      return;
+    }
+
+    performNavigate(routeOrPath, options);
+  }, [currentRoute, hasActiveDirtyGuard, performNavigate, requestGuardedLeave]);
+
+  const performGoBack = useCallback((fallback?: AppRoute | string) => {
     if (historyIdxRef.current > 0 && availableBackStepsRef.current > 0) {
       availableBackStepsRef.current -= 1;
+      skipNextPopGuardRef.current = true;
       window.history.back();
     } else if (fallback) {
-      navigate(fallback, { replace: true });
+      performNavigate(fallback, { replace: true });
     } else {
-      navigate({ name: 'catalog' }, { replace: true });
+      performNavigate({ name: 'catalog' }, { replace: true });
     }
-  }, [navigate]);
+  }, [performNavigate]);
+
+  const goBack = useCallback((fallback?: AppRoute | string) => {
+    if (hasActiveDirtyGuard()) {
+      requestGuardedLeave(() => {
+        performGoBack(fallback);
+      });
+      return;
+    }
+    performGoBack(fallback);
+  }, [hasActiveDirtyGuard, performGoBack, requestGuardedLeave]);
 
   const previousRoute = useMemo<AppRoute | null>(() => {
     if (historyIndex <= 0) return null;
     return historyStackRef.current[historyIndex - 1] ?? null;
   }, [historyIndex, currentRoute]);
 
-  const goToCatalog = useCallback(() => {
+  const performGoToCatalog = useCallback(() => {
     if (shouldPopToCatalog(historyIdxRef.current > 0 && availableBackStepsRef.current > 0, previousRoute)) {
       availableBackStepsRef.current -= 1;
+      skipNextPopGuardRef.current = true;
       window.history.back();
       return;
     }
-    navigate({ name: 'catalog' });
-  }, [previousRoute, navigate]);
+    performNavigate({ name: 'catalog' });
+  }, [previousRoute, performNavigate]);
+
+  const goToCatalog = useCallback(() => {
+    if (hasActiveDirtyGuard()) {
+      requestGuardedLeave(() => {
+        performGoToCatalog();
+      });
+      return;
+    }
+    performGoToCatalog();
+  }, [hasActiveDirtyGuard, performGoToCatalog, requestGuardedLeave]);
 
   const value = useMemo(() => ({
     currentRoute,
@@ -491,12 +623,23 @@ export const NavigationProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     navigate,
     goBack,
     goToCatalog,
-    canGoBack: historyIndex > 0
-  }), [currentRoute, previousRoute, navigate, goBack, goToCatalog, historyIndex]);
+    canGoBack: historyIndex > 0,
+    registerNavigationGuard
+  }), [currentRoute, previousRoute, navigate, goBack, goToCatalog, historyIndex, registerNavigationGuard]);
 
   return (
     <NavigationContext.Provider value={value}>
       {children}
+      <ConfirmDialog
+        isOpen={isLeaveConfirmOpen}
+        title="Cambios sin guardar"
+        message="Tienes modificaciones sin guardar en este editor. Si sales ahora, se perderán los cambios recientes."
+        confirmLabel="Descartar cambios"
+        cancelLabel="Seguir editando"
+        variant="warning"
+        onConfirm={handleConfirmLeave}
+        onCancel={handleCancelLeave}
+      />
     </NavigationContext.Provider>
   );
 };

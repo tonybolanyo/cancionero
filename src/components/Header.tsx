@@ -293,7 +293,7 @@ export const Header: React.FC<HeaderProps> = ({
               aria-label="Abrir menú de navegación"
               aria-expanded={isMobileMenuOpen}
               aria-controls="mobile-nav-drawer"
-              className="md:hidden relative min-h-[42px] min-w-[42px] rounded-lg bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)] hover:border-[var(--border-medium)] flex items-center justify-center text-[var(--text-primary)] transition-colors cursor-pointer"
+              className="md:hidden relative min-h-[44px] min-w-[44px] rounded-lg bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)] hover:border-[var(--border-medium)] flex items-center justify-center text-[var(--text-primary)] transition-colors cursor-pointer"
             >
               <Menu className="w-5 h-5" />
               {isAuthor && hasUncommittedChanges && (
@@ -629,7 +629,7 @@ export const Header: React.FC<HeaderProps> = ({
               onClick={toggleTheme}
               aria-label={theme === 'dark' ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro'}
               title={theme === 'dark' ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro'}
-              className="p-2 rounded-lg bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-medium)] transition-all cursor-pointer flex items-center justify-center min-h-[38px] min-w-[38px]"
+              className="p-2 rounded-lg bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-medium)] transition-all cursor-pointer flex items-center justify-center min-h-[44px] min-w-[44px]"
             >
               {theme === 'dark' ? (
                 <Sun className="w-4 h-4 text-amber-300" />
@@ -643,7 +643,7 @@ export const Header: React.FC<HeaderProps> = ({
                 <button
                   type="button"
                   onClick={onOpenNewSong}
-                  className="flex items-center gap-1.5 px-3 sm:px-3.5 py-2 text-xs font-semibold tracking-wide text-[var(--accent-text)] bg-[var(--accent-primary)] hover:bg-[var(--accent-hover)] rounded-lg active:scale-95 transition-all shadow-sm cursor-pointer whitespace-nowrap"
+                  className="min-h-[44px] flex items-center gap-1.5 px-3 sm:px-3.5 py-2 text-xs font-semibold tracking-wide text-[var(--accent-text)] bg-[var(--accent-primary)] hover:bg-[var(--accent-hover)] rounded-lg active:scale-95 transition-all shadow-sm cursor-pointer whitespace-nowrap"
                 >
                   <Plus className="w-4 h-4 shrink-0" />
                   <span className="hidden sm:inline">Nueva Canción</span>
@@ -677,7 +677,7 @@ export const Header: React.FC<HeaderProps> = ({
               <button
                 type="button"
                 onClick={onOpenAuthModal}
-                className="flex items-center gap-1.5 px-2.5 sm:px-3 py-2 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)] hover:border-[var(--border-medium)] rounded-lg transition-colors cursor-pointer whitespace-nowrap"
+                className="min-h-[44px] flex items-center gap-1.5 px-2.5 sm:px-3 py-2 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)] hover:border-[var(--border-medium)] rounded-lg transition-colors cursor-pointer whitespace-nowrap"
                 title="Acceso para el autor (Tony) mediante GitHub"
               >
                 <Lock className="w-3.5 h-3.5 text-[var(--text-muted)]" />

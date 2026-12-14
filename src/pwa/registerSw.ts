@@ -4,6 +4,8 @@ export const PWA_OFFLINE_READY_EVENT = 'cancionero:sw-offline-ready';
 export const PWA_NEED_REFRESH_EVENT = 'cancionero:sw-need-refresh';
 
 let registered = false;
+let pendingUpdateHandler: ((reloadPage?: boolean) => Promise<void>) | null = null;
+let updatePending = false;
 
 function isEmbeddedIframe(): boolean {
   try {
@@ -25,6 +27,17 @@ function cleanupServiceWorkers(): void {
   }
 }
 
+export function hasPendingAppUpdate(): boolean {
+  return updatePending;
+}
+
+export async function applyAppUpdate(): Promise<void> {
+  const updater = pendingUpdateHandler;
+  if (!updater) return;
+  updatePending = false;
+  await updater(true);
+}
+
 export function registerAppServiceWorker(): void {
   if (registered || typeof window === 'undefined' || !('serviceWorker' in navigator)) {
     return;
@@ -43,8 +56,9 @@ export function registerAppServiceWorker(): void {
         window.dispatchEvent(new CustomEvent(PWA_OFFLINE_READY_EVENT));
       },
       onNeedRefresh() {
+        pendingUpdateHandler = updateSW;
+        updatePending = true;
         window.dispatchEvent(new CustomEvent(PWA_NEED_REFRESH_EVENT));
-        void updateSW(true);
       },
       onRegisterError(error) {
         console.warn('Service Worker registration notice:', error);

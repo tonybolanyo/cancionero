@@ -28,6 +28,7 @@ import {
 import { AppLayout } from './components/layout/AppLayout';
 import { AppRouter } from './components/routing/AppRouter';
 import { AppModals } from './components/modals/AppModals';
+import { ErrorBoundary } from './components/ErrorBoundary';
 
 function CancioneroApp() {
   const { isAuthor, token, user, isVerifyingSession } = useAuth();
@@ -188,6 +189,21 @@ function CancioneroApp() {
       delete document.body.dataset.modalOpen;
     };
   }, [modals.hasOpenModal]);
+
+  // Surface browser IndexedDB / localStorage quota warnings clearly
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') return;
+    const handleQuotaWarning = () => {
+      modals.setGitToast({
+        id: `toast-quota-${Date.now()}`,
+        type: 'warning',
+        title: 'Almacenamiento local casi lleno',
+        message: 'El navegador informó límite de espacio al guardar datos locales. Exporta un respaldo JSON o libera maquetas de audio antiguas.'
+      });
+    };
+    window.addEventListener('cancionero:storage-quota-exceeded', handleQuotaWarning);
+    return () => window.removeEventListener('cancionero:storage-quota-exceeded', handleQuotaWarning);
+  }, [modals]);
 
   // Quick Start Handlers
   const handleStartWithLyrics = useCallback(() => {
@@ -598,14 +614,16 @@ function CancioneroApp() {
 
 export default function App() {
   return (
-    <ThemeProvider>
-      <AuthProvider>
-        <NavigationProvider>
-          <KeyboardShortcutsProvider>
-            <CancioneroApp />
-          </KeyboardShortcutsProvider>
-        </NavigationProvider>
-      </AuthProvider>
-    </ThemeProvider>
+    <ErrorBoundary title="Error inesperado en Cancionero">
+      <ThemeProvider>
+        <AuthProvider>
+          <NavigationProvider>
+            <KeyboardShortcutsProvider>
+              <CancioneroApp />
+            </KeyboardShortcutsProvider>
+          </NavigationProvider>
+        </AuthProvider>
+      </ThemeProvider>
+    </ErrorBoundary>
   );
 }

@@ -9,6 +9,7 @@ import { PushResult } from '../../services/githubSyncService';
 // Primary landing view stays eager for instant First Contentful Paint
 import { CatalogPage } from '../../pages/CatalogPage';
 import { AuthorAccessGuard } from '../AuthorAccessGuard';
+import { ErrorBoundary } from '../ErrorBoundary';
 
 // Secondary routes split into async chunks via React.lazy
 const AlbumsPage = lazy(() =>
@@ -382,9 +383,16 @@ export const AppRouter: React.FC<AppRouterProps> = ({
     }
   };
 
+  const routeResetKey = JSON.stringify(currentRoute);
+
   return (
-    <Suspense fallback={<RouteLoadingFallback />}>
-      {renderRouteContent()}
-    </Suspense>
+    <ErrorBoundary
+      resetKey={routeResetKey}
+      onReturnToCatalog={() => navigate({ name: 'catalog' })}
+    >
+      <Suspense fallback={<RouteLoadingFallback />}>
+        {renderRouteContent()}
+      </Suspense>
+    </ErrorBoundary>
   );
 };

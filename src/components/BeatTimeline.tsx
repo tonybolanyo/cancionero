@@ -539,6 +539,8 @@ export const BeatTimeline: React.FC<BeatTimelineProps> = ({
             <button
               type="button"
               onClick={() => setShowLayersMenu(prev => !prev)}
+              aria-expanded={showLayersMenu}
+              aria-haspopup="menu"
               className="min-h-[44px] sm:min-h-[32px] px-2.5 py-1 rounded-lg text-xs font-medium border border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-subtle)] text-[var(--text-primary)] transition-colors cursor-pointer flex items-center gap-1.5 whitespace-nowrap"
               title="Mostrar u ocultar pistas en la línea de tiempo"
             >

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { Check } from 'lucide-react';
 
 export interface BeatTimelineLayersMenuProps {
@@ -32,13 +32,33 @@ export const BeatTimelineLayersMenu: React.FC<BeatTimelineLayersMenuProps> = ({
   onToggleTallWaveform,
   onClose
 }) => {
+  const mobileDialogRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown, true);
+    return () => window.removeEventListener('keydown', handleKeyDown, true);
+  }, [onClose]);
+
   return (
     <>
       {/* Desktop Popover */}
-      <div className="hidden sm:block absolute right-0 mt-1.5 w-52 rounded-xl bg-[var(--bg-modal)] border border-[var(--border-medium)] shadow-lg py-1.5 z-30 text-xs">
+      <div
+        role="menu"
+        aria-label="Capas visibles"
+        className="hidden sm:block absolute right-0 mt-1.5 w-52 rounded-xl bg-[var(--bg-modal)] border border-[var(--border-medium)] shadow-lg py-1.5 z-30 text-xs"
+      >
         {sectionsCount > 0 && (
           <button
             type="button"
+            role="menuitemcheckbox"
+            aria-checked={showSections}
             onClick={onToggleSections}
             className="w-full px-3 py-2 text-left hover:bg-[var(--bg-surface-subtle)] flex items-center justify-between text-[var(--text-primary)] cursor-pointer"
           >
@@ -49,6 +69,8 @@ export const BeatTimelineLayersMenu: React.FC<BeatTimelineLayersMenuProps> = ({
         {chordsCount > 0 && (
           <button
             type="button"
+            role="menuitemcheckbox"
+            aria-checked={showChords}
             onClick={onToggleChords}
             className="w-full px-3 py-2 text-left hover:bg-[var(--bg-surface-subtle)] flex items-center justify-between text-[var(--text-primary)] cursor-pointer"
           >
@@ -58,6 +80,8 @@ export const BeatTimelineLayersMenu: React.FC<BeatTimelineLayersMenuProps> = ({
         )}
         <button
           type="button"
+          role="menuitemcheckbox"
+          aria-checked={showBeats}
           onClick={onToggleBeats}
           className="w-full px-3 py-2 text-left hover:bg-[var(--bg-surface-subtle)] flex items-center justify-between text-[var(--text-primary)] cursor-pointer"
         >
@@ -66,6 +90,8 @@ export const BeatTimelineLayersMenu: React.FC<BeatTimelineLayersMenuProps> = ({
         </button>
         <button
           type="button"
+          role="menuitemcheckbox"
+          aria-checked={showOnsets}
           onClick={onToggleOnsets}
           className="w-full px-3 py-2 text-left hover:bg-[var(--bg-surface-subtle)] flex items-center justify-between text-[var(--text-primary)] cursor-pointer"
         >
@@ -75,6 +101,8 @@ export const BeatTimelineLayersMenu: React.FC<BeatTimelineLayersMenuProps> = ({
         <div className="my-1 border-t border-[var(--border-subtle)]" />
         <button
           type="button"
+          role="menuitemcheckbox"
+          aria-checked={isTallWaveform}
           onClick={onToggleTallWaveform}
           className="w-full px-3 py-2 text-left hover:bg-[var(--bg-surface-subtle)] flex items-center justify-between text-[var(--text-primary)] cursor-pointer"
         >
@@ -90,6 +118,7 @@ export const BeatTimelineLayersMenu: React.FC<BeatTimelineLayersMenuProps> = ({
         onClick={onClose}
       >
         <div
+          ref={mobileDialogRef}
           role="dialog"
           aria-modal="true"
           aria-label="Capas de la línea de tiempo"

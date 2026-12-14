@@ -102,6 +102,21 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setRuntimeAuthorSession(verified, activeToken);
   }, [authState.isAuthenticated, authState.user, authState.token, googleUser, isGoogleDriveConnected]);
 
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') {
+      return;
+    }
+    const handleAuthInvalid = () => {
+      clearStoredAuth();
+      setAuthState((prev) => ({
+        ...INITIAL_UNAUTHENTICATED_STATE,
+        storageMode: prev.storageMode === 'http_only_cookie' ? 'http_only_cookie' : 'none'
+      }));
+    };
+    window.addEventListener('cancionero:github-auth-invalid', handleAuthInvalid);
+    return () => window.removeEventListener('cancionero:github-auth-invalid', handleAuthInvalid);
+  }, [clearStoredAuth]);
+
   /**
    * Initialize Google Drive Auth Listener (restores encrypted sessionStorage token across reloads
    * without launching popups on mount, and exposes explicit expired status).

@@ -429,17 +429,26 @@ export const AudioAnalyzerSection: React.FC<AudioAnalyzerSectionProps> = ({
 
       {/* Single Unified Progress Banner */}
       {(wf.isAnalyzing || wf.isAnyLocalAnalyzing) && (
-        <div className="px-3.5 py-2.5 rounded-xl bg-[var(--accent-subtle)] border border-[var(--accent-border)] flex items-center gap-2.5 text-xs text-[var(--accent-primary)]">
-          <div className="w-4 h-4 border-2 border-[var(--accent-primary)] border-t-transparent rounded-full animate-spin shrink-0" />
-          <span className="truncate font-medium">
-            {wf.isAnalyzing
-              ? (wf.progressMessage || 'Procesando armonía, estructura y ritmo…')
-              : wf.isCalculatingTempo
-              ? 'Calculando tempo y primer pulso…'
-              : wf.isAnalyzingKey
-              ? 'Detectando tonalidad y progresión de acordes…'
-              : 'Mapeando estructura y compases…'}
-          </span>
+        <div className="px-3.5 py-2.5 rounded-xl bg-[var(--accent-subtle)] border border-[var(--accent-border)] flex items-center justify-between gap-2.5 text-xs text-[var(--accent-primary)]">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-4 h-4 border-2 border-[var(--accent-primary)] border-t-transparent rounded-full animate-spin shrink-0" />
+            <span className="truncate font-medium">
+              {wf.isAnalyzing
+                ? (wf.progressMessage || 'Procesando armonía, estructura y ritmo…')
+                : wf.isCalculatingTempo
+                ? 'Calculando tempo y primer pulso…'
+                : wf.isAnalyzingKey
+                ? 'Detectando tonalidad y progresión de acordes…'
+                : 'Mapeando estructura y compases…'}
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={wf.handleCancelAnalysis}
+            className="min-h-[32px] px-2.5 py-1 rounded-lg border border-[var(--accent-border)] bg-[var(--bg-modal)] text-[var(--text-primary)] hover:bg-[var(--bg-surface-subtle)] text-[11px] font-semibold cursor-pointer shrink-0"
+          >
+            Cancelar
+          </button>
         </div>
       )}
 

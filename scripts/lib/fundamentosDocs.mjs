@@ -102,14 +102,56 @@ export function buildDocHref(slug, basePath = '/cancionero', hash = '') {
   return `${normalizedPath}${hash.startsWith('#') ? hash : `#${hash}`}`;
 }
 
+function sanitizeExternalHref(rawHref) {
+  const trimmed = String(rawHref || '').trim();
+  if (!trimmed) return null;
+  const compact = trimmed.replace(/[\u0000-\u0020\u007F]+/g, '');
+  if (!/^(https?:\/\/|mailto:)/i.test(compact)) {
+    return null;
+  }
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol === 'http:' || parsed.protocol === 'https:' || parsed.protocol === 'mailto:') {
+      return parsed.href;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+function isSafeStaticDocImageHref(rawHref) {
+  const trimmed = String(rawHref || '').trim();
+  if (!trimmed || /[\u0000-\u001F\u007F]/.test(trimmed)) return false;
+  if (sanitizeExternalHref(trimmed) && !/^mailto:/i.test(trimmed)) {
+    return true;
+  }
+  if (/^data:image\/(?:png|jpeg|jpg|webp|gif|avif);base64,[A-Za-z0-9+/=]+$/i.test(trimmed)) {
+    return true;
+  }
+  if (trimmed.startsWith('//')) return false;
+  if (/^(\/|\.\/|\.\.\/)/.test(trimmed)) {
+    return true;
+  }
+  return !/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(trimmed);
+}
+
 function rewriteStaticDocHref(rawHref, basePath) {
   const trimmed = String(rawHref || '').trim();
-  if (!trimmed) return { href: '#', isExternal: false };
-  if (/^https?:\/\//i.test(trimmed) || /^mailto:/i.test(trimmed)) {
-    return { href: trimmed, isExternal: true };
+  if (!trimmed || /[\u0000-\u001F\u007F]/.test(trimmed)) {
+    return { href: '#', isExternal: false };
+  }
+  const safeExternal = sanitizeExternalHref(trimmed);
+  if (safeExternal) {
+    return { href: safeExternal, isExternal: true };
   }
   if (trimmed.startsWith('#')) {
     return { href: trimmed, isExternal: false };
+  }
+
+  const beforeDelimiter = trimmed.split(/[/?#]/, 1)[0] || '';
+  if (trimmed.startsWith('//') || /^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(beforeDelimiter)) {
+    return { href: '#', isExternal: false };
   }
 
   const [pathPart, hashPart] = trimmed.split('#');
@@ -190,6 +232,20 @@ export function renderMarkdownStaticHtml(markdown, { basePath = '/cancionero', o
       }
     ],
     renderer: {
+      html({ text }) {
+        return String(text ?? '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;');
+      },
+      image({ href, title, text }) {
+        const cleanHref = String(href || '').trim();
+        if (!isSafeStaticDocImageHref(cleanHref)) {
+          return `<span class="doc-blocked-image">${escapeHtml(text || '')}</span>`;
+        }
+        const titleAttr = title ? ` title="${escapeHtml(title)}"` : '';
+        return `<img src="${escapeHtml(cleanHref)}" alt="${escapeHtml(text || '')}"${titleAttr} loading="lazy" decoding="async" />`;
+      },
       heading({ tokens, depth }) {
         const innerHtml = this.parser.parseInline(tokens);
         if (omitFirstH1 && depth === 1 && !skippedFirstH1) {
@@ -222,9 +278,13 @@ export function renderMarkdownStaticHtml(markdown, { basePath = '/cancionero', o
         return `<pre><code>${escapeHtml(text)}</code></pre>\n`;
       },
       table(token) {
+        const resolveAlign = (rawAlign) =>
+          rawAlign === 'left' || rawAlign === 'center' || rawAlign === 'right'
+            ? ` style="text-align:${rawAlign}"`
+            : '';
         const headerCells = token.header
           .map((cell, idx) => {
-            const align = token.align[idx] ? ` style="text-align:${token.align[idx]}"` : '';
+            const align = resolveAlign(token.align[idx]);
             return `<th${align}>${this.parser.parseInline(cell.tokens)}</th>`;
           })
           .join('');
@@ -232,7 +292,7 @@ export function renderMarkdownStaticHtml(markdown, { basePath = '/cancionero', o
           .map((row) => {
             const cells = row
               .map((cell, idx) => {
-                const align = token.align[idx] ? ` style="text-align:${token.align[idx]}"` : '';
+                const align = resolveAlign(token.align[idx]);
                 return `<td${align}>${this.parser.parseInline(cell.tokens)}</td>`;
               })
               .join('');

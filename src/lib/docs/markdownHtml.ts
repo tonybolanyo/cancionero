@@ -1,6 +1,7 @@
 import { Marked, type Tokens } from 'marked';
 import katex from 'katex';
 import {
+  isSafeDocImageHref,
   rewriteDocHref,
   slugifyHeading,
   stripInlineMarkdown
@@ -10,6 +11,7 @@ function escapeHtmlAttr(value: string): string {
   return String(value ?? '')
     .replace(/&/g, '&amp;')
     .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;');
 }
@@ -100,6 +102,17 @@ export function renderFundamentosMarkdownToHtml(
       }
     ],
     renderer: {
+      html({ text }: Tokens.HTML | Tokens.Tag) {
+        return escapeHtmlBody(text);
+      },
+      image({ href, title, text }: Tokens.Image) {
+        const cleanHref = String(href || '').trim();
+        if (!isSafeDocImageHref(cleanHref)) {
+          return `<span class="doc-blocked-image">${escapeHtmlBody(text || '')}</span>`;
+        }
+        const titleAttr = title ? ` title="${escapeHtmlAttr(title)}"` : '';
+        return `<img src="${escapeHtmlAttr(cleanHref)}" alt="${escapeHtmlAttr(text || '')}"${titleAttr} loading="lazy" decoding="async" />`;
+      },
       heading({ tokens, depth }: Tokens.Heading) {
         const innerHtml = this.parser.parseInline(tokens);
         if (omitFirstH1 && depth === 1 && !skippedFirstH1) {
@@ -146,9 +159,14 @@ export function renderFundamentosMarkdownToHtml(
         return `<div class="doc-code-wrap">${langBadge}<pre class="doc-code-block"><code class="${langClass}">${escapeHtmlBody(text)}</code></pre></div>\n`;
       },
       table(token: Tokens.Table) {
+        const resolveAlign = (rawAlign: 'left' | 'center' | 'right' | null | undefined) => {
+          return rawAlign === 'left' || rawAlign === 'center' || rawAlign === 'right'
+            ? ` style="text-align:${rawAlign}"`
+            : '';
+        };
         const headerCells = token.header
           .map((cell, idx) => {
-            const align = token.align[idx] ? ` style="text-align:${token.align[idx]}"` : '';
+            const align = resolveAlign(token.align[idx]);
             return `<th${align}>${this.parser.parseInline(cell.tokens)}</th>`;
           })
           .join('');
@@ -156,7 +174,7 @@ export function renderFundamentosMarkdownToHtml(
           .map((row) => {
             const cells = row
               .map((cell, idx) => {
-                const align = token.align[idx] ? ` style="text-align:${token.align[idx]}"` : '';
+                const align = resolveAlign(token.align[idx]);
                 return `<td${align}>${this.parser.parseInline(cell.tokens)}</td>`;
               })
               .join('');

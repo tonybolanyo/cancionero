@@ -4,52 +4,26 @@ import { compareYearMonth } from '../utils/releaseDate';
 import bundledSongsJson from '../../catalog.json';
 
 /**
- * Dynamically load every song from repository markdown files and the bundled catalog.
- * Guarantees all 47 canonical songs (32 published, 15 drafts) are available synchronously
- * across all environments (Vite dev server, Vite production build, test runners, and SSR).
+ * Load canonical initial catalog synchronously from bundled catalog.json
+ * (regenerated from songs/*.md via `npm run generate-catalog` during build).
+ * Avoids bundling both catalog.json and 47 duplicate raw .md files in browser chunks.
  */
 export function loadSongsFromMarkdownFiles(): Song[] {
   const loadedSongsMap = new Map<string, Song>();
-  let loadedFromMarkdownGlob = false;
 
-  // 1. Parse markdown files available via Vite's build-time glob transform (authoritative repo source)
-  try {
-    const globFiles = import.meta.glob('../../songs/*.md', {
-      query: '?raw',
-      import: 'default',
-      eager: true
-    }) as Record<string, string>;
-
-    if (globFiles && typeof globFiles === 'object') {
-      const entries = Object.entries(globFiles);
-      if (entries.length > 0) {
-        loadedFromMarkdownGlob = true;
-      }
-      for (const [filePath, content] of entries) {
-        if (!content || typeof content !== 'string') continue;
-        const filename = filePath.split('/').pop()?.replace(/\.md$/, '') || '';
-        try {
-          const song = markdownToSong(content, filename);
-          loadedSongsMap.set(song.id, song);
-        } catch (err) {
-          console.error(`Failed to parse song from ${filePath}`, err);
-        }
-      }
-    }
-  } catch {
-    // Expected in Node.js / non-Vite environments where import.meta.glob is not transformed
-  }
-
-  // 2. Fall back to pre-bundled catalog.json only when markdown glob files are unavailable
-  if (!loadedFromMarkdownGlob && Array.isArray(bundledSongsJson)) {
-    for (const item of (bundledSongsJson as Song[])) {
-      if (item && item.id) {
-        if (item.audioUrl && !isValidPlayableAudioUrl(item.audioUrl)) {
-          loadedSongsMap.set(item.id, { ...item, audioUrl: undefined });
-        } else {
-          loadedSongsMap.set(item.id, item);
-        }
-      }
+  if (Array.isArray(bundledSongsJson)) {
+    for (const item of bundledSongsJson as Song[]) {
+      if (!item || typeof item.id !== 'string' || !item.id.trim()) continue;
+      const normalizedLyrics = typeof item.lyrics === 'string' ? item.lyrics : '';
+      const normalizedSong: Song = {
+        ...item,
+        lyrics: normalizedLyrics,
+        audioUrl:
+          item.audioUrl && !isValidPlayableAudioUrl(item.audioUrl)
+            ? undefined
+            : item.audioUrl
+      };
+      loadedSongsMap.set(normalizedSong.id, normalizedSong);
     }
   }
 

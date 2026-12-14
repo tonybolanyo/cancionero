@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
+import { RefreshCw, X } from 'lucide-react';
 import { Header } from '../Header';
 import { Footer } from '../Footer';
 import { SkipLink } from '../SkipLink';
@@ -9,6 +10,11 @@ import { NavTab } from '../../hooks/useSongCatalog';
 import { AppRoute } from '../../context/NavigationContext';
 import { useOnlineStatus } from '../../hooks/useOnlineStatus';
 import { PendingPushQueueSummary } from '../../utils/offlineQueue';
+import {
+  PWA_NEED_REFRESH_EVENT,
+  applyAppUpdate,
+  hasPendingAppUpdate
+} from '../../pwa/registerSw';
 
 export interface AppLayoutProps {
   children: React.ReactNode;
@@ -69,6 +75,29 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
   onOpenAuthorGuide
 }) => {
   const { isOnline, isOfflineReady, reconnectedRecently, dismissReconnected } = useOnlineStatus();
+  const [hasAppUpdate, setHasAppUpdate] = useState<boolean>(() => hasPendingAppUpdate());
+  const [dismissedUpdateBanner, setDismissedUpdateBanner] = useState(false);
+  const [isApplyingUpdate, setIsApplyingUpdate] = useState(false);
+
+  useEffect(() => {
+    const handleNeedRefresh = () => {
+      setHasAppUpdate(true);
+      setDismissedUpdateBanner(false);
+    };
+    window.addEventListener(PWA_NEED_REFRESH_EVENT, handleNeedRefresh);
+    return () => {
+      window.removeEventListener(PWA_NEED_REFRESH_EVENT, handleNeedRefresh);
+    };
+  }, []);
+
+  const handleApplyAppUpdate = async () => {
+    setIsApplyingUpdate(true);
+    try {
+      await applyAppUpdate();
+    } catch {
+      setIsApplyingUpdate(false);
+    }
+  };
 
   return (
     <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)] flex flex-col font-sans transition-colors duration-200">
@@ -107,6 +136,42 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
         onOpenScaleDictionary={onOpenScaleDictionary}
         onOpenAuthorGuide={onOpenAuthorGuide}
       />
+
+      {/* Non-disruptive PWA Update Available Banner */}
+      {hasAppUpdate && !dismissedUpdateBanner && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="border-b border-[var(--accent-border)] bg-[var(--accent-subtle)]/90 text-[var(--text-primary)] text-xs"
+        >
+          <div className="max-w-[1920px] 3xl:max-w-[2560px] 4xl:max-w-[3200px] w-full mx-auto px-3 sm:px-6 lg:px-8 xl:px-12 py-2 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <RefreshCw className={`w-3.5 h-3.5 text-[var(--accent-primary)] shrink-0 ${isApplyingUpdate ? 'animate-spin' : ''}`} />
+              <span className="font-medium">
+                Nueva versión de Cancionero disponible. Actualiza cuando termines tu edición.
+              </span>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => void handleApplyAppUpdate()}
+                disabled={isApplyingUpdate}
+                className="min-h-[32px] px-3 py-1 rounded-md bg-[var(--accent-primary)] text-[var(--accent-text)] font-semibold text-xs hover:bg-[var(--accent-hover)] transition-colors cursor-pointer disabled:opacity-60"
+              >
+                {isApplyingUpdate ? 'Actualizando...' : 'Actualizar ahora'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setDismissedUpdateBanner(true)}
+                aria-label="Posponer actualización"
+                className="min-h-[32px] min-w-[32px] inline-flex items-center justify-center rounded-md text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface)] transition-colors cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Discreet Offline & Pending GitHub Push Queue Indicator */}
       <OfflineStatusBanner
