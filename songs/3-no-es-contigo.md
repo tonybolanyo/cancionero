@@ -5,66 +5,66 @@ status: "private"
 year: 2026
 month: 12
 genre: "Tulsa"
-key: "Am"
-tempo: 96
+key: "Cm"
+tempo: 80
 albumId: "subterraneo"
 albumTitle: "Subterráneo"
 timeSignature: "4/4"
 tuning: "Estándar (EADGBE)"
 isPrivateDemo: true
 primaryAudioTakeId: "take-1797358768283-91dc"
-audioTakes: "[{\"id\":\"take-1797358768283-91dc\",\"label\":\"3. No es contigo\",\"category\":\"Demo\",\"localBlobKey\":\"take_draft-1797358768282_take-1797358768283-91dc\",\"isPrivateDemo\":true,\"mimeType\":\"audio/mpeg\",\"durationSeconds\":161,\"createdAt\":\"2026-12-15T18:19:28.520Z\"},{\"id\":\"take-1797359023236-dzo4\",\"label\":\"3. No es contigo\",\"category\":\"Otra\",\"localBlobKey\":\"take_3-no-es-contigo_take-1797359023236-dzo4\",\"isPrivateDemo\":true,\"mimeType\":\"audio/mpeg\",\"durationSeconds\":161,\"createdAt\":\"2026-12-15T18:23:43.632Z\"}]"
+audioTakes: "[{\"id\":\"take-1797358768283-91dc\",\"label\":\"3. No es contigo\",\"category\":\"Demo\",\"localBlobKey\":\"take_draft-1797358768282_take-1797358768283-91dc\",\"isPrivateDemo\":true,\"mimeType\":\"audio/mpeg\",\"durationSeconds\":161,\"createdAt\":\"2026-12-15T18:19:28.520Z\"},{\"id\":\"take-1797359023236-dzo4\",\"label\":\"3. No es contigo\",\"category\":\"Otra\",\"localBlobKey\":\"take_3-no-es-contigo_take-1797359023236-dzo4\",\"isPrivateDemo\":true,\"mimeType\":\"audio/mpeg\",\"durationSeconds\":161,\"createdAt\":\"2026-12-15T18:23:43.632Z\"},{\"id\":\"take-1797368425578-woo0\",\"label\":\"3. No es contigo\",\"category\":\"Otra\",\"localBlobKey\":\"take_3-no-es-contigo_take-1797368425578-woo0\",\"isPrivateDemo\":true,\"mimeType\":\"audio/mpeg\",\"durationSeconds\":161,\"createdAt\":\"2026-12-15T21:00:25.866Z\"}]"
 notes: "Un reto para navidad: una canción sencilla, entre cantautor, rock al estilo Tulsa (sí, de inspiración J. J. Cale) para una guitarra eléctrica"
+lrc: "[00:00.00][Intro]\n\n[00:16.55]Dices que estoy enfadado\n[00:20.60]Me miras de medio lado\n[00:24.69]Puede que sí, puede que no\n[00:28.00]Pero no es contigo, no\n\n[00:31.75]No es contigo, no es contigo\n[00:35.81]Solo estoy cansado, amigo\n[00:40.95]Todo parece avanzar\n[00:43.73]Y nada se mueve del sitio\n\n[00:53.50]Una nota dice \"casi listo\"\n[00:56.54]Lleva así desde enero\n[01:01.64]Pasa el metro, pasa otro\n[01:03.84]Y yo sigo en el mismo andén\n\n[01:08.41]No es contigo, no es contigo\n[01:12.22]Solo estoy cansado, amigo\n[01:17.25]Todo parece avanzar\n[01:20.25]Y nada se mueve del sitio\n\n[01:25.07][Guitar Solo]\n\n[01:42.55]Si te lo explico\n[01:46.21]Te enfadas tú\n[01:49.82]Me canso yo\n[01:52.75]Mejor no digo nada\n[01:54.94]Mejor un café para llevar\n\n[02:00.58]No es contigo, no es contigo\n[02:04.62]Solo estoy cansado, amigo\n[02:09.90]Todo parece avanzar\n[02:12.75]Y nada se mueve del sitio\n\n[02:16.60]No es contigo\n[02:20.67]No es contigo\n\n[02:22.50][Outro]"
+audioAnalysis: "{\"analyzedAt\":\"2026-12-15T21:05:42.594Z\",\"source\":\"essentia_wasm\",\"tempo\":80,\"tempoConfidence\":0.95,\"tempoOffset\":0.2468,\"rawTempo\":79.84,\"key\":\"Cm\",\"scale\":\"Menor\",\"timeSignature\":\"4/4\",\"tuning\":\"Estándar (EADGBE)\",\"detuningCents\":-4,\"referenceA4Hz\":438.98,\"durationSeconds\":161.36,\"chordProgression\":\"Cm/G - Cm/F - Cm - Fm/D - Cm - Gm/D# - A#/F - A#/G\",\"chords\":[{\"startTime\":0,\"endTime\":1.702,\"chord\":\"Cm/G\",\"confidence\":0.48,\"strength\":0.48,\"lowestMidi\":43,\"centroidMidi\":53.67,\"suggestedBaseFret\":1,\"inversion\":\"2nd\"},{\"startTime\":1.702,\"endTime\":3.214,\"chord\":\"Cm/F\",\"confidence\":0.45,\"strength\":0.45,\"lowestMidi\":43,\"centroidMidi\":47.47,\"suggestedBaseFret\":1,\"inversion\":\"slash\"},{\"startTime\":3.214,\"endTime\":9.265,\"chord\":\"Cm\",\"confidence\":0.46,\"strength\":0.46,\"lowestMidi\":48,\"centroidMidi\":54.07,\"suggestedBaseFret\":1,\"inversion\":\"root\"},{\"startTime\":9.265,\"endTime\":11.282,\"chord\":\"Fm/D\",\"confidence\":0.41,\"strength\":0.41,\"lowestMidi\":43,\"centroidMidi\":52.72,\"suggestedBaseFret\":1,\"inversion\":\"slash\"},{\"startTime\":11.282,\"endTime\":13.298,\"chord\":\"Cm\",\"confidence\":0.42,\"strength\":0.42,\"lowestMidi\":48,\"centroidMidi\":55.43,\"suggestedBaseFret\":1,\"inversion\":\"root\"},{\"startTime\":13.298,\"endTime\":14.811,\"chord\":\"Gm/D#\",\"confidence\":0.5,\"strength\":0.5,\"lowestMidi\":51,\"centroidMidi\":51.73,\"suggestedBaseFret\":2,\"inversion\":\"2nd\"},{\"startTime\":14.811,\"endTime\":18.845,\"chord\":\"Bb/F\",\"confidence\":0.47,\"strength\":0.47,\"lowestMidi\":43,\"centroidMidi\":49.71,\"suggestedBaseFret\":1,\"inversion\":\"2nd\"},{\"startTime\":18.845,\"endTime\":19.853,\"chord\":\"Bb/G\",\"confidence\":0.56,\"strength\":0.56,\"lowestMidi\":31,\"centroidMidi\":48.45,\"suggestedBaseFret\":1,\"inversion\":\"slash\"},{\"startTime\":19.853,\"endTime\":21.87,\"chord\":\"Bb/C\",\"confidence\":0.54,\"strength\":0.54,\"lowestMidi\":48,\"centroidMidi\":53.62,\"suggestedBaseFret\":1,\"inversion\":\"slash\"},{\"startTime\":21.87,\"endTime\":27.92,\"chord\":\"Bb\",\"confidence\":0.42,\"strength\":0.42,\"lowestMidi\":41,\"centroidMidi\":52.75,\"suggestedBaseFret\":1,\"inversion\":\"root\"},{\"startTime\":27.92,\"endTime\":32.962,\"chord\":\"Fm\",\"confidence\":0.48,\"strength\":0.48,\"lowestMidi\":46,\"centroidMidi\":50.85,\"suggestedBaseFret\":1,\"inversion\":\"root\"},{\"startTime\":32.962,\"endTime\":34.475,\"chord\":\"Bb/G\",\"confidence\":0.5,\"strength\":0.5,\"lowestMidi\":43,\"centroidMidi\":46.66,\"suggestedBaseFret\":1,\"inversion\":\"slash\"},{\"startTime\":34.475,\"endTime\":36.996,\"chord\":\"Bb\",\"confidence\":0.52,\"strength\":0.52,\"lowestMidi\":30,\"centroidMidi\":42.97,\"suggestedBaseFret\":1,\"inversion\":\"root\"},{\"startTime\":36.996,\"endTime\":41.029,\"chord\":\"Cm\",\"confidence\":0.43,\"strength\":0.43,\"lowestMidi\":36,\"centroidMidi\":48.8,\"suggestedBaseFret\":1,\"inversion\":\"root\"},{\"startTime\":41.029,\"endTime\":42.038,\"chord\":\"Bb/G\",\"confidence\":0.47,\"strength\":0.47,\"lowestMidi\":31,\"centroidMidi\":53.54,\"suggestedBaseFret\":1,\"inversion\":\"slash\"},{\"startTime\":42.038,\"endTime\":45.063,\"chord\":\"Bb\",\"confidence\":0.52,\"strength\":0.52,\"lowestMidi\":30,\"centroidMidi\":58,\"suggestedBaseFret\":1,\"inversion\":\"root\"},{\"startTime\":45.063,\"endTime\":49.601,\"chord\":\"Fm/C\",\"confidence\":0.57,\"strength\":0.57,\"lowestMidi\":46,\"centroidMidi\":53,\"suggestedBaseFret\":1,\"inversion\":\"2nd\"},{\"startTime\":49.601,\"endTime\":51.113,\"chord\":\"Bb/F\",\"confidence\":0.38,\"strength\":0.38,\"lowestMidi\":53,\"centroidMidi\":57.38,\"suggestedBaseFret\":4,\"inversion\":\"2nd\"},{\"startTime\":51.113,\"endTime\":53.13,\"chord\":\"Bb\",\"confidence\":0.36,\"strength\":0.36,\"lowestMidi\":36,\"centroidMidi\":52.53,\"suggestedBaseFret\":1,\"inversion\":\"root\"},{\"startTime\":53.13,\"endTime\":56.155,\"chord\":\"Fm/G\",\"confidence\":0.53,\"strength\":0.53,\"lowestMidi\":43,\"centroidMidi\":56.55,\"suggestedBaseFret\":1,\"inversion\":\"slash\"},{\"startTime\":56.155,\"endTime\":57.164,\"chord\":\"Fm\",\"confidence\":0.54,\"strength\":0.54,\"lowestMidi\":53,\"centroidMidi\":61.4,\"suggestedBaseFret\":4,\"inversion\":\"root\"},{\"startTime\":57.164,\"endTime\":61.197,\"chord\":\"Fm/C\",\"confidence\":0.52,\"strength\":0.52,\"lowestMidi\":36,\"centroidMidi\":54.43,\"suggestedBaseFret\":1,\"inversion\":\"2nd\"},{\"startTime\":61.197,\"endTime\":62.206,\"chord\":\"Fm/G\",\"confidence\":0.45,\"strength\":0.45,\"lowestMidi\":31,\"centroidMidi\":44.71,\"suggestedBaseFret\":1,\"inversion\":\"slash\"},{\"startTime\":62.206,\"endTime\":65.231,\"chord\":\"Fm\",\"confidence\":0.6,\"strength\":0.6,\"lowestMidi\":41,\"centroidMidi\":55.68,\"suggestedBaseFret\":1,\"inversion\":\"root\"},{\"startTime\":65.231,\"endTime\":67.752,\"chord\":\"Fm/C\",\"confidence\":0.52,\"strength\":0.52,\"lowestMidi\":46,\"centroidMidi\":50.77,\"suggestedBaseFret\":1,\"inversion\":\"2nd\"},{\"startTime\":67.752,\"endTime\":69.265,\"chord\":\"Bb/C\",\"confidence\":0.44,\"strength\":0.44,\"lowestMidi\":48,\"centroidMidi\":69.05,\"suggestedBaseFret\":11,\"inversion\":\"slash\"},{\"startTime\":69.265,\"endTime\":73.298,\"chord\":\"Bb/G\",\"confidence\":0.52,\"strength\":0.52,\"lowestMidi\":43,\"centroidMidi\":65.17,\"suggestedBaseFret\":8,\"inversion\":\"slash\"},{\"startTime\":73.298,\"endTime\":75.819,\"chord\":\"Cm\",\"confidence\":0.41,\"strength\":0.41,\"lowestMidi\":36,\"centroidMidi\":46.66,\"suggestedBaseFret\":1,\"inversion\":\"root\"},{\"startTime\":75.819,\"endTime\":77.332,\"chord\":\"Bb/C\",\"confidence\":0.37,\"strength\":0.37,\"lowestMidi\":48,\"centroidMidi\":58.07,\"suggestedBaseFret\":1,\"inversion\":\"slash\"},{\"startTime\":77.332,\"endTime\":80.357,\"chord\":\"Bb/G\",\"confidence\":0.45,\"strength\":0.45,\"lowestMidi\":41,\"centroidMidi\":51.4,\"suggestedBaseFret\":1,\"inversion\":\"slash\"},{\"startTime\":80.357,\"endTime\":82.878,\"chord\":\"Bb/C\",\"confidence\":0.5,\"strength\":0.5,\"lowestMidi\":40,\"centroidMidi\":55.01,\"suggestedBaseFret\":1,\"inversion\":\"slash\"},{\"startTime\":82.878,\"endTime\":85.399,\"chord\":\"Bb\",\"confidence\":0.44,\"strength\":0.44,\"lowestMidi\":50,\"centroidMidi\":57.81,\"suggestedBaseFret\":1,\"inversion\":\"root\"},{\"startTime\":85.399,\"endTime\":89.433,\"chord\":\"Fm/G\",\"confidence\":0.4,\"strength\":0.4,\"lowestMidi\":43,\"centroidMidi\":60.06,\"suggestedBaseFret\":3,\"inversion\":\"slash\"},{\"startTime\":89.433,\"endTime\":90.441,\"chord\":\"Cm\",\"confidence\":0.49,\"strength\":0.49,\"lowestMidi\":36,\"centroidMidi\":43.1,\"suggestedBaseFret\":1,\"inversion\":\"root\"},{\"startTime\":90.441,\"endTime\":93.466,\"chord\":\"Cm/G\",\"confidence\":0.53,\"strength\":0.53,\"lowestMidi\":50,\"centroidMidi\":56.2,\"suggestedBaseFret\":1,\"inversion\":\"2nd\"},{\"startTime\":93.466,\"endTime\":97.5,\"chord\":\"Bb/G\",\"confidence\":0.4,\"strength\":0.4,\"lowestMidi\":31,\"centroidMidi\":59.82,\"suggestedBaseFret\":3,\"inversion\":\"slash\"},{\"startTime\":97.5,\"endTime\":104.559,\"chord\":\"Cm\",\"confidence\":0.32,\"strength\":0.32,\"lowestMidi\":36,\"centroidMidi\":46.2,\"suggestedBaseFret\":1,\"inversion\":\"root\"},{\"startTime\":104.559,\"endTime\":116.66,\"chord\":\"Bb/C\",\"confidence\":0.63,\"strength\":0.63,\"lowestMidi\":36,\"centroidMidi\":45.07,\"suggestedBaseFret\":1,\"inversion\":\"slash\"},{\"startTime\":116.66,\"endTime\":117.668,\"chord\":\"Fm/C\",\"confidence\":0.46,\"strength\":0.46,\"lowestMidi\":29,\"centroidMidi\":57.08,\"suggestedBaseFret\":1,\"inversion\":\"2nd\"},{\"startTime\":117.668,\"endTime\":124.223,\"chord\":\"Fm/G\",\"confidence\":0.45,\"strength\":0.45,\"lowestMidi\":43,\"centroidMidi\":42.77,\"suggestedBaseFret\":1,\"inversion\":\"slash\"},{\"startTime\":124.223,\"endTime\":125.231,\"chord\":\"Bb\",\"confidence\":0.47,\"strength\":0.47,\"lowestMidi\":28,\"centroidMidi\":66.53,\"suggestedBaseFret\":9,\"inversion\":\"root\"},{\"startTime\":125.231,\"endTime\":129.769,\"chord\":\"Bb/C\",\"confidence\":0.42,\"strength\":0.42,\"lowestMidi\":36,\"centroidMidi\":41.96,\"suggestedBaseFret\":1,\"inversion\":\"slash\"},{\"startTime\":129.769,\"endTime\":130.777,\"chord\":\"Bb/G\",\"confidence\":0.49,\"strength\":0.49,\"lowestMidi\":43,\"centroidMidi\":53.91,\"suggestedBaseFret\":1,\"inversion\":\"slash\"},{\"startTime\":130.777,\"endTime\":133.803,\"chord\":\"Bb\",\"confidence\":0.49,\"strength\":0.49,\"lowestMidi\":29,\"centroidMidi\":49.1,\"suggestedBaseFret\":1,\"inversion\":\"root\"},{\"startTime\":133.803,\"endTime\":136.828,\"chord\":\"Fm/C\",\"confidence\":0.45,\"strength\":0.45,\"lowestMidi\":36,\"centroidMidi\":45.05,\"suggestedBaseFret\":1,\"inversion\":\"2nd\"},{\"startTime\":136.828,\"endTime\":137.836,\"chord\":\"Bb\",\"confidence\":0.54,\"strength\":0.54,\"lowestMidi\":28,\"centroidMidi\":61.34,\"suggestedBaseFret\":4,\"inversion\":\"root\"},{\"startTime\":137.836,\"endTime\":138.845,\"chord\":\"Bb/G\",\"confidence\":0.49,\"strength\":0.49,\"lowestMidi\":43,\"centroidMidi\":45.6,\"suggestedBaseFret\":1,\"inversion\":\"slash\"},{\"startTime\":138.845,\"endTime\":141.87,\"chord\":\"Bb\",\"confidence\":0.5,\"strength\":0.5,\"lowestMidi\":29,\"centroidMidi\":48.51,\"suggestedBaseFret\":1,\"inversion\":\"root\"},{\"startTime\":141.87,\"endTime\":143.382,\"chord\":\"Bb/C\",\"confidence\":0.38,\"strength\":0.38,\"lowestMidi\":36,\"centroidMidi\":46.34,\"suggestedBaseFret\":1,\"inversion\":\"slash\"},{\"startTime\":143.382,\"endTime\":146.912,\"chord\":\"Bb\",\"confidence\":0.33,\"strength\":0.33,\"lowestMidi\":43,\"centroidMidi\":42.61,\"suggestedBaseFret\":1,\"inversion\":\"root\"},{\"startTime\":146.912,\"endTime\":147.92,\"chord\":\"Cm/F\",\"confidence\":0.43,\"strength\":0.43,\"lowestMidi\":29,\"centroidMidi\":57.35,\"suggestedBaseFret\":1,\"inversion\":\"slash\"},{\"startTime\":147.92,\"endTime\":149.433,\"chord\":\"Cm/G\",\"confidence\":0.44,\"strength\":0.44,\"lowestMidi\":43,\"centroidMidi\":59.36,\"suggestedBaseFret\":3,\"inversion\":\"2nd\"},{\"startTime\":149.433,\"endTime\":155.987,\"chord\":\"Cm\",\"confidence\":0.46,\"strength\":0.46,\"lowestMidi\":50,\"centroidMidi\":56.49,\"suggestedBaseFret\":1,\"inversion\":\"root\"},{\"startTime\":155.987,\"endTime\":158.004,\"chord\":\"Bb/C\",\"confidence\":0.43,\"strength\":0.43,\"lowestMidi\":43,\"centroidMidi\":54.98,\"suggestedBaseFret\":1,\"inversion\":\"slash\"},{\"startTime\":158.004,\"endTime\":161.36,\"chord\":\"Gm\",\"confidence\":0.39,\"strength\":0.39,\"lowestMidi\":31,\"centroidMidi\":37.28,\"suggestedBaseFret\":1,\"inversion\":\"root\"}],\"sections\":[{\"id\":\"section-0\",\"type\":\"Intro\",\"label\":\"Intro\",\"startTime\":0,\"endTime\":14.811,\"confidence\":0.88,\"avgRms\":0.325,\"repetitionGroup\":0,\"isVocal\":false},{\"id\":\"section-1\",\"type\":\"Estrofa\",\"label\":\"Estrofa 1\",\"startTime\":14.811,\"endTime\":34.979,\"confidence\":0.9,\"avgRms\":0.702,\"repetitionGroup\":1,\"isVocal\":true},{\"id\":\"section-2\",\"type\":\"Estrofa\",\"label\":\"Estrofa 2\",\"startTime\":34.979,\"endTime\":51.113,\"confidence\":0.8,\"avgRms\":0.783,\"repetitionGroup\":1,\"isVocal\":true},{\"id\":\"section-3\",\"type\":\"Estrofa\",\"label\":\"Estrofa 3\",\"startTime\":51.113,\"endTime\":67.248,\"confidence\":0.81,\"avgRms\":0.824,\"repetitionGroup\":1,\"isVocal\":true},{\"id\":\"section-4\",\"type\":\"Estribillo\",\"label\":\"Estribillo\",\"startTime\":67.248,\"endTime\":83.382,\"confidence\":0.8,\"avgRms\":0.879,\"repetitionGroup\":2,\"isVocal\":true},{\"id\":\"section-5\",\"type\":\"Estribillo\",\"label\":\"Estribillo\",\"startTime\":83.382,\"endTime\":99.517,\"confidence\":0.8,\"avgRms\":0.777,\"repetitionGroup\":2,\"isVocal\":true},{\"id\":\"section-6\",\"type\":\"Estrofa\",\"label\":\"Estrofa 4\",\"startTime\":99.517,\"endTime\":149.937,\"confidence\":0.87,\"avgRms\":0.861,\"repetitionGroup\":1,\"isVocal\":true},{\"id\":\"section-7\",\"type\":\"Outro\",\"label\":\"Outro\",\"startTime\":149.937,\"endTime\":161.36,\"confidence\":0.79,\"avgRms\":0.633,\"repetitionGroup\":1,\"isVocal\":false}],\"musicalNotes\":\"Tonalidad Cm analizada con Essentia WASM.\"}"
 tags: ["maqueta", "eléctrica", "tulsa", "íntima"]
 createdAt: "2026-12-15T18:22:33.803Z"
-updatedAt: "2026-12-15T20:02:25.312Z"
+updatedAt: "2026-12-15T21:05:53.205Z"
 ---
-[Intro: Clean guitar, sparse, laid-back shuffle, 98 BPM]
-{tab "Solo": E:3~ D:0 E:1 | E:3 B:1 D:0 A:3~ | B:4~ A:0-3 B:1 | G:3~ E:3~ D:0 | E:1-3 G:5 A:5 G:5 A:3~ | D:1~ A:1 | A:3-3~ E:3 D:0h3 G:0 (D:3+E:3) | D:2 (G:0+D:0) D:0 E:1-3-3-3-3 G:5 A:5 | A:3-3-3p1-1h2h3p1 D:2~}
+## Intro
+{tab "Solo": E:3~ D:0 E:1 | E:3 B:1 D:0 A:3~ | B:4~ A:0-3 G:3-3h5 | G:3-0 E:3~ D:0 | E:1-3 A:1h3h5 G:5 A:3~ | D:1~ A:1 | A:3-3~}
 
-[Verse 1: Murmured, dry, close to the mic]
-Dices que estoy enfadado
-Me miras de medio lado
-Puede que sí, puede que no
-Pero no es contigo, no
+## Verso
+[Cm/G] Dices [Cm/F]que es[Cm]toy enfadado
+[Bb/F] Me miras de [Bb/G]medio [Bb/C]lado
+[Bb/C] Puede [Bb]que sí, puede que no
+[Bb] Pero no es contigo, [Fm]no
 
-[Chorus: Soft, repeated, no push]
-No es contigo, no es contigo
-Solo estoy cansado, amigo
-Todo parece avanzar
-Y nada se mueve del sitio
+## Estribillo
+[Fm] No es contigo, no es contigo
+[Fm] Solo es[Bb/G]toy cansa[Bb]do, amigo
+[Bb] Todo [Cm]parece avanzar
+[Bb/G] Y nada se [Bb]mueve del sitio
 
-[Verse 2: Murmured, dry, easy groove]
-Una nota dice "casi listo"
-Lleva así desde enero
-Pasa el metro, pasa otro
-Y yo sigo en el mismo andén
+## Verso
+[Bb] Una [Fm/C]nota dice "casi listo"
+[Fm/G] Lleva así desde e[Fm]nero
+[Fm] Pasa el metro, pasa otro
+[Fm/G] Y yo sigo en el mismo andén
 
-[Chorus: Soft, repeated, no push]
-No es contigo, no es contigo
-Solo estoy cansado, amigo
-Todo parece avanzar
-Y nada se mueve del sitio
+## Estribillo
+[Fm] No es con[Fm/C]tigo, no es con[Bb/C]tigo
+[Bb/C] Solo [Bb/G]estoy cansado, amigo
+[Bb/G] Todo [Cm]parece avan[Bb/C]zar
+[Bb/G] Y nada se mueve del sitio
 
-[Guitar Solo: Short, sparse, clean tone, lots of space]
+## Guitar Solo
 
-[Bridge: Almost spoken, very quiet, bass and rimshot only]
-Si te lo explico
-Te enfadas tú
-Me canso yo
-Mejor no digo nada
-Mejor un café para llevar
+## Puente
+[Bb/C] Si te lo ex[Bb]plico
+[Fm/G] Te enfadas tú
+[Bb/C] Me canso yo
+[Bb/C] Mejor no digo nada
+[Bb/C] Mejor un café para llevar
 
-[Chorus: Softest, half-whispered]
-No es contigo, no es contigo
-Solo estoy cansado, amigo
-Todo parece avanzar
-Y nada se mueve del sitio
+## Estribillo
+[Bb/C] No es contigo, no es contigo
+[Bb/C] Solo es[Fm/C]toy can[Fm/G]sado, amigo
+[Fm/G] Todo parece avan[Bb]zar
+[Bb] Y nada se mueve del sitio
 
-[Outro: Clean guitar fading, murmured]
-No es contigo
-No es contigo
+## Coda
+[Cm]  [Bb/C]  [Gm]
+[Cm]  [Bb/C]  [Gm]
 
-[End]
-
-{tab "Intro": E:3~ D:0 E:1 | E:3 B:1 D:0 A:3~ | B:4~ A:0-3 G:3-3h5 | G:3-0 E:3~ D:0 | E:1-3 A:1h3h5 G:5 A:3~ | D:1~ A:1 | (e:0+E:0)}
+## Outro
