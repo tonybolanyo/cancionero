@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.30.6] - 2026-12-15
+
+### 🎉 Features
+
+- actualizar canción "3. No es contigo" ([f7b9b65](../../commit/f7b9b65)) - Tony G. Bolaño
+- actualizar canción "3. No es contigo" ([76fedf5](../../commit/76fedf5)) - Tony G. Bolaño
+
+---
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
 ## [2.30.5] - 2026-12-15
 
 ### 🎉 Features
