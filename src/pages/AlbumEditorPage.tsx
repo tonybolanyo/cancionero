@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   Save,
@@ -124,11 +124,17 @@ export const AlbumEditorPage: React.FC<AlbumEditorPageProps> = ({
   const [baselineAlbumSignature] = useState<string>(currentAlbumSignature);
   const isDirty = currentAlbumSignature !== baselineAlbumSignature;
 
+  // Save handler declared below after tracklist helpers; keep a ref so guard stays stable
+  const saveDraftRef = useRef<() => Promise<boolean>>(async () => false);
+
   useEffect(() => {
     if (!isAuthor) return;
     return registerNavigationGuard(
       'album-editor',
-      () => !dirtyBypassRef.current && isDirty
+      () => !dirtyBypassRef.current && isDirty,
+      {
+        onSaveAndContinue: () => saveDraftRef.current()
+      }
     );
   }, [isAuthor, isDirty, registerNavigationGuard]);
 
@@ -315,101 +321,142 @@ export const AlbumEditorPage: React.FC<AlbumEditorPageProps> = ({
     setTracks(updated);
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (isSaving || isProcessingCover) return;
-    setError(null);
+  const saveAlbumDraft = useCallback(
+    async (options?: { skipNavigate?: boolean }): Promise<boolean> => {
+      if (isSaving || isProcessingCover) return false;
+      setError(null);
 
-    // Validation: Solo el título es obligatorio
-    if (!title.trim()) {
-      setError('El título del álbum es obligatorio.');
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-      return;
-    }
-
-    if (!isAuthor) return;
-
-    const albumId = album?.id || slugify(title) || `album-${Date.now()}`;
-    const previousRepoPaths = collectCoverRepoPaths(album?.coverSrcSet);
-
-    let finalCoverImage = coverImage.trim() || undefined;
-    let finalCoverSrcSet = coverSrcSet;
-    let coverCommit: AlbumCoverCommitPayload | undefined;
-
-    if (pendingProcessedCover) {
-      const remapped = remapProcessedCoverAlbumId(pendingProcessedCover, albumId);
-      registerSessionCoverPreviews(remapped.files);
-      finalCoverImage = remapped.coverImage;
-      finalCoverSrcSet = remapped.coverSet;
-
-      const newRepoPaths = new Set(remapped.files.map(f => f.repoPath));
-      const deletePaths = previousRepoPaths.filter(p => !newRepoPaths.has(p));
-
-      coverCommit = {
-        albumId,
-        files: remapped.files,
-        deletePaths
-      };
-    } else if (!finalCoverSrcSet && previousRepoPaths.length > 0) {
-      coverCommit = {
-        albumId,
-        files: [],
-        deletePaths: previousRepoPaths
-      };
-    }
-
-    const savedAlbum: Album = {
-      id: albumId,
-      title: title.trim(),
-      artist: artist.trim() || undefined,
-      year: typeof year === 'number' && !isNaN(year) ? year : undefined,
-      month: normalizeMonth(month),
-      coverImage: finalCoverImage,
-      coverSrcSet: finalCoverSrcSet,
-      spotifyUrl: spotifyUrl.trim() || undefined,
-      youtubeUrl: youtubeUrl.trim() || undefined,
-      appleMusicUrl: appleMusicUrl.trim() || undefined,
-      soundcloudUrl: soundcloudUrl.trim() || undefined,
-      notes: notes.trim() || undefined,
-      tracks: tracks.map((t, idx) => {
-        const linkedSong = t.songId ? songs.find(s => s.id === t.songId) : undefined;
-        const resolved = resolveTrackDuration(t, linkedSong, draftAlbumList[0], streamingDurationOptions);
-        const audioSec = resolveUploadedAudioDurationSeconds(
-          linkedSong,
-          t,
-          streamingDurationOptions.probedAudioDurations
-        );
-        return {
-          ...t,
-          order: idx + 1,
-          duration: t.duration?.trim() || resolved.duration || undefined,
-          spotifyDuration:
-            resolved.source === 'spotify'
-              ? resolved.duration
-              : t.spotifyDuration || linkedSong?.spotifyDuration,
-          soundcloudDuration:
-            resolved.source === 'soundcloud'
-              ? resolved.duration
-              : t.soundcloudDuration || linkedSong?.soundcloudDuration,
-          audioDuration: audioSec ? formatDurationSeconds(audioSec) : t.audioDuration
-        };
-      }),
-      createdAt: album?.createdAt || new Date().toISOString(),
-      updatedAt: new Date().toISOString()
-    };
-
-    setIsSaving(true);
-    try {
-      await onSave(savedAlbum, coverCommit);
-      dirtyBypassRef.current = true;
-      if (canGoBack && previousRoute?.name === 'album-detail' && previousRoute.albumId === albumId) {
-        goBack({ name: 'album-detail', albumId });
-      } else {
-        navigate({ name: 'album-detail', albumId }, { replace: true });
+      // Validation: Solo el título es obligatorio
+      if (!title.trim()) {
+        setError('El título del álbum es obligatorio.');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        return false;
       }
-    } finally {
-      setIsSaving(false);
-    }
+
+      if (!isAuthor) return false;
+
+      const albumId = album?.id || slugify(title) || `album-${Date.now()}`;
+      const previousRepoPaths = collectCoverRepoPaths(album?.coverSrcSet);
+
+      let finalCoverImage = coverImage.trim() || undefined;
+      let finalCoverSrcSet = coverSrcSet;
+      let coverCommit: AlbumCoverCommitPayload | undefined;
+
+      if (pendingProcessedCover) {
+        const remapped = remapProcessedCoverAlbumId(pendingProcessedCover, albumId);
+        registerSessionCoverPreviews(remapped.files);
+        finalCoverImage = remapped.coverImage;
+        finalCoverSrcSet = remapped.coverSet;
+
+        const newRepoPaths = new Set(remapped.files.map(f => f.repoPath));
+        const deletePaths = previousRepoPaths.filter(p => !newRepoPaths.has(p));
+
+        coverCommit = {
+          albumId,
+          files: remapped.files,
+          deletePaths
+        };
+      } else if (!finalCoverSrcSet && previousRepoPaths.length > 0) {
+        coverCommit = {
+          albumId,
+          files: [],
+          deletePaths: previousRepoPaths
+        };
+      }
+
+      const savedAlbum: Album = {
+        id: albumId,
+        title: title.trim(),
+        artist: artist.trim() || undefined,
+        year: typeof year === 'number' && !isNaN(year) ? year : undefined,
+        month: normalizeMonth(month),
+        coverImage: finalCoverImage,
+        coverSrcSet: finalCoverSrcSet,
+        spotifyUrl: spotifyUrl.trim() || undefined,
+        youtubeUrl: youtubeUrl.trim() || undefined,
+        appleMusicUrl: appleMusicUrl.trim() || undefined,
+        soundcloudUrl: soundcloudUrl.trim() || undefined,
+        notes: notes.trim() || undefined,
+        tracks: tracks.map((t, idx) => {
+          const linkedSong = t.songId ? songs.find(s => s.id === t.songId) : undefined;
+          const resolved = resolveTrackDuration(t, linkedSong, draftAlbumList[0], streamingDurationOptions);
+          const audioSec = resolveUploadedAudioDurationSeconds(
+            linkedSong,
+            t,
+            streamingDurationOptions.probedAudioDurations
+          );
+          return {
+            ...t,
+            order: idx + 1,
+            duration: t.duration?.trim() || resolved.duration || undefined,
+            spotifyDuration:
+              resolved.source === 'spotify'
+                ? resolved.duration
+                : t.spotifyDuration || linkedSong?.spotifyDuration,
+            soundcloudDuration:
+              resolved.source === 'soundcloud'
+                ? resolved.duration
+                : t.soundcloudDuration || linkedSong?.soundcloudDuration,
+            audioDuration: audioSec ? formatDurationSeconds(audioSec) : t.audioDuration
+          };
+        }),
+        createdAt: album?.createdAt || new Date().toISOString(),
+        updatedAt: new Date().toISOString()
+      };
+
+      setIsSaving(true);
+      try {
+        await onSave(savedAlbum, coverCommit);
+        dirtyBypassRef.current = true;
+        if (!options?.skipNavigate) {
+          if (canGoBack && previousRoute?.name === 'album-detail' && previousRoute.albumId === albumId) {
+            goBack({ name: 'album-detail', albumId });
+          } else {
+            navigate({ name: 'album-detail', albumId }, { replace: true });
+          }
+        }
+        return true;
+      } catch (saveErr: any) {
+        setError(saveErr?.message || 'No se pudo guardar el álbum.');
+        return false;
+      } finally {
+        setIsSaving(false);
+      }
+    },
+    [
+      isSaving,
+      isProcessingCover,
+      title,
+      isAuthor,
+      album,
+      coverImage,
+      coverSrcSet,
+      pendingProcessedCover,
+      artist,
+      year,
+      month,
+      spotifyUrl,
+      youtubeUrl,
+      appleMusicUrl,
+      soundcloudUrl,
+      notes,
+      tracks,
+      songs,
+      draftAlbumList,
+      streamingDurationOptions,
+      onSave,
+      canGoBack,
+      previousRoute,
+      goBack,
+      navigate
+    ]
+  );
+
+  saveDraftRef.current = () => saveAlbumDraft({ skipNavigate: true });
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    void saveAlbumDraft();
   };
 
   if (!isAuthor) {

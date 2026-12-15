@@ -270,14 +270,49 @@ describe('Security & Stability Hardening Suite', () => {
       assert.equal(INITIAL_SONGS.length, mdCount);
     });
 
-    it('exposes dirty navigation guard helpers in NavigationContext', () => {
+    it('exposes dirty navigation guard helpers with Guardar y salir in NavigationContext & editors', () => {
       const navSrc = fs.readFileSync(
         path.resolve(process.cwd(), 'src/context/NavigationContext.tsx'),
         'utf-8'
       );
+      const dialogSrc = fs.readFileSync(
+        path.resolve(process.cwd(), 'src/components/modals/ConfirmDialog.tsx'),
+        'utf-8'
+      );
+      const songEditorSrc = fs.readFileSync(
+        path.resolve(process.cwd(), 'src/pages/SongEditorPage.tsx'),
+        'utf-8'
+      );
+      const albumEditorSrc = fs.readFileSync(
+        path.resolve(process.cwd(), 'src/pages/AlbumEditorPage.tsx'),
+        'utf-8'
+      );
+
       assert.equal(navSrc.includes('registerNavigationGuard'), true);
+      assert.equal(navSrc.includes('onSaveAndContinue'), true);
+      assert.equal(navSrc.includes('Guardar y salir'), true);
       assert.equal(navSrc.includes('skipGuard'), true);
       assert.equal(navSrc.includes('beforeunload'), true);
+
+      assert.equal(dialogSrc.includes('extraActionLabel'), true);
+      assert.equal(dialogSrc.includes('onExtraAction'), true);
+
+      assert.equal(songEditorSrc.includes('onSaveAndContinue'), true);
+      assert.equal(songEditorSrc.includes('skipNavigate'), true);
+      assert.equal(albumEditorSrc.includes('onSaveAndContinue'), true);
+      assert.equal(albumEditorSrc.includes('skipNavigate'), true);
+    });
+
+    it('records 1-click undo history before programmatic chord/lyrics edits in SongEditorPage', () => {
+      const songEditorSrc = fs.readFileSync(
+        path.resolve(process.cwd(), 'src/pages/SongEditorPage.tsx'),
+        'utf-8'
+      );
+      const undoMatches = songEditorSrc.match(/setLyricsUndoHistory\(lyrics\)/g) || [];
+      assert.ok(
+        undoMatches.length >= 8,
+        `Expected setLyricsUndoHistory(lyrics) in all major lyrics/chords mutation handlers, found ${undoMatches.length}`
+      );
     });
   });
 });

@@ -1030,7 +1030,7 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
   }, [song, title, existingSongs]);
 
   const finalizeSaveSong = useCallback(
-    async (songToSave: Song) => {
+    async (songToSave: Song, options?: { skipNavigate?: boolean }): Promise<boolean> => {
       // 1. Persist song (and album link if any) locally FIRST so updatedAt, snapshot,
       //    and albums.json exactly match what gets pushed to GitHub.
       let persistedSong = songToSave;
@@ -1096,15 +1096,18 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
 
       onSave(persistedSong, pushResult);
       dirtyBypassRef.current = true;
-      if (
-        canGoBack &&
-        previousRoute?.name === 'song-detail' &&
-        previousRoute.songId === persistedSong.id
-      ) {
-        goBack({ name: 'song-detail', songId: persistedSong.id });
-      } else {
-        navigate({ name: 'song-detail', songId: persistedSong.id }, { replace: true });
+      if (!options?.skipNavigate) {
+        if (
+          canGoBack &&
+          previousRoute?.name === 'song-detail' &&
+          previousRoute.songId === persistedSong.id
+        ) {
+          goBack({ name: 'song-detail', songId: persistedSong.id });
+        } else {
+          navigate({ name: 'song-detail', songId: persistedSong.id }, { replace: true });
+        }
       }
+      return true;
     },
     [pushToGitHub, isAuthor, isAuthenticated, token, user, song, existingSongs, albums, commitMessage, onSave, navigate, goBack, canGoBack, previousRoute]
   );
@@ -1177,11 +1180,16 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
 
   const isDirty = Boolean(baselineSignature && currentSignature !== baselineSignature);
 
+  const saveDraftRef = useRef<() => Promise<boolean>>(async () => false);
+
   useEffect(() => {
     if (!isAuthor) return;
     return registerNavigationGuard(
       'song-editor',
-      () => !dirtyBypassRef.current && isDirty
+      () => !dirtyBypassRef.current && isDirty,
+      {
+        onSaveAndContinue: () => saveDraftRef.current()
+      }
     );
   }, [isAuthor, isDirty, registerNavigationGuard]);
 
@@ -1192,9 +1200,9 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
   }, [song, isAuthenticated, token]);
 
   // Save / Submit
-  const handleSubmit = useCallback(
-    async (e?: React.FormEvent) => {
-      if (e) e.preventDefault();
+  const saveSongDraft = useCallback(
+    async (options?: { skipNavigate?: boolean }): Promise<boolean> => {
+      if (isPushing || !isAuthor) return false;
       setValidationError(null);
 
       let songToSave: Song;
@@ -1204,7 +1212,7 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
           const parsed = markdownToSong(rawMarkdown, id || undefined);
           if (!parsed.title.trim() || parsed.title.trim() === 'Sin título') {
             setValidationError('La canción debe tener un título válido en el frontmatter.');
-            return;
+            return false;
           }
           const syncedAudio = syncSongPrimaryAudioFields(audioTakes, primaryAudioTakeId);
           const resolvedId = song?.id || buildUniqueSlugForSong(parsed.title, existingSongs);
@@ -1236,13 +1244,13 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
         } catch (err) {
           const message = err instanceof Error ? err.message : 'Error desconocido';
           setValidationError(`Error en formato Markdown: ${message}`);
-          return;
+          return false;
         }
       } else {
         if (!title.trim()) {
           setValidationError('Por favor ingresa un título para la canción.');
           setActiveTab('metadata.json');
-          return;
+          return false;
         }
 
         const songId = song?.id || buildUniqueSlugForSong(title.trim(), existingSongs);
@@ -1304,13 +1312,15 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
             conflictingSong: duplicateSong,
             draftSong: songToSave
           });
-          return;
+          return false;
         }
       }
 
-      await finalizeSaveSong(songToSave);
+      return await finalizeSaveSong(songToSave, options);
     },
     [
+      isPushing,
+      isAuthor,
       editorMode,
       rawMarkdown,
       id,
@@ -1346,6 +1356,16 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
       lrc,
       finalizeSaveSong
     ]
+  );
+
+  saveDraftRef.current = () => saveSongDraft({ skipNavigate: true });
+
+  const handleSubmit = useCallback(
+    async (e?: React.FormEvent) => {
+      if (e) e.preventDefault();
+      await saveSongDraft();
+    },
+    [saveSongDraft]
   );
 
   const handleKeepDuplicateWithDiscriminator = useCallback(
@@ -1709,6 +1729,9 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
     const tpl = SONGWRITING_TEMPLATES.find((t) => t.id === templateKey);
     if (!tpl) return;
     const applyTemplate = () => {
+      if (lyrics.trim()) {
+        setLyricsUndoHistory(lyrics);
+      }
       setLyrics(tpl.lyrics);
       if (tpl.key) setKey(tpl.key);
       if (tpl.tempo) setTempo(tpl.tempo.toString());
@@ -1748,6 +1771,7 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
 
   const handleStripChords = () => {
     if (!lyrics.trim()) return;
+    setLyricsUndoHistory(lyrics);
     setLyrics(stripChordsFromText(lyrics));
     showFeedback('Acordes entre corchetes eliminados');
   };
@@ -1986,6 +2010,7 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
       setNotes(`Progresión armónica detectada: ${data.chordProgression}`);
     }
     if (data.suggestedLyricsChords && (!lyrics || lyrics.includes('Escribe aquí el primer verso'))) {
+      setLyricsUndoHistory(lyrics);
       setLyrics(data.suggestedLyricsChords);
     }
 
@@ -2025,7 +2050,7 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
     if (lyricsUndoHistory !== null) {
       setLyrics(lyricsUndoHistory);
       setLyricsUndoHistory(null);
-      showFeedback('Inserción de acordes deshecha');
+      showFeedback('Último cambio de acordes o letra deshecho');
     }
   };
 
@@ -2126,6 +2151,10 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
     if (!lastTranscriptionResult?.text) return;
     const transcribed = lastTranscriptionResult.text;
 
+    if (lyrics.trim()) {
+      setLyricsUndoHistory(lyrics);
+    }
+
     if (replace) {
       setLyrics(transcribed);
     } else {
@@ -2169,6 +2198,9 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
       return;
     }
     const applyCleanLyrics = () => {
+      if (lyrics.trim()) {
+        setLyricsUndoHistory(lyrics);
+      }
       setLyrics(cleanLyrics);
       showFeedback('Letra importada desde LRC sin marcas de tiempo');
     };

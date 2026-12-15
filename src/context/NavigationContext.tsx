@@ -27,6 +27,10 @@ export interface NavigateOptions {
   skipGuard?: boolean;
 }
 
+export interface NavigationGuardOptions {
+  onSaveAndContinue?: () => Promise<boolean> | boolean;
+}
+
 interface NavigationContextType {
   currentRoute: AppRoute;
   previousRoute: AppRoute | null;
@@ -34,7 +38,11 @@ interface NavigationContextType {
   goBack: (fallback?: AppRoute | string) => void;
   goToCatalog: () => void;
   canGoBack: boolean;
-  registerNavigationGuard: (id: string, isDirtyFn: () => boolean) => () => void;
+  registerNavigationGuard: (
+    id: string,
+    isDirtyFn: () => boolean,
+    options?: NavigationGuardOptions
+  ) => () => void;
 }
 
 const NavigationContext = createContext<NavigationContextType | undefined>(undefined);
@@ -323,7 +331,9 @@ export const NavigationProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     historyStackRef.current[historyIdxRef.current] = currentRoute;
   }
 
-  const guardsRef = useRef<Map<string, () => boolean>>(new Map());
+  const guardsRef = useRef<
+    Map<string, { isDirty: () => boolean; onSaveAndContinue?: () => Promise<boolean> | boolean }>
+  >(new Map());
   const skipNextPopGuardRef = useRef(false);
   const committedStateRef = useRef<unknown>(
     typeof window !== 'undefined' ? window.history.state : null
@@ -335,23 +345,44 @@ export const NavigationProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   );
   const pendingNavActionRef = useRef<(() => void) | null>(null);
   const [isLeaveConfirmOpen, setIsLeaveConfirmOpen] = useState(false);
+  const [canSaveAndLeave, setCanSaveAndLeave] = useState(false);
+  const [isSavingAndLeaving, setIsSavingAndLeaving] = useState(false);
 
-  const registerNavigationGuard = useCallback((id: string, isDirtyFn: () => boolean) => {
-    guardsRef.current.set(id, isDirtyFn);
-    return () => {
-      guardsRef.current.delete(id);
-    };
-  }, []);
+  const registerNavigationGuard = useCallback(
+    (id: string, isDirtyFn: () => boolean, options?: NavigationGuardOptions) => {
+      guardsRef.current.set(id, {
+        isDirty: isDirtyFn,
+        onSaveAndContinue: options?.onSaveAndContinue
+      });
+      return () => {
+        guardsRef.current.delete(id);
+      };
+    },
+    []
+  );
 
   const hasActiveDirtyGuard = useCallback((): boolean => {
     for (const guard of guardsRef.current.values()) {
       try {
-        if (guard()) return true;
+        if (guard.isDirty()) return true;
       } catch {
         // Ignore broken guard callback
       }
     }
     return false;
+  }, []);
+
+  const getActiveDirtySaveHandler = useCallback((): (() => Promise<boolean> | boolean) | null => {
+    for (const guard of guardsRef.current.values()) {
+      try {
+        if (guard.isDirty() && guard.onSaveAndContinue) {
+          return guard.onSaveAndContinue;
+        }
+      } catch {
+        // Ignore broken guard callback
+      }
+    }
+    return null;
   }, []);
 
   const syncCommittedLocation = useCallback(() => {
@@ -360,22 +391,53 @@ export const NavigationProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     committedPathRef.current = `${window.location.pathname}${window.location.search}${window.location.hash}`;
   }, []);
 
-  const requestGuardedLeave = useCallback((proceed: () => void) => {
-    pendingNavActionRef.current = proceed;
-    setIsLeaveConfirmOpen(true);
-  }, []);
+  const requestGuardedLeave = useCallback(
+    (proceed: () => void) => {
+      pendingNavActionRef.current = proceed;
+      setCanSaveAndLeave(Boolean(getActiveDirtySaveHandler()));
+      setIsLeaveConfirmOpen(true);
+    },
+    [getActiveDirtySaveHandler]
+  );
 
   const handleConfirmLeave = useCallback(() => {
+    if (isSavingAndLeaving) return;
     const action = pendingNavActionRef.current;
     pendingNavActionRef.current = null;
     setIsLeaveConfirmOpen(false);
+    setCanSaveAndLeave(false);
     action?.();
-  }, []);
+  }, [isSavingAndLeaving]);
 
   const handleCancelLeave = useCallback(() => {
+    if (isSavingAndLeaving) return;
     pendingNavActionRef.current = null;
     setIsLeaveConfirmOpen(false);
-  }, []);
+    setCanSaveAndLeave(false);
+  }, [isSavingAndLeaving]);
+
+  const handleSaveAndLeave = useCallback(async () => {
+    if (isSavingAndLeaving) return;
+    const saveHandler = getActiveDirtySaveHandler();
+    if (!saveHandler) {
+      handleCancelLeave();
+      return;
+    }
+
+    const action = pendingNavActionRef.current;
+    setIsSavingAndLeaving(true);
+    try {
+      const saved = await saveHandler();
+      pendingNavActionRef.current = null;
+      setIsLeaveConfirmOpen(false);
+      setCanSaveAndLeave(false);
+      if (saved) {
+        action?.();
+      }
+    } finally {
+      setIsSavingAndLeaving(false);
+    }
+  }, [isSavingAndLeaving, getActiveDirtySaveHandler, handleCancelLeave]);
 
   // Warn before closing/reloading browser tab when an editor has unsaved changes
   useEffect(() => {
@@ -633,9 +695,16 @@ export const NavigationProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       <ConfirmDialog
         isOpen={isLeaveConfirmOpen}
         title="Cambios sin guardar"
-        message="Tienes modificaciones sin guardar en este editor. Si sales ahora, se perderán los cambios recientes."
+        message={
+          canSaveAndLeave
+            ? 'Tienes modificaciones sin guardar en este editor. Puedes guardar antes de salir o descartar los cambios recientes.'
+            : 'Tienes modificaciones sin guardar en este editor. Si sales ahora, se perderán los cambios recientes.'
+        }
         confirmLabel="Descartar cambios"
         cancelLabel="Seguir editando"
+        extraActionLabel={canSaveAndLeave ? 'Guardar y salir' : undefined}
+        onExtraAction={canSaveAndLeave ? handleSaveAndLeave : undefined}
+        isProcessing={isSavingAndLeaving}
         variant="warning"
         onConfirm={handleConfirmLeave}
         onCancel={handleCancelLeave}
