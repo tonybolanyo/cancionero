@@ -15,10 +15,12 @@ import {
   MAX_AUDIO_UPLOAD_BYTES,
   normalizeAudioMimeType,
   prepareGeminiAudioPart,
+  prepareGeminiInteractionAudioContent,
   resolveGeminiAudioModel,
   resolveGeminiTranscribeModel,
   type AudioPartSource,
-  type PreparedGeminiAudioPart
+  type PreparedGeminiAudioPart,
+  type PreparedGeminiInteractionAudio
 } from './src/lib/server/geminiAudio';
 
 import {
@@ -1517,6 +1519,164 @@ Reglas:
       return res.status(200).json({
         success: false,
         error: err.message || 'Error procesando la transcripción con el modelo IA.'
+      });
+    } finally {
+      await preparedAudio?.cleanup();
+      if (tempFilePath) {
+        await fs.promises.unlink(tempFilePath).catch(() => {});
+      }
+    }
+  });
+
+  // API Endpoint: Guitar Solo & Arpeggio Tab Transcription via Gemini Interactions API (Protected: Author Only)
+  apiRouter.post('/transcribe-guitar-tab', requireAuthorAuth, handleAudioUpload, async (req, res) => {
+    const tempFilePath = req.file?.path;
+    let preparedAudio: PreparedGeminiInteractionAudio | null = null;
+
+    try {
+      const audioSource = extractAudioSourceFromRequest(req, 'audio/wav');
+      if (!audioSource) {
+        return res.status(400).json({ success: false, error: 'No se recibieron datos de audio válidos.' });
+      }
+
+      const apiKey = process.env.GEMINI_API_KEY;
+      if (!apiKey) {
+        return res.status(503).json({
+          success: false,
+          error: 'GEMINI_API_KEY no configurada en variables de entorno del servidor.',
+          needsApiKey: true
+        });
+      }
+
+      const mode =
+        req.body?.mode === 'arpeggio'
+          ? 'arpeggio'
+          : req.body?.mode === 'solo'
+          ? 'solo'
+          : 'auto';
+      const sourceKind = req.body?.sourceKind === 'fragment' ? 'fragment' : 'stem';
+      const tuning = typeof req.body?.tuning === 'string' && req.body.tuning.trim() ? req.body.tuning.trim() : 'Estándar (EADGBE)';
+      const tempo = Number.isFinite(Number(req.body?.tempo)) && Number(req.body?.tempo) > 0 ? Math.round(Number(req.body.tempo)) : 96;
+      const timeSignature = typeof req.body?.timeSignature === 'string' && req.body.timeSignature.trim() ? req.body.timeSignature.trim() : '4/4';
+      const keyHint = typeof req.body?.keyHint === 'string' ? req.body.keyHint.trim() : '';
+      const titleHint = typeof req.body?.titleHint === 'string' ? req.body.titleHint.trim() : '';
+
+      const ai = new GoogleGenAI({
+        apiKey,
+        httpOptions: {
+          headers: {
+            'User-Agent': 'aistudio-build'
+          }
+        }
+      });
+
+      const model = resolveGeminiAudioModel();
+      preparedAudio = await prepareGeminiInteractionAudioContent(ai, audioSource);
+
+      const prompt = `Eres un guitarrista profesional de estudio y transcriptor experto de tablaturas.
+Analiza este audio de guitarra (${sourceKind === 'stem' ? 'stem o pista aislada de guitarra' : 'fragmento de mezcla donde destaca la guitarra'}).
+Parámetros de referencia de la canción:
+- Modo solicitado: ${mode === 'solo' ? 'SOLO melódico' : mode === 'arpeggio' ? 'ARPEGIO / fingerpicking armónico' : 'Detectar automáticamente si es solo o arpegio'}
+- Afinación: ${tuning}
+- Tempo aproximado: ${tempo} BPM (${timeSignature})
+${keyHint ? `- Tonalidad orientativa: ${keyHint}` : ''}
+${titleHint ? `- Título sugerido: ${titleHint}` : ''}
+
+Convierte lo que toca la guitarra en notación de tablatura exacta de 6 cuerdas (stringIndex 0=cuerda 1 aguda 'e', 1='B', 2='G', 3='D', 4='A', 5=cuerda 6 grave 'E'; trastes 0..24).
+Reglas estrictas:
+- En modo SOLO: transcribe fraseo melódico fiel, posiciones cómodas en el mástil, ligados reales ('h', 'p', '/', '\\', 'b') y vibrato ('~') cuando se perciban.
+- En modo ARPEGIO: transcribe las notas pulsadas cuerda a cuerda (incluyendo pellizcos simultáneos en el mismo paso cuando suenen bajo y prima juntos) sobre posturas naturales de acorde, e incluye en chordsUsed y chordSymbol los acordes subyacentes reales (ej. Am, G, F, C).
+- No inventes notas si hay silencio; ajusta durationBeats (ej. 0.25 semicorchea, 0.5 corchea, 1.0 negra).
+- Incluye también compactTab usando la sintaxis compacta del sistema: {tab "${titleHint || (mode === 'arpeggio' ? 'Arpegio' : 'Solo')}": e:0-2-3 B:1 | (A:0+e:0) G:2 ...} (sin texto explicativo fuera del JSON).`;
+
+      const interaction = await ai.interactions.create({
+        model,
+        input: [
+          preparedAudio.content,
+          {
+            type: 'text',
+            text: prompt
+          }
+        ],
+        response_format: {
+          type: 'text',
+          mime_type: 'application/json',
+          schema: {
+            type: 'object',
+            properties: {
+              mode: { type: 'string', enum: ['solo', 'arpeggio'] },
+              title: { type: 'string' },
+              detectedKey: { type: 'string' },
+              tempo: { type: 'integer' },
+              timeSignature: { type: 'string' },
+              chordsUsed: {
+                type: 'array',
+                items: { type: 'string' }
+              },
+              steps: {
+                type: 'array',
+                items: {
+                  type: 'object',
+                  properties: {
+                    timeSec: { type: 'number' },
+                    durationBeats: { type: 'number' },
+                    chordSymbol: { type: 'string' },
+                    notes: {
+                      type: 'array',
+                      items: {
+                        type: 'object',
+                        properties: {
+                          stringIndex: { type: 'integer' },
+                          fret: { type: 'integer' },
+                          linkToNext: { type: 'string', enum: ['h', 'p', '/', '\\', 'b'] },
+                          ornament: { type: 'string', enum: ['~', 'b'] }
+                        },
+                        required: ['stringIndex', 'fret']
+                      }
+                    }
+                  },
+                  required: ['notes']
+                }
+              },
+              compactTab: { type: 'string' },
+              notesSummary: { type: 'string' }
+            },
+            required: ['mode', 'steps']
+          }
+        },
+        store: false
+      });
+
+      const parsed = JSON.parse(interaction.output_text || '{}');
+
+      return res.json({
+        success: true,
+        source: 'gemini_ai',
+        model,
+        transport: preparedAudio.transport,
+        transcription: parsed
+      });
+    } catch (err: any) {
+      const isDepleted =
+        err?.status === 'RESOURCE_EXHAUSTED' ||
+        err?.status === 402 ||
+        String(err?.message).includes('402') ||
+        String(err?.message).includes('prepayment credits are depleted') ||
+        String(err?.message).includes('RESOURCE_EXHAUSTED');
+
+      if (isDepleted) {
+        console.warn('Guitar tab transcription API: Gemini prepayment credits depleted. Delegating to local DSP.');
+        return res.status(200).json({
+          success: false,
+          creditsDepleted: true,
+          error: 'Créditos de prepago agotados en AI Studio. Se recomienda usar el motor local DSP.'
+        });
+      }
+
+      console.warn('Guitar tab transcription API warning:', err?.message || err);
+      return res.status(200).json({
+        success: false,
+        error: err?.message || 'Error procesando la transcripción de guitarra con IA.'
       });
     } finally {
       await preparedAudio?.cleanup();

@@ -17,7 +17,8 @@ import {
   Square,
   Undo2,
   UploadCloud,
-  Volume2
+  Volume2,
+  Wand2
 } from 'lucide-react';
 import { SavedAudioAnalysis } from '../../types/song';
 import { formatLrcTimestamp } from '../../types/lyrics';
@@ -47,11 +48,13 @@ import {
 } from '../../lib/lyrics/tapToSync';
 import {
   hasInlineTabTokens,
+  ParsedTabBlock,
   parseLyricsDocumentBlocks,
   splitLineInlineTabs
 } from '../../lib/music/tabNotation';
 import { TabDiagramBlock } from '../TabDiagramBlock';
 import { TabBuilderModal } from './TabBuilderModal';
+import { GuitarTabTranscriberModal } from './GuitarTabTranscriberModal';
 
 export interface LyricsChordEditorProps {
   keySignature: string;
@@ -115,6 +118,11 @@ export interface LyricsChordEditorProps {
   onSeekAudio: (seconds: number) => void;
   onRequestAudioUpload: () => void;
   tapSyncPanelRef?: React.RefObject<HTMLDivElement | null>;
+  activeAudioFile?: File | null;
+  timeSignature?: string;
+  hasServerApiKey?: boolean | null;
+  backendConsent?: boolean;
+  onBackendConsentChange?: (val: boolean) => void;
 }
 
 export const LyricsChordEditor: React.FC<LyricsChordEditorProps> = ({
@@ -177,12 +185,19 @@ export const LyricsChordEditor: React.FC<LyricsChordEditorProps> = ({
   onToggleLocalAudio,
   onSeekAudio,
   onRequestAudioUpload,
-  tapSyncPanelRef
+  tapSyncPanelRef,
+  activeAudioFile = null,
+  timeSignature = '4/4',
+  hasServerApiKey = null,
+  backendConsent,
+  onBackendConsentChange
 }) => {
   const [rightPaneTab, setRightPaneTab] = useState<'stand' | 'tap-sync'>('tap-sync');
   const [customCueText, setCustomCueText] = useState('');
   const [customCueMode, setCustomCueMode] = useState<'inline' | 'block' | 'box'>('inline');
   const [isTabBuilderOpen, setIsTabBuilderOpen] = useState(false);
+  const [isAudioTabTranscriberOpen, setIsAudioTabTranscriberOpen] = useState(false);
+  const [builderSeedTab, setBuilderSeedTab] = useState<ParsedTabBlock | null>(null);
 
   const inlineCuePresets = PERFORMANCE_CUE_PRESETS.filter((p) => p.mode === 'inline');
   const blockCuePresets = PERFORMANCE_CUE_PRESETS.filter((p) => p.mode !== 'inline');
@@ -810,12 +825,25 @@ export const LyricsChordEditor: React.FC<LyricsChordEditorProps> = ({
 
             <button
               type="button"
-              onClick={() => setIsTabBuilderOpen(true)}
+              onClick={() => {
+                setBuilderSeedTab(null);
+                setIsTabBuilderOpen(true);
+              }}
               className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded bg-[var(--accent-subtle)] border border-[var(--accent-border)] text-[var(--accent-primary)] hover:bg-[var(--accent-primary)] hover:text-[var(--accent-text)] font-semibold text-[11px] whitespace-nowrap shrink-0 cursor-pointer transition-colors"
               title="Abrir constructor interactivo de punteos y tablaturas SVG (Guitarra, Bajo, Ukelele)"
             >
               <Guitar className="w-3.5 h-3.5" />
               <span>+ Punteo / Tab</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setIsAudioTabTranscriberOpen(true)}
+              className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:border-[var(--accent-border)] hover:text-[var(--accent-primary)] font-semibold text-[11px] whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+              title="Transcribir un solo o arpegio de guitarra desde un stem o fragmento de audio"
+            >
+              <Wand2 className="w-3 h-3" />
+              <span>Solo/Arpegio de Audio</span>
             </button>
           </div>
         </div>
@@ -1239,7 +1267,28 @@ export const LyricsChordEditor: React.FC<LyricsChordEditorProps> = ({
         onClose={() => setIsTabBuilderOpen(false)}
         tuning={tuning}
         tempo={parsedTempoValue}
+        initialTab={builderSeedTab}
+        onOpenAudioTranscriber={() => setIsAudioTabTranscriberOpen(true)}
         onInsertTab={onInsertTab}
+      />
+
+      <GuitarTabTranscriberModal
+        isOpen={isAudioTabTranscriberOpen}
+        onClose={() => setIsAudioTabTranscriberOpen(false)}
+        tuning={tuning}
+        tempo={parsedTempoValue}
+        timeSignature={timeSignature}
+        keySignature={keySignature}
+        songAudioFile={activeAudioFile}
+        songAudioUrl={audioUrl}
+        hasServerApiKey={hasServerApiKey}
+        backendConsent={backendConsent}
+        onBackendConsentChange={onBackendConsentChange}
+        onInsertTab={onInsertTab}
+        onOpenInBuilder={(tab) => {
+          setBuilderSeedTab(tab);
+          setIsTabBuilderOpen(true);
+        }}
       />
     </div>
   );

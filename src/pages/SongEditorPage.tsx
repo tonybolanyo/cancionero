@@ -2857,6 +2857,11 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
                 onSeekAudio={handleSeekAudio}
                 onRequestAudioUpload={() => audioFileInputRef.current?.click()}
                 tapSyncPanelRef={tapSyncPanelRef}
+                activeAudioFile={activeAudioFile}
+                timeSignature={timeSignature}
+                hasServerApiKey={hasServerApiKey}
+                backendConsent={backendConsent}
+                onBackendConsentChange={setBackendConsent}
               />
             )}
 
@@ -2885,6 +2890,9 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
                 savedAudioAnalysis={savedAudioAnalysis}
                 keySignature={key}
                 tempo={tempo}
+                tuning={tuning}
+                timeSignature={timeSignature}
+                onInsertTab={handleInsertTab}
                 transcriptionEngine={transcriptionEngine}
                 onTranscriptionEngineChange={setTranscriptionEngine}
                 whisperProfile={whisperProfile}

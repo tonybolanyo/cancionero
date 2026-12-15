@@ -1,5 +1,5 @@
-import React, { useId, useMemo, useState } from 'react';
-import { Guitar, Plus, RotateCcw, Trash2, X } from 'lucide-react';
+import React, { useEffect, useId, useMemo, useState } from 'react';
+import { Guitar, Plus, RotateCcw, Trash2, Wand2, X } from 'lucide-react';
 import {
   ParsedTabBlock,
   parseTabStringOrFence,
@@ -62,6 +62,8 @@ export interface TabBuilderModalProps {
   tuning: string;
   tempo: number;
   onInsertTab: (snippet: string) => void;
+  initialTab?: ParsedTabBlock | null;
+  onOpenAudioTranscriber?: () => void;
 }
 
 export const TabBuilderModal: React.FC<TabBuilderModalProps> = ({
@@ -69,7 +71,9 @@ export const TabBuilderModal: React.FC<TabBuilderModalProps> = ({
   onClose,
   tuning,
   tempo,
-  onInsertTab
+  onInsertTab,
+  initialTab = null,
+  onOpenAudioTranscriber
 }) => {
   const [instrument, setInstrument] = useState<TabInstrument>('guitar');
   const [title, setTitle] = useState<string>('Intro');
@@ -87,6 +91,17 @@ export const TabBuilderModal: React.FC<TabBuilderModalProps> = ({
 
   const titleId = useId();
   const profile = useMemo(() => resolveTabProfile(instrument, tuning), [instrument, tuning]);
+
+  useEffect(() => {
+    if (isOpen && initialTab) {
+      setInstrument(initialTab.instrument);
+      setTitle(initialTab.title || 'Solo');
+      setColumns(initialTab.columns.map((c) => ({ ...c, notes: c.notes.map((n) => ({ ...n })) })));
+      setActiveLinkFromPrev(null);
+      setVibratoActive(false);
+      setStackChordMode(false);
+    }
+  }, [isOpen, initialTab]);
 
   const switchInstrument = (nextInst: TabInstrument) => {
     const nextProfile = resolveTabProfile(nextInst, tuning);
@@ -297,6 +312,20 @@ export const TabBuilderModal: React.FC<TabBuilderModalProps> = ({
             </div>
 
             <div className="flex flex-wrap items-center gap-1.5">
+              {onOpenAudioTranscriber && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onOpenAudioTranscriber();
+                  }}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-semibold bg-[var(--accent-subtle)] border border-[var(--accent-border)] text-[var(--accent-primary)] hover:bg-[var(--accent-primary)] hover:text-[var(--accent-text)] cursor-pointer whitespace-nowrap shrink-0 transition-colors"
+                  title="Transcribir un solo o arpegio de guitarra desde un archivo de audio"
+                >
+                  <Wand2 className="w-3 h-3" />
+                  <span>Transcribir de audio</span>
+                </button>
+              )}
               <span className="text-[11px] text-[var(--text-muted)] mr-0.5">Ejemplos:</span>
               {TAB_PRESETS.map((preset) => (
                 <button

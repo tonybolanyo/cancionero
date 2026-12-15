@@ -3,6 +3,7 @@ import {
   Activity,
   AlertCircle,
   FileAudio,
+  Guitar,
   Music,
   SlidersHorizontal,
   Sparkles,
@@ -55,6 +56,7 @@ export interface AudioAnalyzerSectionProps {
   externalAudioFile?: File | null;
   embedded?: boolean;
   onRequestAudioUpload?: () => void;
+  onOpenGuitarTabTranscriber?: (loopRange?: { start: number; end: number } | null) => void;
 }
 
 export const AudioAnalyzerSection: React.FC<AudioAnalyzerSectionProps> = ({
@@ -73,7 +75,8 @@ export const AudioAnalyzerSection: React.FC<AudioAnalyzerSectionProps> = ({
   isDriveLoading,
   externalAudioFile,
   embedded = false,
-  onRequestAudioUpload
+  onRequestAudioUpload,
+  onOpenGuitarTabTranscriber
 }) => {
   const wf = useAudioAnalyzerWorkflow({
     onApplyDetection,
@@ -177,6 +180,23 @@ export const AudioAnalyzerSection: React.FC<AudioAnalyzerSectionProps> = ({
                 >
                   Afinador
                 </button>
+                {onOpenGuitarTabTranscriber && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onOpenGuitarTabTranscriber(
+                        wf.loopStart !== null && wf.loopEnd !== null && wf.loopEnd > wf.loopStart
+                          ? { start: wf.loopStart, end: wf.loopEnd }
+                          : null
+                      )
+                    }
+                    className="min-h-[44px] sm:min-h-[34px] px-3 py-1.5 rounded-lg bg-[var(--bg-modal)] border border-[var(--border-subtle)] hover:border-[var(--accent-border)] text-[var(--text-primary)] text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                    title="Transcribir un solo o arpegio de guitarra del audio o bucle A-B a tablatura"
+                  >
+                    <Guitar className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
+                    <span>Sacar Solo / Arpegio</span>
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={wf.handleRunAnalysis}

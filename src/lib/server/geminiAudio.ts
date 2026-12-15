@@ -192,3 +192,58 @@ export async function prepareGeminiAudioPart(
     cleanup: async () => {}
   };
 }
+
+export interface GeminiInteractionAudioContent {
+  type: 'audio';
+  mime_type: string;
+  data?: string;
+  uri?: string;
+}
+
+export interface PreparedGeminiInteractionAudio {
+  content: GeminiInteractionAudioContent;
+  transport: 'inline' | 'files_api';
+  uploadedFileName?: string;
+  cleanup: () => Promise<void>;
+}
+
+/**
+ * Prepares an `AudioContent` block compatible with `ai.interactions.create()`.
+ */
+export async function prepareGeminiInteractionAudioContent(
+  ai: GeminiFilesClientLike | GoogleGenAI,
+  source: AudioPartSource,
+  options?: {
+    inlineLimitBytes?: number;
+    pollIntervalMs?: number;
+    maxPollAttempts?: number;
+  }
+): Promise<PreparedGeminiInteractionAudio> {
+  const prepared = await prepareGeminiAudioPart(ai, source, options);
+
+  if (prepared.transport === 'files_api' && 'fileData' in prepared.part && prepared.part.fileData) {
+    return {
+      content: {
+        type: 'audio',
+        mime_type: prepared.part.fileData.mimeType || source.mimeType,
+        uri: prepared.part.fileData.fileUri
+      },
+      transport: prepared.transport,
+      uploadedFileName: prepared.uploadedFileName,
+      cleanup: prepared.cleanup
+    };
+  }
+
+  const inlineData = 'inlineData' in prepared.part ? prepared.part.inlineData : undefined;
+  return {
+    content: {
+      type: 'audio',
+      mime_type: inlineData?.mimeType || source.mimeType,
+      data: inlineData?.data
+    },
+    transport: prepared.transport,
+    uploadedFileName: prepared.uploadedFileName,
+    cleanup: prepared.cleanup
+  };
+}
+

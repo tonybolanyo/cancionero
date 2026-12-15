@@ -5,6 +5,7 @@ import {
   Cloud,
   Cpu,
   FileAudio,
+  Guitar,
   HardDrive,
   Key,
   Layers,
@@ -33,6 +34,10 @@ import {
   WHISPER_MODEL_PROFILES,
   WhisperModelProfileId
 } from '../../types/transcription';
+
+import { GuitarTabTranscriberModal } from './GuitarTabTranscriberModal';
+import { TabBuilderModal } from './TabBuilderModal';
+import type { ParsedTabBlock } from '../../lib/music/tabNotation';
 
 const AudioAnalyzerSection = lazy(() =>
   import('../AudioAnalyzerSection').then((m) => ({ default: m.AudioAnalyzerSection }))
@@ -73,6 +78,9 @@ export interface SongAudioToolsPanelProps {
   savedAudioAnalysis: SavedAudioAnalysis | null;
   keySignature: string;
   tempo: string;
+  tuning?: string;
+  timeSignature?: string;
+  onInsertTab?: (snippet: string) => void;
   transcriptionEngine: 'backend_gemini' | 'local_whisper';
   onTranscriptionEngineChange: (engine: 'backend_gemini' | 'local_whisper') => void;
   whisperProfile: WhisperModelProfileId;
@@ -134,6 +142,9 @@ export const SongAudioToolsPanel: React.FC<SongAudioToolsPanelProps> = ({
   savedAudioAnalysis,
   keySignature,
   tempo,
+  tuning = 'Estándar (EADGBE)',
+  timeSignature = '4/4',
+  onInsertTab,
   transcriptionEngine,
   onTranscriptionEngineChange,
   whisperProfile,
@@ -170,6 +181,11 @@ export const SongAudioToolsPanel: React.FC<SongAudioToolsPanelProps> = ({
   driveFeedback = null
 }) => {
   const [isRecorderOpen, setIsRecorderOpen] = useState(false);
+  const [isGuitarTabModalOpen, setIsGuitarTabModalOpen] = useState(false);
+  const [guitarTabLoopRange, setGuitarTabLoopRange] = useState<{ start: number; end: number } | null>(null);
+  const [isBuilderFromAudioOpen, setIsBuilderFromAudioOpen] = useState(false);
+  const [builderSeedTab, setBuilderSeedTab] = useState<ParsedTabBlock | null>(null);
+  const parsedTempoValue = Number.isFinite(parseInt(tempo, 10)) && parseInt(tempo, 10) > 0 ? parseInt(tempo, 10) : 96;
 
   if (mode === 'sync.lrc') {
     return (
@@ -284,6 +300,21 @@ export const SongAudioToolsPanel: React.FC<SongAudioToolsPanelProps> = ({
               >
                 <Mic className="w-3.5 h-3.5 text-rose-500" />
                 <span>{isRecorderOpen ? 'Ocultar grabadora' : 'Grabar con micrófono'}</span>
+              </button>
+            )}
+
+            {onInsertTab && (
+              <button
+                type="button"
+                onClick={() => {
+                  setGuitarTabLoopRange(null);
+                  setIsGuitarTabModalOpen(true);
+                }}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md bg-[var(--accent-subtle)] text-[var(--accent-primary)] border border-[var(--accent-border)] hover:bg-[var(--accent-primary)] hover:text-[var(--accent-text)] transition-colors cursor-pointer"
+                title="Transcribir solo o arpegio de guitarra desde un stem o fragmento de audio"
+              >
+                <Guitar className="w-3.5 h-3.5" />
+                <span>Sacar Solo / Arpegio</span>
               </button>
             )}
 
@@ -665,6 +696,14 @@ export const SongAudioToolsPanel: React.FC<SongAudioToolsPanelProps> = ({
                 driveFileName={driveFileName}
                 onAudioFileSelected={onAudioFileChosen}
                 externalAudioFile={activeAudioFile}
+                onOpenGuitarTabTranscriber={
+                  onInsertTab
+                    ? (loopRange) => {
+                        setGuitarTabLoopRange(loopRange || null);
+                        setIsGuitarTabModalOpen(true);
+                      }
+                    : undefined
+                }
               />
             </Suspense>
           </div>
@@ -1004,6 +1043,47 @@ export const SongAudioToolsPanel: React.FC<SongAudioToolsPanelProps> = ({
           </div>
         )}
       </div>
+
+      {onInsertTab && (
+        <>
+          <GuitarTabTranscriberModal
+            isOpen={isGuitarTabModalOpen}
+            onClose={() => setIsGuitarTabModalOpen(false)}
+            tuning={tuning}
+            tempo={parsedTempoValue}
+            timeSignature={timeSignature}
+            keySignature={keySignature}
+            songAudioFile={activeAudioFile}
+            songAudioUrl={audioUrl}
+            songAudioLabel={
+              audioTakes.find((t) => t.id === activeTakeId)?.label ||
+              activeAudioFile?.name ||
+              driveFileName ||
+              undefined
+            }
+            initialLoopStart={guitarTabLoopRange?.start ?? null}
+            initialLoopEnd={guitarTabLoopRange?.end ?? null}
+            hasServerApiKey={hasServerApiKey}
+            backendConsent={backendConsent}
+            onBackendConsentChange={onBackendConsentChange}
+            onInsertTab={onInsertTab}
+            onOpenInBuilder={(tab) => {
+              setBuilderSeedTab(tab);
+              setIsBuilderFromAudioOpen(true);
+            }}
+          />
+
+          <TabBuilderModal
+            isOpen={isBuilderFromAudioOpen}
+            onClose={() => setIsBuilderFromAudioOpen(false)}
+            tuning={tuning}
+            tempo={parsedTempoValue}
+            initialTab={builderSeedTab}
+            onOpenAudioTranscriber={() => setIsGuitarTabModalOpen(true)}
+            onInsertTab={onInsertTab}
+          />
+        </>
+      )}
     </div>
   );
 };

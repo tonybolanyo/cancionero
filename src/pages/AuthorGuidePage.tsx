@@ -859,7 +859,7 @@ export const AuthorGuidePage: React.FC<AuthorGuidePageProps> = ({
               Consejo: distingue <code className="font-mono text-[var(--text-primary)]">e</code> (1.ª cuerda aguda) de{' '}
               <code className="font-mono text-[var(--text-primary)]">E</code> (6.ª cuerda grave), o usa directamente números del{' '}
               <code className="font-mono text-[var(--text-primary)]">1</code> al{' '}
-              <code className="font-mono text-[var(--text-primary)]">6</code> para no dudar nunca. En el editor también tienes el botón <strong>«Insertar Punteo / Tab»</strong> para armarlo visualmente haciendo clic sobre el diapasón.
+              <code className="font-mono text-[var(--text-primary)]">6</code> para no dudar nunca. En el editor tienes tanto <strong>«+ Punteo / Tab»</strong> para armarlo sobre el diapasón como <strong>«Solo/Arpegio de Audio»</strong> (o desde el Estudio de Audio con un bucle A-B o stem) para transcribir frases de guitarra directamente desde un archivo de audio.
             </p>
           </section>
 

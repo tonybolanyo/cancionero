@@ -1,0 +1,883 @@
+import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
+import {
+  AlertCircle,
+  Cloud,
+  Cpu,
+  FileAudio,
+  Guitar,
+  Music,
+  Pause,
+  Play,
+  Scissors,
+  SlidersHorizontal,
+  Sparkles,
+  UploadCloud,
+  Wand2,
+  X
+} from 'lucide-react';
+import { AccessibleModal } from '../modals/AccessibleModal';
+import { TabDiagramBlock } from '../TabDiagramBlock';
+import {
+  ParsedTabBlock,
+  serializeTabBlockToAscii,
+  serializeTabBlockToCompact
+} from '../../lib/music/tabNotation';
+import {
+  GuitarTabAudioSourceKind,
+  GuitarTabTranscriptionMode,
+  GuitarTabTranscriptionResult,
+  normalizeGeminiGuitarTabResponse,
+  transcribeAudioBufferToGuitarTab
+} from '../../lib/music/guitarTabTranscriber';
+import { decodeAudioFileToBuffer, sliceAudioBufferToWavFile } from '../../lib/audio/wavEncoder';
+import { requestServerGuitarTabTranscription } from '../../lib/audio/serverAudioClient';
+import { useAuth } from '../../context/AuthContext';
+import { TabOutputFormat } from './TabBuilderModal';
+
+export interface GuitarTabTranscriberModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  tuning: string;
+  tempo: number;
+  timeSignature?: string;
+  keySignature?: string;
+  songAudioFile?: File | null;
+  songAudioUrl?: string;
+  songAudioLabel?: string;
+  initialLoopStart?: number | null;
+  initialLoopEnd?: number | null;
+  hasServerApiKey?: boolean | null;
+  backendConsent?: boolean;
+  onBackendConsentChange?: (val: boolean) => void;
+  onInsertTab: (snippet: string) => void;
+  onOpenInBuilder?: (tab: ParsedTabBlock) => void;
+}
+
+function formatClockSeconds(sec: number): string {
+  const safe = Math.max(0, sec);
+  const mins = Math.floor(safe / 60);
+  const rem = Math.floor(safe % 60);
+  return `${mins}:${rem.toString().padStart(2, '0')}`;
+}
+
+export const GuitarTabTranscriberModal: React.FC<GuitarTabTranscriberModalProps> = ({
+  isOpen,
+  onClose,
+  tuning,
+  tempo,
+  timeSignature = '4/4',
+  keySignature,
+  songAudioFile = null,
+  songAudioUrl = '',
+  songAudioLabel,
+  initialLoopStart = null,
+  initialLoopEnd = null,
+  hasServerApiKey = null,
+  backendConsent: externalConsent,
+  onBackendConsentChange,
+  onInsertTab,
+  onOpenInBuilder
+}) => {
+  const { token } = useAuth();
+  const titleId = useId();
+  const stemInputRef = useRef<HTMLInputElement | null>(null);
+  const previewCtxRef = useRef<AudioContext | null>(null);
+  const previewSourceRef = useRef<AudioBufferSourceNode | null>(null);
+
+  const hasSongAudio = Boolean(songAudioFile || songAudioUrl);
+
+  const [audioOrigin, setAudioOrigin] = useState<'song' | 'upload'>(hasSongAudio ? 'song' : 'upload');
+  const [uploadedStemFile, setUploadedStemFile] = useState<File | null>(null);
+  const [decodedBuffer, setDecodedBuffer] = useState<AudioBuffer | null>(null);
+  const [decodingError, setDecodingError] = useState<string | null>(null);
+  const [isDecoding, setIsDecoding] = useState<boolean>(false);
+
+  const [useFragmentRange, setUseFragmentRange] = useState<boolean>(
+    Boolean(initialLoopStart !== null && initialLoopEnd !== null && initialLoopEnd > initialLoopStart)
+  );
+  const [startSec, setStartSec] = useState<number>(
+    initialLoopStart !== null ? Number(initialLoopStart.toFixed(1)) : 0
+  );
+  const [endSec, setEndSec] = useState<number>(
+    initialLoopEnd !== null ? Number(initialLoopEnd.toFixed(1)) : 12
+  );
+
+  const [mode, setMode] = useState<GuitarTabTranscriptionMode>('solo');
+  const [sourceKind, setSourceKind] = useState<GuitarTabAudioSourceKind>(
+    hasSongAudio ? 'fragment' : 'stem'
+  );
+  const [engine, setEngine] = useState<'local_dsp' | 'backend_gemini'>('local_dsp');
+  const [localConsent, setLocalConsent] = useState<boolean>(true);
+  const effectiveConsent = externalConsent !== undefined ? externalConsent : localConsent;
+
+  const [customTitle, setCustomTitle] = useState<string>('Solo');
+  const [outputFormat, setOutputFormat] = useState<TabOutputFormat>('compact-block');
+  const [includeArpeggioChords, setIncludeArpeggioChords] = useState<boolean>(true);
+
+  const [isTranscribing, setIsTranscribing] = useState<boolean>(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [result, setResult] = useState<GuitarTabTranscriptionResult | null>(null);
+  const [isPreviewPlaying, setIsPreviewPlaying] = useState<boolean>(false);
+
+  // Sync defaults when modal opens
+  useEffect(() => {
+    if (!isOpen) return;
+    setErrorMsg(null);
+    if (!uploadedStemFile && !hasSongAudio) {
+      setAudioOrigin('upload');
+    } else if (!uploadedStemFile && hasSongAudio) {
+      setAudioOrigin('song');
+    }
+    if (
+      typeof initialLoopStart === 'number' &&
+      typeof initialLoopEnd === 'number' &&
+      initialLoopEnd > initialLoopStart
+    ) {
+      setUseFragmentRange(true);
+      setStartSec(Number(initialLoopStart.toFixed(1)));
+      setEndSec(Number(initialLoopEnd.toFixed(1)));
+    }
+  }, [isOpen, hasSongAudio, initialLoopStart, initialLoopEnd, uploadedStemFile]);
+
+  // Keep default title aligned with Solo vs Arpeggio unless user edited manually
+  useEffect(() => {
+    if (mode === 'arpeggio' && (customTitle === 'Solo' || customTitle === 'Punteo')) {
+      setCustomTitle('Arpegio');
+    } else if (mode === 'solo' && customTitle === 'Arpegio') {
+      setCustomTitle('Solo');
+    }
+  }, [mode]);
+
+  const stopPreviewPlayback = () => {
+    try {
+      previewSourceRef.current?.stop();
+    } catch {
+      // ignore
+    }
+    previewSourceRef.current = null;
+    if (previewCtxRef.current) {
+      void previewCtxRef.current.close().catch(() => {});
+      previewCtxRef.current = null;
+    }
+    setIsPreviewPlaying(false);
+  };
+
+  useEffect(() => {
+    if (!isOpen) {
+      stopPreviewPlayback();
+    }
+    return () => stopPreviewPlayback();
+  }, [isOpen]);
+
+  // Decode selected source file or URL into AudioBuffer
+  useEffect(() => {
+    if (!isOpen) return;
+    let cancelled = false;
+
+    const loadAudio = async () => {
+      setDecodingError(null);
+      const targetFile = audioOrigin === 'upload' ? uploadedStemFile : songAudioFile;
+
+      if (targetFile) {
+        setIsDecoding(true);
+        try {
+          const buf = await decodeAudioFileToBuffer(targetFile);
+          if (cancelled) return;
+          setDecodedBuffer(buf);
+          setEndSec((prev) => {
+            if (
+              audioOrigin === 'song' &&
+              initialLoopStart !== null &&
+              initialLoopEnd !== null &&
+              initialLoopEnd > initialLoopStart
+            ) {
+              return Math.min(buf.duration, Number(initialLoopEnd.toFixed(1)));
+            }
+            return prev > 0 && prev <= buf.duration ? prev : Number(Math.min(buf.duration, 16).toFixed(1));
+          });
+        } catch (err: any) {
+          if (!cancelled) {
+            setDecodedBuffer(null);
+            setDecodingError(err?.message || 'No se pudo decodificar el archivo de audio.');
+          }
+        } finally {
+          if (!cancelled) setIsDecoding(false);
+        }
+        return;
+      }
+
+      if (audioOrigin === 'song' && songAudioUrl) {
+        setIsDecoding(true);
+        try {
+          const res = await fetch(songAudioUrl);
+          if (!res.ok) throw new Error('No se pudo descargar la pista de audio de la canción.');
+          const blob = await res.blob();
+          const buf = await decodeAudioFileToBuffer(blob);
+          if (cancelled) return;
+          setDecodedBuffer(buf);
+          setEndSec((prev) =>
+            prev > 0 && prev <= buf.duration ? prev : Number(Math.min(buf.duration, 16).toFixed(1))
+          );
+        } catch (err: any) {
+          if (!cancelled) {
+            setDecodedBuffer(null);
+            setDecodingError(err?.message || 'Audio remoto no disponible para lectura directa; sube el clip o stem.');
+          }
+        } finally {
+          if (!cancelled) setIsDecoding(false);
+        }
+        return;
+      }
+
+      setDecodedBuffer(null);
+    };
+
+    void loadAudio();
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, audioOrigin, uploadedStemFile, songAudioFile, songAudioUrl]);
+
+  const totalDuration = decodedBuffer?.duration ?? 0;
+  const effectiveStart = useFragmentRange ? Math.max(0, Math.min(totalDuration || 999, startSec)) : 0;
+  const effectiveEnd = useFragmentRange
+    ? Math.max(effectiveStart + 0.5, Math.min(totalDuration || effectiveStart + 30, endSec))
+    : totalDuration;
+
+  const handleTogglePreviewFragment = async () => {
+    if (isPreviewPlaying) {
+      stopPreviewPlayback();
+      return;
+    }
+    if (!decodedBuffer) return;
+
+    try {
+      const AudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      if (!AudioCtx) return;
+
+      stopPreviewPlayback();
+      const ctx = new AudioCtx();
+      previewCtxRef.current = ctx;
+      const src = ctx.createBufferSource();
+      src.buffer = decodedBuffer;
+      src.connect(ctx.destination);
+      const offset = Math.max(0, Math.min(decodedBuffer.duration - 0.1, effectiveStart));
+      const dur = Math.max(0.2, Math.min(decodedBuffer.duration - offset, effectiveEnd - offset));
+      src.onended = () => {
+        setIsPreviewPlaying(false);
+      };
+      previewSourceRef.current = src;
+      src.start(0, offset, dur);
+      setIsPreviewPlaying(true);
+    } catch {
+      setIsPreviewPlaying(false);
+    }
+  };
+
+  const handleRunTranscription = async () => {
+    if (!decodedBuffer) {
+      setErrorMsg('Carga primero un archivo o pista de audio válida.');
+      return;
+    }
+
+    setErrorMsg(null);
+    setIsTranscribing(true);
+
+    try {
+      const safeTitle = customTitle.trim() || (mode === 'arpeggio' ? 'Arpegio' : 'Solo');
+
+      if (engine === 'local_dsp') {
+        const localRes = transcribeAudioBufferToGuitarTab(decodedBuffer, {
+          mode,
+          sourceKind,
+          tuning,
+          tempo,
+          timeSignature,
+          keyHint: keySignature,
+          title: safeTitle,
+          startSec: effectiveStart,
+          endSec: effectiveEnd,
+          maxNotes: 48
+        });
+        setResult(localRes);
+        return;
+      }
+
+      if (!effectiveConsent) {
+        setErrorMsg('Autoriza el procesamiento en el servidor o usa el motor DSP Local.');
+        return;
+      }
+
+      const sliced = sliceAudioBufferToWavFile(decodedBuffer, {
+        startSec: effectiveStart,
+        endSec: effectiveEnd,
+        targetSampleRate: 22050,
+        guitarBandFilter: sourceKind === 'fragment',
+        filename: `${safeTitle.toLowerCase().replace(/\s+/g, '-')}.wav`
+      });
+
+      const response = await requestServerGuitarTabTranscription({
+        file: sliced.file,
+        mimeType: 'audio/wav',
+        mode,
+        sourceKind,
+        tuning,
+        tempo,
+        timeSignature,
+        keyHint: keySignature,
+        titleHint: safeTitle,
+        startSec: sliced.startSec,
+        endSec: sliced.endSec,
+        token
+      });
+
+      if (!response.ok || !response.data?.success) {
+        // Automatic clean fallback hint if credits depleted or API key missing
+        const serverErr =
+          response.data?.error ||
+          (response.status === 401
+            ? 'Sesión de autor requerida para transcripción en la nube.'
+            : 'No se pudo completar con Gemini AI.');
+        if (response.data?.creditsDepleted || response.status === 503) {
+          const fallbackRes = transcribeAudioBufferToGuitarTab(decodedBuffer, {
+            mode,
+            sourceKind,
+            tuning,
+            tempo,
+            timeSignature,
+            keyHint: keySignature,
+            title: safeTitle,
+            startSec: effectiveStart,
+            endSec: effectiveEnd,
+            maxNotes: 48
+          });
+          fallbackRes.warnings.unshift(`${serverErr} Resultado generado automáticamente con DSP Local.`);
+          setResult(fallbackRes);
+          return;
+        }
+        setErrorMsg(serverErr);
+        return;
+      }
+
+      const normalized = normalizeGeminiGuitarTabResponse(response.data.transcription, {
+        requestedMode: mode,
+        sourceKind,
+        tuning,
+        tempoHint: tempo,
+        timeSignatureHint: timeSignature,
+        keyHint: keySignature,
+        titleHint: safeTitle
+      });
+      setResult(normalized);
+    } catch (err: any) {
+      setErrorMsg(err?.message || 'Error al transcribir el fragmento de guitarra.');
+    } finally {
+      setIsTranscribing(false);
+    }
+  };
+
+  const editedTabBlock: ParsedTabBlock | null = useMemo(() => {
+    if (!result) return null;
+    return {
+      ...result.tabBlock,
+      title: customTitle.trim() || result.tabBlock.title
+    };
+  }, [result, customTitle]);
+
+  const finalSnippet = useMemo(() => {
+    if (!result || !editedTabBlock) return '';
+    const tabCode =
+      outputFormat === 'ascii-block'
+        ? serializeTabBlockToAscii(editedTabBlock, true)
+        : serializeTabBlockToCompact(editedTabBlock, {
+            asInline: outputFormat === 'inline'
+          });
+
+    if (
+      result.mode === 'arpeggio' &&
+      includeArpeggioChords &&
+      result.chordsUsed.length > 0 &&
+      outputFormat !== 'inline'
+    ) {
+      const chordLine = result.chordsUsed.map((c) => `[${c}]`).join(' ');
+      return `${chordLine}\n${tabCode}`;
+    }
+    return tabCode;
+  }, [result, editedTabBlock, outputFormat, includeArpeggioChords]);
+
+  const handleConfirmInsert = () => {
+    if (!finalSnippet) return;
+    onInsertTab(finalSnippet);
+    onClose();
+  };
+
+  if (!isOpen) return null;
+
+  return (
+    <AccessibleModal
+      isOpen={isOpen}
+      onClose={onClose}
+      titleId={titleId}
+      zIndexClass="z-50"
+      backdropClassName="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/70 backdrop-blur-sm animate-fadeIn"
+      panelClassName="w-full max-w-4xl max-h-[92vh] flex flex-col rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-strong)] shadow-2xl overflow-hidden text-[var(--text-primary)]"
+    >
+      {/* Header */}
+      <div className="px-5 py-3.5 border-b border-[var(--border-subtle)] bg-[var(--bg-surface-subtle)] flex items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <Guitar className="w-4 h-4 text-[var(--accent-primary)] shrink-0" />
+          <div className="min-w-0">
+            <h3 id={titleId} className="text-sm font-bold text-[var(--text-primary)] truncate">
+              Transcribir Solo o Arpegio desde Audio
+            </h3>
+            <p className="text-[11px] text-[var(--text-muted)] truncate">
+              Extrae tablatura de guitarra desde un stem aislado o fragmento de la maqueta ({tuning})
+            </p>
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={onClose}
+          className="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface)] cursor-pointer shrink-0"
+          aria-label="Cerrar transcriptor de guitarra"
+        >
+          <X className="w-4 h-4" />
+        </button>
+      </div>
+
+      {/* Scrollable body */}
+      <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4">
+        {/* Source Selection Row */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          {/* Audio Source */}
+          <div className="p-3.5 rounded-xl bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)] space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-bold text-[var(--text-primary)] flex items-center gap-1.5">
+                <FileAudio className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
+                <span>1. Archivo o pista de audio</span>
+              </span>
+              {totalDuration > 0 && (
+                <span className="text-[11px] font-mono text-[var(--text-muted)] tabular-nums">
+                  Duración: {formatClockSeconds(totalDuration)}
+                </span>
+              )}
+            </div>
+
+            <div className="grid grid-cols-2 gap-1.5 p-0.5 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-subtle)]">
+              <button
+                type="button"
+                disabled={!hasSongAudio}
+                onClick={() => setAudioOrigin('song')}
+                className={`px-2.5 py-1.5 rounded-md text-xs font-semibold transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
+                  audioOrigin === 'song'
+                    ? 'bg-[var(--accent-primary)] text-[var(--accent-text)]'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                }`}
+              >
+                Audio de canción
+              </button>
+              <button
+                type="button"
+                onClick={() => setAudioOrigin('upload')}
+                className={`px-2.5 py-1.5 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
+                  audioOrigin === 'upload'
+                    ? 'bg-[var(--accent-primary)] text-[var(--accent-text)]'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                }`}
+              >
+                Subir stem / clip
+              </button>
+            </div>
+
+            {audioOrigin === 'song' ? (
+              <div className="p-2.5 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-xs flex items-center justify-between gap-2">
+                <span className="truncate font-mono text-[11px] text-[var(--text-primary)]">
+                  {songAudioLabel || songAudioFile?.name || 'Maqueta activa de la canción'}
+                </span>
+                {isDecoding && (
+                  <span className="text-[11px] text-[var(--accent-primary)] shrink-0">Decodificando...</span>
+                )}
+              </div>
+            ) : (
+              <div>
+                <input
+                  ref={stemInputRef}
+                  type="file"
+                  accept="audio/*,.mp3,.wav,.m4a,.ogg,.flac,.webm"
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    if (f) setUploadedStemFile(f);
+                  }}
+                  className="hidden"
+                />
+                <button
+                  type="button"
+                  onClick={() => stemInputRef.current?.click()}
+                  className="w-full p-2.5 rounded-lg border border-dashed border-[var(--border-strong)] hover:border-[var(--accent-primary)] bg-[var(--bg-surface)] text-xs flex items-center justify-center gap-2 cursor-pointer transition-colors"
+                >
+                  <UploadCloud className="w-4 h-4 text-[var(--accent-primary)] shrink-0" />
+                  <span className="truncate font-medium">
+                    {uploadedStemFile ? uploadedStemFile.name : 'Elegir stem o clip (.wav, .mp3, .m4a...)'}
+                  </span>
+                </button>
+              </div>
+            )}
+
+            {/* Fragment Range Controls */}
+            {decodedBuffer && (
+              <div className="pt-1 border-t border-[var(--border-subtle)] space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <label className="inline-flex items-center gap-1.5 text-xs font-medium cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={useFragmentRange}
+                      onChange={(e) => setUseFragmentRange(e.target.checked)}
+                      className="accent-[var(--accent-primary)]"
+                    />
+                    <Scissors className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
+                    <span>Recortar fragmento específico</span>
+                  </label>
+
+                  <div className="flex items-center gap-1.5">
+                    {initialLoopStart !== null && initialLoopEnd !== null && initialLoopEnd > initialLoopStart && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setUseFragmentRange(true);
+                          setStartSec(Number(initialLoopStart.toFixed(1)));
+                          setEndSec(Number(initialLoopEnd.toFixed(1)));
+                        }}
+                        className="px-2 py-0.5 rounded bg-[var(--accent-subtle)] border border-[var(--accent-border)] text-[var(--accent-primary)] text-[10px] font-semibold cursor-pointer"
+                      >
+                        Usar bucle A-B ({formatClockSeconds(initialLoopStart)}–{formatClockSeconds(initialLoopEnd)})
+                      </button>
+                    )}
+
+                    <button
+                      type="button"
+                      onClick={() => void handleTogglePreviewFragment()}
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[var(--bg-surface)] border border-[var(--border-subtle)] hover:border-[var(--accent-primary)] text-[11px] font-medium cursor-pointer"
+                    >
+                      {isPreviewPlaying ? <Pause className="w-3 h-3" /> : <Play className="w-3 h-3" />}
+                      <span>{isPreviewPlaying ? 'Detener' : 'Oír corte'}</span>
+                    </button>
+                  </div>
+                </div>
+
+                {useFragmentRange && (
+                  <div className="grid grid-cols-2 gap-2 text-xs">
+                    <label className="space-y-0.5">
+                      <span className="text-[10px] text-[var(--text-muted)] block">
+                        Inicio (seg · {formatClockSeconds(startSec)})
+                      </span>
+                      <input
+                        type="number"
+                        min={0}
+                        max={Math.max(0, totalDuration - 0.5)}
+                        step={0.5}
+                        value={startSec}
+                        onChange={(e) => setStartSec(Math.max(0, parseFloat(e.target.value) || 0))}
+                        className="w-full px-2 py-1 rounded bg-[var(--bg-surface)] border border-[var(--border-subtle)] font-mono text-xs tabular-nums"
+                      />
+                    </label>
+                    <label className="space-y-0.5">
+                      <span className="text-[10px] text-[var(--text-muted)] block">
+                        Fin (seg · {formatClockSeconds(endSec)})
+                      </span>
+                      <input
+                        type="number"
+                        min={Math.min(totalDuration, startSec + 0.5)}
+                        max={totalDuration || 600}
+                        step={0.5}
+                        value={endSec}
+                        onChange={(e) => setEndSec(Math.max(startSec + 0.5, parseFloat(e.target.value) || 0))}
+                        className="w-full px-2 py-1 rounded bg-[var(--bg-surface)] border border-[var(--border-subtle)] font-mono text-xs tabular-nums"
+                      />
+                    </label>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {decodingError && (
+              <div className="p-2 rounded bg-rose-500/10 border border-rose-500/25 text-rose-600 dark:text-rose-400 text-[11px]">
+                {decodingError}
+              </div>
+            )}
+          </div>
+
+          {/* Mode, Source Kind & Engine */}
+          <div className="p-3.5 rounded-xl bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)] space-y-3">
+            <span className="text-xs font-bold text-[var(--text-primary)] flex items-center gap-1.5">
+              <SlidersHorizontal className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
+              <span>2. Tipo de fraseo y motor</span>
+            </span>
+
+            {/* Solo vs Arpeggio vs Auto */}
+            <div className="space-y-1">
+              <span className="text-[11px] text-[var(--text-muted)]">Estilo a transcribir:</span>
+              <div className="grid grid-cols-3 gap-1.5">
+                {(
+                  [
+                    { id: 'solo', label: 'Solo melódico', desc: 'Notas, ligados y slides' },
+                    { id: 'arpeggio', label: 'Arpegio', desc: 'Cuerdas + cifrado [Acorde]' },
+                    { id: 'auto', label: 'Automático', desc: 'Detecta solo o arpegio' }
+                  ] as const
+                ).map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => setMode(item.id)}
+                    className={`p-2 rounded-lg border text-left transition-colors cursor-pointer ${
+                      mode === item.id
+                        ? 'bg-[var(--bg-surface)] border-[var(--accent-primary)] text-[var(--text-primary)] shadow-2xs'
+                        : 'bg-[var(--bg-surface)]/50 border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                    }`}
+                  >
+                    <div className="text-xs font-bold leading-tight">{item.label}</div>
+                    <div className="text-[10px] text-[var(--text-muted)] mt-0.5 leading-tight">{item.desc}</div>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Stem vs Full mix fragment */}
+            <div className="grid grid-cols-2 gap-1.5">
+              <button
+                type="button"
+                onClick={() => setSourceKind('stem')}
+                className={`px-2.5 py-1.5 rounded-lg border text-xs font-medium cursor-pointer transition-colors ${
+                  sourceKind === 'stem'
+                    ? 'bg-[var(--bg-surface)] border-[var(--accent-primary)] text-[var(--text-primary)] font-bold'
+                    : 'bg-[var(--bg-surface)]/40 border-[var(--border-subtle)] text-[var(--text-secondary)]'
+                }`}
+              >
+                Stem / Guitarra aislada
+              </button>
+              <button
+                type="button"
+                onClick={() => setSourceKind('fragment')}
+                className={`px-2.5 py-1.5 rounded-lg border text-xs font-medium cursor-pointer transition-colors ${
+                  sourceKind === 'fragment'
+                    ? 'bg-[var(--bg-surface)] border-[var(--accent-primary)] text-[var(--text-primary)] font-bold'
+                    : 'bg-[var(--bg-surface)]/40 border-[var(--border-subtle)] text-[var(--text-secondary)]'
+                }`}
+                title="Aplica filtro pasa-banda centrado en frecuencias de guitarra para limpiar batería y subgraves"
+              >
+                Fragmento de mezcla
+              </button>
+            </div>
+
+            {/* Engine Selection */}
+            <div className="grid grid-cols-2 gap-1.5">
+              <button
+                type="button"
+                onClick={() => setEngine('local_dsp')}
+                className={`p-2 rounded-lg border text-left cursor-pointer transition-colors ${
+                  engine === 'local_dsp'
+                    ? 'bg-[var(--bg-surface)] border-emerald-500/60 text-[var(--text-primary)] font-bold'
+                    : 'bg-[var(--bg-surface)]/40 border-[var(--border-subtle)] text-[var(--text-secondary)]'
+                }`}
+              >
+                <div className="flex items-center gap-1.5 text-xs">
+                  <Cpu className="w-3.5 h-3.5 text-emerald-500" />
+                  <span>DSP Local</span>
+                </div>
+                <div className="text-[10px] text-[var(--text-muted)] font-normal mt-0.5">
+                  Instantáneo · Offline · Sin API
+                </div>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setEngine('backend_gemini')}
+                className={`p-2 rounded-lg border text-left cursor-pointer transition-colors ${
+                  engine === 'backend_gemini'
+                    ? 'bg-[var(--bg-surface)] border-[var(--accent-primary)] text-[var(--text-primary)] font-bold'
+                    : 'bg-[var(--bg-surface)]/40 border-[var(--border-subtle)] text-[var(--text-secondary)]'
+                }`}
+              >
+                <div className="flex items-center gap-1.5 text-xs">
+                  <Cloud className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
+                  <span>Gemini AI</span>
+                </div>
+                <div className="text-[10px] text-[var(--text-muted)] font-normal mt-0.5">
+                  {hasServerApiKey === false ? 'Clave no detectada en servidor' : 'Polifonía y fraseo avanzado'}
+                </div>
+              </button>
+            </div>
+
+            {engine === 'backend_gemini' && (
+              <label className="flex items-center gap-2 text-[11px] text-[var(--text-secondary)] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={effectiveConsent}
+                  onChange={(e) => {
+                    setLocalConsent(e.target.checked);
+                    onBackendConsentChange?.(e.target.checked);
+                  }}
+                  className="accent-[var(--accent-primary)]"
+                />
+                <span>Autorizo enviar este fragmento de audio al servidor para análisis con Gemini</span>
+              </label>
+            )}
+
+            <button
+              type="button"
+              disabled={!decodedBuffer || isDecoding || isTranscribing || (engine === 'backend_gemini' && !effectiveConsent)}
+              onClick={() => void handleRunTranscription()}
+              className="w-full py-2 px-4 rounded-lg bg-[var(--accent-primary)] hover:bg-[var(--accent-hover)] text-[var(--accent-text)] text-xs font-bold flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 transition-colors"
+            >
+              {isTranscribing ? (
+                <>
+                  <div className="w-3.5 h-3.5 border-2 border-[var(--accent-text)] border-t-transparent rounded-full animate-spin" />
+                  <span>Transcribiendo notas y trastes…</span>
+                </>
+              ) : (
+                <>
+                  <Wand2 className="w-3.5 h-3.5" />
+                  <span>Transcribir {mode === 'arpeggio' ? 'Arpegio' : mode === 'solo' ? 'Solo' : 'Audio'}</span>
+                </>
+              )}
+            </button>
+          </div>
+        </div>
+
+        {errorMsg && (
+          <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-600 dark:text-rose-400 text-xs flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 shrink-0" />
+            <span>{errorMsg}</span>
+          </div>
+        )}
+
+        {/* Result Preview */}
+        {result && editedTabBlock && (
+          <div className="space-y-3 pt-1">
+            {result.warnings.length > 0 && (
+              <div className="p-2.5 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-700 dark:text-amber-300 text-[11px] space-y-0.5">
+                {result.warnings.map((w, idx) => (
+                  <p key={idx}>{w}</p>
+                ))}
+              </div>
+            )}
+
+            <div className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-xl bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)]">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[var(--accent-subtle)] border border-[var(--accent-border)] text-[var(--accent-primary)] text-[11px] font-bold">
+                  <Sparkles className="w-3 h-3" />
+                  <span>{result.mode === 'arpeggio' ? 'Arpegio detectado' : 'Solo detectado'}</span>
+                </span>
+
+                <input
+                  type="text"
+                  value={customTitle}
+                  onChange={(e) => setCustomTitle(e.target.value)}
+                  placeholder="Título del bloque"
+                  aria-label="Título de la tablatura"
+                  className="w-36 px-2.5 py-1 text-xs rounded-md bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-primary)]"
+                />
+
+                <select
+                  value={outputFormat}
+                  onChange={(e) => setOutputFormat(e.target.value as TabOutputFormat)}
+                  aria-label="Formato Markdown de salida"
+                  className="px-2.5 py-1 text-xs rounded-md bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-secondary)] cursor-pointer"
+                >
+                  <option value="compact-block">Bloque {'{tab: ...}'}</option>
+                  <option value="inline">En línea {'[tab: ...]'}</option>
+                  <option value="ascii-block">Bloque ASCII ```tab</option>
+                </select>
+              </div>
+
+              {result.chordsUsed.length > 0 && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="inline-flex items-center gap-1 text-[11px] text-[var(--text-secondary)] font-mono">
+                    <Music className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
+                    <span>Acordes:</span>
+                    <strong className="text-[var(--text-primary)]">
+                      {result.chordsUsed.map((c) => `[${c}]`).join(' ')}
+                    </strong>
+                  </span>
+                  {result.mode === 'arpeggio' && outputFormat !== 'inline' && (
+                    <label className="inline-flex items-center gap-1.5 text-[11px] text-[var(--text-secondary)] cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={includeArpeggioChords}
+                        onChange={(e) => setIncludeArpeggioChords(e.target.checked)}
+                        className="accent-[var(--accent-primary)]"
+                      />
+                      <span>Incluir cifrado encima</span>
+                    </label>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {editedTabBlock.columns.length > 0 ? (
+              <TabDiagramBlock tab={editedTabBlock} tempo={result.tempo} maxWidth={780} />
+            ) : (
+              <div className="p-6 text-center rounded-xl border border-dashed border-[var(--border-subtle)] text-xs text-[var(--text-muted)]">
+                No se pudieron extraer notas claras. Prueba ajustando el rango o cambiando entre Stem / Mezcla.
+              </div>
+            )}
+
+            {finalSnippet && (
+              <div className="space-y-1">
+                <div className="flex items-center justify-between text-[11px] text-[var(--text-muted)]">
+                  <span>{result.notesSummary}</span>
+                  <span className="font-mono">
+                    {result.tempo} BPM · {result.engine === 'gemini_ai' ? 'Gemini AI' : 'DSP Local'}
+                  </span>
+                </div>
+                <pre className="p-2.5 rounded-lg bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)] font-mono text-[11px] text-[var(--text-primary)] overflow-x-auto whitespace-pre-wrap">
+                  {finalSnippet}
+                </pre>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* Footer */}
+      <div className="px-5 py-3 border-t border-[var(--border-subtle)] bg-[var(--bg-surface-subtle)] flex flex-wrap items-center justify-between gap-2">
+        <span className="text-[11px] text-[var(--text-muted)]">
+          Puedes ajustar cualquier traste después en el Constructor visual o editando el código {'{tab: ...}'}.
+        </span>
+
+        <div className="flex items-center gap-2 ml-auto">
+          <button
+            type="button"
+            onClick={onClose}
+            className="px-3.5 py-1.5 rounded-lg text-xs font-medium bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+          >
+            Cerrar
+          </button>
+
+          {result && editedTabBlock && editedTabBlock.columns.length > 0 && onOpenInBuilder && (
+            <button
+              type="button"
+              onClick={() => {
+                onOpenInBuilder(editedTabBlock);
+                onClose();
+              }}
+              className="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-[var(--bg-surface)] border border-[var(--accent-border)] text-[var(--accent-primary)] hover:bg-[var(--accent-subtle)] cursor-pointer"
+            >
+              Editar en Constructor
+            </button>
+          )}
+
+          <button
+            type="button"
+            disabled={!finalSnippet}
+            onClick={handleConfirmInsert}
+            className="px-4 py-1.5 rounded-lg text-xs font-bold bg-[var(--accent-primary)] hover:bg-[var(--accent-hover)] text-[var(--accent-text)] cursor-pointer disabled:opacity-40"
+          >
+            Insertar en letra
+          </button>
+        </div>
+      </div>
+    </AccessibleModal>
+  );
+};
