@@ -3,6 +3,7 @@ id: "3-no-es-contigo"
 title: "3. No es contigo"
 status: "private"
 year: 2026
+month: 12
 genre: "Tulsa"
 key: "Am"
 tempo: 96
@@ -13,9 +14,10 @@ tuning: "Estándar (EADGBE)"
 isPrivateDemo: true
 primaryAudioTakeId: "take-1797358768283-91dc"
 audioTakes: "[{\"id\":\"take-1797358768283-91dc\",\"label\":\"3. No es contigo\",\"category\":\"Demo\",\"localBlobKey\":\"take_draft-1797358768282_take-1797358768283-91dc\",\"isPrivateDemo\":true,\"mimeType\":\"audio/mpeg\",\"durationSeconds\":161,\"createdAt\":\"2026-12-15T18:19:28.520Z\"},{\"id\":\"take-1797359023236-dzo4\",\"label\":\"3. No es contigo\",\"category\":\"Otra\",\"localBlobKey\":\"take_3-no-es-contigo_take-1797359023236-dzo4\",\"isPrivateDemo\":true,\"mimeType\":\"audio/mpeg\",\"durationSeconds\":161,\"createdAt\":\"2026-12-15T18:23:43.632Z\"}]"
-tags: ["acústico", "maqueta"]
+notes: "Un reto para navidad: una canción sencilla, entre cantautor, rock al estilo Tulsa (sí, de inspiración J. J. Cale) para una guitarra eléctrica"
+tags: ["maqueta", "eléctrica", "tulsa", "íntima"]
 createdAt: "2026-12-15T18:22:33.803Z"
-updatedAt: "2026-12-15T18:25:46.999Z"
+updatedAt: "2026-12-15T19:58:15.584Z"
 ---
 [Intro: Clean guitar, sparse, laid-back shuffle, 98 BPM]
 

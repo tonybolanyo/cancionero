@@ -1,49 +1,5 @@
 [
   {
-    "id": "3-no-es-contigo",
-    "title": "3. No es contigo",
-    "status": "private",
-    "albumId": "subterraneo",
-    "albumTitle": "Subterráneo",
-    "year": 2026,
-    "genre": "Tulsa",
-    "key": "Am",
-    "tempo": 96,
-    "timeSignature": "4/4",
-    "tuning": "Estándar (EADGBE)",
-    "isPrivateDemo": true,
-    "audioTakes": [
-      {
-        "id": "take-1797358768283-91dc",
-        "label": "3. No es contigo",
-        "category": "Demo",
-        "localBlobKey": "take_draft-1797358768282_take-1797358768283-91dc",
-        "isPrivateDemo": true,
-        "mimeType": "audio/mpeg",
-        "durationSeconds": 161,
-        "createdAt": "2026-12-15T18:19:28.520Z"
-      },
-      {
-        "id": "take-1797359023236-dzo4",
-        "label": "3. No es contigo",
-        "category": "Otra",
-        "localBlobKey": "take_3-no-es-contigo_take-1797359023236-dzo4",
-        "isPrivateDemo": true,
-        "mimeType": "audio/mpeg",
-        "durationSeconds": 161,
-        "createdAt": "2026-12-15T18:23:43.632Z"
-      }
-    ],
-    "primaryAudioTakeId": "take-1797358768283-91dc",
-    "tags": [
-      "acústico",
-      "maqueta"
-    ],
-    "lyrics": "[Intro: Clean guitar, sparse, laid-back shuffle, 98 BPM]\n\n[Verse 1: Murmured, dry, close to the mic]\nDices que estoy enfadado\nMe miras de medio lado\nPuede que sí, puede que no\nPero no es contigo, no\n\n[Chorus: Soft, repeated, no push]\nNo es contigo, no es contigo\nSolo estoy cansado, amigo\nTodo parece avanzar\nY nada se mueve del sitio\n\n[Verse 2: Murmured, dry, easy groove]\nUna nota dice \"casi listo\"\nLleva así desde enero\nPasa el metro, pasa otro\nY yo sigo en el mismo andén\n\n[Chorus: Soft, repeated, no push]\nNo es contigo, no es contigo\nSolo estoy cansado, amigo\nTodo parece avanzar\nY nada se mueve del sitio\n\n[Guitar Solo: Short, sparse, clean tone, lots of space]\n{tab \"Solo\": E:3~ D:0 E:1 | E:3 B:1 D:0 A:3~ | B:4~ A:0-3 B:1 | G:3~ E:3~ D:0 | E:1-3 G:5 A:5 G:5 A:3~ | D:1~ A:1 | A:3-3~ E:3 D:0h3 G:0 (D:3+E:3) | D:2 (G:0+D:0) D:0 E:1-3-3-3-3 G:5 A:5 | A:3-3-3p1-1h2h3p1 D:2~}\n\n[Bridge: Almost spoken, very quiet, bass and rimshot only]\nSi te lo explico\nTe enfadas tú\nMe canso yo\nMejor no digo nada\nMejor un café para llevar\n\n[Chorus: Softest, half-whispered]\nNo es contigo, no es contigo\nSolo estoy cansado, amigo\nTodo parece avanzar\nY nada se mueve del sitio\n\n[Outro: Clean guitar fading, murmured]\nNo es contigo\nNo es contigo\n\n[End]",
-    "createdAt": "2026-12-15T18:22:33.803Z",
-    "updatedAt": "2026-12-15T18:25:46.999Z"
-  },
-  {
     "id": "la-suerte-a-su-modo",
     "title": "La suerte, a su modo",
     "status": "published",
@@ -34860,6 +34816,54 @@
     },
     "createdAt": "2026-12-09T18:05:24.714Z",
     "updatedAt": "2026-12-09T18:05:33.877Z"
+  },
+  {
+    "id": "3-no-es-contigo",
+    "title": "3. No es contigo",
+    "status": "private",
+    "albumId": "subterraneo",
+    "albumTitle": "Subterráneo",
+    "year": 2026,
+    "month": 12,
+    "genre": "Tulsa",
+    "key": "Am",
+    "tempo": 96,
+    "timeSignature": "4/4",
+    "tuning": "Estándar (EADGBE)",
+    "isPrivateDemo": true,
+    "audioTakes": [
+      {
+        "id": "take-1797358768283-91dc",
+        "label": "3. No es contigo",
+        "category": "Demo",
+        "localBlobKey": "take_draft-1797358768282_take-1797358768283-91dc",
+        "isPrivateDemo": true,
+        "mimeType": "audio/mpeg",
+        "durationSeconds": 161,
+        "createdAt": "2026-12-15T18:19:28.520Z"
+      },
+      {
+        "id": "take-1797359023236-dzo4",
+        "label": "3. No es contigo",
+        "category": "Otra",
+        "localBlobKey": "take_3-no-es-contigo_take-1797359023236-dzo4",
+        "isPrivateDemo": true,
+        "mimeType": "audio/mpeg",
+        "durationSeconds": 161,
+        "createdAt": "2026-12-15T18:23:43.632Z"
+      }
+    ],
+    "primaryAudioTakeId": "take-1797358768283-91dc",
+    "notes": "Un reto para navidad: una canción sencilla, entre cantautor, rock al estilo Tulsa (sí, de inspiración J. J. Cale) para una guitarra eléctrica",
+    "tags": [
+      "maqueta",
+      "eléctrica",
+      "tulsa",
+      "íntima"
+    ],
+    "lyrics": "[Intro: Clean guitar, sparse, laid-back shuffle, 98 BPM]\n\n[Verse 1: Murmured, dry, close to the mic]\nDices que estoy enfadado\nMe miras de medio lado\nPuede que sí, puede que no\nPero no es contigo, no\n\n[Chorus: Soft, repeated, no push]\nNo es contigo, no es contigo\nSolo estoy cansado, amigo\nTodo parece avanzar\nY nada se mueve del sitio\n\n[Verse 2: Murmured, dry, easy groove]\nUna nota dice \"casi listo\"\nLleva así desde enero\nPasa el metro, pasa otro\nY yo sigo en el mismo andén\n\n[Chorus: Soft, repeated, no push]\nNo es contigo, no es contigo\nSolo estoy cansado, amigo\nTodo parece avanzar\nY nada se mueve del sitio\n\n[Guitar Solo: Short, sparse, clean tone, lots of space]\n{tab \"Solo\": E:3~ D:0 E:1 | E:3 B:1 D:0 A:3~ | B:4~ A:0-3 B:1 | G:3~ E:3~ D:0 | E:1-3 G:5 A:5 G:5 A:3~ | D:1~ A:1 | A:3-3~ E:3 D:0h3 G:0 (D:3+E:3) | D:2 (G:0+D:0) D:0 E:1-3-3-3-3 G:5 A:5 | A:3-3-3p1-1h2h3p1 D:2~}\n\n[Bridge: Almost spoken, very quiet, bass and rimshot only]\nSi te lo explico\nTe enfadas tú\nMe canso yo\nMejor no digo nada\nMejor un café para llevar\n\n[Chorus: Softest, half-whispered]\nNo es contigo, no es contigo\nSolo estoy cansado, amigo\nTodo parece avanzar\nY nada se mueve del sitio\n\n[Outro: Clean guitar fading, murmured]\nNo es contigo\nNo es contigo\n\n[End]",
+    "createdAt": "2026-12-15T18:22:33.803Z",
+    "updatedAt": "2026-12-15T19:58:15.584Z"
   },
   {
     "id": "wabi-sabi-alternativa",
