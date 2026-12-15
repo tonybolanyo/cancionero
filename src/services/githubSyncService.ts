@@ -83,32 +83,34 @@ export interface AtomicCommitOptions {
  * Encodes a UTF-8 string to base64 safely in browser and Node environments
  * preserving unicode characters, accents, and musical symbols
  */
-function utf8ToBase64(str: string): string {
+export function utf8ToBase64(str: string): string {
+  const bytes = new TextEncoder().encode(str);
   const btoaFn =
     typeof window !== 'undefined' && typeof window.btoa === 'function'
       ? window.btoa.bind(window)
       : globalThis.btoa.bind(globalThis);
 
-  return btoaFn(
-    encodeURIComponent(str).replace(/%([0-9A-F]{2})/g, (_, p1) => {
-      return String.fromCharCode(parseInt(p1, 16));
-    })
-  );
+  const CHUNK_SIZE = 0x2000;
+  const chunks: string[] = [];
+  for (let i = 0; i < bytes.length; i += CHUNK_SIZE) {
+    chunks.push(String.fromCharCode(...bytes.subarray(i, i + CHUNK_SIZE)));
+  }
+  return btoaFn(chunks.join(''));
 }
 
-function base64ToUtf8(value: string): string {
+export function base64ToUtf8(value: string): string {
   const normalized = value.replace(/\s/g, '');
   const atobFn =
     typeof window !== 'undefined' && typeof window.atob === 'function'
       ? window.atob.bind(window)
       : globalThis.atob.bind(globalThis);
 
-  return decodeURIComponent(
-    atobFn(normalized)
-      .split('')
-      .map(char => `%${(`00${char.charCodeAt(0).toString(16)}`).slice(-2)}`)
-      .join('')
-  );
+  const binary = atobFn(normalized);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return new TextDecoder().decode(bytes);
 }
 
 /**

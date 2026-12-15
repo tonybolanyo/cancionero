@@ -383,6 +383,24 @@ export function parseLyricLineWithCues(
 }
 
 /**
+ * Returns true when a parsed lyric line/fragment contains only chords and/or cues
+ * (no non-whitespace sung lyrics).
+ */
+export function areSegmentsChordOrCueOnly(segments: LyricCueSegment[]): boolean {
+  return segments.length > 0 && segments.every((seg) => !seg.text.trim());
+}
+
+/**
+ * Prevents whitespace-only lyric segments (such as spaces between consecutive chords)
+ * from collapsing to 0px height inside flex-column chord-above-lyric layouts.
+ */
+export function formatChordSegmentLyricText(text: string): string {
+  if (!text) return '\u00A0';
+  if (!text.trim()) return text.replace(/[ \t]/g, '\u00A0');
+  return text;
+}
+
+/**
  * Inserts an inline cue (`[*nota]`) or block cue (`> nota` / `> ! nota`) cleanly
  * at the editor cursor or selection range.
  */

@@ -7,6 +7,8 @@ import {
   AccidentalPreference
 } from './markdownParser';
 import {
+  areSegmentsChordOrCueOnly,
+  formatChordSegmentLyricText,
   hasChordBrackets,
   hasInlinePerformanceCues,
   parseLyricLineWithCues,
@@ -541,6 +543,28 @@ export function generateSongbookHtml(
           const segments = parseLyricLineWithCues(segLine, {
             includeChords: showChords && lineHasChords
           });
+          const chordOnlyRow = areSegmentsChordOrCueOnly(segments);
+          if (chordOnlyRow) {
+            const segsHtml = segments
+              .map((segment) => {
+                const hasChord = !!segment.chord;
+                const hasCue = !!segment.cue;
+                if (!hasChord && !hasCue) return '';
+                let topHtml = '';
+                if (hasChord && hasCue) {
+                  topHtml = `<span class="musician-chord-text musician-seg-top-duo"><span>${escapeHtml(segment.chord!)}</span><span class="musician-cue-above">${escapeHtml(segment.cue!)}</span></span>`;
+                } else if (hasChord) {
+                  topHtml = `<span class="musician-chord-text">${escapeHtml(segment.chord!)}</span>`;
+                } else if (hasCue) {
+                  topHtml = `<span class="musician-cue-above">${escapeHtml(segment.cue!)}</span>`;
+                }
+                return `<span class="musician-chord-segment is-chord-only">${topHtml}</span>`;
+              })
+              .join('');
+
+            return `<div class="musician-line-above is-chord-only">${segsHtml}</div>`;
+          }
+
           const segsHtml = segments
             .map((segment) => {
               const hasChord = !!segment.chord;
@@ -553,10 +577,15 @@ export function generateSongbookHtml(
               } else if (hasCue) {
                 topHtml = `<span class="musician-cue-above">${escapeHtml(segment.cue!)}</span>`;
               }
+              const displayText = segment.text
+                ? formatChordSegmentLyricText(segment.text)
+                : hasChord || hasCue
+                ? '\u00A0'
+                : '';
               return `
               <span class="musician-chord-segment">
                 ${topHtml}
-                <span class="musician-lyric-text">${escapeHtml(segment.text || (hasChord || hasCue ? '\u00A0' : ''))}</span>
+                <span class="musician-lyric-text">${escapeHtml(displayText)}</span>
               </span>
             `;
             })
@@ -1185,11 +1214,33 @@ export function generateSongbookHtml(
       page-break-inside: avoid !important;
     }
 
+    .musician-line-above.is-chord-only {
+      align-items: center;
+      gap: 4px 10px;
+      margin: 4px 0;
+    }
+
     .musician-chord-segment {
       display: inline-flex;
       flex-direction: column;
       justify-content: flex-end;
       vertical-align: bottom;
+    }
+
+    .musician-chord-segment.is-chord-only {
+      justify-content: center;
+      align-items: center;
+      vertical-align: middle;
+    }
+
+    .musician-line-above.is-chord-only .musician-chord-text {
+      padding-bottom: 0;
+      padding-right: 0;
+    }
+
+    .musician-line-above.is-chord-only .musician-cue-above {
+      margin-bottom: 0;
+      margin-right: 0;
     }
 
     .musician-chord-text {

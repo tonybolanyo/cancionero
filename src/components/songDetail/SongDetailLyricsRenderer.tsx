@@ -2,6 +2,8 @@ import React from 'react';
 import { Square, Volume2 } from 'lucide-react';
 import { SectionProgression } from '../../lib/music/midiExporter';
 import {
+  areSegmentsChordOrCueOnly,
+  formatChordSegmentLyricText,
   hasChordBrackets,
   hasInlinePerformanceCues,
   parseLyricLineWithCues,
@@ -60,6 +62,52 @@ export const SongDetailLyricsRenderer: React.FC<SongDetailLyricsRendererProps> =
         const segments = parseLyricLineWithCues(textFragment, {
           includeChords: showChords && lineHasChords
         });
+        const chordOnlyRow = areSegmentsChordOrCueOnly(segments);
+
+        if (chordOnlyRow) {
+          return segments.map((segment, sIdx) => {
+            const chord = segment.chord;
+            const cue = segment.cue;
+            if (!chord && !cue) return null;
+            const displayChord = chord ? formatDisplayedChord(chord) : '';
+            let isStepActive = false;
+            if (chord) {
+              const thisChordIdx = chordIndexInSec;
+              chordIndexInSec++;
+              isStepActive =
+                activeProgressionStep !== null &&
+                activeProgressionStep.id === currentSecId &&
+                activeProgressionStep.index === thisChordIdx;
+            }
+            return (
+              <span
+                key={`${keyPrefix}-${sIdx}`}
+                className="inline-flex items-center gap-1 mr-2 my-0.5 min-h-5 select-none"
+              >
+                {chord && (
+                  <button
+                    type="button"
+                    onClick={() => onInlineChordClick(chord)}
+                    className={`inline-flex items-center text-left text-xs font-bold hover:underline select-none h-5 cursor-pointer rounded px-0.5 transition-colors ${
+                      isStepActive
+                        ? 'bg-[var(--accent-primary)] text-[var(--accent-text)]'
+                        : 'text-[var(--accent-primary)]'
+                    }`}
+                    title={`Oír y ver diagrama de ${chord}`}
+                  >
+                    {displayChord}
+                  </button>
+                )}
+                {cue && (
+                  <span className="inline-flex items-center px-1 rounded bg-[var(--state-warning-bg)] border border-[var(--state-warning-border)] text-[var(--state-warning-text)] font-sans italic font-medium text-[10px] leading-tight whitespace-nowrap">
+                    {cue}
+                  </span>
+                )}
+              </span>
+            );
+          });
+        }
+
         return segments.map((segment, sIdx) => {
           const chord = segment.chord;
           const cue = segment.cue;
@@ -106,7 +154,7 @@ export const SongDetailLyricsRenderer: React.FC<SongDetailLyricsRendererProps> =
                   fontSize === 'sm' ? 'text-sm' : fontSize === 'lg' ? 'text-lg' : 'text-base'
                 }`}
               >
-                {text || '\u00A0'}
+                {formatChordSegmentLyricText(text)}
               </span>
             </span>
           );

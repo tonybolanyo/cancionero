@@ -22,6 +22,8 @@ import {
 import { SavedAudioAnalysis } from '../../types/song';
 import { formatLrcTimestamp } from '../../types/lyrics';
 import {
+  areSegmentsChordOrCueOnly,
+  formatChordSegmentLyricText,
   hasChordBrackets,
   hasInlinePerformanceCues,
   parseLyricLineWithCues,
@@ -325,6 +327,46 @@ export const LyricsChordEditor: React.FC<LyricsChordEditorProps> = ({
       const renderTextFragment = (textFragment: string, keyPrefix: string) => {
         if (hasChordBrackets(textFragment) || hasInlinePerformanceCues(textFragment)) {
           const segments = parseLyricLineWithCues(textFragment, { includeChords: true });
+          const chordOnlyRow = areSegmentsChordOrCueOnly(segments);
+
+          if (chordOnlyRow) {
+            return segments.map((segment, sIdx) => {
+              if (!segment.chord && !segment.cue) return null;
+              let isStepActive = false;
+              if (segment.chord) {
+                const thisChordIdx = chordIndexInSec;
+                chordIndexInSec++;
+                isStepActive =
+                  activeProgressionStep !== null &&
+                  activeProgressionStep.id === currentSecId &&
+                  activeProgressionStep.index === thisChordIdx;
+              }
+              return (
+                <span
+                  key={`${keyPrefix}-${sIdx}`}
+                  className="inline-flex items-center gap-1 mr-2 my-0.5 min-h-5 select-none"
+                >
+                  {segment.chord && (
+                    <span
+                      className={`inline-flex items-center text-[11px] font-bold h-4 rounded px-0.5 transition-colors ${
+                        isStepActive
+                          ? 'bg-[var(--accent-primary)] text-[var(--accent-text)]'
+                          : 'text-[var(--accent-primary)]'
+                      }`}
+                    >
+                      {segment.chord}
+                    </span>
+                  )}
+                  {segment.cue && (
+                    <span className="inline-flex items-center px-1 rounded bg-[var(--state-warning-bg)] border border-[var(--state-warning-border)] text-[var(--state-warning-text)] font-sans italic font-medium text-[9px] leading-tight whitespace-nowrap">
+                      {segment.cue}
+                    </span>
+                  )}
+                </span>
+              );
+            });
+          }
+
           return segments.map((segment, sIdx) => {
             let isStepActive = false;
             if (segment.chord) {
@@ -360,7 +402,7 @@ export const LyricsChordEditor: React.FC<LyricsChordEditorProps> = ({
                   <span className="text-[11px] font-bold select-none h-4">{'\u00A0'}</span>
                 )}
                 <span className="font-serif text-sm text-[var(--text-primary)] leading-normal">
-                  {segment.text || '\u00A0'}
+                  {formatChordSegmentLyricText(segment.text)}
                 </span>
               </span>
             );

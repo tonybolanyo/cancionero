@@ -21,7 +21,7 @@ if (typeof globalThis.localStorage === 'undefined') {
   });
 }
 
-import { GitHubSyncService } from '../src/services/githubSyncService';
+import { GitHubSyncService, utf8ToBase64, base64ToUtf8 } from '../src/services/githubSyncService';
 import { StorageService } from '../src/services/storageService';
 import { setRuntimeAuthorSession, setServerCookieAuthActive } from '../src/utils/authConfig';
 import { computePendingPushQueue } from '../src/utils/offlineQueue';
@@ -900,6 +900,14 @@ describe('CAL-06: Atomic Git Data API commits, sync reentrancy lock & SHA/timest
     assert.equal(syncRes.notModified, true);
     assert.ok(StorageService.getSnapshot()['otra-ya-subida']);
     assert.deepEqual(StorageService.getGitStatus().created, ['songs/borrador-no-subido.md']);
+  });
+
+  it('encodes and decodes multi-megabyte UTF-8 payloads cleanly without heap spikes', () => {
+    const sample = 'Canción Ñandú ♯♭ ♪ — Acorde [F#m7/B] · ';
+    const largePayload = sample.repeat(100_000); // ~4.2 MB UTF-8
+    const encoded = utf8ToBase64(largePayload);
+    const decoded = base64ToUtf8(encoded);
+    assert.equal(decoded, largePayload);
   });
 });
 

@@ -1,12 +1,17 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import {
+  areSegmentsChordOrCueOnly,
+  formatChordSegmentLyricText,
   parsePerformanceCueLine,
   parseLyricLineWithCues,
   tokenizeLineWithChordsAndCues,
   stripInlinePerformanceCues,
   insertCueAtCursor
 } from '../src/lib/lyrics/performanceCues';
+import { SongDetailLyricsRenderer } from '../src/components/songDetail/SongDetailLyricsRenderer';
 import {
   transposeLyrics,
   respellLyrics
@@ -360,5 +365,57 @@ describe('ChordPro roundtrip and Print/PDF rendering with performance cues', () 
     });
     const pdfBytes = new Uint8Array(pdfWithCues.output('arraybuffer'));
     assert.equal(new TextDecoder('ascii').decode(pdfBytes.slice(0, 5)), '%PDF-');
+  });
+
+  it('aligns chord-only lines with trailing chords and inline cues without phantom lyric spacers', () => {
+    const chordOnlyLine = '[Am]  [F]  [C]  [G] [*rit.] [Am]';
+    const chordOnlySegments = parseLyricLineWithCues(chordOnlyLine, { includeChords: true });
+    assert.equal(areSegmentsChordOrCueOnly(chordOnlySegments), true);
+
+    const mixedLine = '[Am]  [F]Camino lento [G]';
+    const mixedSegments = parseLyricLineWithCues(mixedLine, { includeChords: true });
+    assert.equal(areSegmentsChordOrCueOnly(mixedSegments), false);
+    assert.equal(formatChordSegmentLyricText(mixedSegments[0].text), '\u00A0\u00A0');
+    assert.equal(formatChordSegmentLyricText(mixedSegments[mixedSegments.length - 1].text), '\u00A0');
+
+    const renderedHtml = renderToStaticMarkup(
+      React.createElement(SongDetailLyricsRenderer, {
+        transposedLyrics: `## Coda\n${chordOnlyLine}\n${mixedLine}`,
+        showChords: true,
+        chordPosition: 'above',
+        fontSize: 'base',
+        sectionProgressions: [],
+        playingProgressionId: null,
+        activeProgressionStep: null,
+        onToggleProgression: () => {},
+        onInlineChordClick: () => {},
+        formatDisplayedChord: (c) => c
+      })
+    );
+
+    // Every chord-only token in the Coda line renders aligned without a flex-col lyric spacer underneath
+    assert.ok(renderedHtml.includes('rit.'));
+    assert.ok(renderedHtml.includes('min-h-5'));
+    // The mixed line must not leave collapsible regular spaces in the whitespace-only Am gap
+    assert.ok(renderedHtml.includes('\u00A0\u00A0'));
+
+    const songHtml = generateSongbookHtml(
+      [
+        {
+          id: 'coda-chord-only',
+          title: 'Coda Test',
+          genre: 'Folk',
+          year: 2026,
+          status: 'published',
+          key: 'Am',
+          lyrics: `## Coda\n${chordOnlyLine}`,
+          createdAt: '2026-01-01',
+          updatedAt: '2026-01-01'
+        }
+      ],
+      { includeCover: false, includeIndex: false, showChords: true, chordPosition: 'above' }
+    );
+    assert.ok(songHtml.includes('musician-line-above is-chord-only'));
+    assert.ok(songHtml.includes('musician-chord-segment is-chord-only'));
   });
 });

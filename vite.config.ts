@@ -270,7 +270,11 @@ export default defineConfig(() => {
         }
       }
     ],
+    worker: {
+      format: 'es'
+    },
     build: {
+      reportCompressedSize: false,
       rollupOptions: {
         output: {
           manualChunks(id) {
@@ -298,9 +302,6 @@ export default defineConfig(() => {
             if (id.includes('node_modules/katex/')) {
               return 'vendor-katex';
             }
-            if (id.includes('node_modules/mermaid/')) {
-              return 'vendor-mermaid';
-            }
             if (id.includes('node_modules/jspdf/') || id.includes('node_modules/jszip/')) {
               return 'vendor-export';
             }
@@ -311,8 +312,6 @@ export default defineConfig(() => {
               return 'vendor-icons';
             }
             if (
-              id.includes('node_modules/@huggingface/transformers/') ||
-              id.includes('node_modules/onnxruntime-web/') ||
               id.includes('node_modules/essentia.js/') ||
               id.includes('node_modules/web-audio-beat-detector/') ||
               id.includes('node_modules/@audio/beat/')
@@ -332,7 +331,6 @@ export default defineConfig(() => {
     },
     optimizeDeps: {
       entries: ['index.html', 'src/main.tsx'],
-      holdUntilCrawlEnd: true,
       include: [
         'react',
         'react-dom',
@@ -340,21 +338,9 @@ export default defineConfig(() => {
         'react/jsx-runtime',
         'react/jsx-dev-runtime',
         'lucide-react',
-        'js-yaml',
-        'jspdf',
-        'jszip',
-        'recharts',
-        'firebase/app',
-        'firebase/auth',
-        'web-audio-beat-detector',
-        '@audio/beat',
-        'katex',
-        'marked',
-        'mermaid',
-        'essentia.js/dist/essentia.js-core.es.js',
-        'essentia.js/dist/essentia-wasm.web.js'
+        'js-yaml'
       ],
-      exclude: ['@huggingface/transformers']
+      exclude: ['@huggingface/transformers', 'mermaid']
     },
     server: {
       // HMR is disabled in AI Studio via DISABLE_HMR env var.
