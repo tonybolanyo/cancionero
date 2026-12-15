@@ -587,8 +587,8 @@
         }
       ]
     },
-    "youtubeUrl": "https://www.youtube.com",
-    "soundcloudUrl": "https://soundcloud.com",
+    "youtubeUrl": "https://www.youtube.com/",
+    "soundcloudUrl": "https://soundcloud.com/",
     "notes": "Grabaciones directas a micrófono abierto. Temas en proceso, composiciones recientes y arreglos desnudos en afinación estándar y compases compuestos.",
     "tracks": [
       {

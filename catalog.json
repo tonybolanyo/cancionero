@@ -1,25 +1,5 @@
 [
   {
-    "id": "cancion-de-autor-clasica",
-    "title": "Canción de Autor Clásica",
-    "status": "draft",
-    "year": 2026,
-    "genre": "Canción de Autor",
-    "key": "Am",
-    "tempo": 92,
-    "timeSignature": "4/4",
-    "tuning": "Estándar (EADGBE)",
-    "isPrivateDemo": true,
-    "notes": "Estructura poética con dos estrofas, estribillo que eleva la emoción y puente reflexivo.",
-    "tags": [
-      "acústico",
-      "composición"
-    ],
-    "lyrics": "## Intro\n[Am]  [F]  [C]  [G]\n\n## Estrofa 1\n[Am] Hay una luz que no sabe apagarse,\n[F] un mapa viejo trazado en la piel.\n[C] Todo lo dicho comienza a doblarse\n[G] como una carta sin nadie a quien ver.\n\n## Estrofa 2\n[Am] Cruza la calle con paso ligero,\n[F] guarda en el pecho la duda y la fe.\n[C] No pide nada quien sabe de enero\n[G] que la verdad nunca vuelve a doler.\n\n## Estribillo\n[F] Y si la voz se desarma en el aire,\n[C] déjala libre que aprenda a volar.\n[G] No hay más abrigo que no ser cobarde,\n[Am] no hay más camino que echar a andar.\n\n## Puente\n[Dm] Todo lo que fuimos queda en esta cuerda,\n[Am] vibrando despacio, buscando su luz.\n[E7] Antes que el silencio vuelva a recordarte...\n\n{tab: 60.62.64.50}\n\n## Estribillo Final\n[F] Y si la voz se desarma en el aire,\n[C] déjala libre que aprenda a volar.\n[G] No hay más abrigo que no ser cobarde,\n[Am] no hay más camino que echar a andar.\n\n## Outro\n[F]  [C]  [G]  [Am]",
-    "createdAt": "2026-12-13T19:30:17.145Z",
-    "updatedAt": "2026-12-13T19:32:25.114Z"
-  },
-  {
     "id": "la-suerte-a-su-modo",
     "title": "La suerte, a su modo",
     "status": "published",
@@ -34036,6 +34016,26 @@
     "lyrics": "## Estrofa 1\nHoy amanece distinto,  \nhay un eco en la ventana,  \nel café sabe a domingo  \ny a preguntas que no hablan.  \nTus pasos cruzan despacio  \nla frontera de mi almohada,  \ny aunque el mundo esté callado  \nalgo en mí no se apaga.\n\n## Estrofa 2\nDicen que hay cosas sagradas,  \nque no deben perdonarse,  \nque el amor es un combate  \ndonde nadie sale ileso.  \nPero yo, que vi tus manos  \ntemblar sobre mi costado,  \nsé que el mundo está cansado  \nde juzgar lo que no entiende.\n\n## Estribillo\nY no lo cuento,  \nporque nadie entendería  \nque prefiera tu regreso  \nal frío de la herida.  \nNo lo grito,  \nporque todos pedirían  \nque te aleje de mi vida,  \ny yo abrazo tu regreso  \nantes que perder tu risa.\n\n## Puente\nEn la plaza los vecinos  \ncantan himnos de justicia,  \npero yo, desde mi esquina,  \nsolo quiero tu rutina.  \nEl café, la sobremesa,  \nel rumor de tu vestido,  \ny el milagro repetido  \nde encontrarte cada día.\n\n## Estribillo\nY no lo cuento,  \nporque nadie entendería  \nque prefiera tu regreso  \nal frío de la herida.  \nNo lo grito,  \nporque todos pedirían  \nque te aleje de mi vida,  \ny yo abrazo tu regreso  \nantes que perder tu risa.\n\n## Coda\nQue me juzguen los que quieran,  \nque me llamen cobardía,  \nyo prefiero tus mañanas  \na la soledad vacía.  \nY aunque duela, aunque sangre,  \naunque el mundo no comprenda,  \nyo me quedo con tus pasos  \ny el secreto en la tormenta.",
     "createdAt": "2026-10-18T20:15:30.781Z",
     "updatedAt": "2026-10-25T17:13:48.825Z"
+  },
+  {
+    "id": "cancion-de-autor-clasica",
+    "title": "Canción de Autor Clásica",
+    "status": "draft",
+    "year": 2026,
+    "genre": "Canción de Autor",
+    "key": "Am",
+    "tempo": 92,
+    "timeSignature": "4/4",
+    "tuning": "Estándar (EADGBE)",
+    "isPrivateDemo": true,
+    "notes": "Estructura poética con dos estrofas, estribillo que eleva la emoción y puente reflexivo.",
+    "tags": [
+      "acústico",
+      "composición"
+    ],
+    "lyrics": "## Intro\n{tab \"Intro\": (5:0+2:1) 3:2 1:0-3p0 | (6:3+2:0) 3:0 4:2}\n\n## Estrofa 1\n[Am]Guardo la llave en el [C]fondo del bolsillo\n[G]mientras la lluvia dibuja tu [Em]nombre en el cristal.\n\n## Pre-Estribillo\n[F]Y aunque el reloj se empeñe en [G]ir deprisa,\n\n## Estribillo\n[C]quedan las [G]luces del [Am]puerto encen[F]didas,\n[C]como una [G]cuerda que [F]nunca se ol[G]vida.\n\n## Puente\n> Dinámica: bajar a arpegio suave (pp) antes de subir al solo.\n[Dm]Solo el silencio [G]sabe esperar...\n\n## Coda\n[Am]  [F]  [C]  [G] [*rit.] [Am]",
+    "createdAt": "2026-12-13T19:30:17.145Z",
+    "updatedAt": "2026-12-15T10:42:50.422Z"
   },
   {
     "id": "voz-de-la-vieja-radio",

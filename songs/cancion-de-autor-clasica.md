@@ -12,41 +12,25 @@ isPrivateDemo: true
 notes: "Estructura poética con dos estrofas, estribillo que eleva la emoción y puente reflexivo."
 tags: ["acústico", "composición"]
 createdAt: "2026-12-13T19:30:17.145Z"
-updatedAt: "2026-12-13T19:32:25.114Z"
+updatedAt: "2026-12-15T10:42:50.422Z"
 ---
 ## Intro
-[Am]  [F]  [C]  [G]
+{tab "Intro": (5:0+2:1) 3:2 1:0-3p0 | (6:3+2:0) 3:0 4:2}
 
 ## Estrofa 1
-[Am] Hay una luz que no sabe apagarse,
-[F] un mapa viejo trazado en la piel.
-[C] Todo lo dicho comienza a doblarse
-[G] como una carta sin nadie a quien ver.
+[Am]Guardo la llave en el [C]fondo del bolsillo
+[G]mientras la lluvia dibuja tu [Em]nombre en el cristal.
 
-## Estrofa 2
-[Am] Cruza la calle con paso ligero,
-[F] guarda en el pecho la duda y la fe.
-[C] No pide nada quien sabe de enero
-[G] que la verdad nunca vuelve a doler.
+## Pre-Estribillo
+[F]Y aunque el reloj se empeñe en [G]ir deprisa,
 
 ## Estribillo
-[F] Y si la voz se desarma en el aire,
-[C] déjala libre que aprenda a volar.
-[G] No hay más abrigo que no ser cobarde,
-[Am] no hay más camino que echar a andar.
+[C]quedan las [G]luces del [Am]puerto encen[F]didas,
+[C]como una [G]cuerda que [F]nunca se ol[G]vida.
 
 ## Puente
-[Dm] Todo lo que fuimos queda en esta cuerda,
-[Am] vibrando despacio, buscando su luz.
-[E7] Antes que el silencio vuelva a recordarte...
+> Dinámica: bajar a arpegio suave (pp) antes de subir al solo.
+[Dm]Solo el silencio [G]sabe esperar...
 
-{tab: 60.62.64.50}
-
-## Estribillo Final
-[F] Y si la voz se desarma en el aire,
-[C] déjala libre que aprenda a volar.
-[G] No hay más abrigo que no ser cobarde,
-[Am] no hay más camino que echar a andar.
-
-## Outro
-[F]  [C]  [G]  [Am]
+## Coda
+[Am]  [F]  [C]  [G] [*rit.] [Am]
