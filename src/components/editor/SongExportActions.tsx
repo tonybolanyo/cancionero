@@ -646,6 +646,9 @@ export const SongExportActions: React.FC<SongExportActionsProps> = ({
                     Punteos: <code>{'{tab "Intro": e:0-2-3 B:1}'}</code>
                   </p>
                   <p>
+                    Tiempo en tab: <code>{'{tab @96 4/4: e:0@1-2@0.5 r@0.5}'}</code>
+                  </p>
+                  <p>
                     Notas puntuales: <code>[*hablado]</code>, <code>[*sincopado]</code>, <code>[*pp]</code>
                   </p>
                   <p>

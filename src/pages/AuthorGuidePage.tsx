@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import {
   BookOpen,
   Check,
+  Clock,
   Copy,
   FileCode2,
   Guitar,
@@ -61,7 +62,7 @@ const GUIDE_CHAPTERS: GuideChapterMeta[] = [
     id: 'tablaturas',
     number: '04',
     title: 'Punteos y tablaturas híbridas',
-    keywords: 'tab punteo tablatura svg audio guitarra bajo ukelele ascii compact inline hammer pull slide bend vibrato mute drop d dadgad'
+    keywords: 'tab punteo tablatura svg audio guitarra bajo ukelele ascii compact inline hammer pull slide bend vibrato mute drop d dadgad ritmo tiempo duracion bpm compas figura negra corchea semicorchea tresillo silencio r tap cuadricula cuantizar auto-compases'
   },
   {
     id: 'interpretacion',
@@ -83,7 +84,13 @@ const GUIDE_CHAPTERS: GuideChapterMeta[] = [
   }
 ];
 
-type TabExampleId = 'guitar-compact' | 'guitar-ascii' | 'bass-compact' | 'ukulele-compact' | 'inline-verse';
+type TabExampleId =
+  | 'guitar-compact'
+  | 'rhythm-timed'
+  | 'guitar-ascii'
+  | 'bass-compact'
+  | 'ukulele-compact'
+  | 'inline-verse';
 
 interface TabExampleSpec {
   id: TabExampleId;
@@ -104,6 +111,17 @@ const TAB_EXAMPLES: TabExampleSpec[] = [
       parseCompactTabLine('{tab "Intro": (6:0+3:0) 2:1-0 3:2h4p2 | (5:3+2:1) 4:2 3:0-2/4~}', {
         id: 'guide-guitar-compact'
       })
+  },
+  {
+    id: 'rhythm-timed',
+    label: 'Ritmo, Tempo y Silencios',
+    caption: 'Fija @BPM y compás en la cabecera, duraciones por nota (@1, @0.5, @0.25, @2) y silencios (r@0.5).',
+    source: '{tab "Motivo con tiempo" @96 4/4: (6:0+3:0)@1 2:1@0.5-0@0.5 r@0.5 3:2@0.25h4@0.25p2@1 | (5:3+2:1)@2 4:2@1 3:0~@1}',
+    parse: () =>
+      parseCompactTabLine(
+        '{tab "Motivo con tiempo" @96 4/4: (6:0+3:0)@1 2:1@0.5-0@0.5 r@0.5 3:2@0.25h4@0.25p2@1 | (5:3+2:1)@2 4:2@1 3:0~@1}',
+        { id: 'guide-rhythm-timed' }
+      )
   },
   {
     id: 'guitar-ascii',
@@ -852,6 +870,66 @@ export const AuthorGuidePage: React.FC<AuthorGuidePageProps> = ({
                     </tr>
                   </tbody>
                 </table>
+              </div>
+            </div>
+
+            {/* Rhythm, Tempo, Time Signature & Interactive Timing Tools */}
+            <div className="rounded-xl border border-[var(--border-medium)] bg-[var(--bg-surface-subtle)] p-4 sm:p-5 space-y-4">
+              <div className="flex items-center gap-2">
+                <Clock className="w-4 h-4 text-[var(--accent-primary)] shrink-0" />
+                <h3 className="font-serif font-bold text-base text-[var(--text-primary)]">
+                  Cómo determinar el tiempo, ritmo y compás de la tablatura
+                </h3>
+              </div>
+
+              <p className="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed">
+                Cada paso de la tablatura admite duración exacta en <strong>tiempos de negra</strong>, silencios explícitos y cabecera opcional de <strong>tempo (@BPM)</strong> y <strong>compás</strong>. El motor dibuja las figuras rítmicas (redonda, blanca, negra, corchea, semicorchea, puntillos y tresillos) debajo del diagrama SVG y reproduce el fraseo con precisión al pulsar «Oír punteo».
+              </p>
+
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                {/* Markdown Timing Syntax */}
+                <div className="p-3.5 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] space-y-2.5 text-xs">
+                  <p className="font-semibold text-[var(--text-primary)]">
+                    A. Codificación de tiempos en el texto Markdown
+                  </p>
+                  <ul className="space-y-1.5 text-[var(--text-secondary)] leading-relaxed list-disc pl-4">
+                    <li>
+                      <strong>Cabecera de pulso y compás (opcional):</strong> añade <code className="font-mono text-[var(--text-primary)]">@BPM</code> y el compás tras el instrumento o título:{' '}
+                      <code className="font-mono text-[var(--text-primary)]">{'{tab "Intro" @96 4/4: ...}'}</code> o{' '}
+                      <code className="font-mono text-[var(--text-primary)]">{'```tab guitar "Solo" @110 3/4'}</code>. Si se omiten, usa el tempo y compás de la canción.
+                    </li>
+                    <li>
+                      <strong>Duración por nota o acorde (<code className="font-mono">@tiempos</code>):</strong> si no se indica, vale <code className="font-mono">0.5</code> (corchea ♪). Añade <code className="font-mono">@1</code> (negra ♩), <code className="font-mono">@0.25</code> (semicorchea ♬), <code className="font-mono">@0.33</code> (tresillo), <code className="font-mono">@0.75</code> (corchea con puntillo), <code className="font-mono">@1.5</code> (negra con puntillo), <code className="font-mono">@2</code> (blanca), <code className="font-mono">@3</code> o <code className="font-mono">@4</code> (redonda). En notas simultáneas se escribe al final: <code className="font-mono">(5:3+2:1)@2</code>.
+                    </li>
+                    <li>
+                      <strong>Silencios y ligados con tiempo:</strong> usa <code className="font-mono">r</code> (0.5t) o <code className="font-mono">r@1</code> / <code className="font-mono">r@0.25</code> para silencios explícitos, o <code className="font-mono">3:2@0.25h4@0.25p2@1</code> en ligados. En bloques <strong>ASCII</strong>, el número de guiones <code className="font-mono">-</code> entre notas estima la figura (1 paso = semicorchea, 2 = corchea, 4 = negra, 6 = negra con puntillo, 8+ = blanca).
+                    </li>
+                  </ul>
+                </div>
+
+                {/* Interactive Editor Rhythm Tools */}
+                <div className="p-3.5 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] space-y-2.5 text-xs">
+                  <p className="font-semibold text-[var(--text-primary)]">
+                    B. Herramientas «Tiempos, Tempo y Compás» en el editor
+                  </p>
+                  <p className="text-[var(--text-secondary)] leading-relaxed">
+                    Disponibles tanto en <strong>«+ Punteo / Tab»</strong> como en <strong>«Solo/Arpegio de Audio»</strong>:
+                  </p>
+                  <ol className="space-y-1.5 text-[var(--text-secondary)] leading-relaxed list-decimal pl-4">
+                    <li>
+                      <strong>Fijar BPM y compás:</strong> escribe el BPM, pulsa <strong>Tap BPM</strong> al ritmo o usa <strong>Detectar BPM</strong> (desde el audio en el transcriptor). Elige el compás (<code className="font-mono">4/4</code>, <code className="font-mono">3/4</code>, <code className="font-mono">2/4</code>, <code className="font-mono">6/8</code>, <code className="font-mono">12/8</code>) y marca <strong>«Fijar BPM/compás en punteo»</strong> si quieres estamparlos en la cabecera.
+                    </li>
+                    <li>
+                      <strong>Cuadrícula y Auto-compases:</strong> cuantiza toda la frase a <strong>Libre</strong>, <strong>Corcheas (1/8)</strong>, <strong>Semicorcheas (1/16)</strong> o <strong>Tresillos</strong>, y pulsa <strong>| Auto-compases</strong> para repartir las barras divisorias automáticamente.
+                    </li>
+                    <li>
+                      <strong>Marcar tiempos al vuelo:</strong> pulsa <strong>«Marcar tiempos al vuelo»</strong> y presiona la barra <kbd className="font-mono px-1 py-0.5 rounded bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)]">Espacio</kbd> en cada nota (puedes activar <strong>Pulso guía</strong> u <strong>Oír corte</strong>) para capturar el ritmo real; confirma con <kbd className="font-mono px-1 py-0.5 rounded bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)]">Enter</kbd> o <strong>Aplicar</strong>.
+                    </li>
+                    <li>
+                      <strong>Edición paso a paso:</strong> haz clic en cualquier chip de la línea de pasos para cambiar su figura rítmica (<code className="font-mono">4t</code> a <code className="font-mono">¼t</code>), insertar un <strong>Silencio</strong>, añadir un <strong>| Compás</strong> o borrar el paso.
+                    </li>
+                  </ol>
+                </div>
               </div>
             </div>
 
