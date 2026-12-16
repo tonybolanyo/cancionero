@@ -14,6 +14,7 @@ import { BeatTimeline } from './BeatTimeline';
 import { ChordSegment } from '../lib/audio/chords';
 import type { MusicalSection } from '../lib/audio/structure';
 import { isValidPlayableAudioUrl } from '../utils/markdownParser';
+import { AUDIO_FILE_INPUT_ACCEPT, SUPPORTED_AUDIO_SHORT_LABEL } from '../lib/audio/audioFormats';
 import {
   formatAnalyzerClock,
   useAudioAnalyzerWorkflow
@@ -293,7 +294,7 @@ export const AudioAnalyzerSection: React.FC<AudioAnalyzerSectionProps> = ({
                 wf.handleFileSelected(e.target.files[0]);
               }
             }}
-            accept=".mp3,.wav,.m4a,.aac,.ogg,.flac,audio/*"
+            accept={AUDIO_FILE_INPUT_ACCEPT}
             className="hidden"
           />
 
@@ -420,7 +421,7 @@ export const AudioAnalyzerSection: React.FC<AudioAnalyzerSectionProps> = ({
               </div>
               <div>
                 <p className="font-semibold text-xs sm:text-sm text-[var(--text-primary)]">
-                  Arrastra o pulsa para subir tu maqueta (.mp3, .wav, .m4a)
+                  Arrastra o pulsa para subir tu maqueta ({SUPPORTED_AUDIO_SHORT_LABEL})
                 </p>
                 <p className="text-[11px] text-[var(--text-muted)] mt-0.5">
                   Detección rápida al instante (tempo, tono, acordes y estructura)

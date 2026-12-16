@@ -2,6 +2,7 @@
  * Audio fragment slicing & PCM 16-bit WAV encoding utilities.
  * Works both in Browser (Web Audio API AudioBuffer + File) and Node tests (raw sample arrays).
  */
+import { decodeAudioArrayBufferWithFallback } from './aiffDecoder';
 
 export interface WavSliceOptions {
   /** Fragment start in seconds (default 0) */
@@ -226,7 +227,7 @@ export async function decodeAudioFileToBuffer(file: Blob): Promise<AudioBuffer> 
   const arrayBuffer = await file.arrayBuffer();
   const ctx = new AudioCtx();
   try {
-    return await ctx.decodeAudioData(arrayBuffer);
+    return await decodeAudioArrayBufferWithFallback(ctx, arrayBuffer);
   } finally {
     await ctx.close().catch(() => {});
   }

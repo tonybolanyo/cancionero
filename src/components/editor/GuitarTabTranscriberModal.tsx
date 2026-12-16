@@ -37,6 +37,11 @@ import {
   extractAudioFragmentSamples,
   sliceAudioBufferToWavFile
 } from '../../lib/audio/wavEncoder';
+import {
+  AUDIO_FILE_INPUT_ACCEPT,
+  SUPPORTED_AUDIO_SHORT_LABEL,
+  isSupportedAudioFile
+} from '../../lib/audio/audioFormats';
 import { requestServerGuitarTabTranscription } from '../../lib/audio/serverAudioClient';
 import { useAuth } from '../../context/AuthContext';
 import { TabOutputFormat } from './TabBuilderModal';
@@ -569,10 +574,18 @@ export const GuitarTabTranscriberModal: React.FC<GuitarTabTranscriberModalProps>
                 <input
                   ref={stemInputRef}
                   type="file"
-                  accept="audio/*,.mp3,.wav,.m4a,.ogg,.flac,.webm"
+                  accept={AUDIO_FILE_INPUT_ACCEPT}
                   onChange={(e) => {
                     const f = e.target.files?.[0];
-                    if (f) setUploadedStemFile(f);
+                    if (f) {
+                      if (!isSupportedAudioFile(f)) {
+                        setDecodingError(`Formato no soportado. Usa ${SUPPORTED_AUDIO_SHORT_LABEL}.`);
+                      } else {
+                        setDecodingError(null);
+                        setUploadedStemFile(f);
+                      }
+                    }
+                    e.target.value = '';
                   }}
                   className="hidden"
                 />
@@ -583,7 +596,7 @@ export const GuitarTabTranscriberModal: React.FC<GuitarTabTranscriberModalProps>
                 >
                   <UploadCloud className="w-4 h-4 text-[var(--accent-primary)] shrink-0" />
                   <span className="truncate font-medium">
-                    {uploadedStemFile ? uploadedStemFile.name : 'Elegir stem o clip (.wav, .mp3, .m4a...)'}
+                    {uploadedStemFile ? uploadedStemFile.name : 'Elegir stem o clip (.wav, .flac, .aiff, .m4a, .mp3...)'}
                   </span>
                 </button>
               </div>

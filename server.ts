@@ -1302,7 +1302,7 @@ async function startServer() {
             preparedAudio.part,
             {
               text: `Actúa como un productor musical, guitarrista y transcriptor experto de canciones acústicas y de autor.
-Analiza con precisión este archivo de audio (${audioSource.filename || 'canción en mp3/wav'}).
+Analiza con precisión este archivo de audio (${audioSource.filename || 'maqueta o grabación de audio'}).
 Detecta de forma rigurosa:
 1. tempo: entero en BPM (pulsaciones por minuto, ej. 85, 96, 110, 128).
 2. key: tonalidad principal en notación estándar anglosajona (ej. 'Am', 'G', 'C', 'Em', 'D', 'Dm', 'F#m', 'E').

@@ -1,4 +1,5 @@
 import { guess, analyze } from 'web-audio-beat-detector';
+import { decodeAudioArrayBufferWithFallback } from './aiffDecoder';
 
 export interface TempoAnalysis {
   bpm: number;
@@ -107,7 +108,7 @@ export async function decodeAudioBuffer(file: File | Blob): Promise<{
 
   try {
     const arrayBuffer = await file.arrayBuffer();
-    const audioBuffer = await audioContext.decodeAudioData(arrayBuffer);
+    const audioBuffer = await decodeAudioArrayBufferWithFallback(audioContext, arrayBuffer);
     return { audioBuffer, audioContext };
   } catch (err: any) {
     if (audioContext.state !== 'closed') {

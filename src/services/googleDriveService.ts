@@ -10,6 +10,7 @@ import {
 } from 'firebase/auth';
 import firebaseConfig from '../../firebase-applet-config.json';
 import { GoogleDriveTokenStatus } from '../types/auth';
+import { resolveAudioMimeType } from '../lib/audio/audioFormats';
 import {
   saveEncryptedDriveSession,
   loadEncryptedDriveSession,
@@ -372,9 +373,10 @@ export class GoogleDriveService {
     const delimiter = `\r\n--${boundary}\r\n`;
     const closeDelim = `\r\n--${boundary}--`;
 
+    const resolvedMime = resolveAudioMimeType(file);
     const metadata = {
       name: file.name,
-      mimeType: file.type || 'audio/mpeg',
+      mimeType: resolvedMime,
       description: options?.description || `Maqueta privada de autor para "${options?.songTitle || 'cancionero'}"`,
       properties: {
         app: 'cancionero',
@@ -388,7 +390,7 @@ export class GoogleDriveService {
       'Content-Type: application/json; charset=UTF-8\r\n\r\n',
       JSON.stringify(metadata),
       delimiter,
-      `Content-Type: ${file.type || 'audio/mpeg'}\r\n\r\n`,
+      `Content-Type: ${resolvedMime}\r\n\r\n`,
       file,
       closeDelim
     ], { type: `multipart/related; boundary=${boundary}` });
@@ -417,7 +419,7 @@ export class GoogleDriveService {
       name: data.name || file.name,
       fileId: data.id,
       fileName: data.name || file.name,
-      mimeType: data.mimeType || file.type || 'audio/mpeg',
+      mimeType: data.mimeType || resolvedMime,
       size: file.size
     };
   }
@@ -499,7 +501,7 @@ export class GoogleDriveService {
     options?: { songId?: string; title?: string; takeLabel?: string; description?: string }
   ): Promise<{ id: string; name: string; fileId: string; fileName: string; mimeType: string; size: number }> {
     const fileToUpload = customName && customName !== file.name
-      ? new File([file], customName, { type: file.type || 'audio/mpeg' })
+      ? new File([file], customName, { type: resolveAudioMimeType(file) })
       : file;
     const description =
       options?.description ||

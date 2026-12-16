@@ -115,7 +115,7 @@ export function getAuthorStudioItems(input: NavigationModelInput): NavItemDescri
     items.push({
       id: 'audio-analyzer',
       label: 'Detector de Audio',
-      title: 'Detectar tempo, tonalidad y acordes desde un audio (.mp3/.wav)',
+      title: 'Detectar tempo, tonalidad y acordes desde un audio (WAV, FLAC, AIFF, M4A, OGG, MP3)',
       isActive: input.activeRouteName === 'audio-analyzer'
     });
   }

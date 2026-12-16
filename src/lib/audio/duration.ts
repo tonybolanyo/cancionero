@@ -2,6 +2,8 @@
  * Reads the real duration (in rounded seconds) of an audio File/Blob.
  * Tries lightweight HTML <audio> metadata first, then falls back to AudioContext.decodeAudioData.
  */
+import { decodeAudioArrayBufferWithFallback } from './aiffDecoder';
+
 export async function getAudioDurationSeconds(file: File | Blob): Promise<number> {
   // 1. Lightweight path: HTML <audio> metadata (avoids decoding full PCM into RAM)
   if (
@@ -58,7 +60,7 @@ export async function getAudioDurationSeconds(file: File | Blob): Promise<number
   const audioContext = new AudioContextClass();
   try {
     const arrayBuffer = await file.arrayBuffer();
-    const audioBuffer = await audioContext.decodeAudioData(arrayBuffer);
+    const audioBuffer = await decodeAudioArrayBufferWithFallback(audioContext, arrayBuffer);
     return Math.max(0, Math.round(audioBuffer.duration));
   } finally {
     if (audioContext.state !== 'closed') {

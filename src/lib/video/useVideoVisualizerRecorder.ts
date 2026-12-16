@@ -22,6 +22,8 @@ import {
   getSectionAtTime
 } from './timelineEngine';
 import { buildFallbackWaveformPeaks, extractAudioWaveformPeaks } from './waveformExtractor';
+import { createPlayableAudioObjectUrl } from '../audio/aiffDecoder';
+import { SUPPORTED_AUDIO_SHORT_LABEL, isSupportedAudioFile } from '../audio/audioFormats';
 import {
   Particle,
   VideoColorPalette,
@@ -203,7 +205,7 @@ export function useVideoVisualizerRecorder({
 
       try {
         if (customAudioFile) {
-          const url = URL.createObjectURL(customAudioFile);
+          const { url } = await createPlayableAudioObjectUrl(customAudioFile);
           objUrlToRevoke = url;
           if (!isCancelled) {
             setResolvedAudioUrl(url);
@@ -888,8 +890,14 @@ export function useVideoVisualizerRecorder({
   const handleCustomAudioUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
-      setCustomAudioFile(file);
+      if (!isSupportedAudioFile(file)) {
+        setAudioError(`Formato no soportado. Usa ${SUPPORTED_AUDIO_SHORT_LABEL}.`);
+      } else {
+        setAudioError(null);
+        setCustomAudioFile(file);
+      }
     }
+    e.target.value = '';
   };
 
   return {

@@ -30,7 +30,16 @@ export interface ExtractedMp3Metadata {
   lyrics?: string; // Unsynchronized lyrics (plain text with verse structure)
   lrc?: string; // Synchronized lyrics in LRC format [mm:ss.xx]
   trackNumber?: number;
-  format: 'ID3v2.4' | 'ID3v2.3' | 'ID3v2.2' | 'ID3v1' | 'Desconocido';
+  format:
+    | 'ID3v2.4'
+    | 'ID3v2.3'
+    | 'ID3v2.2'
+    | 'ID3v1'
+    | 'WAV (ID3)'
+    | 'WAV (RIFF INFO)'
+    | 'AIFF (ID3)'
+    | 'FLAC (Vorbis)'
+    | 'Desconocido';
   hasAnyMetadata: boolean;
   detectedFieldsCount: number;
 }
@@ -665,8 +674,255 @@ function parseId3v1(bytes: Uint8Array): Partial<ExtractedMp3Metadata> | null {
   };
 }
 
+function readUint32LE(bytes: Uint8Array, offset: number): number {
+  return (
+    bytes[offset] |
+    (bytes[offset + 1] << 8) |
+    (bytes[offset + 2] << 16) |
+    (bytes[offset + 3] << 24)
+  ) >>> 0;
+}
+
+function applyTagKeyValue(result: Partial<ExtractedMp3Metadata>, rawKey: string, rawVal: string): void {
+  const key = rawKey.trim().toUpperCase();
+  const val = rawVal.trim();
+  if (!val) return;
+
+  if ((key === 'TITLE' || key === 'TIT2') && !result.title) {
+    result.title = val;
+  } else if ((key === 'ARTIST' || key === 'TPE1') && !result.artist) {
+    result.artist = val;
+  } else if ((key === 'ALBUM' || key === 'TALB') && !result.album) {
+    result.album = val;
+  } else if (key === 'DATE' || key === 'YEAR' || key === 'TYER' || key === 'TDRC') {
+    const parsedYear = normalizeYear(val);
+    if (parsedYear && !result.year) result.year = parsedYear;
+    const parsedMonth = normalizeReleaseMonth(val);
+    if (parsedMonth && !result.month) result.month = parsedMonth;
+  } else if ((key === 'GENRE' || key === 'TCON') && !result.genre) {
+    const cleanGenre = normalizeGenre(val);
+    if (cleanGenre) result.genre = cleanGenre;
+  } else if ((key === 'BPM' || key === 'TEMPO' || key === 'TBPM') && !result.tempo) {
+    const parsed = parseFloat(val);
+    if (!isNaN(parsed) && parsed > 0) result.tempo = Math.round(parsed);
+  } else if ((key === 'INITIALKEY' || key === 'KEY' || key === 'TKEY') && !result.key) {
+    const cleanKey = normalizeMusicalKey(val);
+    if (cleanKey) result.key = cleanKey;
+  } else if ((key === 'TIME SIGNATURE' || key === 'TIMESIGNATURE' || key === 'METER') && !result.timeSignature) {
+    result.timeSignature = val;
+  } else if (key === 'TUNING' && !result.tuning) {
+    result.tuning = val;
+  } else if ((key === 'TRACKNUMBER' || key === 'TRACK' || key === 'TRCK') && !result.trackNumber) {
+    const m = val.match(/^(\d+)/);
+    if (m) result.trackNumber = parseInt(m[1], 10);
+  } else if (key === 'SYNCEDLYRICS' || key === 'LRC' || key === 'SYNCED LYRICS') {
+    if (!result.lrc) result.lrc = val;
+    if (!result.lyrics) result.lyrics = stripLrcTimestamps(val);
+  } else if (key === 'LYRICS' || key === 'UNSYNCEDLYRICS' || key === 'UNSYNCED LYRICS' || key === 'USLT') {
+    if (isLrcContent(val)) {
+      if (!result.lrc) result.lrc = val;
+      if (!result.lyrics) result.lyrics = stripLrcTimestamps(val);
+    } else if (!result.lyrics) {
+      result.lyrics = val;
+    }
+  } else if (key === 'COMMENT' || key === 'DESCRIPTION' || key === 'NOTES') {
+    if (isLrcContent(val)) {
+      if (!result.lrc) result.lrc = val;
+      if (!result.lyrics) result.lyrics = stripLrcTimestamps(val);
+    } else if (val.length > 100 && val.includes('\n') && !result.lyrics) {
+      result.lyrics = val;
+    } else if (!result.notes) {
+      result.notes = val;
+    }
+  }
+}
+
 /**
- * Extracts complete metadata, lyrics and synchronized lyrics from an MP3 File, Blob, or ArrayBuffer.
+ * Parses WAV RIFF chunks (`id3 ` / `ID3 ` embedded ID3v2 and `LIST` -> `INFO` tags).
+ */
+function parseWavMetadata(bytes: Uint8Array): Partial<ExtractedMp3Metadata> | null {
+  if (bytes.length < 12) return null;
+  if (decodeAscii(bytes, 0, 4) !== 'RIFF' || decodeAscii(bytes, 8, 4) !== 'WAVE') {
+    return null;
+  }
+
+  let id3Result: Partial<ExtractedMp3Metadata> | null = null;
+  const infoResult: Partial<ExtractedMp3Metadata> = {};
+  let hasInfoFields = false;
+
+  let offset = 12;
+  while (offset + 8 <= bytes.length) {
+    const chunkId = decodeAscii(bytes, offset, 4);
+    const chunkSize = readUint32LE(bytes, offset + 4);
+    const dataStart = offset + 8;
+    const dataEnd = Math.min(bytes.length, dataStart + chunkSize);
+
+    if ((chunkId === 'id3 ' || chunkId === 'ID3 ') && dataEnd > dataStart + 10) {
+      const parsed = parseId3v2(bytes.subarray(dataStart, dataEnd));
+      if (parsed) {
+        id3Result = { ...parsed, format: 'WAV (ID3)' };
+      }
+    } else if (chunkId === 'LIST' && dataStart + 4 <= dataEnd && decodeAscii(bytes, dataStart, 4) === 'INFO') {
+      let infoPos = dataStart + 4;
+      while (infoPos + 8 <= dataEnd) {
+        const subId = decodeAscii(bytes, infoPos, 4);
+        const subSize = readUint32LE(bytes, infoPos + 4);
+        const subStart = infoPos + 8;
+        const subEnd = Math.min(dataEnd, subStart + subSize);
+        const text = decodeTextSlice(bytes.subarray(subStart, subEnd), 3);
+
+        if (text) {
+          if (subId === 'INAM') { infoResult.title = infoResult.title || text; hasInfoFields = true; }
+          else if (subId === 'IART') { infoResult.artist = infoResult.artist || text; hasInfoFields = true; }
+          else if (subId === 'IPRD') { infoResult.album = infoResult.album || text; hasInfoFields = true; }
+          else if (subId === 'ICRD') {
+            const yr = normalizeYear(text);
+            if (yr && !infoResult.year) { infoResult.year = yr; hasInfoFields = true; }
+            const mo = normalizeReleaseMonth(text);
+            if (mo && !infoResult.month) { infoResult.month = mo; hasInfoFields = true; }
+          } else if (subId === 'IGNR') {
+            const g = normalizeGenre(text);
+            if (g && !infoResult.genre) { infoResult.genre = g; hasInfoFields = true; }
+          } else if (subId === 'ICMT') {
+            infoResult.notes = infoResult.notes || text;
+            hasInfoFields = true;
+          } else if (subId === 'ITRK') {
+            const m = text.match(/^(\d+)/);
+            if (m && !infoResult.trackNumber) { infoResult.trackNumber = parseInt(m[1], 10); hasInfoFields = true; }
+          }
+        }
+
+        const padded = subSize + (subSize % 2);
+        infoPos = subStart + Math.max(0, padded);
+        if (padded === 0 && subSize === 0) break;
+      }
+    }
+
+    const paddedSize = chunkSize + (chunkSize % 2);
+    offset = dataStart + Math.max(0, paddedSize);
+    if (paddedSize === 0 && chunkSize === 0) break;
+  }
+
+  if (id3Result) {
+    return {
+      ...infoResult,
+      ...id3Result,
+      format: id3Result.format
+    };
+  }
+  if (hasInfoFields) {
+    return { ...infoResult, format: 'WAV (RIFF INFO)' };
+  }
+  return null;
+}
+
+/**
+ * Parses AIFF/AIFC IFF chunks (`ID3 ` chunk and `NAME`/`AUTH`/`ANNO` text chunks).
+ */
+function parseAiffMetadata(bytes: Uint8Array): Partial<ExtractedMp3Metadata> | null {
+  if (bytes.length < 12) return null;
+  if (decodeAscii(bytes, 0, 4) !== 'FORM') return null;
+  const formType = decodeAscii(bytes, 8, 4);
+  if (formType !== 'AIFF' && formType !== 'AIFC') return null;
+
+  let id3Result: Partial<ExtractedMp3Metadata> | null = null;
+  const iffResult: Partial<ExtractedMp3Metadata> = {};
+  let hasIffFields = false;
+
+  let offset = 12;
+  while (offset + 8 <= bytes.length) {
+    const chunkId = decodeAscii(bytes, offset, 4);
+    const chunkSize = readUint32BE(bytes, offset + 4);
+    const dataStart = offset + 8;
+    const dataEnd = Math.min(bytes.length, dataStart + chunkSize);
+
+    if (chunkId === 'ID3 ' && dataEnd > dataStart + 10) {
+      const parsed = parseId3v2(bytes.subarray(dataStart, dataEnd));
+      if (parsed) {
+        id3Result = { ...parsed, format: 'AIFF (ID3)' };
+      }
+    } else if (chunkId === 'NAME' && dataEnd > dataStart) {
+      const val = decodeTextSlice(bytes.subarray(dataStart, dataEnd), 3);
+      if (val && !iffResult.title) { iffResult.title = val; hasIffFields = true; }
+    } else if (chunkId === 'AUTH' && dataEnd > dataStart) {
+      const val = decodeTextSlice(bytes.subarray(dataStart, dataEnd), 3);
+      if (val && !iffResult.artist) { iffResult.artist = val; hasIffFields = true; }
+    } else if (chunkId === 'ANNO' && dataEnd > dataStart) {
+      const val = decodeTextSlice(bytes.subarray(dataStart, dataEnd), 3);
+      if (val && !iffResult.notes) { iffResult.notes = val; hasIffFields = true; }
+    }
+
+    const paddedSize = chunkSize + (chunkSize % 2);
+    offset = dataStart + Math.max(0, paddedSize);
+    if (paddedSize === 0 && chunkSize === 0) break;
+  }
+
+  if (id3Result) {
+    return {
+      ...iffResult,
+      ...id3Result,
+      format: id3Result.format
+    };
+  }
+  if (hasIffFields) {
+    return { ...iffResult, format: 'AIFF (ID3)' };
+  }
+  return null;
+}
+
+/**
+ * Parses FLAC VORBIS_COMMENT metadata block (`fLaC` header + block type 4).
+ */
+function parseFlacMetadata(bytes: Uint8Array): Partial<ExtractedMp3Metadata> | null {
+  if (bytes.length < 8 || decodeAscii(bytes, 0, 4) !== 'fLaC') {
+    return null;
+  }
+
+  let offset = 4;
+  while (offset + 4 <= bytes.length) {
+    const headerByte = bytes[offset];
+    const isLast = (headerByte & 0x80) !== 0;
+    const blockType = headerByte & 0x7f;
+    const blockLen = readUint24BE(bytes, offset + 1);
+    const dataStart = offset + 4;
+    const dataEnd = Math.min(bytes.length, dataStart + blockLen);
+
+    if (blockType === 4 && dataStart + 8 <= dataEnd) {
+      const result: Partial<ExtractedMp3Metadata> = {
+        format: 'FLAC (Vorbis)'
+      };
+      const utf8 = new TextDecoder('utf-8');
+      const vendorLen = readUint32LE(bytes, dataStart);
+      let pos = dataStart + 4 + vendorLen;
+      if (pos + 4 <= dataEnd) {
+        const count = readUint32LE(bytes, pos);
+        pos += 4;
+        for (let i = 0; i < count && pos + 4 <= dataEnd; i++) {
+          const entryLen = readUint32LE(bytes, pos);
+          pos += 4;
+          const entryEnd = Math.min(dataEnd, pos + entryLen);
+          const rawEntry = utf8.decode(bytes.subarray(pos, entryEnd));
+          pos = entryEnd;
+          const eqIdx = rawEntry.indexOf('=');
+          if (eqIdx > 0) {
+            const k = rawEntry.slice(0, eqIdx);
+            const v = rawEntry.slice(eqIdx + 1);
+            applyTagKeyValue(result, k, v);
+          }
+        }
+      }
+      return result;
+    }
+
+    offset = dataEnd;
+    if (isLast || blockLen === 0) break;
+  }
+
+  return null;
+}
+
+/**
+ * Extracts complete metadata, lyrics and synchronized lyrics from an MP3, WAV, AIFF, or FLAC File, Blob, or ArrayBuffer.
  */
 export async function extractMp3Metadata(
   input: File | Blob | ArrayBuffer
@@ -681,29 +937,37 @@ export async function extractMp3Metadata(
 
   const bytes = new Uint8Array(buffer);
 
-  // 1. Try parsing ID3v2 at the beginning of the file
+  // 1. Try parsing ID3v2 at the beginning of the file (MP3)
   const id3v2Data = parseId3v2(bytes);
 
-  // 2. Try parsing ID3v1 at the end of the file
+  // 2. Try parsing ID3v1 at the end of the file (MP3)
   const id3v1Data = parseId3v1(bytes);
 
-  // 3. Merge: prefer ID3v2 if present, fallback to ID3v1 for missing fields
+  // 3. Try parsing WAV / AIFF / FLAC native metadata containers
+  const containerData =
+    !id3v2Data
+      ? parseWavMetadata(bytes) || parseAiffMetadata(bytes) || parseFlacMetadata(bytes)
+      : null;
+
+  const primary = id3v2Data || containerData;
+
+  // 4. Merge: prefer ID3v2 or lossless container tags if present, fallback to ID3v1 for missing fields
   const merged: ExtractedMp3Metadata = {
-    title: id3v2Data?.title || id3v1Data?.title,
-    artist: id3v2Data?.artist || id3v1Data?.artist,
-    album: id3v2Data?.album || id3v1Data?.album,
-    year: id3v2Data?.year || id3v1Data?.year,
-    ...(id3v2Data?.month ? { month: id3v2Data.month } : {}),
-    genre: id3v2Data?.genre || id3v1Data?.genre,
-    key: id3v2Data?.key,
-    tempo: id3v2Data?.tempo,
-    timeSignature: id3v2Data?.timeSignature,
-    tuning: id3v2Data?.tuning,
-    notes: id3v2Data?.notes || id3v1Data?.notes,
-    lyrics: id3v2Data?.lyrics,
-    lrc: id3v2Data?.lrc,
-    trackNumber: id3v2Data?.trackNumber || id3v1Data?.trackNumber,
-    format: id3v2Data?.format || id3v1Data?.format || 'Desconocido',
+    title: primary?.title || id3v1Data?.title,
+    artist: primary?.artist || id3v1Data?.artist,
+    album: primary?.album || id3v1Data?.album,
+    year: primary?.year || id3v1Data?.year,
+    ...(primary?.month ? { month: primary.month } : {}),
+    genre: primary?.genre || id3v1Data?.genre,
+    key: primary?.key,
+    tempo: primary?.tempo,
+    timeSignature: primary?.timeSignature,
+    tuning: primary?.tuning,
+    notes: primary?.notes || id3v1Data?.notes,
+    lyrics: primary?.lyrics,
+    lrc: primary?.lrc,
+    trackNumber: primary?.trackNumber || id3v1Data?.trackNumber,
+    format: primary?.format || id3v1Data?.format || 'Desconocido',
     hasAnyMetadata: false,
     detectedFieldsCount: 0
   };

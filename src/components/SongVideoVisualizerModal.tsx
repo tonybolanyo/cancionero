@@ -37,6 +37,7 @@ import {
   validateTemplateSpec
 } from '../lib/video/templateRegistry';
 import { useVideoVisualizerRecorder } from '../lib/video/useVideoVisualizerRecorder';
+import { AUDIO_FILE_INPUT_ACCEPT } from '../lib/audio/audioFormats';
 import type {
   AspectRatioId,
   BackgroundTheme,
@@ -509,7 +510,7 @@ export const SongVideoVisualizerWorkspace: React.FC<SongVideoVisualizerWorkspace
               <span>Cargar otro audio</span>
               <input
                 type="file"
-                accept="audio/*"
+                accept={AUDIO_FILE_INPUT_ACCEPT}
                 onChange={recorder.handleCustomAudioUpload}
                 className="hidden"
               />

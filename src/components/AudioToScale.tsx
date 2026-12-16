@@ -1,6 +1,7 @@
 import React, { useState, useCallback } from 'react';
 import { AlertCircle, Music, Zap } from 'lucide-react';
 import { AudioAnalysisService } from '../services/audioAnalysisService';
+import { AUDIO_FILE_INPUT_ACCEPT, SUPPORTED_AUDIO_SHORT_LABEL } from '../lib/audio/audioFormats';
 import { useAudioScaleConnection } from '../hooks/useAudioScaleConnection';
 import { ScaleSuggestions } from './ScaleSuggestions';
 import { BaseNoteSelector } from './BaseNoteSelector';
@@ -62,7 +63,7 @@ export const AudioToScale: React.FC<AudioToScaleProps> = ({ onScaleSelected }) =
           <label className="cursor-pointer inline-block">
             <input
               type="file"
-              accept="audio/mp3,audio/wav,audio/mpeg,audio/x-wav"
+              accept={AUDIO_FILE_INPUT_ACCEPT}
               onChange={handleFileSelect}
               disabled={analyzing}
               className="hidden"
@@ -77,7 +78,7 @@ export const AudioToScale: React.FC<AudioToScaleProps> = ({ onScaleSelected }) =
           </label>
 
           <p className="text-xs text-[var(--text-muted)]">
-            Formatos soportados: MP3, WAV (máx. 30MB)
+            Formatos soportados: {SUPPORTED_AUDIO_SHORT_LABEL}
           </p>
         </div>
       </div>
@@ -209,7 +210,7 @@ export const AudioToScale: React.FC<AudioToScaleProps> = ({ onScaleSelected }) =
         <div className="bg-[var(--state-info-bg)] rounded-2xl p-6 border border-[var(--state-info-border)] text-[var(--state-info-text)]">
           <h4 className="font-semibold mb-3">💡 Cómo funciona</h4>
           <ol className="text-sm opacity-90 space-y-2 list-decimal list-inside">
-            <li>Sube un archivo de audio (MP3 o WAV)</li>
+            <li>Sube un archivo de audio ({SUPPORTED_AUDIO_SHORT_LABEL})</li>
             <li>El sistema analiza la tonalidad, tempo y acordes</li>
             <li>Obtén sugerencias de escalas automáticas</li>
             <li>Visualiza las escalas en el diapasón</li>

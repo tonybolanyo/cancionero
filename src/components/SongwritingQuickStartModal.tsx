@@ -13,6 +13,11 @@ import {
 } from 'lucide-react';
 import { SONGWRITING_TEMPLATES } from '../utils/songwriterHelper';
 import { AccessibleModal } from './modals/AccessibleModal';
+import {
+  AUDIO_FILE_INPUT_ACCEPT,
+  SUPPORTED_AUDIO_SHORT_LABEL,
+  isSupportedAudioFile
+} from '../lib/audio/audioFormats';
 
 interface SongwritingQuickStartModalProps {
   isOpen: boolean;
@@ -53,7 +58,7 @@ export const SongwritingQuickStartModal: React.FC<SongwritingQuickStartModalProp
     setDragActive(false);
     if (e.dataTransfer.files && e.dataTransfer.files[0]) {
       const droppedFile = e.dataTransfer.files[0];
-      if (droppedFile.type.startsWith('audio/') || /\.(mp3|wav|m4a|ogg|flac)$/i.test(droppedFile.name)) {
+      if (isSupportedAudioFile(droppedFile)) {
         setSelectedFile(droppedFile);
         onStartWithAudioFile(droppedFile);
       }
@@ -146,7 +151,7 @@ export const SongwritingQuickStartModal: React.FC<SongwritingQuickStartModalProp
                 <input
                   ref={fileInputRef}
                   type="file"
-                  accept="audio/*,.mp3,.wav,.m4a,.ogg,.flac"
+                  accept={AUDIO_FILE_INPUT_ACCEPT}
                   onChange={handleFileChange}
                   className="hidden"
                 />
@@ -158,7 +163,7 @@ export const SongwritingQuickStartModal: React.FC<SongwritingQuickStartModalProp
                     2. Subir Nota de Voz o Audio
                   </h4>
                   <p className="text-xs text-[var(--text-muted)] mt-1.5 leading-relaxed">
-                    Arrastra tu maqueta (.mp3, .wav, .m4a). Detecta tono y tempo (BPM) y transcribe tu voz cantada automáticamente.
+                    Arrastra tu maqueta ({SUPPORTED_AUDIO_SHORT_LABEL}). Detecta tono y tempo (BPM) y transcribe tu voz cantada automáticamente.
                   </p>
                 </div>
                 <div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--accent-primary)] mt-4 pt-3 border-t border-[var(--border-subtle)]">

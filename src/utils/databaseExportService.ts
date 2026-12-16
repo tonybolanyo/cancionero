@@ -2,6 +2,7 @@ import { Song } from '../types/song';
 import { songToMarkdown } from './markdownParser';
 import { StorageService } from '../services/storageService';
 import { IndexedDbStore } from '../services/indexedDbStore';
+import { getAudioExtensionFromMimeOrUrl } from '../lib/audio/audioFormats';
 
 export interface ExportProgress {
   message: string;
@@ -33,11 +34,8 @@ async function fetchAudioBlob(
 
       const header = url.slice(0, commaIndex);
       const base64Data = url.slice(commaIndex + 1);
-
-      let extension = 'mp3';
-      if (header.includes('wav')) extension = 'wav';
-      else if (header.includes('ogg')) extension = 'ogg';
-      else if (header.includes('m4a') || header.includes('mp4')) extension = 'm4a';
+      const mimeMatch = header.match(/^data:(audio\/[^;]+)/i);
+      const extension = getAudioExtensionFromMimeOrUrl(mimeMatch?.[1], header, 'mp3');
 
       const byteCharacters = atob(base64Data);
       const byteNumbers = new Array(byteCharacters.length);
@@ -66,15 +64,8 @@ async function fetchAudioBlob(
     if (!response.ok) return null;
 
     const blob = await response.blob();
-    let extension = 'mp3';
-    const contentType = response.headers.get('content-type') || '';
-    if (contentType.includes('wav') || url.toLowerCase().endsWith('.wav')) {
-      extension = 'wav';
-    } else if (contentType.includes('ogg') || url.toLowerCase().endsWith('.ogg')) {
-      extension = 'ogg';
-    } else if (contentType.includes('m4a') || url.toLowerCase().endsWith('.m4a')) {
-      extension = 'm4a';
-    }
+    const contentType = response.headers.get('content-type') || blob.type || '';
+    const extension = getAudioExtensionFromMimeOrUrl(contentType, url, 'mp3');
 
     return { data: blob, extension };
   } catch (err) {
@@ -251,8 +242,8 @@ ESTRUCTURA DEL ARCHIVO COMPRIMIDO (.ZIP):
    letras, tonalidades, tempos, afinaciones, acordes, enlaces y metadatos.
 
 2. /audio/
-   Directorio que contiene las pistas de audio asociadas (.mp3 / .wav)
-   identificadas por el slug de cada canción (ej. audio/noches-de-cristal.mp3).
+   Directorio que contiene las pistas de audio asociadas (.wav, .flac, .aiff, .m4a, .ogg, .mp3, etc.)
+   identificadas por el slug de cada canción (ej. audio/noches-de-cristal.wav).
 
 3. audio-manifest.json
    Índice técnico que mapea cada canción con su respectivo archivo de audio

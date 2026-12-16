@@ -1,3 +1,5 @@
+import { decodeAudioArrayBufferWithFallback } from '../audio/aiffDecoder';
+
 const waveformCache = new Map<string, number[]>();
 
 /**
@@ -52,7 +54,7 @@ export async function extractAudioWaveformPeaks(
     const decodeCtx = new AudioCtx();
 
     try {
-      const audioBuffer = await decodeCtx.decodeAudioData(arrayBuffer);
+      const audioBuffer = await decodeAudioArrayBufferWithFallback(decodeCtx, arrayBuffer);
       const channelData = audioBuffer.getChannelData(0);
       const totalSamples = channelData.length;
       const samplesPerBar = Math.max(1, Math.floor(totalSamples / barCount));

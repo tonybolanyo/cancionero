@@ -15,6 +15,7 @@ import { decodeAudioBuffer } from '../lib/audio/tempo';
 import { extractMonoChannelData } from '../lib/audio/bufferUtils';
 import { segmentsToSyncedLyricLines } from '../lib/lyrics/transcription';
 import { requestServerLyricsTranscription } from '../lib/audio/serverAudioClient';
+import { resolveAudioMimeType } from '../lib/audio/audioFormats';
 import { getStoredAuthorToken, isRuntimeAuthorVerified, isServerCookieAuthActive } from '../utils/authConfig';
 
 const TARGET_SAMPLE_RATE = 16000;
@@ -505,9 +506,7 @@ export class LyricsTranscriptionService {
       throw new Error('Operación no permitida: Se requiere iniciar sesión como autor para transcribir con el backend.');
     }
 
-    const mimeType =
-      file.type ||
-      (file.name.toLowerCase().endsWith('.wav') ? 'audio/wav' : file.name.toLowerCase().endsWith('.mp3') ? 'audio/mpeg' : 'audio/mpeg');
+    const mimeType = resolveAudioMimeType(file);
 
     const { ok, status, data } = await requestServerLyricsTranscription(
       file,

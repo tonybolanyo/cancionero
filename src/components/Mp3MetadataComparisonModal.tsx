@@ -204,11 +204,11 @@ export const Mp3MetadataComparisonModal: React.FC<Mp3MetadataComparisonModalProp
                 <FileAudio className="w-5 h-5" />
               </span>
               <h2 id={titleId} className="font-serif text-lg sm:text-xl font-bold text-[var(--text-primary)]">
-                Metadatos detectados en el archivo MP3
+                Metadatos detectados en el archivo de audio
               </h2>
             </div>
             <p className="text-xs sm:text-sm text-[var(--text-secondary)]">
-              El archivo contiene etiquetas ID3, letra y/o sincronización. Compara en paralelo los valores actuales con los del archivo y decide qué campos sobreescribir.
+              El archivo contiene etiquetas de metadatos (ID3, RIFF INFO o Vorbis), letra y/o sincronización. Compara en paralelo los valores actuales con los del archivo y decide qué campos sobreescribir.
             </p>
             <div className="flex flex-wrap items-center gap-2 pt-1 text-xs text-[var(--text-muted)] font-mono">
               <span className="font-semibold text-[var(--text-primary)]">{fileName || 'Archivo de audio'}</span>

@@ -324,3 +324,156 @@ test('extractMp3Metadata extracts optional month only when recording date tag in
   assert.equal(extractedYearOnly.month, undefined);
 });
 
+test('extractMp3Metadata parses WAV RIFF INFO and embedded ID3 chunks', async () => {
+  const enc = new TextEncoder();
+  const writeStr = (bytes: Uint8Array, offset: number, str: string) => {
+    for (let i = 0; i < str.length; i++) bytes[offset + i] = str.charCodeAt(i);
+  };
+
+  // Build WAV with LIST -> INFO (INAM, ICRD, IGNR, ICMT)
+  const makeInfoSub = (id: string, text: string) => {
+    const raw = enc.encode(text + '\0');
+    const paddedLen = raw.length + (raw.length % 2);
+    const out = new Uint8Array(8 + paddedLen);
+    writeStr(out, 0, id);
+    new DataView(out.buffer).setUint32(4, raw.length, true);
+    out.set(raw, 8);
+    return out;
+  };
+
+  const subs = [
+    makeInfoSub('INAM', 'Maqueta Sin Compresión'),
+    makeInfoSub('IART', 'Tony'),
+    makeInfoSub('ICRD', '2025-07'),
+    makeInfoSub('IGNR', 'Acoustic'),
+    makeInfoSub('ICMT', 'Grabado en 24-bit WAV')
+  ];
+  const infoSize = 4 + subs.reduce((acc, s) => acc + s.length, 0);
+  const wavBuffer = new ArrayBuffer(12 + 8 + infoSize);
+  const wavBytes = new Uint8Array(wavBuffer);
+  const wavView = new DataView(wavBuffer);
+  writeStr(wavBytes, 0, 'RIFF');
+  wavView.setUint32(4, 4 + 8 + infoSize, true);
+  writeStr(wavBytes, 8, 'WAVE');
+  writeStr(wavBytes, 12, 'LIST');
+  wavView.setUint32(16, infoSize, true);
+  writeStr(wavBytes, 20, 'INFO');
+  let pos = 24;
+  for (const s of subs) {
+    wavBytes.set(s, pos);
+    pos += s.length;
+  }
+
+  const infoMeta = await extractMp3Metadata(wavBuffer);
+  assert.equal(infoMeta.format, 'WAV (RIFF INFO)');
+  assert.equal(infoMeta.title, 'Maqueta Sin Compresión');
+  assert.equal(infoMeta.artist, 'Tony');
+  assert.equal(infoMeta.year, 2025);
+  assert.equal(infoMeta.month, 7);
+  assert.equal(infoMeta.genre, 'Acoustic');
+  assert.equal(infoMeta.notes, 'Grabado en 24-bit WAV');
+
+  // Build WAV with embedded `id3 ` chunk
+  const id3Payload = new Uint8Array(
+    createId3v23Buffer([
+      { id: 'TIT2', content: textFrame('Master WAV con ID3') },
+      { id: 'TKEY', content: textFrame('F#m') },
+      { id: 'TBPM', content: textFrame('104') }
+    ])
+  );
+  const paddedId3Len = id3Payload.length + (id3Payload.length % 2);
+  const wavId3Buffer = new ArrayBuffer(12 + 8 + paddedId3Len);
+  const wavId3Bytes = new Uint8Array(wavId3Buffer);
+  const wavId3View = new DataView(wavId3Buffer);
+  writeStr(wavId3Bytes, 0, 'RIFF');
+  wavId3View.setUint32(4, 4 + 8 + paddedId3Len, true);
+  writeStr(wavId3Bytes, 8, 'WAVE');
+  writeStr(wavId3Bytes, 12, 'id3 ');
+  wavId3View.setUint32(16, id3Payload.length, true);
+  wavId3Bytes.set(id3Payload, 20);
+
+  const wavId3Meta = await extractMp3Metadata(wavId3Buffer);
+  assert.equal(wavId3Meta.format, 'WAV (ID3)');
+  assert.equal(wavId3Meta.title, 'Master WAV con ID3');
+  assert.equal(wavId3Meta.key, 'F#m');
+  assert.equal(wavId3Meta.tempo, 104);
+});
+
+test('extractMp3Metadata parses AIFF ID3 chunk and FLAC VORBIS_COMMENT block', async () => {
+  const enc = new TextEncoder();
+  const writeStr = (bytes: Uint8Array, offset: number, str: string) => {
+    for (let i = 0; i < str.length; i++) bytes[offset + i] = str.charCodeAt(i);
+  };
+
+  // AIFF with embedded `ID3 ` chunk
+  const id3Payload = new Uint8Array(
+    createId3v23Buffer([
+      { id: 'TIT2', content: textFrame('Sesión AIFF Lossless') },
+      { id: 'TKEY', content: textFrame('Em') }
+    ])
+  );
+  const paddedId3Len = id3Payload.length + (id3Payload.length % 2);
+  const aiffBuf = new ArrayBuffer(12 + 8 + paddedId3Len);
+  const aiffBytes = new Uint8Array(aiffBuf);
+  const aiffView = new DataView(aiffBuf);
+  writeStr(aiffBytes, 0, 'FORM');
+  aiffView.setUint32(4, 4 + 8 + paddedId3Len, false);
+  writeStr(aiffBytes, 8, 'AIFF');
+  writeStr(aiffBytes, 12, 'ID3 ');
+  aiffView.setUint32(16, id3Payload.length, false);
+  aiffBytes.set(id3Payload, 20);
+
+  const aiffMeta = await extractMp3Metadata(aiffBuf);
+  assert.equal(aiffMeta.format, 'AIFF (ID3)');
+  assert.equal(aiffMeta.title, 'Sesión AIFF Lossless');
+  assert.equal(aiffMeta.key, 'Em');
+
+  // FLAC with VORBIS_COMMENT metadata block (type 4)
+  const comments = [
+    'TITLE=Verso en FLAC',
+    'ARTIST=Autor Lossless',
+    'BPM=88',
+    'INITIALKEY=Am',
+    'DATE=2026-03-10',
+    'LYRICS=[00:05.00] Primer verso sin pérdida'
+  ].map((c) => enc.encode(c));
+
+  const vendor = enc.encode('CancioneroTest');
+  const vorbisLen =
+    4 + vendor.length + 4 + comments.reduce((acc, c) => acc + 4 + c.length, 0);
+  const flacBuf = new ArrayBuffer(4 + 4 + vorbisLen);
+  const flacBytes = new Uint8Array(flacBuf);
+  const flacView = new DataView(flacBuf);
+  writeStr(flacBytes, 0, 'fLaC');
+  flacBytes[4] = 0x80 | 4; // isLast=1, blockType=4 (VORBIS_COMMENT)
+  flacBytes[5] = (vorbisLen >> 16) & 0xff;
+  flacBytes[6] = (vorbisLen >> 8) & 0xff;
+  flacBytes[7] = vorbisLen & 0xff;
+
+  let vPos = 8;
+  flacView.setUint32(vPos, vendor.length, true);
+  vPos += 4;
+  flacBytes.set(vendor, vPos);
+  vPos += vendor.length;
+  flacView.setUint32(vPos, comments.length, true);
+  vPos += 4;
+  for (const c of comments) {
+    flacView.setUint32(vPos, c.length, true);
+    vPos += 4;
+    flacBytes.set(c, vPos);
+    vPos += c.length;
+  }
+
+  const flacMeta = await extractMp3Metadata(flacBuf);
+  assert.equal(flacMeta.format, 'FLAC (Vorbis)');
+  assert.equal(flacMeta.title, 'Verso en FLAC');
+  assert.equal(flacMeta.artist, 'Autor Lossless');
+  assert.equal(flacMeta.tempo, 88);
+  assert.equal(flacMeta.key, 'Am');
+  assert.equal(flacMeta.year, 2026);
+  assert.equal(flacMeta.month, 3);
+  assert.equal(flacMeta.lrc, '[00:05.00] Primer verso sin pérdida');
+  assert.equal(flacMeta.lyrics, 'Primer verso sin pérdida');
+});
+
+

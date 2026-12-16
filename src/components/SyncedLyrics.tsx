@@ -35,6 +35,11 @@ import { LyricsTranscriptionService } from '../services/lyricsTranscriptionServi
 import { LocalTranscriptionSupport, LyricsTranscriptionResult } from '../types/transcription';
 import { useAuth } from '../context/AuthContext';
 import { AccessibleModal } from './modals/AccessibleModal';
+import {
+  AUDIO_FILE_INPUT_ACCEPT,
+  SUPPORTED_AUDIO_SHORT_LABEL,
+  isSupportedAudioFile
+} from '../lib/audio/audioFormats';
 
 export interface SyncedLyricsProps {
   lines: SyncedLyricLine[];
@@ -214,6 +219,13 @@ export const SyncedLyrics: React.FC<SyncedLyricsProps> = ({
 
   const handleTranscriptionFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const next = event.target.files?.[0] || null;
+    if (next && !isSupportedAudioFile(next)) {
+      setTranscriptionFile(null);
+      setTranscriptionError(`Formato no soportado. Selecciona un audio (${SUPPORTED_AUDIO_SHORT_LABEL}).`);
+      setTranscriptionNotice(null);
+      event.target.value = '';
+      return;
+    }
     setTranscriptionFile(next);
     setTranscriptionError(null);
     setTranscriptionNotice(null);
@@ -238,7 +250,7 @@ export const SyncedLyrics: React.FC<SyncedLyricsProps> = ({
   const handleLocalTranscription = async () => {
     if (!onUpdateLyrics) return;
     if (!transcriptionFile) {
-      setTranscriptionError('Primero selecciona un archivo de audio local (.mp3 o .wav).');
+      setTranscriptionError(`Primero selecciona un archivo de audio local (${SUPPORTED_AUDIO_SHORT_LABEL}).`);
       return;
     }
 
@@ -273,7 +285,7 @@ export const SyncedLyrics: React.FC<SyncedLyricsProps> = ({
   const handleBackendTranscription = async () => {
     if (!onUpdateLyrics) return;
     if (!transcriptionFile) {
-      setTranscriptionError('Primero selecciona un archivo de audio local (.mp3 o .wav).');
+      setTranscriptionError(`Primero selecciona un archivo de audio local (${SUPPORTED_AUDIO_SHORT_LABEL}).`);
       return;
     }
 
@@ -579,7 +591,7 @@ export const SyncedLyrics: React.FC<SyncedLyricsProps> = ({
                 <label className="px-2 py-1 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface-subtle)] cursor-pointer text-[var(--text-secondary)]">
                   <input
                     type="file"
-                    accept="audio/*,.mp3,.wav,.m4a"
+                    accept={AUDIO_FILE_INPUT_ACCEPT}
                     onChange={handleTranscriptionFileChange}
                     className="hidden"
                   />

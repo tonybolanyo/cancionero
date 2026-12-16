@@ -1,36 +1,17 @@
 import fs from 'fs';
 import { GoogleGenAI, FileState, createPartFromUri, type Part } from '@google/genai';
+import {
+  ALLOWED_AUDIO_EXTENSIONS,
+  ALLOWED_AUDIO_MIMES,
+  MAX_AUDIO_FILE_BYTES,
+  normalizeAudioMimeType
+} from '../audio/audioFormats';
 
 export const DEFAULT_GEMINI_AUDIO_MODEL = 'gemini-4-hydrogen';
 export const DEFAULT_INLINE_AUDIO_LIMIT_BYTES = 12 * 1024 * 1024; // 12 MB (~16 MB after base64, safely under 20 MB inline limit)
-export const MAX_AUDIO_UPLOAD_BYTES = 100 * 1024 * 1024; // 100 MB server upload limit
+export const MAX_AUDIO_UPLOAD_BYTES = MAX_AUDIO_FILE_BYTES; // 200 MB server upload limit (supports lossless WAV/AIFF/FLAC)
 
-export const ALLOWED_AUDIO_MIMES = new Set([
-  'audio/mp3',
-  'audio/mpeg',
-  'audio/wav',
-  'audio/x-wav',
-  'audio/wave',
-  'audio/ogg',
-  'audio/flac',
-  'audio/x-flac',
-  'audio/mp4',
-  'audio/m4a',
-  'audio/aac',
-  'audio/webm',
-  'audio/x-m4a'
-]);
-
-export const ALLOWED_AUDIO_EXTENSIONS = new Set([
-  '.mp3',
-  '.wav',
-  '.ogg',
-  '.flac',
-  '.m4a',
-  '.mp4',
-  '.aac',
-  '.webm'
-]);
+export { ALLOWED_AUDIO_EXTENSIONS, ALLOWED_AUDIO_MIMES, normalizeAudioMimeType };
 
 export function resolveGeminiAudioModel(env: NodeJS.ProcessEnv = process.env): string {
   const configured = (env.GEMINI_AUDIO_MODEL || '').trim();
@@ -48,28 +29,6 @@ export function resolveInlineAudioLimitBytes(env: NodeJS.ProcessEnv = process.en
     return Math.floor(raw);
   }
   return DEFAULT_INLINE_AUDIO_LIMIT_BYTES;
-}
-
-export function normalizeAudioMimeType(
-  requestedMime: unknown,
-  filename?: string,
-  fallbackMime: string = 'audio/mpeg'
-): string {
-  const rawMime = typeof requestedMime === 'string' ? requestedMime.split(';')[0].toLowerCase().trim() : '';
-  const lowerName = (filename || '').toLowerCase();
-
-  if (rawMime.includes('wav') || lowerName.endsWith('.wav')) return 'audio/wav';
-  if (rawMime === 'audio/mp3') return 'audio/mpeg';
-  if (rawMime === 'audio/x-m4a' || rawMime === 'audio/m4a' || lowerName.endsWith('.m4a')) return 'audio/mp4';
-  if (rawMime === 'audio/x-flac' || lowerName.endsWith('.flac')) return 'audio/flac';
-  if (rawMime && ALLOWED_AUDIO_MIMES.has(rawMime)) return rawMime;
-
-  if (lowerName.endsWith('.ogg')) return 'audio/ogg';
-  if (lowerName.endsWith('.aac')) return 'audio/aac';
-  if (lowerName.endsWith('.webm')) return 'audio/webm';
-  if (lowerName.endsWith('.mp3')) return 'audio/mpeg';
-
-  return fallbackMime;
 }
 
 export interface AudioPartSource {

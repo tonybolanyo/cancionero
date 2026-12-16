@@ -28,6 +28,7 @@ import { QuickAudioRecorder, QUICK_TAKE_CATEGORIES, QuickAudioRecorderMeta } fro
 import { ChordSegment } from '../../lib/audio/chords';
 import type { MusicalSection } from '../../lib/audio/structure';
 import { ExtractedMp3Metadata } from '../../lib/audio/mp3Metadata';
+import { SUPPORTED_AUDIO_FORMATS_LABEL, SUPPORTED_AUDIO_SHORT_LABEL } from '../../lib/audio/audioFormats';
 import {
   LyricsTranscriptionResult,
   TranscriptionProgressInfo,
@@ -327,7 +328,7 @@ export const SongAudioToolsPanel: React.FC<SongAudioToolsPanelProps> = ({
               className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md bg-[var(--accent-primary)] text-[var(--accent-text)] hover:bg-[var(--accent-hover)] transition-colors cursor-pointer"
             >
               {audioTakes.length > 0 ? <Plus className="w-3.5 h-3.5" /> : <UploadCloud className="w-3.5 h-3.5" />}
-              <span>{audioTakes.length > 0 ? 'Añadir otra toma' : 'Subir Archivo (.mp3, .wav)'}</span>
+              <span>{audioTakes.length > 0 ? 'Añadir otra toma' : `Subir Audio (${SUPPORTED_AUDIO_SHORT_LABEL})`}</span>
             </button>
           </div>
         </div>
@@ -575,7 +576,7 @@ export const SongAudioToolsPanel: React.FC<SongAudioToolsPanelProps> = ({
                   <div>
                     <div className="flex items-center gap-2">
                       <h4 className="font-semibold text-xs text-[var(--text-primary)]">
-                        Metadatos ID3 del archivo MP3
+                        Metadatos del archivo de audio
                       </h4>
                       {pendingMp3Metadata && (
                         <span className="text-[10px] font-mono text-blue-600 dark:text-blue-400 bg-blue-500/10 px-1.5 py-0.5 rounded">
@@ -632,7 +633,9 @@ export const SongAudioToolsPanel: React.FC<SongAudioToolsPanelProps> = ({
             <h4 className="font-serif font-bold text-xs text-[var(--text-primary)]">
               Arrastra o pulsa aquí para subir tu maqueta o nota de voz
             </h4>
-            <p className="text-[11px] text-[var(--text-muted)]">Formatos soportados: MP3, WAV, M4A, OGG.</p>
+            <p className="text-[11px] text-[var(--text-muted)]">
+              Formatos soportados: {SUPPORTED_AUDIO_FORMATS_LABEL}.
+            </p>
           </div>
         )}
       </div>

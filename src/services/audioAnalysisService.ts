@@ -1,6 +1,11 @@
 import { AudioAnalysisResult, analyzeAudioWithWebAudio } from '../utils/webAudioAnalyzer';
 import { requestServerAudioAnalysis } from '../lib/audio/serverAudioClient';
 import { getStoredAuthorToken, isRuntimeAuthorVerified, isServerCookieAuthActive } from '../utils/authConfig';
+import {
+  SUPPORTED_AUDIO_SHORT_LABEL,
+  isSupportedAudioFile,
+  resolveAudioMimeType
+} from '../lib/audio/audioFormats';
 
 export interface AnalysisProgressCallback {
   (stage: 'reading' | 'ai_analysis' | 'dsp_analysis' | 'complete', message: string): void;
@@ -8,7 +13,7 @@ export interface AnalysisProgressCallback {
 
 export class AudioAnalysisService {
   /**
-   * Analyzes an uploaded audio file (.mp3, .wav)
+   * Analyzes an uploaded audio file (WAV, FLAC, AIFF, M4A, OGG/Opus, MP3, etc.)
    * Prioritizes 100% local client-side processing in the browser via Web Audio API + web-audio-beat-detector,
    * fully adhering to privacy, offline and GitHub Pages requirements (0 API credits required).
    * Server AI is only attempted if explicitly requested via options.useServerAi and user is authorized author.
@@ -18,40 +23,11 @@ export class AudioAnalysisService {
     onProgress?: AnalysisProgressCallback,
     options?: { useServerAi?: boolean; authToken?: string }
   ): Promise<AudioAnalysisResult> {
-    const validTypes = [
-      'audio/mp3',
-      'audio/mpeg',
-      'audio/wav',
-      'audio/x-wav',
-      'audio/mp4',
-      'audio/m4a',
-      'audio/x-m4a',
-      'audio/aac',
-      'audio/ogg',
-      'audio/flac',
-      'audio/webm'
-    ];
-    const lowerName = file.name.toLowerCase();
-    const validExts = ['.mp3', '.wav', '.m4a', '.aac', '.ogg', '.flac', '.webm'];
-    const isSupportedAudio =
-      validTypes.includes(file.type.toLowerCase()) ||
-      file.type.toLowerCase().startsWith('audio/') ||
-      validExts.some(ext => lowerName.endsWith(ext));
-
-    if (!isSupportedAudio) {
-      throw new Error('Formato no soportado. Por favor sube un archivo de audio (.mp3, .wav, .m4a, .aac, .ogg o .flac)');
+    if (!isSupportedAudioFile(file)) {
+      throw new Error(
+        `Formato no soportado. Por favor sube un archivo de audio (${SUPPORTED_AUDIO_SHORT_LABEL})`
+      );
     }
-
-    const resolveMimeType = () => {
-      if (file.type) return file.type;
-      if (lowerName.endsWith('.wav')) return 'audio/wav';
-      if (lowerName.endsWith('.m4a')) return 'audio/mp4';
-      if (lowerName.endsWith('.aac')) return 'audio/aac';
-      if (lowerName.endsWith('.ogg')) return 'audio/ogg';
-      if (lowerName.endsWith('.flac')) return 'audio/flac';
-      if (lowerName.endsWith('.webm')) return 'audio/webm';
-      return 'audio/mp3';
-    };
 
     onProgress?.('reading', 'Leyendo archivo de audio...');
 
@@ -65,7 +41,7 @@ export class AudioAnalysisService {
         try {
           onProgress?.('ai_analysis', 'Consultando modelo de Inteligencia Artificial (tempo, escala, acordes)...');
 
-          const mimeType = resolveMimeType();
+          const mimeType = resolveAudioMimeType(file);
           const { ok, data, durationSeconds } = await requestServerAudioAnalysis(
             file,
             mimeType,

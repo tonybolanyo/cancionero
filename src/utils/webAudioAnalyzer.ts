@@ -6,6 +6,7 @@
  */
 
 import { analyzeTempo } from '../lib/audio/tempo';
+import { decodeAudioArrayBufferWithFallback } from '../lib/audio/aiffDecoder';
 import {
   ChordSegment,
   detectChordsFromChromagram,
@@ -468,7 +469,7 @@ export async function analyzeAudioWithWebAudio(file: File): Promise<AudioAnalysi
 
   try {
     const arrayBuffer = await file.arrayBuffer();
-    const audioBuffer = await audioContext.decodeAudioData(arrayBuffer);
+    const audioBuffer = await decodeAudioArrayBufferWithFallback(audioContext, arrayBuffer);
     return await analyzeAudioBufferWithWebAudio(audioBuffer);
   } finally {
     if (audioContext.state !== 'closed') {

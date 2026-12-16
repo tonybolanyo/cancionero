@@ -9,6 +9,12 @@ import { ChordSegment, exportChordsToJSON, exportChordsToCSV, downloadChordExpor
 import { PitchShiftPlayer, AudioEqMode } from '../lib/audio/pitchShiftPlayer';
 import { AccidentalPreference, respellChord, isValidPlayableAudioUrl } from '../utils/markdownParser';
 import {
+  MAX_AUDIO_FILE_BYTES,
+  SUPPORTED_AUDIO_SHORT_LABEL,
+  isSupportedAudioFile
+} from '../lib/audio/audioFormats';
+import { createPlayableAudioObjectUrl } from '../lib/audio/aiffDecoder';
+import {
   MeterAnalysis,
   estimateMeter,
   recalculateDownbeats,
@@ -611,12 +617,8 @@ export function useAudioAnalyzerWorkflow({
       playerRef.current.seek(0);
     }
 
-    const validExtensions = ['.mp3', '.wav', '.m4a', '.aac', '.ogg', '.flac'];
-    const lowerName = selectedFile.name.toLowerCase();
-    const hasValidExt = validExtensions.some((ext) => lowerName.endsWith(ext));
-
-    if (!hasValidExt && !selectedFile.type.startsWith('audio/')) {
-      setError('Por favor selecciona un archivo de audio (.mp3, .wav, .m4a, .aac o .ogg)');
+    if (!isSupportedAudioFile(selectedFile)) {
+      setError(`Por favor selecciona un archivo de audio (${SUPPORTED_AUDIO_SHORT_LABEL})`);
       return;
     }
 
@@ -625,18 +627,35 @@ export function useAudioAnalyzerWorkflow({
       return;
     }
 
-    const MAX_AUDIO_FILE_BYTES = 150 * 1024 * 1024;
     if (selectedFile.size > MAX_AUDIO_FILE_BYTES) {
-      setError('El archivo de audio supera el límite seguro de 150 MB en navegador. Comprime o recorta la maqueta antes de analizarla.');
+      setError(
+        `El archivo de audio supera el límite seguro de ${Math.round(MAX_AUDIO_FILE_BYTES / (1024 * 1024))} MB en navegador. Comprime o recorta la maqueta antes de analizarla.`
+      );
       return;
     }
 
     analysisAbortRef.current?.abort();
     revokeOwnedObjectUrl();
     setFile(selectedFile);
-    const objectUrl = URL.createObjectURL(selectedFile);
-    ownedObjectUrlRef.current = objectUrl;
-    setAudioUrl(objectUrl);
+    const immediateUrl = URL.createObjectURL(selectedFile);
+    ownedObjectUrlRef.current = immediateUrl;
+    setAudioUrl(immediateUrl);
+
+    void createPlayableAudioObjectUrl(selectedFile)
+      .then(({ url, convertedFromAiff }) => {
+        if (convertedFromAiff && ownedObjectUrlRef.current === immediateUrl) {
+          try {
+            URL.revokeObjectURL(immediateUrl);
+          } catch {
+            // ignore
+          }
+          ownedObjectUrlRef.current = url;
+          setAudioUrl(url);
+        } else if (url !== immediateUrl) {
+          URL.revokeObjectURL(url);
+        }
+      })
+      .catch(() => {});
 
     if (notifyParent && onAudioFileSelected) {
       onAudioFileSelected(selectedFile);

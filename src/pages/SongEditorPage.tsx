@@ -68,6 +68,14 @@ import {
   Mp3FieldKey
 } from '../lib/audio/mp3Metadata';
 import {
+  AUDIO_FILE_INPUT_ACCEPT,
+  SUPPORTED_AUDIO_SHORT_LABEL,
+  getAudioExtensionFromMimeOrUrl,
+  isSupportedAudioFile,
+  resolveAudioMimeType
+} from '../lib/audio/audioFormats';
+import { createPlayableAudioObjectUrl } from '../lib/audio/aiffDecoder';
+import {
   calculateSongCompleteness,
   SONGWRITING_TEMPLATES,
   insertSectionHeaderAtCursor
@@ -608,13 +616,22 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
         try {
           const blob = await GoogleDriveService.fetchAudioBlob(activeTake.driveFileId);
           if (!cancelled) {
-            const file = new File([blob], activeTake.driveFileName || `${activeTake.label}.mp3`, {
-              type: blob.type || activeTake.mimeType || 'audio/mpeg'
+            const resolvedMime = blob.type || activeTake.mimeType || 'audio/mpeg';
+            const fallbackExt = getAudioExtensionFromMimeOrUrl(resolvedMime, activeTake.driveFileName, 'mp3');
+            const file = new File([blob], activeTake.driveFileName || `${activeTake.label}.${fallbackExt}`, {
+              type: resolvedMime
             });
-            const url = URL.createObjectURL(blob);
-            takeMediaCacheRef.current.set(activeTake.id, { file, objectUrl: url });
+            const playable = await createPlayableAudioObjectUrl(file).catch(() => ({
+              url: URL.createObjectURL(blob),
+              convertedFromAiff: false
+            }));
+            if (cancelled) {
+              URL.revokeObjectURL(playable.url);
+              return;
+            }
+            takeMediaCacheRef.current.set(activeTake.id, { file, objectUrl: playable.url });
             setActiveAudioFile(file);
-            setAudioUrl(url);
+            setAudioUrl(playable.url);
             return;
           }
         } catch (err) {
@@ -736,19 +753,32 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
         skipMp3Inspection?: boolean;
       }
     ) => {
+      if (!isSupportedAudioFile(file)) {
+        setDriveFeedback({
+          type: 'error',
+          message: `Formato de audio no soportado. Formatos aceptados: ${SUPPORTED_AUDIO_SHORT_LABEL}.`
+        });
+        return;
+      }
+
       const songId = song?.id || id || slugifySongTitle(title) || draftStorageKeyRef.current;
       const takeId = `take-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
       const localBlobKey = `take_${songId}_${takeId}`;
       const cleanName = file.name.replace(/\.[^/.]+$/, '').replace(/[-_]+/g, ' ').trim();
       const takeLabel = options?.label?.trim() || cleanName || `Toma ${audioTakes.length + 1}`;
       const takeCategory = options?.category || (audioTakes.length === 0 ? 'Demo' : 'Otra');
+      const resolvedMime = resolveAudioMimeType(file);
 
-      const localUrl = URL.createObjectURL(file);
+      const playable = await createPlayableAudioObjectUrl(file).catch(() => ({
+        url: URL.createObjectURL(file),
+        convertedFromAiff: false
+      }));
+      const localUrl = playable.url;
       takeMediaCacheRef.current.set(takeId, { file, objectUrl: localUrl });
 
       try {
         await IndexedDbStore.putAudioBlob(localBlobKey, file, {
-          mimeType: file.type || 'audio/mpeg',
+          mimeType: resolvedMime,
           fileName: file.name
         });
       } catch (dbErr) {
@@ -761,7 +791,7 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
         category: takeCategory,
         localBlobKey,
         isPrivateDemo: true,
-        mimeType: file.type || undefined,
+        mimeType: resolvedMime || undefined,
         durationSeconds: options?.durationSeconds,
         createdAt: new Date().toISOString()
       };
@@ -2724,10 +2754,11 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
         <input
           ref={audioFileInputRef}
           type="file"
-          accept="audio/*,.mp3,.wav,.m4a,.ogg,.flac"
+          accept={AUDIO_FILE_INPUT_ACCEPT}
           onChange={(e) => {
             const file = e.target.files?.[0];
             if (file) void handleAudioFileChosen(file);
+            e.target.value = '';
           }}
           className="hidden"
         />

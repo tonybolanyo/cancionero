@@ -37,6 +37,7 @@ import { useAppNavigation } from '../context/NavigationContext';
 import { PageBackNav } from '../components/routing/PageBackNav';
 import { calculateSongCompleteness } from '../utils/songwriterHelper';
 import { PitchShiftPlayer, AudioEqMode } from '../lib/audio/pitchShiftPlayer';
+import { decodeAudioArrayBufferWithFallback } from '../lib/audio/aiffDecoder';
 import {
   InstrumentType,
   SavedChordVoicingOverride,
@@ -373,7 +374,7 @@ export const SongDetailPage: React.FC<SongDetailPageProps> = ({
         const arrBuf = await res.arrayBuffer();
         const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
         const tempCtx = new AudioCtx();
-        const decoded = await tempCtx.decodeAudioData(arrBuf);
+        const decoded = await decodeAudioArrayBufferWithFallback(tempCtx, arrBuf);
         void tempCtx.close().catch(() => {});
         if (cancelled) return;
 

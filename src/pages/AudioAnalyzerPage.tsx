@@ -8,6 +8,7 @@ import { PageBackNav } from '../components/routing/PageBackNav';
 
 import { ChordSegment } from '../lib/audio/chords';
 import { SavedAudioAnalysis } from '../types/song';
+import { SUPPORTED_AUDIO_FORMATS_LABEL } from '../lib/audio/audioFormats';
 
 interface AudioAnalyzerPageProps {
   onCreateSongFromAudio?: (data: {
@@ -73,7 +74,7 @@ export const AudioAnalyzerPage: React.FC<AudioAnalyzerPageProps> = ({
           Detector de Audio Musical & Transcriptor
         </h1>
         <p className="text-xs text-[var(--text-muted)] mt-1">
-          Carga un archivo de audio (MP3, WAV, M4A) para analizar tempo, compás, tonalidad y acordes con Web Audio DSP y Gemini AI.
+          Carga un archivo de audio ({SUPPORTED_AUDIO_FORMATS_LABEL}) para analizar tempo, compás, tonalidad y acordes con Web Audio DSP y Gemini AI.
         </p>
       </div>
 
