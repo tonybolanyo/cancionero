@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.33.0] - 2026-12-16
+
+### 🔄 Other Changes
+
+- feat ([2688c1a](../../commit/2688c1a)) - docs): add documentation and syntax examples for timed tablatures (Tony G. Bolaño
+- refactor ([d28be7a](../../commit/d28be7a)) - audio): centralize and expand supported audio formats (Tony G. Bolaño
+
+---
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
 ## [2.32.0] - 2026-12-16
 
 ### 🔄 Other Changes
