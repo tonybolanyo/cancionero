@@ -727,6 +727,7 @@ export const StageModeOverlay: React.FC<StageModeOverlayProps> = ({
                   key={block.tab.id || idx}
                   tab={displayedTab}
                   tempo={song.tempo || 96}
+                  timeSignature={song.timeSignature || '4/4'}
                   maxWidth={760}
                 />
               );
@@ -773,6 +774,7 @@ export const StageModeOverlay: React.FC<StageModeOverlayProps> = ({
                           key={`stab-${fIdx}`}
                           tab={displayedTab}
                           tempo={song.tempo || 96}
+                          timeSignature={song.timeSignature || '4/4'}
                           compact
                         />
                       );

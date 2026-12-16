@@ -10,22 +10,156 @@ import { playTabSequence, TabPlaybackHandle } from '../lib/audio/chordSynth';
 export interface TabDiagramBlockProps {
   tab: ParsedTabBlock;
   tempo?: number;
+  timeSignature?: string;
   maxWidth?: number;
   compact?: boolean;
   className?: string;
 }
 
+function renderRhythmStemSvg(
+  x: number,
+  topY: number,
+  durationBeats: number,
+  isActive: boolean
+): React.ReactNode {
+  const color = isActive ? 'var(--accent-primary)' : 'var(--text-muted)';
+  const d = durationBeats || 0.5;
+  const stemTop = topY + 2;
+  const stemBot = topY + 11.5;
+
+  // Whole note (4 beats): hollow oval, no stem
+  if (d >= 3.5) {
+    return (
+      <ellipse
+        cx={x}
+        cy={topY + 7.5}
+        rx={3.8}
+        ry={2.4}
+        fill="none"
+        stroke={color}
+        strokeWidth={1.3}
+      />
+    );
+  }
+
+  // Dotted half (3) or Half note (2): hollow notehead + stem
+  if (d >= 1.75) {
+    const dotted = d >= 2.6;
+    return (
+      <g>
+        <line x1={x} y1={stemTop} x2={x} y2={stemBot - 1.5} stroke={color} strokeWidth={1.2} />
+        <ellipse
+          cx={x - 1.4}
+          cy={stemBot}
+          rx={2.6}
+          ry={1.8}
+          fill="var(--bg-surface-subtle)"
+          stroke={color}
+          strokeWidth={1.15}
+        />
+        {dotted && <circle cx={x + 3.2} cy={stemBot} r={1} fill={color} />}
+      </g>
+    );
+  }
+
+  // Quarter (1) or dotted quarter (1.5): solid stem + optional dot
+  if (d >= 0.9) {
+    const dotted = d >= 1.3;
+    return (
+      <g>
+        <line x1={x} y1={stemTop} x2={x} y2={stemBot} stroke={color} strokeWidth={1.25} />
+        <circle cx={x - 1.3} cy={stemBot} r={1.9} fill={color} />
+        {dotted && <circle cx={x + 2.8} cy={stemBot} r={1} fill={color} />}
+      </g>
+    );
+  }
+
+  // Dotted eighth (0.75) or eighth (0.5): stem + 1 flag
+  if (d >= 0.4) {
+    const dotted = d >= 0.68;
+    return (
+      <g>
+        <line x1={x} y1={stemTop} x2={x} y2={stemBot} stroke={color} strokeWidth={1.2} />
+        <path
+          d={`M ${x} ${stemBot} Q ${x + 4.2} ${stemBot - 2.5} ${x + 3.2} ${stemBot - 6}`}
+          fill="none"
+          stroke={color}
+          strokeWidth={1.2}
+        />
+        {dotted && <circle cx={x + 4.5} cy={stemBot - 0.5} r={1} fill={color} />}
+      </g>
+    );
+  }
+
+  // Triplet (0.33)
+  if (d >= 0.29 && d < 0.4) {
+    return (
+      <g>
+        <line x1={x} y1={stemTop} x2={x} y2={stemBot} stroke={color} strokeWidth={1.15} />
+        <path
+          d={`M ${x} ${stemBot} Q ${x + 3.8} ${stemBot - 2.2} ${x + 2.8} ${stemBot - 5.5}`}
+          fill="none"
+          stroke={color}
+          strokeWidth={1.15}
+        />
+        <text
+          x={x + 4.5}
+          y={stemBot - 1}
+          fontSize={6.8}
+          fontWeight={700}
+          className="font-mono"
+          fill={color}
+        >
+          3
+        </text>
+      </g>
+    );
+  }
+
+  // Sixteenth (0.25) or faster: stem + double flag
+  return (
+    <g>
+      <line x1={x} y1={stemTop} x2={x} y2={stemBot} stroke={color} strokeWidth={1.2} />
+      <path
+        d={`M ${x} ${stemBot} Q ${x + 4.2} ${stemBot - 2} ${x + 3.2} ${stemBot - 5.2}`}
+        fill="none"
+        stroke={color}
+        strokeWidth={1.1}
+      />
+      <path
+        d={`M ${x} ${stemBot - 2.8} Q ${x + 4.2} ${stemBot - 4.8} ${x + 3.2} ${stemBot - 7.8}`}
+        fill="none"
+        stroke={color}
+        strokeWidth={1.1}
+      />
+    </g>
+  );
+}
+
 export const TabDiagramBlock: React.FC<TabDiagramBlockProps> = ({
   tab,
   tempo = 96,
+  timeSignature = '4/4',
   maxWidth,
   compact = false,
   className = ''
 }) => {
   const isInline = compact || tab.sourceFormat === 'inline';
   const effectiveMaxWidth = maxWidth ?? (isInline ? 280 : 640);
+  const effectiveTempo = tab.tempo ?? tempo;
+  const effectiveTimeSig = tab.timeSignature ?? timeSignature;
+
+  const hasVariedRhythm = useMemo(
+    () =>
+      tab.columns.some(
+        (c) => !c.isBarline && (c.isRest || Math.abs((c.durationBeats || 0.5) - 0.5) > 0.02)
+      ),
+    [tab.columns]
+  );
+  const showRhythmTrack = !isInline && (hasVariedRhythm || Boolean(tab.explicitRhythmMeta));
 
   const [isPlaying, setIsPlaying] = useState(false);
+  const [withMetronome, setWithMetronome] = useState(false);
   const [activeColumnIdx, setActiveColumnIdx] = useState<number | null>(null);
   const handleRef = useRef<TabPlaybackHandle | null>(null);
 
@@ -46,10 +180,11 @@ export const TabDiagramBlock: React.FC<TabDiagramBlockProps> = ({
         barWidth: isInline ? 9 : 12,
         labelWidth: isInline ? 19 : 26,
         verticalPad: isInline ? 7 : 11,
+        rhythmTrackHeight: showRhythmTrack ? 15 : 0,
         systemGap: isInline ? 8 : 14,
         fontSize: isInline ? 9.5 : 11
       }),
-    [tab, effectiveMaxWidth, isInline]
+    [tab, effectiveMaxWidth, isInline, showRhythmTrack]
   );
 
   const handleTogglePlay = (e: React.MouseEvent) => {
@@ -64,7 +199,9 @@ export const TabDiagramBlock: React.FC<TabDiagramBlockProps> = ({
 
     setIsPlaying(true);
     handleRef.current = playTabSequence(tab, {
-      tempo,
+      tempo: effectiveTempo,
+      timeSignature: effectiveTimeSig,
+      withMetronome,
       onColumnChange: (colIdx) => setActiveColumnIdx(colIdx),
       onEnded: () => {
         setIsPlaying(false);
@@ -96,7 +233,7 @@ export const TabDiagramBlock: React.FC<TabDiagramBlockProps> = ({
                 x={activeX - 8}
                 y={sys.topY - 5}
                 width={16}
-                height={sys.bottomY - sys.topY + 10}
+                height={sys.bottomY - sys.topY + (showRhythmTrack ? 22 : 10)}
                 rx={4}
                 fill="var(--accent-subtle)"
                 stroke="var(--accent-primary)"
@@ -218,6 +355,41 @@ export const TabDiagramBlock: React.FC<TabDiagramBlockProps> = ({
               return null;
             })}
 
+            {/* Rest glyphs */}
+            {sys.rests.map((rest, rIdx) => {
+              const isColActive = activeColumnIdx === rest.columnIndex;
+              return (
+                <g key={`rest-${rIdx}`}>
+                  <rect
+                    x={rest.x - 6}
+                    y={rest.y - 7}
+                    width={12}
+                    height={14}
+                    rx={2.5}
+                    fill={isInline ? 'var(--bg-surface)' : 'var(--bg-surface-subtle)'}
+                  />
+                  {rest.durationBeats >= 1.5 ? (
+                    <rect
+                      x={rest.x - 4}
+                      y={rest.y - 2}
+                      width={8}
+                      height={3.2}
+                      fill={isColActive ? 'var(--accent-primary)' : 'var(--text-secondary)'}
+                    />
+                  ) : (
+                    <path
+                      d={`M ${rest.x - 1.5} ${rest.y - 4.5} L ${rest.x + 1.5} ${rest.y - 1.5} L ${rest.x - 1.5} ${rest.y + 1.5} L ${rest.x + 1.5} ${rest.y + 4.5}`}
+                      fill="none"
+                      stroke={isColActive ? 'var(--accent-primary)' : 'var(--text-secondary)'}
+                      strokeWidth={1.4}
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  )}
+                </g>
+              );
+            })}
+
             {/* Fret digits with solid surface mask */}
             {sys.notes.map((note, nIdx) => {
               const isColActive = activeColumnIdx === note.columnIndex;
@@ -250,6 +422,19 @@ export const TabDiagramBlock: React.FC<TabDiagramBlockProps> = ({
                 </g>
               );
             })}
+
+            {/* Rhythm stems below bottom string */}
+            {showRhythmTrack &&
+              sys.rhythms.map((rItem, rIdx) => (
+                <g key={`rhythm-${rIdx}`}>
+                  {renderRhythmStemSvg(
+                    rItem.x,
+                    sys.bottomY + 3,
+                    rItem.durationBeats,
+                    activeColumnIdx === rItem.columnIndex
+                  )}
+                </g>
+              ))}
           </g>
         );
       })}
@@ -269,7 +454,7 @@ export const TabDiagramBlock: React.FC<TabDiagramBlockProps> = ({
               ? 'bg-[var(--accent-primary)] text-[var(--accent-text)]'
               : 'bg-[var(--bg-surface-subtle)] text-[var(--text-secondary)] hover:text-[var(--accent-primary)]'
           }`}
-          title={isPlaying ? 'Detener punteo' : 'Escuchar punteo'}
+          title={isPlaying ? 'Detener punteo' : `Escuchar punteo (${effectiveTempo} BPM)`}
         >
           {isPlaying ? <Square className="w-2.5 h-2.5 fill-current" /> : <Volume2 className="w-3 h-3" />}
         </button>
@@ -281,6 +466,9 @@ export const TabDiagramBlock: React.FC<TabDiagramBlockProps> = ({
   const metaSegments: string[] = [];
   if (tab.title) metaSegments.push(tab.title);
   metaSegments.push(TAB_INSTRUMENT_LABELS[tab.instrument]);
+  if (tab.explicitRhythmMeta || hasVariedRhythm) {
+    metaSegments.push(`${effectiveTempo} BPM · ${effectiveTimeSig}`);
+  }
   if (tab.transpositionMeta && tab.transpositionMeta.octavesShifted !== 0) {
     metaSegments.push('Octava ajustada');
   }
@@ -301,23 +489,45 @@ export const TabDiagramBlock: React.FC<TabDiagramBlockProps> = ({
           ))}
         </div>
 
-        <button
-          type="button"
-          onClick={handleTogglePlay}
-          className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-mono transition-colors cursor-pointer shrink-0 ${
-            isPlaying
-              ? 'bg-[var(--accent-primary)] text-[var(--accent-text)] font-semibold'
-              : 'bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--accent-primary)] border border-[var(--border-subtle)]'
-          }`}
-          title={isPlaying ? 'Detener reproducción del punteo' : 'Escuchar punteo'}
-        >
-          {isPlaying ? (
-            <Square className="w-2.5 h-2.5 fill-current" />
-          ) : (
-            <Volume2 className="w-3 h-3" />
-          )}
-          <span>{isPlaying ? 'Detener' : 'Oír punteo'}</span>
-        </button>
+        <div className="flex items-center gap-1.5 shrink-0">
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              setWithMetronome((v) => !v);
+            }}
+            className={`px-2 py-1 rounded-md text-[10px] font-mono border transition-colors cursor-pointer ${
+              withMetronome
+                ? 'bg-[var(--accent-subtle)] border-[var(--accent-border)] text-[var(--accent-primary)] font-bold'
+                : 'bg-[var(--bg-surface)] border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+            }`}
+            title="Activar pulso de metrónomo al oír el punteo"
+          >
+            Pulso
+          </button>
+
+          <button
+            type="button"
+            onClick={handleTogglePlay}
+            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-mono transition-colors cursor-pointer shrink-0 ${
+              isPlaying
+                ? 'bg-[var(--accent-primary)] text-[var(--accent-text)] font-semibold'
+                : 'bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--accent-primary)] border border-[var(--border-subtle)]'
+            }`}
+            title={
+              isPlaying
+                ? 'Detener reproducción del punteo'
+                : `Escuchar punteo a ${effectiveTempo} BPM (${effectiveTimeSig})`
+            }
+          >
+            {isPlaying ? (
+              <Square className="w-2.5 h-2.5 fill-current" />
+            ) : (
+              <Volume2 className="w-3 h-3" />
+            )}
+            <span>{isPlaying ? 'Detener' : 'Oír punteo'}</span>
+          </button>
+        </div>
       </div>
 
       <div className="overflow-x-auto pb-0.5">{renderSvg()}</div>

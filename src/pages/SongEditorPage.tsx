@@ -26,6 +26,7 @@ import {
   AccidentalPreference
 } from '../utils/markdownParser';
 import { normalizeMonth } from '../utils/releaseDate';
+import { applyTabInsertion, TabInsertionTarget } from '../utils/tabInsertion';
 import { GitHubSyncService, PushResult } from '../services/githubSyncService';
 import { StorageService } from '../services/storageService';
 import { isServerCookieAuthActive } from '../utils/authConfig';
@@ -1678,48 +1679,40 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
     }, 0);
   };
 
-  const handleInsertTab = (snippet: string) => {
+  const handleInsertTab = (snippet: string, target?: TabInsertionTarget) => {
     const cleanSnippet = snippet.trim();
     if (!cleanSnippet) return;
-    const isBlockSnippet = cleanSnippet.startsWith('```') || cleanSnippet.startsWith('{');
-    const textarea = lyricsTextareaRef.current;
 
-    if (!textarea) {
-      setLyrics((prev) => {
-        if (!prev.trim()) return cleanSnippet;
-        return isBlockSnippet ? `${prev.trimEnd()}\n\n${cleanSnippet}\n` : `${prev} ${cleanSnippet}`;
-      });
-      showFeedback('Punteo / tablatura añadido');
+    const textarea = lyricsTextareaRef.current;
+    const effectiveTarget: TabInsertionTarget = target || {
+      kind: textarea ? 'cursor' : 'song_end'
+    };
+
+    if (effectiveTarget.kind !== 'cursor' || !textarea) {
+      const activeCursor = textarea ? textarea.selectionStart : cursorOffset;
+      setLyrics((prev) => applyTabInsertion(prev, cleanSnippet, effectiveTarget, activeCursor).nextLyrics);
+      showFeedback('Punteo / tablatura insertado en la ubicación elegida');
       return;
     }
 
     const start = textarea.selectionStart;
     const end = textarea.selectionEnd;
     const prevScrollTop = textarea.scrollTop;
-    let insertStr = cleanSnippet;
+    const baseLyrics =
+      start !== end ? lyrics.slice(0, start) + lyrics.slice(end) : lyrics;
+    const { nextLyrics, cursorPosition } = applyTabInsertion(
+      baseLyrics,
+      cleanSnippet,
+      { kind: 'cursor' },
+      start
+    );
 
-    if (isBlockSnippet) {
-      const before = lyrics.slice(0, start);
-      const after = lyrics.slice(end);
-      const needsLeadingNewline = before.length > 0 && !before.endsWith('\n');
-      const needsTrailingNewline = after.length > 0 && !after.startsWith('\n');
-      insertStr = `${needsLeadingNewline ? '\n' : ''}${cleanSnippet}${needsTrailingNewline ? '\n' : ''}`;
-    } else {
-      const beforeChar = start > 0 ? lyrics[start - 1] : '';
-      const afterChar = end < lyrics.length ? lyrics[end] : '';
-      const padLeft = beforeChar && !/\s/.test(beforeChar) ? ' ' : '';
-      const padRight = afterChar && !/\s/.test(afterChar) ? ' ' : '';
-      insertStr = `${padLeft}${cleanSnippet}${padRight}`;
-    }
-
-    const nextText = lyrics.slice(0, start) + insertStr + lyrics.slice(end);
-    const nextCursorPos = start + insertStr.length;
-    setLyrics(nextText);
+    setLyrics(nextLyrics);
     showFeedback('Punteo / tablatura insertado en la letra');
 
     setTimeout(() => {
       textarea.scrollTop = prevScrollTop;
-      textarea.setSelectionRange(nextCursorPos, nextCursorPos);
+      textarea.setSelectionRange(cursorPosition, cursorPosition);
       textarea.focus();
       updateCursorPosition();
     }, 0);
@@ -2812,6 +2805,7 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
                 onInsertSection={handleInsertSection}
                 onInsertCue={handleInsertCue}
                 onInsertTab={handleInsertTab}
+                cursorOffset={cursorOffset}
                 onApplyTemplate={handleApplyTemplate}
                 hasDetectedChords={hasDetectedChords}
                 detectedChordsCount={detectedChordsCount}
@@ -2892,6 +2886,7 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
                 tempo={tempo}
                 tuning={tuning}
                 timeSignature={timeSignature}
+                lyrics={lyrics}
                 onInsertTab={handleInsertTab}
                 transcriptionEngine={transcriptionEngine}
                 onTranscriptionEngineChange={setTranscriptionEngine}

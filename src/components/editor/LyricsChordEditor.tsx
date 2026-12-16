@@ -55,6 +55,7 @@ import {
 import { TabDiagramBlock } from '../TabDiagramBlock';
 import { TabBuilderModal } from './TabBuilderModal';
 import { GuitarTabTranscriberModal } from './GuitarTabTranscriberModal';
+import { TabInsertionTarget } from '../../utils/tabInsertion';
 
 export interface LyricsChordEditorProps {
   keySignature: string;
@@ -71,7 +72,8 @@ export interface LyricsChordEditorProps {
   onAddCustomChord: () => void;
   onInsertSection: (sectionName: string) => void;
   onInsertCue: (cueText: string, mode: 'inline' | 'block' | 'box') => void;
-  onInsertTab: (snippet: string) => void;
+  onInsertTab: (snippet: string, target?: TabInsertionTarget) => void;
+  cursorOffset?: number;
   onApplyTemplate: (templateId: string) => void;
   hasDetectedChords: boolean;
   detectedChordsCount: number;
@@ -141,6 +143,7 @@ export const LyricsChordEditor: React.FC<LyricsChordEditorProps> = ({
   onInsertSection,
   onInsertCue,
   onInsertTab,
+  cursorOffset,
   onApplyTemplate,
   hasDetectedChords,
   detectedChordsCount,
@@ -269,7 +272,14 @@ export const LyricsChordEditor: React.FC<LyricsChordEditorProps> = ({
       if (block.type === 'empty') return <div key={`empty-${bIdx}`} className="h-3" />;
 
       if (block.type === 'tab') {
-        return <TabDiagramBlock key={`tab-${block.tab.id}-${bIdx}`} tab={block.tab} tempo={parsedTempoValue} />;
+        return (
+          <TabDiagramBlock
+            key={`tab-${block.tab.id}-${bIdx}`}
+            tab={block.tab}
+            tempo={parsedTempoValue}
+            timeSignature={timeSignature}
+          />
+        );
       }
 
       const line = block.rawLine;
@@ -444,6 +454,7 @@ export const LyricsChordEditor: React.FC<LyricsChordEditorProps> = ({
                     key={`it-${bIdx}-${fIdx}`}
                     tab={frag.tab}
                     tempo={parsedTempoValue}
+                    timeSignature={timeSignature}
                     compact
                   />
                 ) : (
@@ -1267,6 +1278,9 @@ export const LyricsChordEditor: React.FC<LyricsChordEditorProps> = ({
         onClose={() => setIsTabBuilderOpen(false)}
         tuning={tuning}
         tempo={parsedTempoValue}
+        timeSignature={timeSignature}
+        lyrics={lyrics}
+        cursorOffset={cursorOffset}
         initialTab={builderSeedTab}
         onOpenAudioTranscriber={() => setIsAudioTabTranscriberOpen(true)}
         onInsertTab={onInsertTab}
@@ -1279,6 +1293,8 @@ export const LyricsChordEditor: React.FC<LyricsChordEditorProps> = ({
         tempo={parsedTempoValue}
         timeSignature={timeSignature}
         keySignature={keySignature}
+        lyrics={lyrics}
+        cursorOffset={cursorOffset}
         songAudioFile={activeAudioFile}
         songAudioUrl={audioUrl}
         hasServerApiKey={hasServerApiKey}

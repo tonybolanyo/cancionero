@@ -19,6 +19,7 @@ import { AccessibleModal } from '../modals/AccessibleModal';
 import { TabDiagramBlock } from '../TabDiagramBlock';
 import {
   ParsedTabBlock,
+  TabColumn,
   serializeTabBlockToAscii,
   serializeTabBlockToCompact
 } from '../../lib/music/tabNotation';
@@ -26,13 +27,22 @@ import {
   GuitarTabAudioSourceKind,
   GuitarTabTranscriptionMode,
   GuitarTabTranscriptionResult,
+  RhythmQuantizeGrid,
+  estimateBpmFromAudioSamples,
   normalizeGeminiGuitarTabResponse,
   transcribeAudioBufferToGuitarTab
 } from '../../lib/music/guitarTabTranscriber';
-import { decodeAudioFileToBuffer, sliceAudioBufferToWavFile } from '../../lib/audio/wavEncoder';
+import {
+  decodeAudioFileToBuffer,
+  extractAudioFragmentSamples,
+  sliceAudioBufferToWavFile
+} from '../../lib/audio/wavEncoder';
 import { requestServerGuitarTabTranscription } from '../../lib/audio/serverAudioClient';
 import { useAuth } from '../../context/AuthContext';
 import { TabOutputFormat } from './TabBuilderModal';
+import { TabRhythmControls, TIME_SIGNATURE_OPTIONS } from './TabRhythmControls';
+import { TabInsertionLocationPicker } from './TabInsertionLocationPicker';
+import { TabInsertionTarget } from '../../utils/tabInsertion';
 
 export interface GuitarTabTranscriberModalProps {
   isOpen: boolean;
@@ -41,6 +51,8 @@ export interface GuitarTabTranscriberModalProps {
   tempo: number;
   timeSignature?: string;
   keySignature?: string;
+  lyrics?: string;
+  cursorOffset?: number;
   songAudioFile?: File | null;
   songAudioUrl?: string;
   songAudioLabel?: string;
@@ -49,7 +61,7 @@ export interface GuitarTabTranscriberModalProps {
   hasServerApiKey?: boolean | null;
   backendConsent?: boolean;
   onBackendConsentChange?: (val: boolean) => void;
-  onInsertTab: (snippet: string) => void;
+  onInsertTab: (snippet: string, target?: TabInsertionTarget) => void;
   onOpenInBuilder?: (tab: ParsedTabBlock) => void;
 }
 
@@ -67,6 +79,8 @@ export const GuitarTabTranscriberModal: React.FC<GuitarTabTranscriberModalProps>
   tempo,
   timeSignature = '4/4',
   keySignature,
+  lyrics = '',
+  cursorOffset,
   songAudioFile = null,
   songAudioUrl = '',
   songAudioLabel,
@@ -85,6 +99,7 @@ export const GuitarTabTranscriberModal: React.FC<GuitarTabTranscriberModalProps>
   const previewSourceRef = useRef<AudioBufferSourceNode | null>(null);
 
   const hasSongAudio = Boolean(songAudioFile || songAudioUrl);
+  const hasCursorContext = typeof cursorOffset === 'number';
 
   const [audioOrigin, setAudioOrigin] = useState<'song' | 'upload'>(hasSongAudio ? 'song' : 'upload');
   const [uploadedStemFile, setUploadedStemFile] = useState<File | null>(null);
@@ -114,6 +129,15 @@ export const GuitarTabTranscriberModal: React.FC<GuitarTabTranscriberModalProps>
   const [outputFormat, setOutputFormat] = useState<TabOutputFormat>('compact-block');
   const [includeArpeggioChords, setIncludeArpeggioChords] = useState<boolean>(true);
 
+  const [fragmentTempo, setFragmentTempo] = useState<number>(tempo || 96);
+  const [fragmentTimeSig, setFragmentTimeSig] = useState<string>(timeSignature || '4/4');
+  const [rhythmQuantize, setRhythmQuantize] = useState<RhythmQuantizeGrid>('free');
+  const [explicitRhythmMeta, setExplicitRhythmMeta] = useState<boolean>(false);
+  const [editableColumns, setEditableColumns] = useState<TabColumn[]>([]);
+  const [insertionTarget, setInsertionTarget] = useState<TabInsertionTarget>({
+    kind: hasCursorContext ? 'cursor' : 'song_end'
+  });
+
   const [isTranscribing, setIsTranscribing] = useState<boolean>(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [result, setResult] = useState<GuitarTabTranscriptionResult | null>(null);
@@ -123,6 +147,14 @@ export const GuitarTabTranscriberModal: React.FC<GuitarTabTranscriberModalProps>
   useEffect(() => {
     if (!isOpen) return;
     setErrorMsg(null);
+    setFragmentTempo(tempo || 96);
+    setFragmentTimeSig(timeSignature || '4/4');
+    setInsertionTarget((prev) => {
+      if (prev.kind === 'cursor' && !hasCursorContext) {
+        return { kind: 'song_end' };
+      }
+      return prev;
+    });
     if (!uploadedStemFile && !hasSongAudio) {
       setAudioOrigin('upload');
     } else if (!uploadedStemFile && hasSongAudio) {
@@ -137,9 +169,9 @@ export const GuitarTabTranscriberModal: React.FC<GuitarTabTranscriberModalProps>
       setStartSec(Number(initialLoopStart.toFixed(1)));
       setEndSec(Number(initialLoopEnd.toFixed(1)));
     }
-  }, [isOpen, hasSongAudio, initialLoopStart, initialLoopEnd, uploadedStemFile]);
+  }, [isOpen, hasSongAudio, hasCursorContext, tempo, timeSignature, initialLoopStart, initialLoopEnd, uploadedStemFile]);
 
-  // Keep default title aligned with Solo vs Arpeggio unless user edited manually
+  // Keep default title aligned with Solo vs Arpeggio unless user picked a custom role
   useEffect(() => {
     if (mode === 'arpeggio' && (customTitle === 'Solo' || customTitle === 'Punteo')) {
       setCustomTitle('Arpegio');
@@ -276,6 +308,29 @@ export const GuitarTabTranscriberModal: React.FC<GuitarTabTranscriberModalProps>
     }
   };
 
+  const handleDetectFragmentTempo = () => {
+    if (!decodedBuffer) return;
+    const { samples, sampleRate } = extractAudioFragmentSamples(decodedBuffer, {
+      startSec: effectiveStart,
+      endSec: effectiveEnd,
+      targetSampleRate: 22050
+    });
+    const estimated = estimateBpmFromAudioSamples(samples, sampleRate);
+    if (estimated) {
+      setFragmentTempo(estimated);
+      if (estimated !== tempo) setExplicitRhythmMeta(true);
+    }
+  };
+
+  const applyTranscriptionResult = (res: GuitarTabTranscriptionResult) => {
+    setResult(res);
+    setEditableColumns(
+      res.tabBlock.columns.map((c) => ({ ...c, notes: c.notes.map((n) => ({ ...n })) }))
+    );
+    setFragmentTempo(res.tempo);
+    setFragmentTimeSig(res.timeSignature || fragmentTimeSig);
+  };
+
   const handleRunTranscription = async () => {
     if (!decodedBuffer) {
       setErrorMsg('Carga primero un archivo o pista de audio válida.');
@@ -293,15 +348,17 @@ export const GuitarTabTranscriberModal: React.FC<GuitarTabTranscriberModalProps>
           mode,
           sourceKind,
           tuning,
-          tempo,
-          timeSignature,
+          tempo: fragmentTempo,
+          timeSignature: fragmentTimeSig,
+          rhythmQuantize,
+          explicitRhythmMeta,
           keyHint: keySignature,
           title: safeTitle,
           startSec: effectiveStart,
           endSec: effectiveEnd,
           maxNotes: 48
         });
-        setResult(localRes);
+        applyTranscriptionResult(localRes);
         return;
       }
 
@@ -324,8 +381,8 @@ export const GuitarTabTranscriberModal: React.FC<GuitarTabTranscriberModalProps>
         mode,
         sourceKind,
         tuning,
-        tempo,
-        timeSignature,
+        tempo: fragmentTempo,
+        timeSignature: fragmentTimeSig,
         keyHint: keySignature,
         titleHint: safeTitle,
         startSec: sliced.startSec,
@@ -334,7 +391,6 @@ export const GuitarTabTranscriberModal: React.FC<GuitarTabTranscriberModalProps>
       });
 
       if (!response.ok || !response.data?.success) {
-        // Automatic clean fallback hint if credits depleted or API key missing
         const serverErr =
           response.data?.error ||
           (response.status === 401
@@ -345,8 +401,10 @@ export const GuitarTabTranscriberModal: React.FC<GuitarTabTranscriberModalProps>
             mode,
             sourceKind,
             tuning,
-            tempo,
-            timeSignature,
+            tempo: fragmentTempo,
+            timeSignature: fragmentTimeSig,
+            rhythmQuantize,
+            explicitRhythmMeta,
             keyHint: keySignature,
             title: safeTitle,
             startSec: effectiveStart,
@@ -354,7 +412,7 @@ export const GuitarTabTranscriberModal: React.FC<GuitarTabTranscriberModalProps>
             maxNotes: 48
           });
           fallbackRes.warnings.unshift(`${serverErr} Resultado generado automáticamente con DSP Local.`);
-          setResult(fallbackRes);
+          applyTranscriptionResult(fallbackRes);
           return;
         }
         setErrorMsg(serverErr);
@@ -365,12 +423,14 @@ export const GuitarTabTranscriberModal: React.FC<GuitarTabTranscriberModalProps>
         requestedMode: mode,
         sourceKind,
         tuning,
-        tempoHint: tempo,
-        timeSignatureHint: timeSignature,
+        tempoHint: fragmentTempo,
+        timeSignatureHint: fragmentTimeSig,
+        rhythmQuantize,
+        explicitRhythmMeta,
         keyHint: keySignature,
         titleHint: safeTitle
       });
-      setResult(normalized);
+      applyTranscriptionResult(normalized);
     } catch (err: any) {
       setErrorMsg(err?.message || 'Error al transcribir el fragmento de guitarra.');
     } finally {
@@ -382,9 +442,13 @@ export const GuitarTabTranscriberModal: React.FC<GuitarTabTranscriberModalProps>
     if (!result) return null;
     return {
       ...result.tabBlock,
-      title: customTitle.trim() || result.tabBlock.title
+      title: customTitle.trim() || result.tabBlock.title,
+      tempo: fragmentTempo,
+      timeSignature: fragmentTimeSig,
+      explicitRhythmMeta,
+      columns: editableColumns.length > 0 ? editableColumns : result.tabBlock.columns
     };
-  }, [result, customTitle]);
+  }, [result, customTitle, fragmentTempo, fragmentTimeSig, explicitRhythmMeta, editableColumns]);
 
   const finalSnippet = useMemo(() => {
     if (!result || !editedTabBlock) return '';
@@ -409,7 +473,7 @@ export const GuitarTabTranscriberModal: React.FC<GuitarTabTranscriberModalProps>
 
   const handleConfirmInsert = () => {
     if (!finalSnippet) return;
-    onInsertTab(finalSnippet);
+    onInsertTab(finalSnippet, insertionTarget);
     onClose();
   };
 
@@ -709,6 +773,53 @@ export const GuitarTabTranscriberModal: React.FC<GuitarTabTranscriberModalProps>
               </button>
             </div>
 
+            {/* Tempo, Compás & Quantize before transcription */}
+            <div className="grid grid-cols-3 gap-1.5 items-center pt-1 border-t border-[var(--border-subtle)]">
+              <label className="flex items-center justify-between gap-1 px-2 py-1 rounded-md bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[11px]">
+                <span className="text-[var(--text-muted)]">BPM</span>
+                <input
+                  type="number"
+                  min={40}
+                  max={240}
+                  value={fragmentTempo}
+                  onChange={(e) => {
+                    const v = Math.max(40, Math.min(240, parseInt(e.target.value, 10) || 96));
+                    setFragmentTempo(v);
+                    if (v !== tempo) setExplicitRhythmMeta(true);
+                  }}
+                  className="w-12 text-right font-mono font-bold bg-transparent focus:outline-none tabular-nums"
+                />
+              </label>
+
+              <select
+                value={fragmentTimeSig}
+                onChange={(e) => {
+                  setFragmentTimeSig(e.target.value);
+                  if (e.target.value !== timeSignature) setExplicitRhythmMeta(true);
+                }}
+                aria-label="Compás rítmico"
+                className="px-2 py-1 rounded-md bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[11px] font-mono cursor-pointer"
+              >
+                {TIME_SIGNATURE_OPTIONS.map((ts) => (
+                  <option key={ts} value={ts}>
+                    Compás {ts}
+                  </option>
+                ))}
+              </select>
+
+              <select
+                value={rhythmQuantize}
+                onChange={(e) => setRhythmQuantize(e.target.value as RhythmQuantizeGrid)}
+                aria-label="Cuantización rítmica"
+                className="px-2 py-1 rounded-md bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[11px] cursor-pointer"
+              >
+                <option value="free">Ritmo libre</option>
+                <option value="eighth">Cuant. 1/8</option>
+                <option value="sixteenth">Cuant. 1/16</option>
+                <option value="triplet">Tresillos</option>
+              </select>
+            </div>
+
             {engine === 'backend_gemini' && (
               <label className="flex items-center gap-2 text-[11px] text-[var(--text-secondary)] cursor-pointer">
                 <input
@@ -816,7 +927,41 @@ export const GuitarTabTranscriberModal: React.FC<GuitarTabTranscriberModalProps>
             </div>
 
             {editedTabBlock.columns.length > 0 ? (
-              <TabDiagramBlock tab={editedTabBlock} tempo={result.tempo} maxWidth={780} />
+              <>
+                <TabDiagramBlock
+                  tab={editedTabBlock}
+                  tempo={fragmentTempo}
+                  timeSignature={fragmentTimeSig}
+                  maxWidth={780}
+                />
+
+                <TabRhythmControls
+                  columns={editableColumns}
+                  onChangeColumns={setEditableColumns}
+                  stringNames={editedTabBlock.stringNames}
+                  tempo={fragmentTempo}
+                  onTempoChange={(nextBpm) => {
+                    setFragmentTempo(nextBpm);
+                    if (nextBpm !== tempo) setExplicitRhythmMeta(true);
+                  }}
+                  timeSignature={fragmentTimeSig}
+                  onTimeSignatureChange={(nextTs) => {
+                    setFragmentTimeSig(nextTs);
+                    if (nextTs !== timeSignature) setExplicitRhythmMeta(true);
+                  }}
+                  explicitRhythmMeta={explicitRhythmMeta}
+                  onExplicitRhythmMetaChange={setExplicitRhythmMeta}
+                  quantizeGrid={rhythmQuantize}
+                  onQuantizeGridChange={setRhythmQuantize}
+                  onDetectTempoFromAudio={handleDetectFragmentTempo}
+                  canDetectTempoFromAudio={Boolean(decodedBuffer)}
+                  hasFragmentAudio={Boolean(decodedBuffer)}
+                  onStartFragmentAudio={() => {
+                    if (!isPreviewPlaying) void handleTogglePreviewFragment();
+                  }}
+                  onStopFragmentAudio={stopPreviewPlayback}
+                />
+              </>
             ) : (
               <div className="p-6 text-center rounded-xl border border-dashed border-[var(--border-subtle)] text-xs text-[var(--text-muted)]">
                 No se pudieron extraer notas claras. Prueba ajustando el rango o cambiando entre Stem / Mezcla.
@@ -824,17 +969,30 @@ export const GuitarTabTranscriberModal: React.FC<GuitarTabTranscriberModalProps>
             )}
 
             {finalSnippet && (
-              <div className="space-y-1">
-                <div className="flex items-center justify-between text-[11px] text-[var(--text-muted)]">
-                  <span>{result.notesSummary}</span>
-                  <span className="font-mono">
-                    {result.tempo} BPM · {result.engine === 'gemini_ai' ? 'Gemini AI' : 'DSP Local'}
-                  </span>
+              <>
+                <TabInsertionLocationPicker
+                  lyrics={lyrics}
+                  cursorOffset={cursorOffset}
+                  title={customTitle}
+                  onTitleChange={setCustomTitle}
+                  target={insertionTarget}
+                  onTargetChange={setInsertionTarget}
+                  snippetPreview={finalSnippet}
+                  hasCursorContext={hasCursorContext}
+                />
+
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between text-[11px] text-[var(--text-muted)]">
+                    <span>{result.notesSummary}</span>
+                    <span className="font-mono">
+                      {fragmentTempo} BPM · {fragmentTimeSig} · {result.engine === 'gemini_ai' ? 'Gemini AI' : 'DSP Local'}
+                    </span>
+                  </div>
+                  <pre className="p-2.5 rounded-lg bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)] font-mono text-[11px] text-[var(--text-primary)] overflow-x-auto whitespace-pre-wrap">
+                    {finalSnippet}
+                  </pre>
                 </div>
-                <pre className="p-2.5 rounded-lg bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)] font-mono text-[11px] text-[var(--text-primary)] overflow-x-auto whitespace-pre-wrap">
-                  {finalSnippet}
-                </pre>
-              </div>
+              </>
             )}
           </div>
         )}

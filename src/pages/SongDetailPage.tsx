@@ -1201,6 +1201,7 @@ export const SongDetailPage: React.FC<SongDetailPageProps> = ({
             chordPosition={chordPosition}
             fontSize={fontSize}
             tempo={song.tempo}
+            timeSignature={song.timeSignature}
             tuning={song.tuning}
             capoFret={capoFret}
             sectionProgressions={sectionProgressions}

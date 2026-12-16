@@ -29,9 +29,11 @@ export interface TabNoteEvent {
 export interface TabColumn {
   /** True if this column represents a measure barline '|' */
   isBarline?: boolean;
+  /** True if this column represents a rhythmic rest / silence */
+  isRest?: boolean;
   /** Simultaneous notes in this rhythmic slot */
   notes: TabNoteEvent[];
-  /** Relative beat spacing multiplier (1 = standard step) */
+  /** Rhythmic duration in beats (1 = quarter note, 0.5 = eighth note, 0.25 = sixteenth, etc.) */
   durationBeats: number;
 }
 
@@ -45,12 +47,99 @@ export interface ParsedTabBlock {
   id: string;
   instrument: TabInstrument;
   title?: string;
+  /** Optional explicit tempo (BPM) stored on the tab block */
+  tempo?: number;
+  /** Optional explicit time signature (e.g. '4/4', '3/4', '6/8') */
+  timeSignature?: string;
+  /** True if tempo/timeSignature were explicitly stamped in source/UI */
+  explicitRhythmMeta?: boolean;
   stringNames: string[];
   openMidi: number[];
   columns: TabColumn[];
   sourceFormat: 'compact' | 'ascii' | 'inline';
   rawSource: string;
   transpositionMeta?: TabTranspositionMeta;
+}
+
+export interface RhythmDurationPreset {
+  beats: number;
+  token: string;
+  shortLabel: string;
+  name: string;
+  glyph: string;
+}
+
+export const RHYTHM_DURATION_PRESETS: RhythmDurationPreset[] = [
+  { beats: 4, token: '4', shortLabel: '4t', name: 'Redonda (4 tiempos)', glyph: '𝅝' },
+  { beats: 3, token: '3', shortLabel: '3t', name: 'Blanca con puntillo (3 tiempos)', glyph: '𝅗𝅥.' },
+  { beats: 2, token: '2', shortLabel: '2t', name: 'Blanca (2 tiempos)', glyph: '𝅗𝅥' },
+  { beats: 1.5, token: '1.5', shortLabel: '1.5t', name: 'Negra con puntillo (1.5 tiempos)', glyph: '♩.' },
+  { beats: 1, token: '1', shortLabel: '1t', name: 'Negra (1 tiempo)', glyph: '♩' },
+  { beats: 0.75, token: '0.75', shortLabel: '¾t', name: 'Corchea con puntillo (0.75)', glyph: '♪.' },
+  { beats: 0.5, token: '0.5', shortLabel: '½t', name: 'Corchea (0.5 tiempos)', glyph: '♪' },
+  { beats: 0.33, token: '0.33', shortLabel: '⅓t', name: 'Tresillo de corchea (0.33)', glyph: '³♪' },
+  { beats: 0.25, token: '0.25', shortLabel: '¼t', name: 'Semicorchea (0.25)', glyph: '♬' }
+];
+
+export function formatDurationBeatsNumber(beats: number): string {
+  const safe = Math.max(0.125, Math.min(8, Number.isFinite(beats) ? beats : 0.5));
+  const preset = RHYTHM_DURATION_PRESETS.find((p) => Math.abs(p.beats - safe) < 0.02);
+  if (preset) return preset.token;
+  const rounded = Math.round(safe * 100) / 100;
+  return Number.isInteger(rounded) ? String(rounded) : String(rounded);
+}
+
+export function describeDurationBeats(beats: number): { shortLabel: string; name: string; glyph: string } {
+  const safe = Math.max(0.125, Math.min(8, Number.isFinite(beats) ? beats : 0.5));
+  const preset = RHYTHM_DURATION_PRESETS.find((p) => Math.abs(p.beats - safe) < 0.025);
+  if (preset) {
+    return { shortLabel: preset.shortLabel, name: preset.name, glyph: preset.glyph };
+  }
+  const rounded = Math.round(safe * 100) / 100;
+  return {
+    shortLabel: `${rounded}t`,
+    name: `${rounded} tiempo${rounded === 1 ? '' : 's'}`,
+    glyph: `${rounded}t`
+  };
+}
+
+export function parseBeatsPerMeasureFromTimeSig(timeSignature?: string): number {
+  const clean = (timeSignature || '4/4').trim();
+  const match = clean.match(/^(\d{1,2})\s*\/\s*(\d{1,2})$/);
+  if (!match) return 4;
+  const num = parseInt(match[1], 10);
+  const den = parseInt(match[2], 10);
+  if (!Number.isFinite(num) || !Number.isFinite(den) || num <= 0 || den <= 0) return 4;
+  return Math.max(1, Math.min(12, num * (4 / den)));
+}
+
+/**
+ * Rebuilds measure barlines `|` in a column list based on accumulated `durationBeats`
+ * and `timeSignature`.
+ */
+export function applyAutoBarlinesToColumns(
+  columns: TabColumn[],
+  timeSignature: string = '4/4'
+): TabColumn[] {
+  const beatsPerBar = parseBeatsPerMeasureFromTimeSig(timeSignature);
+  const rawSteps = columns.filter((c) => !c.isBarline && (c.isRest || c.notes.length > 0));
+  if (rawSteps.length === 0) return [];
+
+  const out: TabColumn[] = [];
+  let accBeats = 0;
+
+  for (let i = 0; i < rawSteps.length; i++) {
+    const col = rawSteps[i];
+    const dur = Math.max(0.125, col.durationBeats || 0.5);
+    if (accBeats >= beatsPerBar - 0.05 && out.length > 0 && !out[out.length - 1].isBarline) {
+      out.push({ isBarline: true, notes: [], durationBeats: 0 });
+      accBeats = 0;
+    }
+    out.push({ ...col, notes: col.notes.map((n) => ({ ...n })) });
+    accBeats += dur;
+  }
+
+  return out;
 }
 
 export interface TabTuningProfile {
@@ -156,14 +245,39 @@ export function resolveTabProfile(instrument: TabInstrument, songTuning?: string
 // REGEXES & QUICK DETECTORS
 // ============================================================================
 
-export const COMPACT_TAB_LINE_REGEX =
-  /^\{(?:tab|punteo)(?:\s+(guitar|guitarra|bass|bajo|ukulele|ukelele))?(?:\s+"([^"]+)")?\s*:\s*(.+?)\}$/i;
+const TAB_HEADER_META_PART =
+  '(?:\\s+(guitar|guitarra|bass|bajo|ukulele|ukelele))?(?:\\s+"([^"]+)")?(?:\\s+@(\\d{2,3})(?:bpm)?)?(?:\\s+(\\d{1,2}\\/\\d{1,2}))?';
 
-export const INLINE_TAB_TOKEN_REGEX =
-  /\[(?:tab|punteo)(?:\s+(guitar|guitarra|bass|bajo|ukulele|ukelele))?(?:\s+"([^"]+)")?\s*:\s*([^\]]+)\]/gi;
+export const COMPACT_TAB_LINE_REGEX = new RegExp(
+  `^\\{(?:tab|punteo)${TAB_HEADER_META_PART}\\s*:\\s*(.+?)\\}$`,
+  'i'
+);
 
-export const FENCED_TAB_START_REGEX =
-  /^```(?:tab|punteo)(?:\s+(guitar|guitarra|bass|bajo|ukulele|ukelele))?(?:\s+"([^"]+)")?\s*$/i;
+export const INLINE_TAB_TOKEN_REGEX = new RegExp(
+  `\\[(?:tab|punteo)${TAB_HEADER_META_PART}\\s*:\\s*([^\\]]+)\\]`,
+  'gi'
+);
+
+export const FENCED_TAB_START_REGEX = new RegExp(
+  `^\`\`\`(?:tab|punteo)${TAB_HEADER_META_PART}\\s*$`,
+  'i'
+);
+
+function parseHeaderTempoAndTimeSig(
+  tempoRaw?: string,
+  timeSigRaw?: string
+): { tempo?: number; timeSignature?: string; explicitRhythmMeta: boolean } {
+  const parsedTempo =
+    tempoRaw && Number.isFinite(Number(tempoRaw)) && Number(tempoRaw) >= 35 && Number(tempoRaw) <= 260
+      ? Math.round(Number(tempoRaw))
+      : undefined;
+  const parsedTimeSig = timeSigRaw?.trim() || undefined;
+  return {
+    tempo: parsedTempo,
+    timeSignature: parsedTimeSig,
+    explicitRhythmMeta: Boolean(parsedTempo || parsedTimeSig)
+  };
+}
 
 export function isCompactTabLine(line: string): boolean {
   return COMPACT_TAB_LINE_REGEX.test((line || '').trim());
@@ -292,12 +406,20 @@ function resolveStringIndex(token: string, instrument: TabInstrument): number | 
 // ============================================================================
 
 interface SequenceStep {
+  isRest?: boolean;
   notes: TabNoteEvent[];
   durationBeats: number;
 }
 
+function parseDurationSuffix(raw?: string): number {
+  if (!raw) return 0.5;
+  const num = Number(raw);
+  if (!Number.isFinite(num) || num <= 0) return 0.5;
+  return Math.max(0.125, Math.min(8, num));
+}
+
 /**
- * Parses a single-string sequence like `0-2-3h5p3-0` or `2/4~` into ordered columns.
+ * Parses a single-string sequence like `0-2-3h5p3-0`, `0@1-2@0.25-3~@2`, or `2/4~` into ordered columns.
  */
 function parseStringFretSequence(stringIndex: number, seqRaw: string): SequenceStep[] {
   const steps: SequenceStep[] = [];
@@ -316,8 +438,20 @@ function parseStringFretSequence(stringIndex: number, seqRaw: string): SequenceS
       continue;
     }
 
-    // Parse chains inside seg: e.g. 3h5p3 or 2/4~ or 7b9 or x
-    const tokenRegex = /(x|X|\d{1,2})([~b])?(?:(h|p|\/|\\)(?=(?:x|X|\d{1,2})))?/g;
+    // Rest inside sequence e.g. r or r@1
+    const restMatch = seg.match(/^r(?:@(\d+(?:\.\d+)?))?$/i);
+    if (restMatch) {
+      steps.push({
+        isRest: true,
+        notes: [],
+        durationBeats: parseDurationSuffix(restMatch[1])
+      });
+      continue;
+    }
+
+    // Parse chains inside seg: e.g. 3h5p3 or 2/4~@1.5 or 7b9 or 7b@1 or x@0.25
+    const tokenRegex =
+      /(x|X|\d{1,2})(~|b(?![0-9]))?(?:@(\d+(?:\.\d+)?))?(?:(h|p|\/|\\|b)(?=(?:x|X|\d{1,2})))?/g;
     let match: RegExpExecArray | null;
     let matchedAny = false;
 
@@ -325,7 +459,8 @@ function parseStringFretSequence(stringIndex: number, seqRaw: string): SequenceS
       matchedAny = true;
       const fretRaw = match[1];
       const ornamentRaw = match[2] as TabOrnament | undefined;
-      const linkRaw = match[3] as TabLinkTechnique | undefined;
+      const durationRaw = match[3];
+      const linkRaw = match[4] as TabLinkTechnique | undefined;
       const fret: number | 'x' =
         fretRaw.toLowerCase() === 'x' ? 'x' : Math.max(0, Math.min(24, parseInt(fretRaw, 10)));
 
@@ -338,17 +473,17 @@ function parseStringFretSequence(stringIndex: number, seqRaw: string): SequenceS
             linkToNext: linkRaw
           }
         ],
-        durationBeats: 0.5
+        durationBeats: parseDurationSuffix(durationRaw)
       });
     }
 
     // Handle trailing bend like "7b" without target fret
-    if (!matchedAny && /^(\d{1,2})b$/i.test(seg)) {
-      const m = seg.match(/^(\d{1,2})b$/i);
+    if (!matchedAny && /^(\d{1,2})b(?:@(\d+(?:\.\d+)?))?$/i.test(seg)) {
+      const m = seg.match(/^(\d{1,2})b(?:@(\d+(?:\.\d+)?))?$/i);
       if (m) {
         steps.push({
           notes: [{ stringIndex, fret: Math.min(24, parseInt(m[1], 10)), ornament: 'b' }],
-          durationBeats: 0.5
+          durationBeats: parseDurationSuffix(m[2])
         });
       }
     }
@@ -358,7 +493,7 @@ function parseStringFretSequence(stringIndex: number, seqRaw: string): SequenceS
 }
 
 /**
- * Splits a compact body into top-level tokens respecting parentheses `(5:3+2:1)` and barlines `|`.
+ * Splits a compact body into top-level tokens respecting parentheses `(5:3+2:1)@2` and barlines `|`.
  */
 function tokenizeCompactBody(body: string): string[] {
   const tokens: string[] = [];
@@ -398,7 +533,7 @@ function tokenizeCompactBody(body: string): string[] {
 
 /**
  * Parses compact notation such as:
- *   `e:0-2-3 B:1-0 | (5:3+2:1) 3:0 2:1-0`
+ *   `e:0@1-2@0.5-3@1.5 B:1-0 | (5:3+2:1)@2 r@1 3:0 2:1-0`
  */
 export function parseCompactTabBody(
   body: string,
@@ -406,6 +541,9 @@ export function parseCompactTabBody(
     id?: string;
     instrument?: TabInstrument;
     title?: string;
+    tempo?: number;
+    timeSignature?: string;
+    explicitRhythmMeta?: boolean;
     songTuning?: string;
     sourceFormat?: 'compact' | 'inline';
     rawSource?: string;
@@ -426,9 +564,27 @@ export function parseCompactTabBody(
       continue;
     }
 
-    // Simultaneous group: `(5:3+2:1)` or `5:3+2:1`
-    const isParenGroup = tok.startsWith('(') && tok.endsWith(')');
-    const innerTok = isParenGroup ? tok.slice(1, -1).trim() : tok;
+    // Standalone rest token: `r` or `r@1` or `r@0.5`
+    const restTokMatch = tok.match(/^r(?:@(\d+(?:\.\d+)?))?$/i);
+    if (restTokMatch) {
+      columns.push({
+        isRest: true,
+        notes: [],
+        durationBeats: parseDurationSuffix(restTokMatch[1])
+      });
+      continue;
+    }
+
+    // Simultaneous group: `(5:3+2:1)` or `(5:3+2:1)@1.5` or `5:3+2:1`
+    let innerTok = tok;
+    let groupDurationOverride: number | undefined;
+    const parenWithDur = tok.match(/^\(([^)]+)\)(?:@(\d+(?:\.\d+)?))?$/);
+    if (parenWithDur) {
+      innerTok = parenWithDur[1].trim();
+      if (parenWithDur[2]) {
+        groupDurationOverride = parseDurationSuffix(parenWithDur[2]);
+      }
+    }
 
     if (innerTok.includes('+')) {
       const subParts = innerTok
@@ -436,6 +592,7 @@ export function parseCompactTabBody(
         .map((p) => p.trim())
         .filter(Boolean);
       const simultaneousNotes: TabNoteEvent[] = [];
+      let inferredDur = groupDurationOverride;
       for (const sp of subParts) {
         const colonIdx = sp.indexOf(':');
         if (colonIdx === -1) continue;
@@ -446,6 +603,9 @@ export function parseCompactTabBody(
         const parsedSeq = parseStringFretSequence(sIdx, fretSpec);
         if (parsedSeq.length > 0) {
           simultaneousNotes.push(...parsedSeq[0].notes);
+          if (inferredDur === undefined && parsedSeq[0].durationBeats !== 0.5) {
+            inferredDur = parsedSeq[0].durationBeats;
+          }
         }
       }
       if (simultaneousNotes.length > 0) {
@@ -456,7 +616,7 @@ export function parseCompactTabBody(
         }
         columns.push({
           notes: Array.from(byString.values()).sort((a, b) => a.stringIndex - b.stringIndex),
-          durationBeats: 0.5
+          durationBeats: inferredDur ?? 0.5
         });
       }
       continue;
@@ -472,6 +632,7 @@ export function parseCompactTabBody(
         const steps = parseStringFretSequence(sIdx, seq);
         for (const step of steps) {
           columns.push({
+            isRest: step.isRest,
             notes: step.notes,
             durationBeats: step.durationBeats
           });
@@ -486,6 +647,9 @@ export function parseCompactTabBody(
     id: options.id || 'tab-compact',
     instrument,
     title: options.title,
+    tempo: options.tempo,
+    timeSignature: options.timeSignature,
+    explicitRhythmMeta: options.explicitRhythmMeta,
     stringNames: profile.stringNames,
     openMidi: profile.openMidi,
     columns,
@@ -546,6 +710,9 @@ export function parseAsciiTabLines(
     id?: string;
     instrument?: TabInstrument;
     title?: string;
+    tempo?: number;
+    timeSignature?: string;
+    explicitRhythmMeta?: boolean;
     songTuning?: string;
   } = {}
 ): ParsedTabBlock | null {
@@ -666,7 +833,8 @@ export function parseAsciiTabLines(
     // Estimate rhythmic beat value from distance to next note/barline
     const nextNonEmpty = rawCols[i + 1];
     const gap = nextNonEmpty ? Math.max(1, nextNonEmpty.charCol - cur.charCol) : 2;
-    const durationBeats = gap >= 5 ? 1.0 : gap >= 3 ? 0.75 : 0.5;
+    const durationBeats =
+      gap >= 8 ? 2.0 : gap >= 6 ? 1.5 : gap >= 4 ? 1.0 : gap >= 3 ? 0.75 : gap === 1 ? 0.25 : 0.5;
 
     columns.push({
       notes: cur.notes,
@@ -680,6 +848,9 @@ export function parseAsciiTabLines(
     id: options.id || 'tab-ascii',
     instrument,
     title: options.title,
+    tempo: options.tempo,
+    timeSignature: options.timeSignature,
+    explicitRhythmMeta: options.explicitRhythmMeta,
     stringNames: stringLabels,
     openMidi: profile.openMidi,
     columns,
@@ -689,7 +860,7 @@ export function parseAsciiTabLines(
 }
 
 /**
- * Parses a single compact line `{tab ...: ...}` into a `ParsedTabBlock`.
+ * Parses a single compact line `{tab: ...}` into a `ParsedTabBlock`.
  */
 export function parseCompactTabLine(
   line: string,
@@ -699,11 +870,15 @@ export function parseCompactTabLine(
   if (!match) return null;
   const instrument = normalizeTabInstrument(match[1]);
   const title = match[2]?.trim() || undefined;
-  const body = match[3].trim();
+  const { tempo, timeSignature, explicitRhythmMeta } = parseHeaderTempoAndTimeSig(match[3], match[4]);
+  const body = match[5].trim();
   return parseCompactTabBody(body, {
     id: options.id,
     instrument,
     title,
+    tempo,
+    timeSignature,
+    explicitRhythmMeta,
     songTuning: options.songTuning,
     sourceFormat: 'compact',
     rawSource: line
@@ -714,10 +889,22 @@ export function parseCompactTabLine(
 // SERIALIZATION (COMPACT & ASCII)
 // ============================================================================
 
-function formatNoteStep(note: TabNoteEvent): string {
+function formatNoteStep(note: TabNoteEvent, durationBeats?: number): string {
   const fretPart = note.fret === 'x' ? 'x' : String(note.fret);
   const ornPart = note.ornament || '';
-  return `${fretPart}${ornPart}`;
+  const durPart =
+    durationBeats !== undefined && Math.abs(durationBeats - 0.5) > 0.015
+      ? `@${formatDurationBeatsNumber(durationBeats)}`
+      : '';
+  return `${fretPart}${ornPart}${durPart}`;
+}
+
+function formatTabHeaderMeta(block: ParsedTabBlock): string {
+  const instPart = block.instrument !== 'guitar' ? ` ${block.instrument}` : '';
+  const titlePart = block.title ? ` "${block.title}"` : '';
+  const tempoPart = block.explicitRhythmMeta && block.tempo ? ` @${Math.round(block.tempo)}` : '';
+  const tsPart = block.explicitRhythmMeta && block.timeSignature ? ` ${block.timeSignature}` : '';
+  return `${instPart}${titlePart}${tempoPart}${tsPart}`;
 }
 
 /**
@@ -738,6 +925,16 @@ export function serializeTabBlockToCompact(
       continue;
     }
 
+    if (col.isRest || (col.notes.length === 0 && col.durationBeats > 0)) {
+      const durPart =
+        Math.abs(col.durationBeats - 0.5) > 0.015
+          ? `@${formatDurationBeatsNumber(col.durationBeats)}`
+          : '';
+      parts.push(`r${durPart}`);
+      i++;
+      continue;
+    }
+
     if (col.notes.length === 0) {
       i++;
       continue;
@@ -747,19 +944,21 @@ export function serializeTabBlockToCompact(
       const firstNote = col.notes[0];
       const sLabel = block.stringNames[firstNote.stringIndex] || String(firstNote.stringIndex + 1);
       // Group consecutive single-note steps on the same string with '-' or link technique
-      let seq = formatNoteStep(firstNote);
+      let seq = formatNoteStep(firstNote, col.durationBeats);
       let prevNote = firstNote;
       let j = i + 1;
 
       while (
         j < block.columns.length &&
         !block.columns[j].isBarline &&
+        !block.columns[j].isRest &&
         block.columns[j].notes.length === 1 &&
         block.columns[j].notes[0].stringIndex === firstNote.stringIndex
       ) {
-        const nextNote = block.columns[j].notes[0];
+        const nextCol = block.columns[j];
+        const nextNote = nextCol.notes[0];
         const connector = prevNote.linkToNext || '-';
-        seq += `${connector}${formatNoteStep(nextNote)}`;
+        seq += `${connector}${formatNoteStep(nextNote, nextCol.durationBeats)}`;
         prevNote = nextNote;
         j++;
       }
@@ -776,18 +975,21 @@ export function serializeTabBlockToCompact(
         return `${sLabel}:${formatNoteStep(n)}`;
       })
       .join('+');
-    parts.push(`(${chordGroup})`);
+    const durSuffix =
+      Math.abs(col.durationBeats - 0.5) > 0.015
+        ? `@${formatDurationBeatsNumber(col.durationBeats)}`
+        : '';
+    parts.push(`(${chordGroup})${durSuffix}`);
     i++;
   }
 
-  const instPart = block.instrument !== 'guitar' ? ` ${block.instrument}` : '';
-  const titlePart = block.title ? ` "${block.title}"` : '';
+  const headerMeta = formatTabHeaderMeta(block);
   const body = parts.join(' ');
 
   if (options.asInline) {
-    return `[tab${instPart}${titlePart}: ${body}]`;
+    return `[tab${headerMeta}: ${body}]`;
   }
-  return `{tab${instPart}${titlePart}: ${body}}`;
+  return `{tab${headerMeta}: ${body}}`;
 }
 
 /**
@@ -806,8 +1008,17 @@ export function serializeTabBlockToAscii(block: ParsedTabBlock, includeFence: bo
       continue;
     }
 
-    // Compute cell width for this column
-    let cellWidth = 2;
+    // Compute cell width proportionally to durationBeats
+    const rhythmCells = Math.max(1, Math.min(8, Math.round((col.durationBeats || 0.5) * 4)));
+    let cellWidth = Math.max(2, rhythmCells);
+
+    if (col.isRest || col.notes.length === 0) {
+      for (let s = 0; s < stringCount; s++) {
+        rows[s] += '-'.repeat(cellWidth);
+      }
+      continue;
+    }
+
     const cellTextByString = new Map<number, string>();
     for (const n of col.notes) {
       const txt = `${n.fret === 'x' ? 'x' : n.fret}${n.ornament || ''}${n.linkToNext || ''}`;
@@ -830,9 +1041,8 @@ export function serializeTabBlockToAscii(block: ParsedTabBlock, includeFence: bo
   if (!includeFence) {
     return rows.join('\n');
   }
-  const instPart = block.instrument !== 'guitar' ? ` ${block.instrument}` : '';
-  const titlePart = block.title ? ` "${block.title}"` : '';
-  return `\`\`\`tab${instPart}${titlePart}\n${rows.join('\n')}\n\`\`\``;
+  const headerMeta = formatTabHeaderMeta(block);
+  return `\`\`\`tab${headerMeta}\n${rows.join('\n')}\n\`\`\``;
 }
 
 // ============================================================================
@@ -989,6 +1199,10 @@ export function transposeTabsInLyrics(
     if (fenceMatch) {
       const instrument = normalizeTabInstrument(fenceMatch[1]);
       const title = fenceMatch[2]?.trim() || undefined;
+      const { tempo, timeSignature, explicitRhythmMeta } = parseHeaderTempoAndTimeSig(
+        fenceMatch[3],
+        fenceMatch[4]
+      );
       const bodyLines: string[] = [];
       let j = i + 1;
       let closed = false;
@@ -1002,7 +1216,14 @@ export function transposeTabsInLyrics(
       }
 
       if (closed) {
-        const parsed = parseAsciiTabLines(bodyLines, { instrument, title, songTuning });
+        const parsed = parseAsciiTabLines(bodyLines, {
+          instrument,
+          title,
+          tempo,
+          timeSignature,
+          explicitRhythmMeta,
+          songTuning
+        });
         if (parsed) {
           const transposed = transposeTabBlock(parsed, semitones);
           out.push(serializeTabBlockToAscii(transposed, true));
@@ -1031,11 +1252,25 @@ export function transposeTabsInLyrics(
     if (hasInlineTabTokens(line)) {
       const updatedLine = line.replace(
         INLINE_TAB_TOKEN_REGEX,
-        (fullMatch, instRaw?: string, titleRaw?: string, bodyRaw?: string) => {
+        (
+          fullMatch,
+          instRaw?: string,
+          titleRaw?: string,
+          tempoRaw?: string,
+          timeSigRaw?: string,
+          bodyRaw?: string
+        ) => {
           if (!bodyRaw) return fullMatch;
+          const { tempo, timeSignature, explicitRhythmMeta } = parseHeaderTempoAndTimeSig(
+            tempoRaw,
+            timeSigRaw
+          );
           const parsed = parseCompactTabBody(bodyRaw, {
             instrument: normalizeTabInstrument(instRaw),
             title: titleRaw?.trim() || undefined,
+            tempo,
+            timeSignature,
+            explicitRhythmMeta,
             songTuning,
             sourceFormat: 'inline',
             rawSource: fullMatch
@@ -1090,6 +1325,10 @@ export function parseLyricsDocumentBlocks(
     if (fenceMatch) {
       const instrument = fenceMatch[1] ? normalizeTabInstrument(fenceMatch[1]) : undefined;
       const title = fenceMatch[2]?.trim() || undefined;
+      const { tempo, timeSignature, explicitRhythmMeta } = parseHeaderTempoAndTimeSig(
+        fenceMatch[3],
+        fenceMatch[4]
+      );
       const bodyLines: string[] = [];
       let j = i + 1;
       let closed = false;
@@ -1107,6 +1346,9 @@ export function parseLyricsDocumentBlocks(
           id: `tab-block-${tabCounter++}`,
           instrument,
           title,
+          tempo,
+          timeSignature,
+          explicitRhythmMeta,
           songTuning
         });
         if (parsed) {
@@ -1212,11 +1454,18 @@ export function splitLineInlineTabs(
     }
     const inst = normalizeTabInstrument(match[1]);
     const title = match[2]?.trim() || undefined;
-    const body = match[3].trim();
+    const { tempo, timeSignature, explicitRhythmMeta } = parseHeaderTempoAndTimeSig(
+      match[3],
+      match[4]
+    );
+    const body = match[5].trim();
     const parsed = parseCompactTabBody(body, {
       id: `${options.idPrefix || 'inline-tab'}-${tabIdx++}`,
       instrument: inst,
       title,
+      tempo,
+      timeSignature,
+      explicitRhythmMeta,
       songTuning: options.songTuning,
       sourceFormat: 'inline',
       rawSource: match[0]
@@ -1253,6 +1502,20 @@ export interface TabPlacedNote {
   nextY?: number;
 }
 
+export interface TabPlacedRest {
+  columnIndex: number;
+  x: number;
+  y: number;
+  durationBeats: number;
+}
+
+export interface TabPlacedRhythm {
+  columnIndex: number;
+  x: number;
+  durationBeats: number;
+  isRest: boolean;
+}
+
 export interface TabSystemLayout {
   systemIndex: number;
   width: number;
@@ -1265,6 +1528,8 @@ export interface TabSystemLayout {
   barlinesX: number[];
   columnXByGlobalIndex: Record<number, number>;
   notes: TabPlacedNote[];
+  rests: TabPlacedRest[];
+  rhythms: TabPlacedRhythm[];
 }
 
 export interface TabVectorLayout {
@@ -1290,12 +1555,20 @@ export interface TabLayoutOptions {
   labelWidth?: number;
   /** Padding above top string and below bottom string */
   verticalPad?: number;
+  /** Extra space below bottom string for rhythm stems */
+  rhythmTrackHeight?: number;
   /** Gap between wrapped systems */
   systemGap?: number;
   /** Base font size for fret digits */
   fontSize?: number;
   /** Compact inline mode removes extra padding */
   compact?: boolean;
+}
+
+function getColumnWidth(col: TabColumn, stepWidth: number, barWidth: number): number {
+  if (col.isBarline) return barWidth;
+  const ratio = Math.max(0.25, col.durationBeats || 0.5) / 0.5;
+  return stepWidth * Math.max(0.75, Math.min(2.35, Math.sqrt(ratio)));
 }
 
 export function computeTabVectorLayout(
@@ -1309,6 +1582,7 @@ export function computeTabVectorLayout(
   const barWidth = options.barWidth ?? (compact ? 9 : 12);
   const labelWidth = options.labelWidth ?? (compact ? 20 : 26);
   const verticalPad = options.verticalPad ?? (compact ? 8 : 11);
+  const rhythmTrackHeight = options.rhythmTrackHeight ?? 0;
   const systemGap = options.systemGap ?? (compact ? 10 : 14);
   const fontSize = options.fontSize ?? (compact ? 9.5 : 10.5);
   const rightPad = compact ? 8 : 10;
@@ -1327,9 +1601,7 @@ export function computeTabVectorLayout(
 
   for (let i = 0; i < block.columns.length; i++) {
     const col = block.columns[i];
-    const colW = col.isBarline
-      ? barWidth
-      : stepWidth * Math.max(0.85, Math.min(1.6, col.durationBeats / 0.5));
+    const colW = getColumnWidth(col, stepWidth, barWidth);
 
     if (currentIndices.length > 0 && currentX + colW > usableTrackWidth) {
       if (lastBarBreakInBucket > 0) {
@@ -1340,10 +1612,7 @@ export function computeTabVectorLayout(
         currentIndices = overflow;
         currentX = 0;
         for (const oIdx of currentIndices) {
-          const oc = block.columns[oIdx];
-          currentX += oc.isBarline
-            ? barWidth
-            : stepWidth * Math.max(0.85, Math.min(1.6, oc.durationBeats / 0.5));
+          currentX += getColumnWidth(block.columns[oIdx], stepWidth, barWidth);
         }
         lastBarBreakInBucket = -1;
       } else {
@@ -1367,7 +1636,6 @@ export function computeTabVectorLayout(
   }
 
   if (currentIndices.length > 0) {
-    // Trim trailing barline inside bucket if any? Keep closing barline visually via system end
     buckets.push({ indices: currentIndices });
   }
 
@@ -1375,7 +1643,8 @@ export function computeTabVectorLayout(
     buckets.push({ indices: [] });
   }
 
-  const singleSystemHeight = verticalPad * 2 + (stringCount - 1) * stringSpacing;
+  const singleSystemHeight =
+    verticalPad * 2 + (stringCount - 1) * stringSpacing + rhythmTrackHeight;
   const systems: TabSystemLayout[] = [];
   let maxSystemWidth = 0;
 
@@ -1384,10 +1653,13 @@ export function computeTabVectorLayout(
     const sysTopY = topOffset + verticalPad;
     const sysBottomY = sysTopY + (stringCount - 1) * stringSpacing;
     const stringY = Array.from({ length: stringCount }, (_, s) => sysTopY + s * stringSpacing);
+    const centerStaffY = (sysTopY + sysBottomY) / 2;
 
     const barlinesX: number[] = [];
     const columnXByGlobalIndex: Record<number, number> = {};
     const rawPlaced: TabPlacedNote[] = [];
+    const rests: TabPlacedRest[] = [];
+    const rhythms: TabPlacedRhythm[] = [];
 
     let cursorX = labelWidth + stepWidth * 0.45;
     for (const globalIdx of bucket.indices) {
@@ -1398,21 +1670,38 @@ export function computeTabVectorLayout(
         continue;
       }
 
-      const colW = stepWidth * Math.max(0.85, Math.min(1.6, col.durationBeats / 0.5));
+      const colW = getColumnWidth(col, stepWidth, barWidth);
       const centerX = cursorX + colW * 0.35;
       columnXByGlobalIndex[globalIdx] = centerX;
 
-      for (const n of col.notes) {
-        if (n.stringIndex < 0 || n.stringIndex >= stringCount) continue;
-        rawPlaced.push({
+      const isRestCol = Boolean(col.isRest || (col.notes.length === 0 && col.durationBeats > 0));
+      rhythms.push({
+        columnIndex: globalIdx,
+        x: centerX,
+        durationBeats: col.durationBeats || 0.5,
+        isRest: isRestCol
+      });
+
+      if (isRestCol) {
+        rests.push({
           columnIndex: globalIdx,
-          stringIndex: n.stringIndex,
           x: centerX,
-          y: stringY[n.stringIndex],
-          label: n.fret === 'x' ? '×' : String(n.fret),
-          ornament: n.ornament,
-          linkToNext: n.linkToNext
+          y: centerStaffY,
+          durationBeats: col.durationBeats || 0.5
         });
+      } else {
+        for (const n of col.notes) {
+          if (n.stringIndex < 0 || n.stringIndex >= stringCount) continue;
+          rawPlaced.push({
+            columnIndex: globalIdx,
+            stringIndex: n.stringIndex,
+            x: centerX,
+            y: stringY[n.stringIndex],
+            label: n.fret === 'x' ? '×' : String(n.fret),
+            ornament: n.ornament,
+            linkToNext: n.linkToNext
+          });
+        }
       }
 
       cursorX += colW;
@@ -1446,7 +1735,9 @@ export function computeTabVectorLayout(
       stringY,
       barlinesX,
       columnXByGlobalIndex,
-      notes: rawPlaced
+      notes: rawPlaced,
+      rests,
+      rhythms
     });
   });
 
@@ -1487,7 +1778,18 @@ export function parseTabStringOrFence(
     if (fenceMatch && last.startsWith('```')) {
       const instrument = fenceMatch[1] ? normalizeTabInstrument(fenceMatch[1]) : undefined;
       const title = fenceMatch[2]?.trim() || undefined;
-      return parseAsciiTabLines(lines.slice(1, -1), { instrument, title, songTuning });
+      const { tempo, timeSignature, explicitRhythmMeta } = parseHeaderTempoAndTimeSig(
+        fenceMatch[3],
+        fenceMatch[4]
+      );
+      return parseAsciiTabLines(lines.slice(1, -1), {
+        instrument,
+        title,
+        tempo,
+        timeSignature,
+        explicitRhythmMeta,
+        songTuning
+      });
     }
 
     const sotMatch = first.match(/^\{(?:start_of_tab|sot)(?:\s*:\s*(.*?))?\}$/i);

@@ -1,8 +1,10 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  applyAutoBarlinesToColumns,
   computeTabVectorLayout,
   parseAsciiTabLines,
+  parseBeatsPerMeasureFromTimeSig,
   parseCompactTabLine,
   parseLyricsDocumentBlocks,
   serializeTabBlockToAscii,
@@ -126,6 +128,60 @@ describe('Hybrid tablature notation parser & engine', () => {
     assert.ok(svg.includes('<svg'));
     assert.ok(svg.includes('Arpegio'));
     assert.ok(svg.includes('Guitarra'));
+  });
+
+  it('parses and serializes per-note durations, rests, and explicit tempo/timeSignature headers losslessly', () => {
+    const line = '{tab "Frase" @118 3/4: e:0@1-2@0.25 r@0.75 (A:0+e:0)@2 | B:1@1.5 r}';
+    const parsed = parseCompactTabLine(line);
+    assert.ok(parsed);
+    assert.equal(parsed.title, 'Frase');
+    assert.equal(parsed.tempo, 118);
+    assert.equal(parsed.timeSignature, '3/4');
+    assert.equal(parsed.explicitRhythmMeta, true);
+
+    const playable = parsed.columns.filter((c) => !c.isBarline);
+    assert.equal(playable.length, 6);
+    assert.equal(playable[0].durationBeats, 1);
+    assert.equal(playable[1].durationBeats, 0.25);
+    assert.equal(playable[2].isRest, true);
+    assert.equal(playable[2].durationBeats, 0.75);
+    assert.equal(playable[3].notes.length, 2);
+    assert.equal(playable[3].durationBeats, 2);
+    assert.equal(playable[4].durationBeats, 1.5);
+    assert.equal(playable[5].isRest, true);
+    assert.equal(playable[5].durationBeats, 0.5);
+
+    const roundtrip = serializeTabBlockToCompact(parsed);
+    assert.ok(roundtrip.includes('@118 3/4:'));
+    assert.ok(roundtrip.includes('e:0@1-2@0.25'));
+    assert.ok(roundtrip.includes('r@0.75'));
+    assert.ok(roundtrip.includes('(e:0+A:0)@2'));
+
+    // Transposition preserves durations, rests, tempo, and timeSignature
+    const transposed = transposeTabBlock(parsed, 2);
+    const transposedCompact = serializeTabBlockToCompact(transposed);
+    assert.ok(transposedCompact.includes('@118 3/4:'));
+    assert.ok(transposedCompact.includes('r@0.75'));
+    assert.ok(transposedCompact.includes('@2'));
+
+    // Auto-barlines respects quarter-note beats per measure (4/4 = 4, 6/8 = 3)
+    assert.equal(parseBeatsPerMeasureFromTimeSig('6/8'), 3);
+    const barred = applyAutoBarlinesToColumns(
+      [
+        { notes: [{ stringIndex: 0, fret: 0 }], durationBeats: 1 },
+        { notes: [{ stringIndex: 0, fret: 2 }], durationBeats: 1 },
+        { notes: [{ stringIndex: 0, fret: 3 }], durationBeats: 1 },
+        { notes: [{ stringIndex: 0, fret: 5 }], durationBeats: 1 }
+      ],
+      '6/8'
+    );
+    assert.equal(barred.filter((c) => c.isBarline).length, 1);
+    assert.equal(barred[3].isBarline, true);
+
+    // SVG layout exposes rest & rhythm stem positions
+    const layout = computeTabVectorLayout(parsed, { maxWidth: 600, rhythmTrackHeight: 15 });
+    assert.ok(layout.systems[0].rests.length >= 2);
+    assert.equal(layout.systems[0].rhythms.length, 6);
   });
 });
 

@@ -38,6 +38,7 @@ import {
 import { GuitarTabTranscriberModal } from './GuitarTabTranscriberModal';
 import { TabBuilderModal } from './TabBuilderModal';
 import type { ParsedTabBlock } from '../../lib/music/tabNotation';
+import type { TabInsertionTarget } from '../../utils/tabInsertion';
 
 const AudioAnalyzerSection = lazy(() =>
   import('../AudioAnalyzerSection').then((m) => ({ default: m.AudioAnalyzerSection }))
@@ -80,7 +81,8 @@ export interface SongAudioToolsPanelProps {
   tempo: string;
   tuning?: string;
   timeSignature?: string;
-  onInsertTab?: (snippet: string) => void;
+  lyrics?: string;
+  onInsertTab?: (snippet: string, target?: TabInsertionTarget) => void;
   transcriptionEngine: 'backend_gemini' | 'local_whisper';
   onTranscriptionEngineChange: (engine: 'backend_gemini' | 'local_whisper') => void;
   whisperProfile: WhisperModelProfileId;
@@ -144,6 +146,7 @@ export const SongAudioToolsPanel: React.FC<SongAudioToolsPanelProps> = ({
   tempo,
   tuning = 'Estándar (EADGBE)',
   timeSignature = '4/4',
+  lyrics = '',
   onInsertTab,
   transcriptionEngine,
   onTranscriptionEngineChange,
@@ -1053,6 +1056,7 @@ export const SongAudioToolsPanel: React.FC<SongAudioToolsPanelProps> = ({
             tempo={parsedTempoValue}
             timeSignature={timeSignature}
             keySignature={keySignature}
+            lyrics={lyrics}
             songAudioFile={activeAudioFile}
             songAudioUrl={audioUrl}
             songAudioLabel={
@@ -1078,6 +1082,8 @@ export const SongAudioToolsPanel: React.FC<SongAudioToolsPanelProps> = ({
             onClose={() => setIsBuilderFromAudioOpen(false)}
             tuning={tuning}
             tempo={parsedTempoValue}
+            timeSignature={timeSignature}
+            lyrics={lyrics}
             initialTab={builderSeedTab}
             onOpenAudioTranscriber={() => setIsGuitarTabModalOpen(true)}
             onInsertTab={onInsertTab}

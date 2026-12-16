@@ -360,8 +360,13 @@ export function playChordProgression(
 
 export interface TabPlayOptions {
   tempo?: number;
+  timeSignature?: string;
   loop?: boolean;
+  withMetronome?: boolean;
+  countInBars?: number;
+  startColumnIndex?: number;
   onColumnChange?: (columnIndex: number) => void;
+  onBeatTick?: (beatInBar: number, isAccent: boolean) => void;
   onEnded?: () => void;
 }
 
@@ -369,18 +374,68 @@ export interface TabPlaybackHandle {
   stop: () => void;
 }
 
+function scheduleMetronomeClickAt(
+  ctx: AudioContext,
+  destination: AudioNode,
+  when: number,
+  isAccent: boolean
+): void {
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.type = 'triangle';
+  osc.frequency.setValueAtTime(isAccent ? 1240 : 880, when);
+  osc.frequency.exponentialRampToValueAtTime(isAccent ? 620 : 440, when + 0.03);
+
+  gain.gain.setValueAtTime(0.0001, when);
+  gain.gain.linearRampToValueAtTime(isAccent ? 0.22 : 0.12, when + 0.002);
+  gain.gain.exponentialRampToValueAtTime(0.0008, when + 0.045);
+
+  osc.connect(gain);
+  gain.connect(destination);
+  osc.start(when);
+  osc.stop(when + 0.05);
+}
+
+/**
+ * Plays an immediate single metronome tick (useful for Tap-Tempo and Tap-Rhythm feedback).
+ */
+export function playMetronomeClick(isAccent: boolean = false): void {
+  const ctx = getAudioContext();
+  if (!ctx) return;
+  scheduleMetronomeClickAt(ctx, ctx.destination, ctx.currentTime + 0.004, isAccent);
+}
+
+function parseMetronomePulseSpec(timeSignature?: string): { pulseStepBeats: number; pulsesPerBar: number } {
+  const clean = (timeSignature || '4/4').trim();
+  const match = clean.match(/^(\d{1,2})\s*\/\s*(\d{1,2})$/);
+  if (!match) return { pulseStepBeats: 1, pulsesPerBar: 4 };
+  const num = parseInt(match[1], 10);
+  const den = parseInt(match[2], 10);
+  if (den === 8 && num % 3 === 0 && num >= 6) {
+    return { pulseStepBeats: 1.5, pulsesPerBar: Math.max(2, Math.round(num / 3)) };
+  }
+  const quarterBeatsPerBar = Math.max(1, Math.min(12, Math.round(num * (4 / Math.max(1, den)))));
+  return { pulseStepBeats: 1, pulsesPerBar: quarterBeatsPerBar };
+}
+
 /**
  * Plays a parsed tablature block (`ParsedTabBlock`) in real time using Karplus-Strong
  * plucked-string synthesis with bass/guitar/ukulele timbre profiles, slides, bends,
- * legato hammer-ons/pull-offs, and muted hits.
+ * legato hammer-ons/pull-offs, muted hits, rests, exact note durations, and optional metronome.
  */
 export function playTabSequence(
   block: import('../music/tabNotation').ParsedTabBlock,
   options: TabPlayOptions = {}
 ): TabPlaybackHandle {
+  const startFrom = Math.max(0, options.startColumnIndex ?? 0);
   const playableColumns = block.columns
     .map((col, idx) => ({ col, idx }))
-    .filter((item) => !item.col.isBarline && item.col.notes.length > 0);
+    .filter(
+      (item) =>
+        item.idx >= startFrom &&
+        !item.col.isBarline &&
+        (item.col.isRest || item.col.notes.length > 0)
+    );
 
   if (playableColumns.length === 0) {
     options.onEnded?.();
@@ -393,8 +448,15 @@ export function playTabSequence(
     return { stop: () => {} };
   }
 
-  const tempo = Math.max(40, Math.min(240, options.tempo || 96));
+  const resolvedTempo = options.tempo ?? block.tempo ?? 96;
+  const tempo = Math.max(35, Math.min(260, resolvedTempo));
   const beatSec = 60 / tempo;
+  const timeSig = options.timeSignature ?? block.timeSignature ?? '4/4';
+  const { pulseStepBeats, pulsesPerBar } = parseMetronomePulseSpec(timeSig);
+  const pulseSec = beatSec * pulseStepBeats;
+  const withMetronome = Boolean(options.withMetronome);
+  const countInBars = Math.max(0, Math.min(2, options.countInBars ?? 0));
+
   let stopped = false;
   const activeTimers: number[] = [];
 
@@ -406,13 +468,33 @@ export function playTabSequence(
   const isUke = block.instrument === 'ukulele';
   const baseDamping = isBass ? 0.9978 : isUke ? 0.9942 : 0.9962;
 
-  const schedulePass = (passStartTime: number) => {
+  const schedulePass = (passStartTime: number, includeCountIn: boolean) => {
     if (stopped) return;
     let offsetSec = 0;
 
+    if (includeCountIn && countInBars > 0) {
+      const countInPulses = countInBars * pulsesPerBar;
+      for (let b = 0; b < countInPulses; b++) {
+        const beatTime = passStartTime + b * pulseSec;
+        const beatInBar = b % pulsesPerBar;
+        const isAccent = beatInBar === 0;
+        scheduleMetronomeClickAt(ctx, masterGain, beatTime, isAccent);
+        const tickDelayMs = Math.max(0, (beatTime - ctx.currentTime) * 1000);
+        const tId = window.setTimeout(() => {
+          if (!stopped) options.onBeatTick?.(beatInBar, isAccent);
+        }, tickDelayMs);
+        activeTimers.push(tId);
+      }
+      offsetSec += countInPulses * pulseSec;
+    }
+
+    const sequenceStartOffset = offsetSec;
+    let totalSequenceBeats = 0;
+
     for (let p = 0; p < playableColumns.length; p++) {
       const { col, idx } = playableColumns[p];
-      const stepDur = Math.max(0.14, col.durationBeats * beatSec);
+      const durBeats = Math.max(0.125, col.durationBeats || 0.5);
+      const stepDur = Math.max(0.055, durBeats * beatSec);
       const startTime = passStartTime + offsetSec;
       const delayMs = Math.max(0, (startTime - ctx.currentTime) * 1000);
 
@@ -422,13 +504,21 @@ export function playTabSequence(
       }, delayMs);
       activeTimers.push(timer);
 
+      const isRestCol = Boolean(col.isRest || col.notes.length === 0);
+      if (isRestCol) {
+        offsetSec += stepDur;
+        totalSequenceBeats += durBeats;
+        continue;
+      }
+
+      const nextCol = playableColumns[p + 1]?.col;
+      const nextIsRest = Boolean(nextCol && (nextCol.isRest || nextCol.notes.length === 0));
       const perNoteGain = Math.min(0.28, 0.85 / Math.max(1, col.notes.length));
 
       col.notes.forEach((note, nIdx) => {
         const openMidi = block.openMidi[note.stringIndex] ?? 64;
 
         if (note.fret === 'x') {
-          // Short percussive muted pluck
           const mutedFreq = midiToFrequency(openMidi + 2);
           const buf = createKarplusStrongBuffer(ctx, mutedFreq, 0.08, 0.84);
           const src = ctx.createBufferSource();
@@ -445,7 +535,9 @@ export function playTabSequence(
 
         const midi = openMidi + note.fret;
         const freq = midiToFrequency(midi);
-        const ringDur = Math.min(2.2, Math.max(stepDur * 1.45, 0.55));
+        const ringDur = nextIsRest
+          ? Math.min(3.5, Math.max(0.08, stepDur * 0.94))
+          : Math.min(4.2, Math.max(stepDur * 1.15, 0.32));
         const buf = createKarplusStrongBuffer(ctx, freq, ringDur, baseDamping);
         const src = ctx.createBufferSource();
         src.buffer = buf;
@@ -469,7 +561,6 @@ export function playTabSequence(
 
         // Apply pitch glide if this note slides or bends into next note on same string
         if (note.linkToNext === '/' || note.linkToNext === '\\' || note.linkToNext === 'b') {
-          const nextCol = playableColumns[p + 1]?.col;
           const nextSame = nextCol?.notes.find(
             (nn) => nn.stringIndex === note.stringIndex && typeof nn.fret === 'number'
           );
@@ -512,13 +603,30 @@ export function playTabSequence(
       });
 
       offsetSec += stepDur;
+      totalSequenceBeats += durBeats;
+    }
+
+    // Synchronized metronome click across the exact pulses of the tab phrase
+    if (withMetronome && totalSequenceBeats > 0) {
+      const totalClicks = Math.max(1, Math.ceil(totalSequenceBeats / pulseStepBeats - 0.05));
+      for (let b = 0; b < totalClicks; b++) {
+        const beatTime = passStartTime + sequenceStartOffset + b * pulseSec;
+        const beatInBar = b % pulsesPerBar;
+        const isAccent = beatInBar === 0;
+        scheduleMetronomeClickAt(ctx, masterGain, beatTime, isAccent);
+        const tickDelayMs = Math.max(0, (beatTime - ctx.currentTime) * 1000);
+        const tId = window.setTimeout(() => {
+          if (!stopped) options.onBeatTick?.(beatInBar, isAccent);
+        }, tickDelayMs);
+        activeTimers.push(tId);
+      }
     }
 
     const endMs = Math.max(0, (passStartTime + offsetSec - ctx.currentTime) * 1000);
     const endTimer = window.setTimeout(() => {
       if (stopped) return;
       if (options.loop) {
-        schedulePass(ctx.currentTime + 0.05);
+        schedulePass(ctx.currentTime + 0.05, false);
       } else {
         options.onEnded?.();
       }
@@ -526,7 +634,7 @@ export function playTabSequence(
     activeTimers.push(endTimer);
   };
 
-  schedulePass(ctx.currentTime + 0.03);
+  schedulePass(ctx.currentTime + 0.03, true);
 
   return {
     stop: () => {

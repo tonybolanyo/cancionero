@@ -2,6 +2,7 @@ import React, { useEffect, useId, useMemo, useState } from 'react';
 import { Guitar, Plus, RotateCcw, Trash2, Wand2, X } from 'lucide-react';
 import {
   ParsedTabBlock,
+  RHYTHM_DURATION_PRESETS,
   parseTabStringOrFence,
   resolveTabProfile,
   serializeTabBlockToAscii,
@@ -14,6 +15,9 @@ import {
 } from '../../lib/music/tabNotation';
 import { TabDiagramBlock } from '../TabDiagramBlock';
 import { AccessibleModal } from '../modals/AccessibleModal';
+import { TabRhythmControls } from './TabRhythmControls';
+import { TabInsertionLocationPicker } from './TabInsertionLocationPicker';
+import { TabInsertionTarget } from '../../utils/tabInsertion';
 
 export type TabOutputFormat = 'compact-block' | 'inline' | 'ascii-block';
 
@@ -61,7 +65,10 @@ export interface TabBuilderModalProps {
   onClose: () => void;
   tuning: string;
   tempo: number;
-  onInsertTab: (snippet: string) => void;
+  timeSignature?: string;
+  lyrics?: string;
+  cursorOffset?: number;
+  onInsertTab: (snippet: string, target?: TabInsertionTarget) => void;
   initialTab?: ParsedTabBlock | null;
   onOpenAudioTranscriber?: () => void;
 }
@@ -71,10 +78,14 @@ export const TabBuilderModal: React.FC<TabBuilderModalProps> = ({
   onClose,
   tuning,
   tempo,
+  timeSignature = '4/4',
+  lyrics = '',
+  cursorOffset,
   onInsertTab,
   initialTab = null,
   onOpenAudioTranscriber
 }) => {
+  const hasCursorContext = typeof cursorOffset === 'number';
   const [instrument, setInstrument] = useState<TabInstrument>('guitar');
   const [title, setTitle] = useState<string>('Intro');
   const [outputFormat, setOutputFormat] = useState<TabOutputFormat>('compact-block');
@@ -85,6 +96,14 @@ export const TabBuilderModal: React.FC<TabBuilderModalProps> = ({
     { notes: [{ stringIndex: 1, fret: 1 }], durationBeats: 0.5 },
     { notes: [{ stringIndex: 0, fret: 0 }], durationBeats: 0.5 }
   ]);
+  const [activeDurationBeats, setActiveDurationBeats] = useState<number>(0.5);
+  const [builderTempo, setBuilderTempo] = useState<number>(tempo || 96);
+  const [builderTimeSig, setBuilderTimeSig] = useState<string>(timeSignature || '4/4');
+  const [explicitRhythmMeta, setExplicitRhythmMeta] = useState<boolean>(false);
+  const [insertionTarget, setInsertionTarget] = useState<TabInsertionTarget>({
+    kind: hasCursorContext ? 'cursor' : 'song_end'
+  });
+
   const [stackChordMode, setStackChordMode] = useState<boolean>(false);
   const [activeLinkFromPrev, setActiveLinkFromPrev] = useState<TabLinkTechnique | null>(null);
   const [vibratoActive, setVibratoActive] = useState<boolean>(false);
@@ -93,15 +112,28 @@ export const TabBuilderModal: React.FC<TabBuilderModalProps> = ({
   const profile = useMemo(() => resolveTabProfile(instrument, tuning), [instrument, tuning]);
 
   useEffect(() => {
-    if (isOpen && initialTab) {
+    if (!isOpen) return;
+    setInsertionTarget((prev) => {
+      if (prev.kind === 'cursor' && !hasCursorContext) {
+        return { kind: 'song_end' };
+      }
+      return prev;
+    });
+    if (initialTab) {
       setInstrument(initialTab.instrument);
       setTitle(initialTab.title || 'Solo');
+      setBuilderTempo(initialTab.tempo ?? tempo ?? 96);
+      setBuilderTimeSig(initialTab.timeSignature ?? timeSignature ?? '4/4');
+      setExplicitRhythmMeta(Boolean(initialTab.explicitRhythmMeta));
       setColumns(initialTab.columns.map((c) => ({ ...c, notes: c.notes.map((n) => ({ ...n })) })));
       setActiveLinkFromPrev(null);
       setVibratoActive(false);
       setStackChordMode(false);
+    } else {
+      setBuilderTempo(tempo || 96);
+      setBuilderTimeSig(timeSignature || '4/4');
     }
-  }, [isOpen, initialTab]);
+  }, [isOpen, initialTab, tempo, timeSignature, hasCursorContext]);
 
   const switchInstrument = (nextInst: TabInstrument) => {
     const nextProfile = resolveTabProfile(nextInst, tuning);
@@ -169,7 +201,7 @@ export const TabBuilderModal: React.FC<TabBuilderModalProps> = ({
 
       next.push({
         notes: [{ stringIndex, fret, ornament }],
-        durationBeats: 0.5
+        durationBeats: activeDurationBeats
       });
       return next;
     });
@@ -180,6 +212,14 @@ export const TabBuilderModal: React.FC<TabBuilderModalProps> = ({
     if (vibratoActive) {
       setVibratoActive(false);
     }
+  };
+
+  const handleAddRest = () => {
+    setColumns((prev) => [
+      ...prev,
+      { isRest: true, notes: [], durationBeats: activeDurationBeats }
+    ]);
+    setActiveLinkFromPrev(null);
   };
 
   const handleAddBarline = () => {
@@ -205,13 +245,16 @@ export const TabBuilderModal: React.FC<TabBuilderModalProps> = ({
       id: 'builder-preview',
       instrument,
       title: title.trim() || undefined,
+      tempo: builderTempo,
+      timeSignature: builderTimeSig,
+      explicitRhythmMeta,
       stringNames: profile.stringNames,
       openMidi: profile.openMidi,
       columns,
       sourceFormat: outputFormat === 'inline' ? 'inline' : outputFormat === 'ascii-block' ? 'ascii' : 'compact',
       rawSource: ''
     }),
-    [instrument, title, profile, columns, outputFormat]
+    [instrument, title, builderTempo, builderTimeSig, explicitRhythmMeta, profile, columns, outputFormat]
   );
 
   const serializedSnippet = useMemo(() => {
@@ -226,7 +269,7 @@ export const TabBuilderModal: React.FC<TabBuilderModalProps> = ({
 
   const handleConfirmInsert = () => {
     if (!serializedSnippet) return;
-    onInsertTab(serializedSnippet);
+    onInsertTab(serializedSnippet, insertionTarget);
     onClose();
   };
 
@@ -403,6 +446,14 @@ export const TabBuilderModal: React.FC<TabBuilderModalProps> = ({
             <div className="flex items-center gap-1.5">
               <button
                 type="button"
+                onClick={handleAddRest}
+                className="px-2.5 py-1 rounded-md text-xs font-mono bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:border-[var(--accent-border)] hover:text-[var(--accent-primary)] cursor-pointer whitespace-nowrap shrink-0"
+                title="Añadir silencio rítmico con la figura seleccionada"
+              >
+                + Silencio (r)
+              </button>
+              <button
+                type="button"
                 onClick={handleAddBarline}
                 disabled={columns.length === 0 || Boolean(columns[columns.length - 1]?.isBarline)}
                 className="px-2.5 py-1 rounded-md text-xs font-mono bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:border-[var(--accent-border)] hover:text-[var(--accent-primary)] cursor-pointer disabled:opacity-40 whitespace-nowrap shrink-0"
@@ -430,6 +481,31 @@ export const TabBuilderModal: React.FC<TabBuilderModalProps> = ({
                 <Trash2 className="w-3.5 h-3.5" />
               </button>
             </div>
+          </div>
+
+          {/* Active Duration Palette before clicking frets */}
+          <div className="flex flex-wrap items-center gap-1.5 px-2.5 py-2 rounded-xl bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)]">
+            <span className="text-[11px] font-medium text-[var(--text-muted)] mr-1">
+              Duración al pulsar traste / silencio:
+            </span>
+            {RHYTHM_DURATION_PRESETS.filter((p) => p.beats <= 4).map((preset) => {
+              const active = Math.abs(activeDurationBeats - preset.beats) < 0.02;
+              return (
+                <button
+                  key={preset.token}
+                  type="button"
+                  onClick={() => setActiveDurationBeats(preset.beats)}
+                  className={`px-2 py-0.5 rounded text-[11px] font-mono border cursor-pointer transition-colors ${
+                    active
+                      ? 'bg-[var(--accent-primary)] text-[var(--accent-text)] border-[var(--accent-primary)] font-bold'
+                      : 'bg-[var(--bg-surface)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:border-[var(--accent-border)]'
+                  }`}
+                  title={preset.name}
+                >
+                  {preset.glyph} {preset.shortLabel}
+                </button>
+              );
+            })}
           </div>
 
           {/* Row 3: Interactive Fretboard Grid */}
@@ -521,13 +597,53 @@ export const TabBuilderModal: React.FC<TabBuilderModalProps> = ({
             </div>
 
             {columns.length > 0 ? (
-              <TabDiagramBlock tab={previewTabBlock} tempo={tempo} maxWidth={780} />
+              <TabDiagramBlock
+                tab={previewTabBlock}
+                tempo={builderTempo}
+                timeSignature={builderTimeSig}
+                maxWidth={780}
+              />
             ) : (
               <div className="py-6 text-center rounded-xl border border-dashed border-[var(--border-subtle)] text-xs text-[var(--text-muted)]">
                 Pulsa cualquier traste arriba o elige un ejemplo rápido para previsualizar el punteo.
               </div>
             )}
           </div>
+
+          {/* Rhythm & Timing Workbench */}
+          {columns.length > 0 && (
+            <TabRhythmControls
+              columns={columns}
+              onChangeColumns={setColumns}
+              stringNames={profile.stringNames}
+              tempo={builderTempo}
+              onTempoChange={(nextBpm) => {
+                setBuilderTempo(nextBpm);
+                if (nextBpm !== tempo) setExplicitRhythmMeta(true);
+              }}
+              timeSignature={builderTimeSig}
+              onTimeSignatureChange={(nextTs) => {
+                setBuilderTimeSig(nextTs);
+                if (nextTs !== timeSignature) setExplicitRhythmMeta(true);
+              }}
+              explicitRhythmMeta={explicitRhythmMeta}
+              onExplicitRhythmMetaChange={setExplicitRhythmMeta}
+            />
+          )}
+
+          {/* Destination & Role Picker */}
+          {serializedSnippet && (
+            <TabInsertionLocationPicker
+              lyrics={lyrics}
+              cursorOffset={cursorOffset}
+              title={title}
+              onTitleChange={setTitle}
+              target={insertionTarget}
+              onTargetChange={setInsertionTarget}
+              snippetPreview={serializedSnippet}
+              hasCursorContext={hasCursorContext}
+            />
+          )}
 
           {/* Row 5: Generated Markdown Preview */}
           {serializedSnippet && (
@@ -545,7 +661,7 @@ export const TabBuilderModal: React.FC<TabBuilderModalProps> = ({
         {/* Footer */}
         <div className="px-5 py-3 border-t border-[var(--border-subtle)] bg-[var(--bg-surface-subtle)] flex items-center justify-between gap-3">
           <span className="text-[11px] text-[var(--text-muted)] hidden sm:inline">
-            Se insertará en la posición actual del cursor dentro del editor de letra.
+            Se insertará en la ubicación seleccionada dentro de la canción.
           </span>
           <div className="flex items-center gap-2 ml-auto">
             <button

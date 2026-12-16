@@ -99,6 +99,22 @@ export function renderTabSvgMarkup(
       }
     }
 
+    // Rest glyphs
+    for (const rest of sys.rests) {
+      parts.push(
+        `<rect x="${rest.x - 5}" y="${rest.y - 6}" width="10" height="12" rx="2" fill="#ffffff" />`
+      );
+      if (rest.durationBeats >= 1.5) {
+        parts.push(
+          `<rect x="${rest.x - 3.5}" y="${rest.y - 1.5}" width="7" height="2.8" fill="#57534e" />`
+        );
+      } else {
+        parts.push(
+          `<path d="M ${rest.x - 1.4} ${rest.y - 4} L ${rest.x + 1.4} ${rest.y - 1.2} L ${rest.x - 1.4} ${rest.y + 1.4} L ${rest.x + 1.4} ${rest.y + 4}" fill="none" stroke="#57534e" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" />`
+        );
+      }
+    }
+
     // Fret number masks & digits
     for (const note of sys.notes) {
       const boxW = note.label.length > 1 ? 13 : 9.5;

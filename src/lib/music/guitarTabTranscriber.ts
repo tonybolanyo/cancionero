@@ -5,6 +5,8 @@ import {
   TabNoteEvent,
   TabOrnament,
   TabTuningProfile,
+  applyAutoBarlinesToColumns,
+  parseBeatsPerMeasureFromTimeSig,
   parseCompactTabLine,
   resolveTabProfile,
   serializeTabBlockToAscii,
@@ -16,6 +18,7 @@ import { applyGuitarFocusBandFilter, extractAudioFragmentSamples } from '../audi
 
 export type GuitarTabTranscriptionMode = 'solo' | 'arpeggio' | 'auto';
 export type GuitarTabAudioSourceKind = 'stem' | 'fragment';
+export type RhythmQuantizeGrid = 'free' | 'eighth' | 'sixteenth' | 'triplet';
 
 export interface TranscribedTabEvent {
   timeSec: number;
@@ -23,6 +26,7 @@ export interface TranscribedTabEvent {
   midiNotes: number[];
   stringNotes: TabNoteEvent[];
   chordSymbol?: string;
+  isRest?: boolean;
 }
 
 export interface GuitarTabTranscriptionResult {
@@ -51,6 +55,8 @@ export interface LocalGuitarTabTranscribeOptions {
   tuning?: string;
   tempo?: number;
   timeSignature?: string;
+  rhythmQuantize?: RhythmQuantizeGrid;
+  explicitRhythmMeta?: boolean;
   keyHint?: string;
   title?: string;
   startSec?: number;
@@ -83,16 +89,127 @@ function hzToMidiFloat(hz: number): number {
   return 69 + 12 * Math.log2(hz / 440);
 }
 
-function parseBeatsPerMeasure(timeSignature?: string): number {
-  const clean = (timeSignature || '4/4').trim();
-  const match = clean.match(/^(\d{1,2})\s*\/\s*(\d{1,2})$/);
-  if (!match) return 4;
-  const num = parseInt(match[1], 10);
-  const den = parseInt(match[2], 10);
-  if (den === 8 && num % 3 === 0) {
-    return Math.max(2, num / 3); // 6/8 -> 2 dotted beats, 9/8 -> 3, 12/8 -> 4
+function quantizeDurationBeats(beats: number, grid: RhythmQuantizeGrid = 'free'): number {
+  const safe = Math.max(0.2, Math.min(4.0, Number.isFinite(beats) ? beats : 0.5));
+  if (grid === 'eighth') {
+    return Math.max(0.5, Math.min(4.0, Math.round(safe * 2) / 2));
   }
-  return Math.max(2, Math.min(12, num || 4));
+  if (grid === 'sixteenth') {
+    return Math.max(0.25, Math.min(4.0, Math.round(safe * 4) / 4));
+  }
+  if (grid === 'triplet') {
+    const snapped = Math.max(0.33, Math.min(4.0, Math.round(safe * 3) / 3));
+    return Number(snapped.toFixed(2));
+  }
+  // Free: snap gently toward canonical musical values if within 12%, else 2 decimals
+  const canonical = [0.25, 0.33, 0.5, 0.75, 1, 1.5, 2, 3, 4];
+  for (const c of canonical) {
+    if (Math.abs(safe - c) <= Math.max(0.05, c * 0.12)) {
+      return c;
+    }
+  }
+  return Math.max(0.25, Math.min(4.0, Number(safe.toFixed(2))));
+}
+
+/**
+ * Estimates the underlying tempo (BPM) from guitar fragment onsets via inter-onset interval histogram.
+ */
+export function estimateBpmFromAudioSamples(
+  samples: Float32Array,
+  sampleRate: number
+): number | null {
+  if (samples.length < sampleRate * 0.6 || sampleRate <= 0) return null;
+  const onsets = detectPluckedGuitarOnsets(samples, sampleRate);
+  if (onsets.length < 3) return null;
+
+  const minBpm = 62;
+  const maxBpm = 176;
+  const bins = new Float64Array(maxBpm + 1);
+
+  for (let i = 0; i < onsets.length - 1; i++) {
+    for (let j = i + 1; j <= Math.min(onsets.length - 1, i + 4); j++) {
+      const dt = onsets[j] - onsets[i];
+      if (dt < 0.14 || dt > 1.8) continue;
+      const baseBpm = 60 / dt;
+      const candidates = [baseBpm, baseBpm * 2, baseBpm * 0.5];
+      for (const cand of candidates) {
+        if (cand < minBpm || cand > maxBpm) continue;
+        const rounded = Math.round(cand);
+        const weight = j === i + 1 ? 1.5 : 0.75;
+        for (let d = -2; d <= 2; d++) {
+          const b = rounded + d;
+          if (b >= minBpm && b <= maxBpm) {
+            bins[b] += weight * (d === 0 ? 1 : d === 1 || d === -1 ? 0.55 : 0.25);
+          }
+        }
+      }
+    }
+  }
+
+  let bestBpm = 0;
+  let bestScore = 0;
+  for (let b = minBpm; b <= maxBpm; b++) {
+    // Mild bias toward typical guitar tempos (78..132 BPM) when octave-ambiguous
+    const prior = b >= 76 && b <= 134 ? 1.08 : 1.0;
+    const score = bins[b] * prior;
+    if (score > bestScore) {
+      bestScore = score;
+      bestBpm = b;
+    }
+  }
+
+  return bestScore > 0 ? bestBpm : null;
+}
+
+function estimateSegmentSoundingDurationSec(
+  samples: Float32Array,
+  sampleRate: number,
+  startSec: number,
+  nextSec: number
+): number {
+  const maxAvailable = Math.max(0.08, nextSec - startSec);
+  if (maxAvailable <= 0.35) return maxAvailable;
+
+  const startSample = Math.max(0, Math.floor(startSec * sampleRate));
+  const endSample = Math.min(samples.length, Math.floor(nextSec * sampleRate));
+  const hopSamples = Math.max(128, Math.floor(sampleRate * 0.025));
+
+  // Measure initial peak RMS across first ~120ms
+  let peakRms = 0;
+  const peakCheckEnd = Math.min(endSample, startSample + Math.floor(sampleRate * 0.14));
+  for (let pos = startSample; pos < peakCheckEnd; pos += hopSamples) {
+    const winEnd = Math.min(peakCheckEnd, pos + hopSamples);
+    let sq = 0;
+    for (let k = pos; k < winEnd; k++) sq += samples[k] * samples[k];
+    const rms = Math.sqrt(sq / Math.max(1, winEnd - pos));
+    if (rms > peakRms) peakRms = rms;
+  }
+
+  if (peakRms < 0.01) return maxAvailable;
+
+  const silenceThreshold = Math.max(0.005, peakRms * 0.045);
+  let silentStreak = 0;
+  const scanStart = startSample + Math.floor(sampleRate * 0.08);
+  for (let pos = scanStart; pos < endSample; pos += hopSamples) {
+    const winEnd = Math.min(endSample, pos + hopSamples);
+    let sq = 0;
+    for (let k = pos; k < winEnd; k++) sq += samples[k] * samples[k];
+    const rms = Math.sqrt(sq / Math.max(1, winEnd - pos));
+    if (rms < silenceThreshold) {
+      silentStreak++;
+      if (silentStreak >= 3) {
+        const decayEndSec = Math.max(0.12, (pos - hopSamples * 2 - startSample) / sampleRate);
+        if (maxAvailable - decayEndSec >= 0.16) {
+          return decayEndSec;
+        }
+        return maxAvailable;
+      }
+    } else {
+      silentStreak = 0;
+    }
+  }
+
+  return maxAvailable;
 }
 
 /**
@@ -859,6 +976,8 @@ export function buildGuitarTabTranscriptionResult(params: {
   detectedKey?: string;
   tempo: number;
   timeSignature: string;
+  rhythmQuantize?: RhythmQuantizeGrid;
+  explicitRhythmMeta?: boolean;
   tuning: string;
   events: TranscribedTabEvent[];
   chordsUsed?: string[];
@@ -866,49 +985,65 @@ export function buildGuitarTabTranscriptionResult(params: {
   warnings?: string[];
 }): GuitarTabTranscriptionResult {
   const profile = resolveTabProfile('guitar', params.tuning);
-  const safeTempo = Number.isFinite(params.tempo) && params.tempo >= 40 && params.tempo <= 240 ? Math.round(params.tempo) : 96;
-  const beatsPerMeasure = parseBeatsPerMeasure(params.timeSignature);
+  const safeTempo =
+    Number.isFinite(params.tempo) && params.tempo >= 40 && params.tempo <= 240
+      ? Math.round(params.tempo)
+      : 96;
+  const timeSig = (params.timeSignature || '4/4').trim();
+  const beatsPerMeasure = parseBeatsPerMeasureFromTimeSig(timeSig);
   const secPerBeat = 60 / safeTempo;
-  const secPerMeasure = secPerBeat * beatsPerMeasure;
+  const grid: RhythmQuantizeGrid = params.rhythmQuantize || 'free';
 
-  const columns: TabColumn[] = [];
-  let currentMeasureIdx = 0;
+  const rawSteps: TabColumn[] = [];
+  let prevEndSec = 0;
 
-  params.events.forEach((ev, idx) => {
-    if (ev.stringNotes.length === 0) return;
+  for (let idx = 0; idx < params.events.length; idx++) {
+    const ev = params.events[idx];
+    const isExplicitRest = Boolean(ev.isRest) || ev.stringNotes.length === 0;
 
-    const evMeasureIdx = Math.max(0, Math.floor((ev.timeSec + 0.04) / secPerMeasure));
-    if (idx > 0 && evMeasureIdx > currentMeasureIdx && columns.length > 0 && !columns[columns.length - 1].isBarline) {
-      columns.push({ isBarline: true, notes: [], durationBeats: 0 });
-      currentMeasureIdx = evMeasureIdx;
-    }
-
-    const durationBeats = Math.max(0.25, Math.min(2.0, Number(((ev.durationSec || secPerBeat * 0.5) / secPerBeat).toFixed(2))));
-    columns.push({
-      notes: ev.stringNotes.map((n) => ({
-        stringIndex: Math.max(0, Math.min(profile.stringNames.length - 1, n.stringIndex)),
-        fret: n.fret === 'x' ? 'x' : Math.max(0, Math.min(24, Math.round(n.fret))),
-        linkToNext: n.linkToNext,
-        ornament: n.ornament
-      })),
-      durationBeats
-    });
-  });
-
-  // Fallback barlines every 8 steps if events lacked timestamps across measures
-  const hasBarlines = columns.some((c) => c.isBarline);
-  if (!hasBarlines && columns.length > 8) {
-    const withBars: TabColumn[] = [];
-    let count = 0;
-    for (const col of columns) {
-      withBars.push(col);
-      count++;
-      if (count % 8 === 0 && count < columns.length) {
-        withBars.push({ isBarline: true, notes: [], durationBeats: 0 });
+    // Insert rest if there is a clear silent gap before this event
+    if (ev.timeSec > prevEndSec) {
+      const gapSec = ev.timeSec - prevEndSec;
+      const gapThreshold = rawSteps.length === 0 ? secPerBeat * 0.35 : secPerBeat * 0.28;
+      if (gapSec >= gapThreshold) {
+        const restBeats = quantizeDurationBeats(gapSec / secPerBeat, grid);
+        rawSteps.push({
+          isRest: true,
+          notes: [],
+          durationBeats: restBeats
+        });
       }
     }
-    columns.splice(0, columns.length, ...withBars);
+
+    const rawDurSec = Math.max(0.08, ev.durationSec || secPerBeat * 0.5);
+    const durBeats = quantizeDurationBeats(rawDurSec / secPerBeat, grid);
+
+    if (isExplicitRest) {
+      rawSteps.push({
+        isRest: true,
+        notes: [],
+        durationBeats: durBeats
+      });
+    } else {
+      rawSteps.push({
+        notes: ev.stringNotes.map((n) => ({
+          stringIndex: Math.max(0, Math.min(profile.stringNames.length - 1, n.stringIndex)),
+          fret: n.fret === 'x' ? 'x' : Math.max(0, Math.min(24, Math.round(n.fret))),
+          linkToNext: n.linkToNext,
+          ornament: n.ornament
+        })),
+        durationBeats: durBeats
+      });
+    }
+
+    prevEndSec = Math.max(prevEndSec, ev.timeSec + rawDurSec);
   }
+
+  const totalBeats = rawSteps.reduce((acc, c) => acc + (c.durationBeats || 0.5), 0);
+  const columns: TabColumn[] =
+    totalBeats >= beatsPerMeasure + 0.05
+      ? applyAutoBarlinesToColumns(rawSteps, timeSig)
+      : rawSteps;
 
   const finalTitle =
     params.title?.trim() || (params.mode === 'arpeggio' ? 'Arpegio' : 'Solo');
@@ -917,6 +1052,9 @@ export function buildGuitarTabTranscriptionResult(params: {
     id: `tab-transcribed-${Date.now()}`,
     instrument: 'guitar',
     title: finalTitle,
+    tempo: safeTempo,
+    timeSignature: timeSig,
+    explicitRhythmMeta: Boolean(params.explicitRhythmMeta),
     stringNames: profile.stringNames,
     openMidi: profile.openMidi,
     columns,
@@ -942,6 +1080,9 @@ export function buildGuitarTabTranscriptionResult(params: {
   const chordLine = chordsUsed.length > 0 ? chordsUsed.map((c) => `[${c}]`).join(' ') : '';
   const chordAnnotatedSnippet = chordLine ? `${chordLine}\n${compactSnippet}` : compactSnippet;
 
+  const noteCount = columns.filter((c) => !c.isBarline && !c.isRest).length;
+  const restCount = columns.filter((c) => !c.isBarline && c.isRest).length;
+
   return {
     mode: params.mode,
     engine: params.engine,
@@ -949,7 +1090,7 @@ export function buildGuitarTabTranscriptionResult(params: {
     title: finalTitle,
     detectedKey: params.detectedKey,
     tempo: safeTempo,
-    timeSignature: params.timeSignature || '4/4',
+    timeSignature: timeSig,
     tuning: profile.label,
     tabBlock,
     compactSnippet,
@@ -960,7 +1101,9 @@ export function buildGuitarTabTranscriptionResult(params: {
     events: params.events,
     notesSummary:
       params.notesSummary ||
-      `${columns.filter((c) => !c.isBarline).length} notas/pasos transcritos en modo ${params.mode === 'arpeggio' ? 'arpegio' : 'solo'}.`,
+      `${noteCount} notas/pasos${restCount > 0 ? ` y ${restCount} silencios` : ''} transcritos en modo ${
+        params.mode === 'arpeggio' ? 'arpegio' : 'solo'
+      }.`,
     warnings: params.warnings || []
   };
 }
@@ -998,7 +1141,7 @@ export function transcribeAudioSamplesToGuitarTab(
       : classifySoloVsArpeggio(conditioned, sampleRate, onsetTimes, profile);
 
   // Measure-window chord detection for arpeggio mode
-  const beatsPerBar = parseBeatsPerMeasure(timeSignature);
+  const beatsPerBar = parseBeatsPerMeasureFromTimeSig(timeSignature);
   const barSec = (60 / tempo) * beatsPerBar;
   const chordByBarIdx = new Map<number, string>();
   const detectedChordsOrdered: string[] = [];
@@ -1033,7 +1176,8 @@ export function transcribeAudioSamplesToGuitarTab(
   for (let i = 0; i < limitedOnsets.length; i++) {
     const startSec = limitedOnsets[i];
     const nextSec = i + 1 < limitedOnsets.length ? limitedOnsets[i + 1] : totalSec;
-    const durationSec = Math.max(0.08, Math.min(1.8, nextSec - startSec));
+    const soundingSec = estimateSegmentSoundingDurationSec(conditioned, sampleRate, startSec, nextSec);
+    const durationSec = Math.max(0.08, Math.min(4.5, soundingSec));
 
     const startSample = Math.max(0, Math.floor(startSec * sampleRate));
     // Limit pitch analysis window to at most 0.42s so subsequent notes don't bleed in
@@ -1076,6 +1220,8 @@ export function transcribeAudioSamplesToGuitarTab(
     detectedKey: options.keyHint,
     tempo,
     timeSignature,
+    rhythmQuantize: options.rhythmQuantize,
+    explicitRhythmMeta: options.explicitRhythmMeta,
     tuning,
     events,
     chordsUsed: detectedChordsOrdered,
@@ -1155,6 +1301,8 @@ export function normalizeGeminiGuitarTabResponse(
     tuning: string;
     tempoHint: number;
     timeSignatureHint: string;
+    rhythmQuantize?: RhythmQuantizeGrid;
+    explicitRhythmMeta?: boolean;
     keyHint?: string;
     titleHint?: string;
   }
@@ -1210,11 +1358,6 @@ export function normalizeGeminiGuitarTabResponse(
         }
       }
 
-      if (notesList.length === 0) continue;
-      // Deduplicate by stringIndex
-      const uniqueByString = new Map<number, TabNoteEvent>();
-      for (const note of notesList) uniqueByString.set(note.stringIndex, note);
-
       const durBeats =
         typeof step.durationBeats === 'number' && step.durationBeats > 0
           ? Math.min(4, Math.max(0.25, step.durationBeats))
@@ -1223,6 +1366,23 @@ export function normalizeGeminiGuitarTabResponse(
         typeof step.timeSec === 'number' && Number.isFinite(step.timeSec) && step.timeSec >= 0
           ? step.timeSec
           : runningTimeSec;
+
+      if (notesList.length === 0) {
+        events.push({
+          timeSec: tSec,
+          durationSec: durBeats * secPerBeat,
+          midiNotes: [],
+          stringNotes: [],
+          isRest: true,
+          chordSymbol: step.chordSymbol?.trim() || undefined
+        });
+        runningTimeSec = tSec + durBeats * secPerBeat;
+        continue;
+      }
+
+      // Deduplicate by stringIndex
+      const uniqueByString = new Map<number, TabNoteEvent>();
+      for (const note of notesList) uniqueByString.set(note.stringIndex, note);
 
       events.push({
         timeSec: tSec,
@@ -1244,16 +1404,27 @@ export function normalizeGeminiGuitarTabResponse(
     if (parsed) {
       let t = 0;
       for (const col of parsed.columns) {
-        if (col.isBarline || col.notes.length === 0) continue;
-        events.push({
-          timeSec: t,
-          durationSec: (col.durationBeats || 0.5) * secPerBeat,
-          midiNotes: col.notes
-            .filter((n) => typeof n.fret === 'number')
-            .map((n) => profile.openMidi[n.stringIndex] + (n.fret as number)),
-          stringNotes: col.notes
-        });
-        t += (col.durationBeats || 0.5) * secPerBeat;
+        if (col.isBarline) continue;
+        const durSec = (col.durationBeats || 0.5) * secPerBeat;
+        if (col.isRest || col.notes.length === 0) {
+          events.push({
+            timeSec: t,
+            durationSec: durSec,
+            midiNotes: [],
+            stringNotes: [],
+            isRest: true
+          });
+        } else {
+          events.push({
+            timeSec: t,
+            durationSec: durSec,
+            midiNotes: col.notes
+              .filter((n) => typeof n.fret === 'number')
+              .map((n) => profile.openMidi[n.stringIndex] + (n.fret as number)),
+            stringNotes: col.notes
+          });
+        }
+        t += durSec;
       }
     }
   }
@@ -1266,6 +1437,8 @@ export function normalizeGeminiGuitarTabResponse(
     detectedKey: raw.detectedKey || options.keyHint,
     tempo,
     timeSignature,
+    rhythmQuantize: options.rhythmQuantize,
+    explicitRhythmMeta: options.explicitRhythmMeta,
     tuning: options.tuning,
     events,
     chordsUsed: Array.isArray(raw.chordsUsed) ? raw.chordsUsed : undefined,

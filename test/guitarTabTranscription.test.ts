@@ -6,6 +6,7 @@ import {
   sliceAudioBufferToWavFile
 } from '../src/lib/audio/wavEncoder';
 import {
+  estimateBpmFromAudioSamples,
   normalizeGeminiGuitarTabResponse,
   transcribeAudioSamplesToGuitarTab
 } from '../src/lib/music/guitarTabTranscriber';
@@ -191,6 +192,47 @@ describe('Guitar Solo & Arpeggio DSP Transcriber', () => {
     assert.ok(firstNote);
     assert.equal(firstNote.stringIndex, 5);
     assert.equal(firstNote.fret, 0);
+  });
+
+  it('captures varied note durations, silent rest gaps, quantize grids, and fragment BPM', () => {
+    const sr = 22050;
+    // 120 BPM => 1 beat = 0.5s. Play quarter (0.5s), silent rest (0.5s), half note (1.0s), two eighths (0.25s)
+    const silenceHalfSec = new Float32Array(Math.floor(0.5 * sr));
+    const phrasePcm = concatSegments([
+      synthPluckedNote(64, 0.48, sr),
+      silenceHalfSec,
+      synthPluckedNote(67, 0.96, sr),
+      synthPluckedNote(69, 0.25, sr),
+      synthPluckedNote(71, 0.48, sr)
+    ]);
+
+    const res = transcribeAudioSamplesToGuitarTab(phrasePcm, sr, {
+      mode: 'solo',
+      tempo: 120,
+      timeSignature: '4/4',
+      rhythmQuantize: 'eighth',
+      explicitRhythmMeta: true,
+      title: 'Frase Medida'
+    });
+
+    assert.ok(res.compactSnippet.includes('@120 4/4:'));
+    const restCols = res.tabBlock.columns.filter((c) => !c.isBarline && c.isRest);
+    assert.ok(restCols.length >= 1, 'Expected at least one silence rest column');
+    const noteCols = res.tabBlock.columns.filter((c) => !c.isBarline && !c.isRest);
+    assert.ok(noteCols.some((c) => c.durationBeats >= 1.5), 'Expected longer note duration preserved');
+
+    // Steady quarter pulses at 100 BPM (0.6s apart) -> estimateBpmFromAudioSamples near 100 BPM
+    const pulseSamples = concatSegments([
+      synthPluckedNote(64, 0.3, sr),
+      new Float32Array(Math.floor(0.3 * sr)),
+      synthPluckedNote(67, 0.3, sr),
+      new Float32Array(Math.floor(0.3 * sr)),
+      synthPluckedNote(69, 0.3, sr),
+      new Float32Array(Math.floor(0.3 * sr)),
+      synthPluckedNote(67, 0.3, sr)
+    ]);
+    const estimated = estimateBpmFromAudioSamples(pulseSamples, sr);
+    assert.ok(estimated !== null && estimated >= 90 && estimated <= 110, `Expected ~100 BPM, got ${estimated}`);
   });
 });
 

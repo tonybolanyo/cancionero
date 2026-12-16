@@ -24,6 +24,7 @@ export interface SongDetailLyricsRendererProps {
   chordPosition: 'above' | 'inline';
   fontSize: 'sm' | 'base' | 'lg';
   tempo?: number;
+  timeSignature?: string;
   tuning?: string;
   capoFret?: number;
   sectionProgressions: SectionProgression[];
@@ -40,6 +41,7 @@ export const SongDetailLyricsRenderer: React.FC<SongDetailLyricsRendererProps> =
   chordPosition,
   fontSize,
   tempo = 96,
+  timeSignature = '4/4',
   tuning,
   capoFret = 0,
   sectionProgressions,
@@ -279,7 +281,14 @@ export const SongDetailLyricsRenderer: React.FC<SongDetailLyricsRendererProps> =
             capoFret > 0 && block.tab.instrument !== 'bass'
               ? transposeTabBlock(block.tab, -capoFret)
               : block.tab;
-          return <TabDiagramBlock key={block.tab.id || idx} tab={displayedTab} tempo={tempo} />;
+          return (
+            <TabDiagramBlock
+              key={block.tab.id || idx}
+              tab={displayedTab}
+              tempo={tempo}
+              timeSignature={timeSignature}
+            />
+          );
         }
 
         const line = block.rawLine;
@@ -324,6 +333,7 @@ export const SongDetailLyricsRenderer: React.FC<SongDetailLyricsRendererProps> =
                       key={`tab-${fIdx}`}
                       tab={displayedTab}
                       tempo={tempo}
+                      timeSignature={timeSignature}
                       compact
                     />
                   );
