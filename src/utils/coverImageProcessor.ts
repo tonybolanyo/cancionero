@@ -10,7 +10,7 @@ import {
   sanitizeAlbumSlug,
   type ProcessedAlbumCoverResult
 } from './albumCover';
-import { isServerCookieAuthActive } from './authConfig';
+import { isRuntimeAuthorVerified, isServerCookieAuthActive } from './authConfig';
 
 const ALLOWED_IMAGE_MIME_TYPES = new Set([
   'image/jpeg',
@@ -266,7 +266,7 @@ export async function processAlbumCoverFile(
   }
 
   const cleanToken = token?.trim();
-  const canTryServer = isServerCookieAuthActive() || Boolean(cleanToken);
+  const canTryServer = (isServerCookieAuthActive() && isRuntimeAuthorVerified()) || Boolean(cleanToken);
 
   if (canTryServer) {
     try {
@@ -330,7 +330,7 @@ export async function persistCoverFilesLocallyOnServer(
   deletePaths: string[] = [],
   token?: string | null
 ): Promise<boolean> {
-  if (!isServerCookieAuthActive() && !token?.trim()) {
+  if (!(isServerCookieAuthActive() && isRuntimeAuthorVerified()) && !token?.trim()) {
     return false;
   }
 

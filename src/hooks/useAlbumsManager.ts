@@ -3,7 +3,7 @@ import { Album, AlbumCoverCommitPayload } from '../types/album';
 import { Song } from '../types/song';
 import { StorageService } from '../services/storageService';
 import { AtomicCommitFile, GitHubSyncService } from '../services/githubSyncService';
-import { isServerCookieAuthActive } from '../utils/authConfig';
+import { isRuntimeAuthorVerified, isServerCookieAuthActive } from '../utils/authConfig';
 import { ToastData } from '../components/GitNotificationToast';
 import { collectCoverRepoPaths, registerSessionCoverPreviews, sanitizeAlbumSlug } from '../utils/albumCover';
 import { persistCoverFilesLocallyOnServer } from '../utils/coverImageProcessor';
@@ -99,7 +99,8 @@ export function useAlbumsManager({
     extraCoverFiles: AtomicCommitFile[] = [],
     deletedCoverPaths: string[] = []
   ) => {
-    if (!GitHubSyncService.isAutoCommitEnabled() || (!token && !isServerCookieAuthActive())) {
+    const canPushWithCookie = isServerCookieAuthActive() && isRuntimeAuthorVerified();
+    if (!isAuthor || !GitHubSyncService.isAutoCommitEnabled() || (!token && !canPushWithCookie)) {
       return;
     }
 
@@ -536,7 +537,8 @@ export function useAlbumsManager({
       message: `El álbum "${album.title}" ha sido eliminado de la discografía.`
     });
 
-    if (GitHubSyncService.isAutoCommitEnabled() && (token || isServerCookieAuthActive())) {
+    const canPushWithCookie = isServerCookieAuthActive() && isRuntimeAuthorVerified();
+    if (isAuthor && GitHubSyncService.isAutoCommitEnabled() && (token || canPushWithCookie)) {
       const remoteConfig = GitHubSyncService.getRemoteConfig(userLogin);
       void GitHubSyncService.pushMetadataFiles(
         `delete(album): eliminar álbum "${album.title}"`,

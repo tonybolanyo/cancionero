@@ -53,12 +53,30 @@ export const ScaleDictionaryPage: React.FC = () => {
     }));
   };
 
+  const resolveDictionaryScaleId = useCallback((rawId: string): string => {
+    const aliases: Record<string, string> = {
+      minor: 'natural-minor',
+      minorPentatonic: 'pentatonic-minor',
+      majorPentatonic: 'pentatonic-major',
+      harmonicMinor: 'harmonic-minor',
+      melodicMinor: 'natural-minor',
+      diminished: 'harmonic-minor',
+      wholeTone: 'lydian'
+    };
+    const mapped = aliases[rawId] || rawId;
+    if (getScaleEntry(mapped)) {
+      return mapped;
+    }
+    return allScales[0] || 'pentatonic-minor';
+  }, [allScales]);
+
   const handleScaleSelect = (scaleId: string) => {
-    setSelectedScale(scaleId);
+    const resolvedId = resolveDictionaryScaleId(scaleId);
+    setSelectedScale(resolvedId);
     setSelectedPosition(0);
     setExpandedScales(prev => ({
       ...prev,
-      [scaleId]: true
+      [resolvedId]: true
     }));
   };
 
@@ -281,7 +299,7 @@ export const ScaleDictionaryPage: React.FC = () => {
                         <ScaleFretboard
                           position={selectedScaleData.positions[selectedPosition]}
                           scaleId={selectedScale || ''}
-                          rootNote={selectedScale?.split('-')[0] || 'C'}
+                          rootNote={baseNote || 'C'}
                           showFretNumbers={true}
                         />
                       </div>
@@ -322,7 +340,7 @@ export const ScaleDictionaryPage: React.FC = () => {
                   sourceType="key"
                   sourceValue={baseNote}
                   onSelectScale={(scaleId) => {
-                    handleScaleSelect(`${baseNote}-${scaleId}`);
+                    handleScaleSelect(scaleId);
                     handleTabChange('explorer');
                   }}
                   maxSuggestions={5}
@@ -335,15 +353,18 @@ export const ScaleDictionaryPage: React.FC = () => {
                   </h3>
                   <div className="space-y-3">
                     {[
-                      { progression: ['C', 'F', 'G'], name: 'Pop/Rock Clásico' },
-                      { progression: ['Am', 'F', 'C', 'G'], name: 'Indie/Alternativo' },
-                      { progression: ['Em', 'Am', 'D', 'G'], name: 'Folk/Acústico' },
-                      { progression: ['Dm', 'F', 'C', 'G'], name: 'Clásico Español' }
+                      { progression: ['C', 'F', 'G'], name: 'Pop/Rock Clásico', root: 'C', scaleId: 'major' },
+                      { progression: ['Am', 'F', 'C', 'G'], name: 'Indie/Alternativo', root: 'A', scaleId: 'natural-minor' },
+                      { progression: ['Em', 'Am', 'D', 'G'], name: 'Folk/Acústico', root: 'E', scaleId: 'natural-minor' },
+                      { progression: ['Dm', 'F', 'C', 'G'], name: 'Clásico Español', root: 'D', scaleId: 'natural-minor' }
                     ].map((item, idx) => (
                       <button
                         key={idx}
+                        type="button"
                         onClick={() => {
-                          handleScaleSelect('minor');
+                          setBaseNote(item.root);
+                          handleScaleSelect(item.scaleId);
+                          handleTabChange('explorer');
                         }}
                         className="w-full p-4 bg-[var(--bg-surface-subtle)] hover:bg-[var(--bg-hover)] rounded-xl border border-[var(--border-subtle)] hover:border-[var(--accent-border)] transition-all text-left cursor-pointer"
                       >

@@ -909,6 +909,59 @@ describe('CAL-06: Atomic Git Data API commits, sync reentrancy lock & SHA/timest
     const decoded = base64ToUtf8(encoded);
     assert.equal(decoded, largePayload);
   });
+
+  it('skips authenticated /api/github/* proxy calls when server cookie mode is active without verified runtime author session', async () => {
+    setRuntimeAuthorSession(false, null);
+    setServerCookieAuthActive(true);
+
+    const requestedUrls: string[] = [];
+    const remoteSong = makeSong({ id: 'tema-publico', title: 'Tema Público' });
+    const remoteAlbum = {
+      id: 'album-publico',
+      title: 'Álbum Público',
+      artist: 'Tony',
+      year: '2025',
+      tracks: []
+    };
+
+    global.fetch = (async (input: string | URL | Request) => {
+      const url = String(input);
+      requestedUrls.push(url);
+      if (url.includes('catalog.json')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => [remoteSong]
+        } as unknown as Response;
+      }
+      if (url.includes('albums.json')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => [remoteAlbum]
+        } as unknown as Response;
+      }
+      return { ok: false, status: 404, json: async () => ({}) } as Response;
+    }) as typeof fetch;
+
+    const catalogRes = await GitHubSyncService.syncCatalogFromRemote(null, {
+      owner: 'tonygb',
+      repo: 'cancionero',
+      branch: 'main'
+    });
+    const albumsRes = await GitHubSyncService.syncAlbumsFromRemote(null, {
+      owner: 'tonygb',
+      repo: 'cancionero',
+      branch: 'main'
+    });
+
+    assert.equal(catalogRes.success, true);
+    assert.equal(albumsRes.success, true);
+    assert.equal(
+      requestedUrls.some((u) => u.includes('/api/github/catalog') || u.includes('/api/github/json-file')),
+      false
+    );
+  });
 });
 
 

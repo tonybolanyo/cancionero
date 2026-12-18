@@ -1647,7 +1647,11 @@ Reglas estrictas:
         store: false
       });
 
-      const parsed = JSON.parse(interaction.output_text || '{}');
+      const rawText = (interaction.output_text || '{}')
+        .trim()
+        .replace(/^```(?:json)?\s*/i, '')
+        .replace(/```\s*$/, '');
+      const parsed = JSON.parse(rawText || '{}');
 
       return res.json({
         success: true,
@@ -1726,11 +1730,14 @@ Reglas estrictas:
       return next();
     }
     const catalogPath = path.resolve(__dirname, 'catalog.json');
+    if (!fs.existsSync(catalogPath)) {
+      return res.status(404).json({ success: false, error: 'catalog.json not found' });
+    }
     res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
     res.setHeader('Pragma', 'no-cache');
     res.setHeader('Expires', '0');
     res.setHeader('Content-Type', 'application/json');
-    res.sendFile(catalogPath);
+    return res.sendFile(catalogPath);
   });
 
   for (const jsonFileName of ['albums.json', 'setlists.json'] as const) {

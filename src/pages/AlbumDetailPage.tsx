@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import {
   Disc,
   Calendar,
@@ -76,6 +76,44 @@ export const AlbumDetailPage: React.FC<AlbumDetailPageProps> = ({
   const [isBatchAddOpen, setIsBatchAddOpen] = useState(false);
   const [playingTrackId, setPlayingTrackId] = useState<string | null>(null);
   const [audioElement, setAudioElement] = useState<HTMLAudioElement | null>(null);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+
+  const stopActiveAudio = React.useCallback((target?: HTMLAudioElement | null) => {
+    const audioToStop = target ?? audioRef.current;
+    if (audioToStop) {
+      audioToStop.onerror = null;
+      audioToStop.onended = null;
+      try {
+        audioToStop.pause();
+        audioToStop.removeAttribute('src');
+        audioToStop.load();
+      } catch {
+        // Ignore cleanup errors on detached audio elements
+      }
+      if (audioRef.current === audioToStop) {
+        audioRef.current = null;
+      }
+    }
+    setPlayingTrackId(null);
+    setAudioElement(null);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (audioRef.current) {
+        audioRef.current.onerror = null;
+        audioRef.current.onended = null;
+        try {
+          audioRef.current.pause();
+          audioRef.current.removeAttribute('src');
+          audioRef.current.load();
+        } catch {
+          // Ignore unmount cleanup errors
+        }
+        audioRef.current = null;
+      }
+    };
+  }, [album.id]);
 
   // Songbook PDF (Atril) export state
   const [isExportingSongbook, setIsExportingSongbook] = useState(false);
@@ -119,7 +157,9 @@ export const AlbumDetailPage: React.FC<AlbumDetailPageProps> = ({
 
   const handleCopyLink = () => {
     if (typeof window !== 'undefined') {
-      navigator.clipboard.writeText(window.location.href);
+      if (navigator.clipboard?.writeText) {
+        void navigator.clipboard.writeText(window.location.href).catch(() => {});
+      }
       setCopiedLink(true);
       setTimeout(() => setCopiedLink(false), 2000);
     }
@@ -129,37 +169,34 @@ export const AlbumDetailPage: React.FC<AlbumDetailPageProps> = ({
     if (!isValidPlayableAudioUrl(audioUrl)) return;
 
     if (playingTrackId === trackId && audioElement) {
-      audioElement.pause();
-      setPlayingTrackId(null);
-      setAudioElement(null);
+      stopActiveAudio(audioElement);
       return;
     }
 
-    if (audioElement) {
-      audioElement.pause();
+    if (audioRef.current || audioElement) {
+      stopActiveAudio(audioRef.current || audioElement);
     }
 
     try {
       const audio = new Audio(audioUrl);
+      audioRef.current = audio;
       audio.onerror = () => {
         console.warn('Audio preview playback error for track:', trackId);
-        setPlayingTrackId(null);
-        setAudioElement(null);
+        stopActiveAudio(audio);
       };
       audio.onended = () => {
-        setPlayingTrackId(null);
-        setAudioElement(null);
+        stopActiveAudio(audio);
       };
       audio.play().then(() => {
         setPlayingTrackId(trackId);
         setAudioElement(audio);
       }).catch(err => {
         console.warn('Error playing audio preview', err);
-        setPlayingTrackId(null);
-        setAudioElement(null);
+        stopActiveAudio(audio);
       });
     } catch (err) {
       console.warn('Could not initialize audio player', err);
+      stopActiveAudio();
     }
   };
 

@@ -168,7 +168,9 @@ export const VersionHistory: React.FC<VersionHistoryProps> = ({
 
   const handleCopyMarkdown = () => {
     if (!selectedRecord) return;
-    navigator.clipboard.writeText(selectedRecord.markdown);
+    if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+      void navigator.clipboard.writeText(selectedRecord.markdown).catch(() => {});
+    }
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };

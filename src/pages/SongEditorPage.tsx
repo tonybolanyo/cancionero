@@ -29,7 +29,7 @@ import { normalizeMonth } from '../utils/releaseDate';
 import { applyTabInsertion, TabInsertionTarget } from '../utils/tabInsertion';
 import { GitHubSyncService, PushResult } from '../services/githubSyncService';
 import { StorageService } from '../services/storageService';
-import { isServerCookieAuthActive } from '../utils/authConfig';
+import { isRuntimeAuthorVerified, isServerCookieAuthActive } from '../utils/authConfig';
 import { useAuth } from '../context/AuthContext';
 import { AuthorAccessGuard } from '../components/AuthorAccessGuard';
 import { GoogleDriveService } from '../services/googleDriveService';
@@ -1098,7 +1098,7 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
       const canPush =
         pushToGitHub &&
         GitHubSyncService.isAutoCommitEnabled() &&
-        (isAuthenticated || Boolean(token?.trim()) || isServerCookieAuthActive());
+        (isAuthenticated || Boolean(token?.trim()) || (isServerCookieAuthActive() && isRuntimeAuthorVerified()));
 
       if (canPush) {
         setIsPushing(true);

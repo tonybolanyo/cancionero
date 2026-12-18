@@ -13,14 +13,71 @@ export const MAX_AUDIO_UPLOAD_BYTES = MAX_AUDIO_FILE_BYTES; // 200 MB server upl
 
 export { ALLOWED_AUDIO_EXTENSIONS, ALLOWED_AUDIO_MIMES, normalizeAudioMimeType };
 
+const GEMINI_MODEL_ALIAS_MAP: Record<string, string> = {
+  flash: 'gemini-4-hydrogen',
+  'gemini flash': 'gemini-4-hydrogen',
+  'gemini 4 flash': 'gemini-4-hydrogen',
+  hydrogen: 'gemini-4-hydrogen',
+  'gemini hydrogen': 'gemini-4-hydrogen',
+  'gemini 4 hydrogen': 'gemini-4-hydrogen',
+  lite: 'gemini-3.5-flash-lite',
+  'flash lite': 'gemini-3.5-flash-lite',
+  'gemini lite': 'gemini-3.5-flash-lite',
+  'gemini 3.5 flash lite': 'gemini-3.5-flash-lite',
+  pro: 'gemini-4-neon',
+  'gemini 4': 'gemini-4-neon',
+  neon: 'gemini-4-neon',
+  'gemini neon': 'gemini-4-neon',
+  'gemini 4 neon': 'gemini-4-neon',
+  carbon: 'gemini-4-carbon',
+  'gemini carbon': 'gemini-4-carbon',
+  'gemini 4 carbon': 'gemini-4-carbon',
+  argon: 'gemini-4-argon',
+  'gemini argon': 'gemini-4-argon',
+  'gemini 4 argon': 'gemini-4-argon',
+  transcribe: 'gemini-3.5-transcribe',
+  'gemini transcribe': 'gemini-3.5-transcribe'
+};
+
+const DEPRECATED_GEMINI_MODELS = new Set([
+  'gemini-1.5-flash',
+  'gemini-1.5-pro',
+  'gemini-pro',
+  'lyria-realtime-exp'
+]);
+
+export function normalizeGeminiModelAlias(
+  rawModel?: string,
+  fallback: string = DEFAULT_GEMINI_AUDIO_MODEL
+): string {
+  const trimmed = (rawModel || '').trim();
+  if (!trimmed) {
+    return fallback;
+  }
+
+  const normalizedKey = trimmed.toLowerCase().replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').trim();
+  const hyphenKey = trimmed.toLowerCase().replace(/\s+/g, '-');
+
+  if (DEPRECATED_GEMINI_MODELS.has(hyphenKey)) {
+    return fallback;
+  }
+
+  if (GEMINI_MODEL_ALIAS_MAP[normalizedKey]) {
+    return GEMINI_MODEL_ALIAS_MAP[normalizedKey];
+  }
+
+  return trimmed;
+}
+
 export function resolveGeminiAudioModel(env: NodeJS.ProcessEnv = process.env): string {
-  const configured = (env.GEMINI_AUDIO_MODEL || '').trim();
-  return configured || DEFAULT_GEMINI_AUDIO_MODEL;
+  return normalizeGeminiModelAlias(env.GEMINI_AUDIO_MODEL, DEFAULT_GEMINI_AUDIO_MODEL);
 }
 
 export function resolveGeminiTranscribeModel(env: NodeJS.ProcessEnv = process.env): string {
-  const configured = (env.GEMINI_TRANSCRIBE_MODEL || env.GEMINI_AUDIO_MODEL || '').trim();
-  return configured || DEFAULT_GEMINI_AUDIO_MODEL;
+  return normalizeGeminiModelAlias(
+    env.GEMINI_TRANSCRIBE_MODEL || env.GEMINI_AUDIO_MODEL,
+    DEFAULT_GEMINI_AUDIO_MODEL
+  );
 }
 
 export function resolveInlineAudioLimitBytes(env: NodeJS.ProcessEnv = process.env): number {

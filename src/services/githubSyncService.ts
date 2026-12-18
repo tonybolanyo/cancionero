@@ -2,7 +2,11 @@ import { Song, SavedSetlist } from '../types/song';
 import { Album } from '../types/album';
 import { StorageService } from './storageService';
 import { songToMarkdown } from '../utils/markdownParser';
-import { AUTHORIZED_GITHUB_USER, isServerCookieAuthActive } from '../utils/authConfig';
+import {
+  AUTHORIZED_GITHUB_USER,
+  isRuntimeAuthorVerified,
+  isServerCookieAuthActive
+} from '../utils/authConfig';
 import { resolveAppUrl } from '../utils/appUrl';
 import {
   sanitizeRemoteAlbums,
@@ -544,7 +548,7 @@ export class GitHubSyncService {
       } catch (err) {
         console.warn('Sync via authenticated GitHub API failed, checking fallbacks:', err);
       }
-    } else if (isServerCookieAuthActive()) {
+    } else if (isServerCookieAuthActive() && isRuntimeAuthorVerified()) {
       try {
         const proxyHeaders: Record<string, string> = {
           Accept: 'application/json',
@@ -910,7 +914,7 @@ export class GitHubSyncService {
       } catch {
         // continue to fallbacks
       }
-    } else if (isServerCookieAuthActive()) {
+    } else if (isServerCookieAuthActive() && isRuntimeAuthorVerified()) {
       try {
         const query = new URLSearchParams({
           owner: config.owner,
@@ -1165,7 +1169,7 @@ export class GitHubSyncService {
     const filesToCommit = Array.from(dedupMap.values());
 
     if (!cleanToken) {
-      if (isServerCookieAuthActive()) {
+      if (isServerCookieAuthActive() && isRuntimeAuthorVerified()) {
         try {
           const proxyRes = await fetch(resolveAppUrl('api/github/push'), {
             method: 'POST',
@@ -1822,7 +1826,7 @@ export class GitHubSyncService {
   ): Promise<boolean> {
     const config = customConfig || this.getRemoteConfig();
     if (!token?.trim()) {
-      if (!isServerCookieAuthActive()) return false;
+      if (!isServerCookieAuthActive() || !isRuntimeAuthorVerified()) return false;
       try {
         const res = await fetch(resolveAppUrl('api/github/delete-file'), {
           method: 'POST',

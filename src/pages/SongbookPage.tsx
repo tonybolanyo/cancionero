@@ -24,7 +24,7 @@ import { PageBackNav } from '../components/routing/PageBackNav';
 import { useAuth } from '../context/AuthContext';
 import { StorageService } from '../services/storageService';
 import { GitHubSyncService } from '../services/githubSyncService';
-import { isServerCookieAuthActive } from '../utils/authConfig';
+import { isRuntimeAuthorVerified, isServerCookieAuthActive } from '../utils/authConfig';
 import { StageModeOverlay } from '../components/StageModeOverlay';
 import { formatYearMonth } from '../utils/releaseDate';
 
@@ -194,7 +194,7 @@ export const SongbookPage: React.FC<SongbookPageProps> = ({
     setFeedbackMessage(`Repertorio "${trimmedName}" guardado.`);
     setTimeout(() => setFeedbackMessage(null), 2600);
 
-    if (isAuthor && GitHubSyncService.isAutoCommitEnabled() && (token || isServerCookieAuthActive())) {
+    if (isAuthor && GitHubSyncService.isAutoCommitEnabled() && (token || (isServerCookieAuthActive() && isRuntimeAuthorVerified()))) {
       void GitHubSyncService.pushMetadataFiles(
         `feat(setlists): guardar repertorio "${trimmedName}"`,
         token,
@@ -226,7 +226,7 @@ export const SongbookPage: React.FC<SongbookPageProps> = ({
     if (activeSetlistId === id) {
       setActiveSetlistId(null);
     }
-    if (isAuthor && GitHubSyncService.isAutoCommitEnabled() && (token || isServerCookieAuthActive())) {
+    if (isAuthor && GitHubSyncService.isAutoCommitEnabled() && (token || (isServerCookieAuthActive() && isRuntimeAuthorVerified()))) {
       void GitHubSyncService.pushMetadataFiles(
         `delete(setlists): eliminar repertorio "${target?.name || id}"`,
         token,

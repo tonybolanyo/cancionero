@@ -5,7 +5,7 @@ import { Album, AlbumTrack } from '../types/album';
 import { StorageService } from '../services/storageService';
 import { GitHubSyncService } from '../services/githubSyncService';
 import { useAuth } from '../context/AuthContext';
-import { isServerCookieAuthActive } from '../utils/authConfig';
+import { isRuntimeAuthorVerified, isServerCookieAuthActive } from '../utils/authConfig';
 import { resolveAppUrl } from '../utils/appUrl';
 import { AccessibleModal } from './modals/AccessibleModal';
 import { buildUniqueSlugForSong, slugifySongTitle } from '../utils/songSlug';
@@ -421,7 +421,7 @@ export const SpotifyAlbumImportWorkspace: React.FC<SpotifyAlbumImportWorkspacePr
       const updatedSongsCatalog = StorageService.getSongs();
 
       // Execute ONE atomic commit (songs/*.md + catalog.json + albums.json + setlists.json)
-      if ((isAuthenticated || token || isServerCookieAuthActive()) && isAuthor) {
+      if ((isAuthenticated || token || (isServerCookieAuthActive() && isRuntimeAuthorVerified())) && isAuthor) {
         try {
           await GitHubSyncService.pushFullCatalog(
             updatedSongsCatalog,

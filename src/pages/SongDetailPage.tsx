@@ -597,7 +597,9 @@ export const SongDetailPage: React.FC<SongDetailPageProps> = ({
   const handleCopyLyrics = () => {
     const transposed = transposeLyrics(song.lyrics, semitones, accidentalPreference);
     const textToCopy = showChords ? transposed : stripChordsFromText(transposed);
-    navigator.clipboard.writeText(textToCopy);
+    if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+      void navigator.clipboard.writeText(textToCopy).catch(() => {});
+    }
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
@@ -1282,7 +1284,9 @@ export const SongDetailPage: React.FC<SongDetailPageProps> = ({
               <span className="text-xs font-mono text-[var(--text-muted)]">songs/{song.id}.md</span>
               <button
                 onClick={() => {
-                  navigator.clipboard.writeText(songToMarkdown(song));
+                  if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+                    void navigator.clipboard.writeText(songToMarkdown(song)).catch(() => {});
+                  }
                   setCopied(true);
                   setTimeout(() => setCopied(false), 2000);
                 }}

@@ -212,7 +212,9 @@ export const SyncedLyrics: React.FC<SyncedLyricsProps> = ({
   const handleCopyRawLrc = () => {
     if (lines.length === 0) return;
     const lrcText = serializeToLrc(lines, metadata);
-    navigator.clipboard.writeText(lrcText);
+    if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+      void navigator.clipboard.writeText(lrcText).catch(() => {});
+    }
     setCopiedRaw(true);
     setTimeout(() => setCopiedRaw(false), 2000);
   };

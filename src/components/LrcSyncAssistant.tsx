@@ -472,7 +472,9 @@ export const LrcSyncAssistant: React.FC<LrcSyncAssistantProps> = ({
       title: metadata?.title || songTitle,
       artist: metadata?.artist || songArtist
     });
-    navigator.clipboard.writeText(text);
+    if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+      void navigator.clipboard.writeText(text).catch(() => {});
+    }
     setCopiedLrc(true);
     window.setTimeout(() => setCopiedLrc(false), 2000);
   };

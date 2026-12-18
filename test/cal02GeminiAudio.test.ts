@@ -51,6 +51,29 @@ describe('CAL-02: Gemini audio model resolution and MIME normalization', () => {
     );
   });
 
+  it('normalizes shorthand model aliases and rejects deprecated model names', () => {
+    assert.equal(
+      resolveGeminiAudioModel({ GEMINI_AUDIO_MODEL: 'Flash' } as unknown as NodeJS.ProcessEnv),
+      'gemini-4-hydrogen'
+    );
+    assert.equal(
+      resolveGeminiAudioModel({ GEMINI_AUDIO_MODEL: 'gemini-pro' } as unknown as NodeJS.ProcessEnv),
+      DEFAULT_GEMINI_AUDIO_MODEL
+    );
+    assert.equal(
+      resolveGeminiAudioModel({ GEMINI_AUDIO_MODEL: 'gemini-1.5-flash' } as unknown as NodeJS.ProcessEnv),
+      DEFAULT_GEMINI_AUDIO_MODEL
+    );
+    assert.equal(
+      resolveGeminiAudioModel({ GEMINI_AUDIO_MODEL: 'Flash Lite' } as unknown as NodeJS.ProcessEnv),
+      'gemini-3.5-flash-lite'
+    );
+    assert.equal(
+      resolveGeminiTranscribeModel({ GEMINI_TRANSCRIBE_MODEL: 'Transcribe' } as unknown as NodeJS.ProcessEnv),
+      'gemini-3.5-transcribe'
+    );
+  });
+
   it('normalizes common audio MIME types and extensions cleanly', () => {
     assert.equal(normalizeAudioMimeType('audio/mp3', 'demo.mp3'), 'audio/mpeg');
     assert.equal(normalizeAudioMimeType('audio/x-wav; charset=binary', 'demo.wav'), 'audio/wav');
