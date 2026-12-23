@@ -1,20 +1,29 @@
-# Cloudflare Pages configuration for Cancionero de versos perdidos (0 €/mes free tier)
+# Cloudflare Worker with Static Assets configuration (0 €/mes free tier)
+# Compatible directly with Cloudflare Dashboard "Workers & Pages" (`npx wrangler deploy`)
 # Docs: docs/deployment/CLOUDFLARE_ZERO_COST.md
 
 name = "cancionero-versos-perdidos"
-pages_build_output_dir = "dist"
+main = "worker.ts"
 compatibility_date = "2026-01-15"
 compatibility_flags = ["nodejs_compat"]
 
-# Optional zero-egress R2 bucket for public/private audio demos & optimized covers (10 GB free)
-# 1. Run: npx wrangler r2 bucket create cancionero-audio
-# 2. Uncomment the block below and configure bucket name in Cloudflare Pages dashboard.
+# Serves ./dist directly from Cloudflare's edge (0 Worker invocations for static files)
+# and executes worker.ts only for /api/* routes.
+[assets]
+directory = "./dist"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+run_worker_first = ["/api/*", "/catalog.json"]
+
+# Optional zero-egress R2 bucket for public audio demos & covers (10 GB free)
+# 1. Create bucket "cancionero-audio" in Cloudflare Dashboard (or `npx wrangler r2 bucket create cancionero-audio`)
+# 2. Uncomment the block below or bind AUDIO_BUCKET in Dashboard -> Settings -> Bindings
 # [[r2_buckets]]
 # binding = "AUDIO_BUCKET"
 # bucket_name = "cancionero-audio"
 
-# Configure secrets via Cloudflare Dashboard or CLI (never commit real values):
-#   npx wrangler pages secret put SPOTIFY_CLIENT_ID
-#   npx wrangler pages secret put SPOTIFY_CLIENT_SECRET
-#   npx wrangler pages secret put GEMINI_API_KEY
-#   npx wrangler pages secret put GITHUB_SESSION_SECRET
+# Configure secrets via Cloudflare Dashboard (Settings -> Variables and Secrets) or CLI (never commit values):
+#   npx wrangler secret put SPOTIFY_CLIENT_ID
+#   npx wrangler secret put SPOTIFY_CLIENT_SECRET
+#   npx wrangler secret put GEMINI_API_KEY
+#   npx wrangler secret put GITHUB_SESSION_SECRET
