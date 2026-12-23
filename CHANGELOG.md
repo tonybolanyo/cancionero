@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.34.0] - 2026-12-23
+
+### 🎉 Features
+
+- add RSS feed generation, CI workflow, and deployment docs ([a162c7b](../../commit/a162c7b)) - Tony G. Bolaño
+
+---
+
 ## [2.33.1] - 2026-12-18
 
 ### 🐛 Bug Fixes
@@ -12,9 +20,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - improve robust clipboard access, sync checks, and AI parsing ([195af33](../../commit/195af33)) - Tony G. Bolaño
 
 ---
-
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [2.33.0] - 2026-12-16
 
@@ -25,9 +30,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
-
 ## [2.32.0] - 2026-12-16
 
 ### 🔄 Other Changes
@@ -36,9 +38,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
-
 ## [2.31.0] - 2026-12-16
 
 ### 🔄 Other Changes
@@ -46,9 +45,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - feat ([6d928e4](../../commit/6d928e4)) - tabs): add rhythm stems and time signature support to tabs (Tony G. Bolaño
 
 ---
-
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [2.30.6] - 2026-12-15
 
@@ -59,9 +55,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
-
 ## [2.30.5] - 2026-12-15
 
 ### 🎉 Features
@@ -69,9 +62,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - actualizar canción "3. No es contigo" ([311e764](../../commit/311e764)) - Tony G. Bolaño
 
 ---
-
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [2.30.4] - 2026-12-15
 
@@ -81,9 +71,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
-
 ## [2.30.3] - 2026-12-15
 
 ### 🎉 Features
@@ -91,9 +78,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - actualizar canción "3. No es contigo" ([cfc9842](../../commit/cfc9842)) - Tony G. Bolaño
 
 ---
-
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [2.30.2] - 2026-12-15
 
@@ -103,9 +87,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
-
 ## [2.30.1] - 2026-12-15
 
 ### 🎉 Features
@@ -113,9 +94,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - nueva composición en el cancionero ([b06287e](../../commit/b06287e)) - Tony G. Bolaño
 
 ---
-
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [2.30.0] - 2026-12-15
 
@@ -125,9 +103,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
-
 ## [2.29.0] - 2026-12-15
 
 ### 🎉 Features
@@ -136,9 +111,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
-
 ## [2.28.1] - 2026-12-15
 
 ### 🎉 Features
@@ -146,9 +118,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - actualizar canción "Canción de Autor Clásica" ([8ab9b31](../../commit/8ab9b31)) - Tony G. Bolaño
 
 ---
-
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [2.28.0] - 2026-12-15
 
@@ -159,9 +128,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
-
 ## [2.27.1] - 2026-12-13
 
 ### 🎉 Features
@@ -169,9 +135,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - actualizar canción "Canción de Autor Clásica" ([f904e0e](../../commit/f904e0e)) - Tony G. Bolaño
 
 ---
-
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [2.27.0] - 2026-12-12
 
@@ -181,9 +144,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
-
 ## [2.26.0] - 2026-12-12
 
 ### 🎉 Features
@@ -191,9 +151,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - add tab notation parser, renderer, and builder components ([3d47ab7](../../commit/3d47ab7)) - Tony G. Bolaño
 
 ---
-
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [2.25.0] - 2026-12-11
 
@@ -203,9 +160,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
-
 ## [2.24.0] - 2026-12-11
 
 ### 🔄 Other Changes
@@ -213,9 +167,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - feat ([eac30a8](../../commit/eac30a8)) - catalog): add month support to song and album release dates (Tony G. Bolaño
 
 ---
-
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [2.23.0] - 2026-12-11
 
@@ -226,9 +177,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
-
 ## [2.22.47] - 2026-12-10
 
 ### 🎉 Features
@@ -237,9 +185,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - nueva composición en el cancionero ([b36c390](../../commit/b36c390)) - Tony G. Bolaño
 
 ---
-
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [2.22.46] - 2026-12-10
 
@@ -250,9 +195,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
-
 ## [2.22.45] - 2026-12-10
 
 ### 🎉 Features
@@ -261,9 +203,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
-
 ## [2.22.44] - 2026-12-10
 
 ### 🎉 Features
@@ -271,9 +210,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - nueva composición en el cancionero ([b1cd481](../../commit/b1cd481)) - Tony G. Bolaño
 
 ---
-
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [2.22.43] - 2026-12-10
 
@@ -284,9 +220,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
-
 ## [2.22.42] - 2026-12-10
 
 ### 🎉 Features
@@ -295,9 +228,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
-
 ## [2.22.41] - 2026-12-10
 
 ### 🎉 Features
@@ -305,9 +235,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - nueva composición en el cancionero ([42efd31](../../commit/42efd31)) - Tony G. Bolaño
 
 ---
-
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [2.22.40] - 2026-12-10
 
@@ -318,9 +245,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
-
 ## [2.22.39] - 2026-12-10
 
 ### 🎉 Features
@@ -328,9 +252,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - nueva composición en el cancionero ([ed1a655](../../commit/ed1a655)) - Tony G. Bolaño
 
 ---
-
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [2.22.38] - 2026-12-10
 
@@ -340,9 +261,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
-
 ## [2.22.37] - 2026-12-10
 
 ### 🎉 Features
@@ -350,9 +268,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - nueva composición en el cancionero ([f9b0be4](../../commit/f9b0be4)) - Tony G. Bolaño
 
 ---
-
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [2.22.36] - 2026-12-10
 
@@ -362,9 +277,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
-
 ## [2.22.35] - 2026-12-10
 
 ### 🔄 Other Changes
@@ -372,9 +284,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - feat ([b26dac1](../../commit/b26dac1)) - sync): [df7e4f4] chore: songs added (Tony G. Bolaño
 
 ---
-
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [2.22.34] - 2026-12-09
 
@@ -384,9 +293,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
-
 ## [2.22.33] - 2026-12-09
 
 ### 🎉 Features
@@ -394,9 +300,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - nueva composición en el cancionero ([b891aee](../../commit/b891aee)) - Tony G. Bolaño
 
 ---
-
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [2.22.32] - 2026-12-09
 
@@ -407,9 +310,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
-
 ## [2.22.31] - 2026-12-09
 
 ### 🎉 Features
@@ -418,9 +318,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - nueva composición en el cancionero ([408bb1b](../../commit/408bb1b)) - Tony G. Bolaño
 
 ---
-
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [2.22.30] - 2026-12-09
 
@@ -431,9 +328,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
-
 ## [2.22.29] - 2026-12-09
 
 ### 🎉 Features
@@ -442,9 +336,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - nueva composición en el cancionero ([bb0bd21](../../commit/bb0bd21)) - Tony G. Bolaño
 
 ---
-
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [2.22.28] - 2026-12-09
 
@@ -455,9 +346,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
-
 ## [2.22.27] - 2026-12-09
 
 ### 🎉 Features
@@ -466,9 +354,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
-
 ## [2.22.26] - 2026-12-09
 
 ### 🎉 Features
@@ -476,9 +361,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - nueva composición en el cancionero ([deaa55b](../../commit/deaa55b)) - Tony G. Bolaño
 
 ---
-
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [2.22.25] - 2026-12-09
 
@@ -489,9 +371,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
-
 ## [2.22.24] - 2026-12-09
 
 ### 🎉 Features
@@ -499,9 +378,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - nueva composición en el cancionero ([c71afec](../../commit/c71afec)) - Tony G. Bolaño
 
 ---
-
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [2.22.23] - 2026-12-09
 
@@ -512,9 +388,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
-
 ## [2.22.22] - 2026-12-09
 
 ### 🎉 Features
@@ -522,9 +395,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - nueva composición en el cancionero ([d2cdd30](../../commit/d2cdd30)) - Tony G. Bolaño
 
 ---
-
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [2.22.21] - 2026-12-09
 
@@ -534,9 +404,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
-
 ## [2.22.20] - 2026-12-09
 
 ### 🎉 Features
@@ -544,9 +411,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - nueva composición en el cancionero ([43016dd](../../commit/43016dd)) - Tony G. Bolaño
 
 ---
-
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [2.22.19] - 2026-12-09
 
@@ -556,9 +420,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
-
 ## [2.22.18] - 2026-12-09
 
 ### 🔄 Other Changes
@@ -566,9 +427,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - fix ([954d172](../../commit/954d172)) - git): filter non-existent files before deletion and show push toasts (Tony G. Bolaño
 
 ---
-
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [2.22.17] - 2026-12-09
 
@@ -578,9 +436,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
-
 ## [2.22.16] - 2026-12-09
 
 ### 🎉 Features
@@ -589,9 +444,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
-
 ## [2.22.15] - 2026-12-09
 
 ### 🔄 Other Changes
@@ -599,9 +451,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - feat ([78c2f33](../../commit/78c2f33)) - sync): [e394998] chore: added Carmen (Tony G. Bolaño
 
 ---
-
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [2.22.14] - 2026-12-09
 
@@ -616,9 +465,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
-
 ## [2.22.13] - 2026-12-09
 
 ### 🔄 Other Changes
@@ -628,9 +474,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - delete: eliminar canción "La niña de los libros" ([400d91c](../../commit/400d91c)) - songs/cancion-1796143909806.md) (Tony G. Bolaño
 
 ---
-
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [2.22.12] - 2026-12-09
 
@@ -642,9 +485,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - delete: eliminar canción "El enanito impotente" ([6bc93e7](../../commit/6bc93e7)) - songs/cancion-1793618828515.md) (Tony G. Bolaño
 
 ---
-
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [2.22.11] - 2026-12-09
 
@@ -659,9 +499,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
-
 ## [2.22.10] - 2026-12-09
 
 ### 🔄 Other Changes
@@ -669,9 +506,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - delete: eliminar canción "Compañera" ([11f30bd](../../commit/11f30bd)) - songs/cancion-1795526575419.md) (Tony G. Bolaño
 
 ---
-
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [2.22.9] - 2026-12-08
 
@@ -681,9 +515,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
-
 ## [2.22.8] - 2026-12-08
 
 ### 🔄 Other Changes
@@ -691,9 +522,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - feat ([e1120f6](../../commit/e1120f6)) - album): guardar álbum "Subterráneo" (Tony G. Bolaño
 
 ---
-
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [2.22.7] - 2026-12-08
 
@@ -704,9 +532,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
-
 ## [2.22.6] - 2026-12-08
 
 ### 🎉 Features
@@ -715,9 +540,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - nueva composición en el cancionero ([728ef18](../../commit/728ef18)) - Tony G. Bolaño
 
 ---
-
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [2.22.5] - 2026-12-08
 
@@ -728,9 +550,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
-
 ## [2.22.4] - 2026-12-08
 
 ### 🎉 Features
@@ -739,9 +558,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - nueva composición en el cancionero ([26497f4](../../commit/26497f4)) - Tony G. Bolaño
 
 ---
-
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [2.22.3] - 2026-12-08
 
@@ -752,9 +568,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
-
 ## [2.22.2] - 2026-12-08
 
 ### 🎉 Features
@@ -762,9 +575,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - nueva composición en el cancionero ([0a5f5c6](../../commit/0a5f5c6)) - Tony G. Bolaño
 
 ---
-
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [2.22.1] - 2026-12-08
 
@@ -774,9 +584,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
-
 ## [2.22.0] - 2026-12-08
 
 ### 🎉 Features
@@ -785,9 +592,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
-
 ## [2.21.0] - 2026-12-08
 
 ### 🎉 Features
@@ -795,9 +599,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - add new songs and optimize deployment ([d323c46](../../commit/d323c46)) - Tony G. Bolaño
 
 ---
-
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [2.20.13] - 2026-12-08
 
@@ -811,9 +612,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
-
 ## [2.20.12] - 2026-12-08
 
 ### 🎉 Features
@@ -823,9 +621,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
-
 ## [2.20.11] - 2026-12-08
 
 ### 🎉 Features
@@ -833,9 +628,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - nueva composición en el cancionero ([fad108f](../../commit/fad108f)) - Tony G. Bolaño
 
 ---
-
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [2.20.10] - 2026-12-08
 
@@ -846,9 +638,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
-
 ## [2.20.9] - 2026-12-08
 
 ### 🎉 Features
@@ -856,9 +645,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - nueva composición en el cancionero ([eaf03d8](../../commit/eaf03d8)) - Tony G. Bolaño
 
 ---
-
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [2.20.8] - 2026-12-08
 
@@ -868,9 +654,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
-
 ## [2.20.7] - 2026-12-08
 
 ### 🎉 Features
@@ -879,9 +662,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
-
 ## [2.20.6] - 2026-12-08
 
 ### 🎉 Features
@@ -889,9 +669,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - nueva composición en el cancionero ([32e190f](../../commit/32e190f)) - Tony G. Bolaño
 
 ---
-
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [2.20.5] - 2026-12-08
 
@@ -905,9 +682,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
-
 ## [2.20.4] - 2026-12-08
 
 ### 🎉 Features
@@ -916,9 +690,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - nueva composición en el cancionero ([a84c9ff](../../commit/a84c9ff)) - Tony G. Bolaño
 
 ---
-
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [2.20.3] - 2026-12-08
 
@@ -929,9 +700,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
-
 ## [2.20.2] - 2026-12-08
 
 ### 🎉 Features
@@ -940,9 +708,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
-
 ## [2.20.1] - 2026-12-08
 
 ### 🎉 Features
@@ -950,9 +715,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - nueva composición en el cancionero ([6bc4e5c](../../commit/6bc4e5c)) - Tony G. Bolaño
 
 ---
-
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [2.20.0] - 2026-12-08
 
@@ -1029,9 +791,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
-
 ## [2.19.1] - 2026-12-04
 
 ### 🔄 Other Changes
@@ -1040,9 +799,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
-
 ## [2.19.0] - 2026-12-04
 
 ### 🎉 Features
@@ -1050,9 +806,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - add support for markdown documentation rendering ([ba805f7](../../commit/ba805f7)) - Tony G. Bolaño
 
 ---
-
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [2.18.1] - 2026-12-04
 
@@ -1066,9 +819,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
-
 ## [2.18.0] - 2026-12-04
 
 ### 🎉 Features
@@ -1076,9 +826,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - implement chord voicing resolution logic ([a184074](../../commit/a184074)) - Tony G. Bolaño
 
 ---
-
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [2.17.0] - 2026-12-04
 
@@ -1088,9 +835,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
-
 ## [2.16.0] - 2026-12-03
 
 ### 🔄 Other Changes
@@ -1098,9 +842,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - feat ([5f835b4](../../commit/5f835b4)) - sync): [38f6b0c] feat: update songs (Tony G. Bolaño
 
 ---
-
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [2.15.0] - 2026-12-03
 
@@ -1110,9 +851,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
-
 ## [2.14.0] - 2026-12-03
 
 ### 🎉 Features
@@ -1120,9 +858,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - actualizar canción "La niña de los libros" ([39e947b](../../commit/39e947b)) - Tony G. Bolaño
 
 ---
-
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [2.13.0] - 2026-12-03
 
@@ -1144,9 +879,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
-
 ## [2.12.0] - 2026-12-03
 
 ### 🎉 Features
@@ -1165,9 +897,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
-
 ## [2.11.0] - 2026-12-01
 
 ### 🎉 Features
@@ -1179,9 +908,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - feat ([d02dfdb](../../commit/d02dfdb)) - sync): [a40ddbe] No se qué es (Tony G. Bolaño
 
 ---
-
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [2.10.0] - 2026-12-01
 
@@ -1196,9 +922,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
-
 ## [2.9.0] - 2026-12-01
 
 ### 🎉 Features
@@ -1206,9 +929,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - actualizar canción "Veintitrés y treinta y dos" ([1588f12](../../commit/1588f12)) - Tony G. Bolaño
 
 ---
-
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [2.8.0] - 2026-12-01
 
@@ -1218,9 +938,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
-
 ## [2.7.0] - 2026-12-01
 
 ### 🎉 Features
@@ -1228,9 +945,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - actualizar canción "Imagina" ([be3a1a8](../../commit/be3a1a8)) - Tony G. Bolaño
 
 ---
-
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [2.6.0] - 2026-12-01
 
@@ -1245,9 +959,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
-
 ## [2.5.0] - 2026-12-01
 
 ### 🎉 Features
@@ -1260,9 +971,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
-
 ## [2.4.0] - 2026-12-01
 
 ### 🔄 Other Changes
@@ -1270,9 +978,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - feat ([2528d61](../../commit/2528d61)) - sync): [1df1a36] feat: new song vasos y risas (Tony G. Bolaño
 
 ---
-
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [2.3.0] - 2026-12-01
 
@@ -1285,9 +990,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - feat ([662e33d](../../commit/662e33d)) - album): guardar álbum "El lugar al que volver" (Tony G. Bolaño
 
 ---
-
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [2.2.0] - 2026-12-01
 
@@ -1307,9 +1009,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
-
 ## [2.1.1] - 2026-12-01
 
 ### 🐛 Bug Fixes
@@ -1324,9 +1023,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
-
 ## [2.1.0] - 2026-12-01
 
 ### 🎉 Features
@@ -1338,9 +1034,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - feat ([b88cbf9](../../commit/b88cbf9)) - sync): [af57d8f] chore: update songs (Tony G. Bolaño
 
 ---
-
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [2.0.0] - 2026-11-29
 
@@ -1354,9 +1047,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
-
 ## [1.0.0] - 2026-11-29
 
 ### ⚠️ Breaking Changes
@@ -1369,9 +1059,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
-
 ## [0.76.0] - 2026-11-29
 
 ### 🔄 Other Changes
@@ -1379,9 +1066,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - feat ([47dd414](../../commit/47dd414)) - sync): [51de644] feat: new song que no deja de cantar (Tony G. Bolaño
 
 ---
-
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [0.75.0] - 2026-11-29
 
@@ -1401,9 +1085,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
-
 ## [0.74.0] - 2026-11-29
 
 ### 🎉 Features
@@ -1411,9 +1092,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - improve chord dictionary ([d5d18f9](../../commit/d5d18f9)) - Tony G. Bolaño
 
 ---
-
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [0.73.0] - 2026-11-28
 
@@ -1424,9 +1102,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
-
 ## [0.72.0] - 2026-11-28
 
 ### 🎉 Features
@@ -1434,9 +1109,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - add Spotify album import and sync integration ([4f5dae0](../../commit/4f5dae0)) - Tony G. Bolaño
 
 ---
-
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [0.71.0] - 2026-11-28
 
@@ -1457,9 +1129,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
-
 ## [0.70.0] - 2026-11-26
 
 ### 🎉 Features
@@ -1472,9 +1141,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - feat ([0fab4b0](../../commit/0fab4b0)) - sync): implement atomic GitHub sync operations (Tony G. Bolaño
 
 ---
-
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [0.69.0] - 2026-11-25
 
@@ -1493,9 +1159,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
-
 ## [0.68.0] - 2026-11-25
 
 ### 🎉 Features
@@ -1507,9 +1170,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - feat ([cc4a858](../../commit/cc4a858)) - audio): expand support and improve UI controls (Tony G. Bolaño
 
 ---
-
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [0.67.0] - 2026-11-24
 
@@ -1524,9 +1184,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
-
 ## [0.66.0] - 2026-11-24
 
 ### 🎉 Features
@@ -1534,9 +1191,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - nueva composición en el cancionero ([4dfd205](../../commit/4dfd205)) - Tony G. Bolaño
 
 ---
-
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [0.65.0] - 2026-11-24
 
@@ -1546,9 +1200,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
-
 ## [0.64.0] - 2026-11-24
 
 ### 🎉 Features
@@ -1556,9 +1207,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - nueva composición en el cancionero ([5cff941](../../commit/5cff941)) - Tony G. Bolaño
 
 ---
-
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [0.63.0] - 2026-11-24
 
@@ -1568,9 +1216,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
-
 ## [0.62.0] - 2026-11-24
 
 ### 🎉 Features
@@ -1578,9 +1223,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - nueva composición en el cancionero ([7417c48](../../commit/7417c48)) - Tony G. Bolaño
 
 ---
-
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [0.61.0] - 2026-11-24
 
@@ -1590,9 +1232,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
-
 ## [0.60.0] - 2026-11-24
 
 ### 🎉 Features
@@ -1600,9 +1239,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - nueva composición en el cancionero ([62cbdea](../../commit/62cbdea)) - Tony G. Bolaño
 
 ---
-
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [0.59.0] - 2026-11-24
 
@@ -1612,9 +1248,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
-
 ## [0.58.0] - 2026-11-24
 
 ### 🎉 Features
@@ -1622,9 +1255,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - nueva composición en el cancionero ([a0537e1](../../commit/a0537e1)) - Tony G. Bolaño
 
 ---
-
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [0.57.0] - 2026-11-23
 
@@ -1634,9 +1264,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
-
 ## [0.56.0] - 2026-11-23
 
 ### 🎉 Features
@@ -1644,9 +1271,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - extend supported time signatures ([cfa2489](../../commit/cfa2489)) - Tony G. Bolaño
 
 ---
-
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [0.55.0] - 2026-11-23
 
@@ -1660,9 +1284,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
-
 ## [0.54.0] - 2026-11-22
 
 ### 🎉 Features
@@ -1670,9 +1291,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - actualizar canción "Sonrisa de alquiler" ([84c779a](../../commit/84c779a)) - Tony G. Bolaño
 
 ---
-
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [0.53.0] - 2026-11-22
 
@@ -1683,9 +1301,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
-
 ## [0.52.0] - 2026-11-22
 
 ### 🎉 Features
@@ -1693,9 +1308,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - nueva composición en el cancionero ([898ee10](../../commit/898ee10)) - Tony G. Bolaño
 
 ---
-
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [0.51.0] - 2026-11-22
 
@@ -1705,9 +1317,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
-
 ## [0.50.0] - 2026-11-22
 
 ### 🎉 Features
@@ -1715,9 +1324,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - actualizar canción "Sonrisa de alquiler" ([d677c3f](../../commit/d677c3f)) - Tony G. Bolaño
 
 ---
-
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [0.49.0] - 2026-11-22
 
@@ -1727,9 +1333,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
-
 ## [0.48.0] - 2026-11-22
 
 ### 🎉 Features
@@ -1737,9 +1340,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - actualizar canción "El enanito impotente" ([ef33dfd](../../commit/ef33dfd)) - Tony G. Bolaño
 
 ---
-
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [0.47.0] - 2026-11-22
 
@@ -1749,9 +1349,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
-
 ## [0.46.0] - 2026-11-22
 
 ### 🎉 Features
@@ -1759,9 +1356,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - actualizar canción "Frágil y valiente" ([495eac0](../../commit/495eac0)) - Tony G. Bolaño
 
 ---
-
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [0.45.0] - 2026-11-22
 
@@ -1771,9 +1365,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
-
 ## [0.44.0] - 2026-11-22
 
 ### 🎉 Features
@@ -1782,9 +1373,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
-
 ## [0.43.0] - 2026-11-22
 
 ### 🎉 Features
@@ -1792,9 +1380,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - actualizar canción "Algo quiere salir" ([a9b789f](../../commit/a9b789f)) - Tony G. Bolaño
 
 ---
-
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [0.42.0] - 2026-11-22
 
@@ -1805,9 +1390,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
-
 ## [0.41.0] - 2026-11-22
 
 ### 🎉 Features
@@ -1816,9 +1398,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
-
 ## [0.40.0] - 2026-11-22
 
 ### 🎉 Features
@@ -1826,9 +1405,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - actualizar canción "Érase una vez" ([8b92e65](../../commit/8b92e65)) - Tony G. Bolaño
 
 ---
-
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [0.39.0] - 2026-11-22
 
@@ -1839,9 +1415,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
-
 ## [0.38.0] - 2026-11-22
 
 ### 🎉 Features
@@ -1849,9 +1422,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - actualizar canción "El andén de los invisibles" ([86054a1](../../commit/86054a1)) - Tony G. Bolaño
 
 ---
-
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [0.37.0] - 2026-11-22
 
@@ -1861,9 +1431,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
-
 ## [0.36.0] - 2026-11-22
 
 ### 🎉 Features
@@ -1871,9 +1438,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - actualizar canción "Boleros y verdades" ([35cde1e](../../commit/35cde1e)) - Tony G. Bolaño
 
 ---
-
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [0.35.0] - 2026-11-22
 
@@ -1883,9 +1447,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
-
 ## [0.34.0] - 2026-11-22
 
 ### 🎉 Features
@@ -1893,9 +1454,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - actualizar canción "Cinco años y un faro" ([221e7b8](../../commit/221e7b8)) - Tony G. Bolaño
 
 ---
-
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [0.33.0] - 2026-11-22
 
@@ -1905,9 +1463,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
-
 ## [0.32.0] - 2026-11-22
 
 ### 🎉 Features
@@ -1916,9 +1471,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
-
 ## [0.31.0] - 2026-11-22
 
 ### 🎉 Features
@@ -1926,9 +1478,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - actualizar canción "Si me pierdo" ([6a7352c](../../commit/6a7352c)) - Tony G. Bolaño
 
 ---
-
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [0.30.0] - 2026-11-22
 
@@ -1946,9 +1495,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - feat ([8608528](../../commit/8608528)) - audio): Phase 2 Mejora C - Add bass note temporal validation (tonybolanyo
 
 ---
-
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [0.29.0] - 2026-11-22
 
@@ -1969,9 +1515,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
-
 ## [0.28.0] - 2026-11-22
 
 ### 🎉 Features
@@ -1983,9 +1526,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Merge pull request #41 from tonybolanyo/crispy-broccoli ([8d2c456](../../commit/8d2c456)) - Tony G. Bolaño
 
 ---
-
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [0.27.0] - 2026-11-22
 
@@ -2004,9 +1544,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
-
 ## [0.26.0] - 2026-11-22
 
 ### 🎉 Features
@@ -2019,9 +1556,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
-
 ## [0.25.0] - 2026-11-22
 
 ### 🎉 Features
@@ -2029,9 +1563,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - actualizar canción "Si me pierdo" ([65c0361](../../commit/65c0361)) - Tony G. Bolaño
 
 ---
-
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [0.24.0] - 2026-11-22
 
@@ -2041,9 +1572,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
-
 ## [0.23.0] - 2026-11-22
 
 ### 🎉 Features
@@ -2051,9 +1579,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - nueva composición en el cancionero ([bf60d19](../../commit/bf60d19)) - Tony G. Bolaño
 
 ---
-
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [0.22.0] - 2026-11-22
 
@@ -2064,9 +1589,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
-
 ## [0.21.0] - 2026-11-22
 
 ### 🎉 Features
@@ -2074,9 +1596,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - actualizar canción "La cortesía del filo" ([6f72d67](../../commit/6f72d67)) - Tony G. Bolaño
 
 ---
-
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [0.20.0] - 2026-11-22
 
@@ -2086,9 +1605,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
-
 ## [0.19.0] - 2026-11-21
 
 ### 🎉 Features
@@ -2097,9 +1613,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
-
 ## [0.18.0] - 2026-11-21
 
 ### 🎉 Features
@@ -2107,9 +1620,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - actualizar canción "La cortesía del filo" ([a441335](../../commit/a441335)) - Tony G. Bolaño
 
 ---
-
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [0.17.2] - 2026-11-21
 
@@ -2128,9 +1638,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
-
 ## [0.17.1] - 2026-11-21
 
 ### 🐛 Bug Fixes
@@ -2147,9 +1654,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
-
 ## [0.17.0] - 2026-11-21
 
 ### 🎉 Features
@@ -2157,9 +1661,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - add chromatic tuner and audio playback controls ([9fc753a](../../commit/9fc753a)) - Tony G. Bolaño
 
 ---
-
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [0.16.0] - 2026-11-21
 
@@ -2169,9 +1670,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
-
 ## [0.15.0] - 2026-11-20
 
 ### 🎉 Features
@@ -2179,9 +1677,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - actualizar canción "Cinco años y un faro" ([4f36d13](../../commit/4f36d13)) - Tony G. Bolaño
 
 ---
-
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [0.14.0] - 2026-11-20
 
@@ -2192,9 +1687,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
-
 ## [0.13.0] - 2026-11-20
 
 ### 🎉 Features
@@ -2202,9 +1694,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - enhance chord analysis with key-weighted Viterbi ([4aa2475](../../commit/4aa2475)) - Tony G. Bolaño
 
 ---
-
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [0.12.1] - 2026-11-12
 
@@ -2218,9 +1707,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
-
 ## [0.12.0] - 2026-11-11
 
 ### 🎉 Features
@@ -2233,9 +1719,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Merge branch 'main' into feat/sitemap-generation ([09cb9f3](../../commit/09cb9f3)) - Tony G. Bolaño
 
 ---
-
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [0.11.0] - 2026-11-11
 
@@ -2252,9 +1735,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Merge pull request #35 from tonybolanyo/docs/seo-implementation ([c686e54](../../commit/c686e54)) - Tony G. Bolaño
 
 ---
-
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [0.10.0] - 2026-11-10
 
@@ -2273,9 +1753,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
-
 ## [0.9.0] - 2026-11-08
 
 ### 🎉 Features
@@ -2283,9 +1760,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - actualizar canción "Canción para los cuerdos" ([ee3747a](../../commit/ee3747a)) - Tony G. Bolaño
 
 ---
-
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [0.8.1] - 2026-11-08
 
@@ -2307,9 +1781,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - feat ([535187f](../../commit/535187f)) - changelog): implement automated changelog generation in release pipeline (tonybolanyo
 
 ---
-
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ---
 
