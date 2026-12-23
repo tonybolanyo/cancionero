@@ -202,7 +202,32 @@ export const SongDetailPage: React.FC<SongDetailPageProps> = ({
   const [eqMode, setEqMode] = useState<AudioEqMode>('normal');
   const [loopStart, setLoopStart] = useState<number | null>(null);
   const [loopEnd, setLoopEnd] = useState<number | null>(null);
+  const [progressiveLoop, setProgressiveLoop] = useState<boolean>(false);
   const [syncAudioPitch, setSyncAudioPitch] = useState<boolean>(true);
+  const progressiveLoopRef = useRef<boolean>(false);
+  const loopBoundsRef = useRef<{ start: number | null; end: number | null }>({ start: null, end: null });
+  const playbackRateRef = useRef<number>(1.0);
+  const prevDspTimeRef = useRef<number>(0);
+  const lastLoopWrapRef = useRef<number>(0);
+
+  useEffect(() => {
+    progressiveLoopRef.current = progressiveLoop;
+  }, [progressiveLoop]);
+
+  useEffect(() => {
+    loopBoundsRef.current = { start: loopStart, end: loopEnd };
+  }, [loopStart, loopEnd]);
+
+  useEffect(() => {
+    playbackRateRef.current = playbackRate;
+  }, [playbackRate]);
+
+  useEffect(() => {
+    setProgressiveLoop(false);
+    setLoopStart(null);
+    setLoopEnd(null);
+    dspPlayerRef.current?.clearLoop();
+  }, [song.id]);
 
   const audioTakes = useMemo(() => getSongAudioTakes(song), [song]);
   const [selectedTakeId, setSelectedTakeId] = useState<string | null>(
@@ -470,7 +495,32 @@ export const SongDetailPage: React.FC<SongDetailPageProps> = ({
             semitones: syncAudioPitch ? semitones : 0,
             playbackRate,
             eqMode,
-            onTimeUpdate: (t) => setCurrentTime(t),
+            onTimeUpdate: (t) => {
+              const prev = prevDspTimeRef.current;
+              prevDspTimeRef.current = t;
+              const { start, end } = loopBoundsRef.current;
+              if (
+                progressiveLoopRef.current &&
+                start !== null &&
+                end !== null &&
+                end > start + 0.5 &&
+                prev >= end - 0.35 &&
+                t <= start + 0.45
+              ) {
+                const now = Date.now();
+                if (now - lastLoopWrapRef.current > 800) {
+                  lastLoopWrapRef.current = now;
+                  const steps = [0.75, 0.85, 1.0];
+                  const cur = playbackRateRef.current;
+                  const next = steps.find((s) => s > cur + 0.01) ?? 1.0;
+                  if (next !== cur) {
+                    setPlaybackRate(next);
+                    dspPlayerRef.current?.setPlaybackRate(next);
+                  }
+                }
+              }
+              setCurrentTime(t);
+            },
             onEnded: () => setIsPlayingAudio(false),
             onStateChange: (playing) => setIsPlayingAudio(playing)
           });
@@ -594,6 +644,17 @@ export const SongDetailPage: React.FC<SongDetailPageProps> = ({
       if (loopStart !== null && loopEnd !== null && loopEnd > loopStart && t >= loopEnd) {
         audioRef.current.currentTime = loopStart;
         setCurrentTime(loopStart);
+        if (progressiveLoop) {
+          const now = Date.now();
+          if (now - lastLoopWrapRef.current > 800) {
+            lastLoopWrapRef.current = now;
+            const steps = [0.75, 0.85, 1.0];
+            const next = steps.find((s) => s > playbackRate + 0.01) ?? 1.0;
+            if (next !== playbackRate) {
+              handleSpeedChange(next);
+            }
+          }
+        }
       } else {
         setCurrentTime(t);
       }
@@ -654,8 +715,42 @@ export const SongDetailPage: React.FC<SongDetailPageProps> = ({
   const handleClearLoop = () => {
     setLoopStart(null);
     setLoopEnd(null);
+    setProgressiveLoop(false);
     dspPlayerRef.current?.clearLoop();
   };
+
+  const handleToggleProgressiveLoop = () => {
+    setProgressiveLoop((prev) => {
+      const next = !prev;
+      if (next && playbackRate >= 0.99) {
+        handleSpeedChange(0.75);
+      }
+      return next;
+    });
+  };
+
+  const handleSelectPracticeSection = (startTime: number, endTime: number) => {
+    const a = Math.max(0, startTime);
+    const b = Math.max(a + 0.5, endTime);
+    setLoopStart(a);
+    setLoopEnd(b);
+    dspPlayerRef.current?.setLoop(a, b);
+    seekAudio(a);
+  };
+
+  const practiceSections = useMemo(() => {
+    const sections = effectiveAudioAnalysis?.sections;
+    if (!Array.isArray(sections) || sections.length === 0) return [];
+    return sections
+      .filter((s) => Number.isFinite(s.startTime) && Number.isFinite(s.endTime) && s.endTime > s.startTime + 1)
+      .slice(0, 12)
+      .map((s) => ({
+        id: s.id,
+        label: s.label || s.type,
+        startTime: s.startTime,
+        endTime: s.endTime
+      }));
+  }, [effectiveAudioAnalysis]);
 
   const handleSaveSyncedLyrics = (newLines: SyncedLyricLine[], rawLrc: string) => {
     if (!isAuthor) return;
@@ -1308,6 +1403,10 @@ export const SongDetailPage: React.FC<SongDetailPageProps> = ({
         onSetLoopA={handleSetLoopA}
         onSetLoopB={handleSetLoopB}
         onClearLoop={handleClearLoop}
+        progressiveLoop={progressiveLoop}
+        onToggleProgressiveLoop={handleToggleProgressiveLoop}
+        practiceSections={practiceSections}
+        onSelectPracticeSection={handleSelectPracticeSection}
         eqMode={eqMode}
         onEqModeChange={handleEqModeChange}
         isLoadingDriveAudio={isLoadingDriveAudio}

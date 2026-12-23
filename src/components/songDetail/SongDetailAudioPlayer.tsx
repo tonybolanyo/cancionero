@@ -32,6 +32,10 @@ export interface SongDetailAudioPlayerProps {
   onSetLoopA: () => void;
   onSetLoopB: () => void;
   onClearLoop: () => void;
+  progressiveLoop?: boolean;
+  onToggleProgressiveLoop?: () => void;
+  practiceSections?: Array<{ id?: string; label: string; startTime: number; endTime: number }>;
+  onSelectPracticeSection?: (startTime: number, endTime: number) => void;
   eqMode: AudioEqMode;
   onEqModeChange: (mode: AudioEqMode) => void;
   isLoadingDriveAudio: boolean;
@@ -76,6 +80,10 @@ export const SongDetailAudioPlayer: React.FC<SongDetailAudioPlayerProps> = ({
   onSetLoopA,
   onSetLoopB,
   onClearLoop,
+  progressiveLoop = false,
+  onToggleProgressiveLoop,
+  practiceSections = [],
+  onSelectPracticeSection,
   eqMode,
   onEqModeChange,
   isLoadingDriveAudio,
@@ -269,6 +277,21 @@ export const SongDetailAudioPlayer: React.FC<SongDetailAudioPlayerProps> = ({
               >
                 {loopEnd !== null ? `B ${formatAudioTime(loopEnd)}` : 'Marcar B'}
               </button>
+              {onToggleProgressiveLoop && (
+                <button
+                  type="button"
+                  onClick={onToggleProgressiveLoop}
+                  disabled={loopStart === null || loopEnd === null || loopEnd <= loopStart}
+                  className={`px-2 py-0.5 rounded text-[11px] cursor-pointer transition-colors disabled:opacity-40 disabled:cursor-not-allowed ${
+                    progressiveLoop && loopStart !== null && loopEnd !== null
+                      ? 'bg-[var(--accent-primary)] text-[var(--accent-text)] font-bold'
+                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  }`}
+                  title="Sube la velocidad automáticamente en cada vuelta del bucle: 0.75x → 0.85x → 1.0x"
+                >
+                  75→100%
+                </button>
+              )}
               {(loopStart !== null || loopEnd !== null) && (
                 <button
                   type="button"
@@ -319,6 +342,34 @@ export const SongDetailAudioPlayer: React.FC<SongDetailAudioPlayerProps> = ({
               </div>
             )}
           </div>
+
+          {practiceSections.length > 0 && onSelectPracticeSection && (
+            <div className="pt-2 border-t border-[var(--border-subtle)] flex flex-wrap items-center gap-1.5 text-[11px]">
+              <span className="font-mono text-[var(--text-muted)] mr-1">Secciones:</span>
+              {practiceSections.map((sec, idx) => {
+                const isActive =
+                  loopStart !== null &&
+                  loopEnd !== null &&
+                  Math.abs(loopStart - sec.startTime) < 0.35 &&
+                  Math.abs(loopEnd - sec.endTime) < 0.35;
+                return (
+                  <button
+                    key={sec.id || `${sec.label}-${idx}`}
+                    type="button"
+                    onClick={() => onSelectPracticeSection(sec.startTime, sec.endTime)}
+                    className={`px-2 py-0.5 rounded-md border font-medium transition-colors cursor-pointer ${
+                      isActive
+                        ? 'bg-[var(--accent-primary)] text-[var(--accent-text)] border-[var(--accent-primary)]'
+                        : 'bg-[var(--bg-surface-subtle)] text-[var(--text-secondary)] border-[var(--border-subtle)] hover:text-[var(--text-primary)] hover:border-[var(--accent-border)]'
+                    }`}
+                    title={`Poner en bucle ${sec.label} (${formatAudioTime(sec.startTime)}–${formatAudioTime(sec.endTime)})`}
+                  >
+                    {sec.label}
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
       )}
 

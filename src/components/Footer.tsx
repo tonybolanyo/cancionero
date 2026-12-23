@@ -1,9 +1,10 @@
-import React from 'react';
-import { Music2, FolderGit2, Lock, BarChart3, BookOpen, GraduationCap, FileCode2 } from 'lucide-react';
+import React, { useState } from 'react';
+import { Music2, FolderGit2, Lock, BarChart3, BookOpen, GraduationCap, FileCode2, CloudOff } from 'lucide-react';
 import { siteMetadata } from '../utils/siteConfig';
 import { DISPLAY_VERSION, BUILD_BRANCH } from '../config/version';
 import { getDocRoutePath } from '../lib/docs/fundamentosMeta';
 import { routeToPath } from '../context/NavigationContext';
+import { OfflinePackModal } from './modals/OfflinePackModal';
 
 interface FooterProps {
   isAuthor: boolean;
@@ -26,6 +27,7 @@ export function Footer({
   onDocsClick,
   onAuthorGuideClick
 }: FooterProps) {
+  const [isOfflineModalOpen, setIsOfflineModalOpen] = useState(false);
   const docsHref = getDocRoutePath();
   const authorGuideHref = routeToPath({ name: 'author-guide' });
 
@@ -85,6 +87,16 @@ export function Footer({
                 <span>Cancionero PDF (Atril)</span>
               </button>
             )}
+
+            <button
+              type="button"
+              onClick={() => setIsOfflineModalOpen(true)}
+              className="flex items-center gap-1.5 hover:text-[var(--accent-primary)] transition-colors cursor-pointer"
+              aria-label="Descargar repertorio sin conexión"
+            >
+              <CloudOff className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
+              <span>Repertorio offline</span>
+            </button>
 
             <a
               href={docsHref}
@@ -149,6 +161,11 @@ export function Footer({
           </p>
         </div>
       </div>
+
+      <OfflinePackModal
+        isOpen={isOfflineModalOpen}
+        onClose={() => setIsOfflineModalOpen(false)}
+      />
     </footer>
   );
 }

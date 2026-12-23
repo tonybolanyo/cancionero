@@ -11,7 +11,10 @@ import {
   Trash2,
   Clock,
   ListMusic,
-  Share2
+  Share2,
+  Archive,
+  ClipboardList,
+  Headphones
 } from 'lucide-react';
 import { Song, SavedSetlist, SetlistSongOverride } from '../types/song';
 import { AccidentalPreference } from '../utils/markdownParser';
@@ -28,9 +31,11 @@ import { GitHubSyncService } from '../services/githubSyncService';
 import { isRuntimeAuthorVerified, isServerCookieAuthActive } from '../utils/authConfig';
 import { StageModeOverlay } from '../components/StageModeOverlay';
 import { ShareQrModal } from '../components/modals/ShareQrModal';
+import { ListeningQueueModal } from '../components/modals/ListeningQueueModal';
 import { formatYearMonth } from '../utils/releaseDate';
 import { resolveSongDurationSeconds } from '../utils/songDuration';
 import { buildShareableSetlistUrl, decodeShareableSetlist } from '../utils/shareSetlistUrl';
+import { exportSetlistZipBundle, printQuickSetlistSheet } from '../utils/setlistExport';
 
 interface SongbookPageProps {
   songs: Song[];
@@ -85,6 +90,7 @@ export const SongbookPage: React.FC<SongbookPageProps> = ({
   // Stage Mode overlay & Share QR modal states
   const [isStageModeOpen, setIsStageModeOpen] = useState<boolean>(false);
   const [isShareModalOpen, setIsShareModalOpen] = useState<boolean>(false);
+  const [isListeningQueueOpen, setIsListeningQueueOpen] = useState<boolean>(false);
 
   // Options state
   const [showChords, setShowChords] = useState<boolean>(true);
@@ -98,6 +104,7 @@ export const SongbookPage: React.FC<SongbookPageProps> = ({
   // Loading/feedback states
   const [isPrinting, setIsPrinting] = useState<boolean>(false);
   const [isExportingPdf, setIsExportingPdf] = useState<boolean>(false);
+  const [isExportingZip, setIsExportingZip] = useState<boolean>(false);
   const [feedbackMessage, setFeedbackMessage] = useState<string | null>(null);
 
   // Hydrate shared setlist from ?setlist=... URL parameter once songs are available
@@ -313,6 +320,51 @@ export const SongbookPage: React.FC<SongbookPageProps> = ({
     }
   };
 
+  const handleExportZip = async () => {
+    if (orderedSelectedSongs.length === 0) return;
+    setIsExportingZip(true);
+    setFeedbackMessage('Generando paquete ZIP (PDF + ChordPro + Letras + CSV)...');
+    try {
+      await exportSetlistZipBundle(orderedSelectedSongs, {
+        setlistName: setlistNameInput.trim() || siteMetadata.name,
+        cuesBySongId,
+        overridesBySongId,
+        accidentalPreference,
+        songbookOptions: {
+          title: setlistNameInput.trim() || siteMetadata.name,
+          subtitle: siteMetadata.subtitle,
+          author: 'Tony',
+          includeCover,
+          includeIndex,
+          includeNotes,
+          showChords,
+          chordPosition,
+          accidentalPreference,
+          columnLayout,
+          fontSize: 'base'
+        }
+      });
+      setFeedbackMessage('Paquete ZIP descargado con éxito.');
+      setTimeout(() => setFeedbackMessage(null), 3000);
+    } catch (err) {
+      console.error('Error exportando ZIP:', err);
+      setFeedbackMessage('No se pudo generar el archivo ZIP del repertorio.');
+      setTimeout(() => setFeedbackMessage(null), 4000);
+    } finally {
+      setIsExportingZip(false);
+    }
+  };
+
+  const handlePrintQuickSheet = () => {
+    if (orderedSelectedSongs.length === 0) return;
+    printQuickSetlistSheet(orderedSelectedSongs, {
+      setlistName: setlistNameInput.trim() || 'Repertorio de Escenario',
+      cuesBySongId,
+      overridesBySongId,
+      accidentalPreference
+    });
+  };
+
   return (
     <div className="max-w-[1200px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 animate-fade-in">
       {/* Top Header */}
@@ -339,6 +391,39 @@ export const SongbookPage: React.FC<SongbookPageProps> = ({
           >
             <Play className="w-3.5 h-3.5" />
             <span>Iniciar Directo (Modo Escenario)</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setIsListeningQueueOpen(true)}
+            disabled={orderedSelectedSongs.length === 0}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] bg-[var(--bg-surface)] border border-[var(--border-subtle)] hover:border-[var(--accent-border)] rounded-lg transition-colors cursor-pointer disabled:opacity-40 whitespace-nowrap"
+            title="Escuchar las canciones seleccionadas en cola continua con letras sincronizadas"
+          >
+            <Headphones className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
+            <span>Modo Escucha</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handlePrintQuickSheet}
+            disabled={orderedSelectedSongs.length === 0}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] bg-[var(--bg-surface)] border border-[var(--border-subtle)] hover:border-[var(--accent-border)] rounded-lg transition-colors cursor-pointer disabled:opacity-40 whitespace-nowrap"
+            title="Imprimir hoja rápida de concierto en 1 página A4 (orden, tono, cejilla, BPM y acumulado)"
+          >
+            <ClipboardList className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
+            <span>Hoja 1 pág.</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => void handleExportZip()}
+            disabled={orderedSelectedSongs.length === 0 || isExportingZip}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] bg-[var(--bg-surface)] border border-[var(--border-subtle)] hover:border-[var(--accent-border)] rounded-lg transition-colors cursor-pointer disabled:opacity-40 whitespace-nowrap"
+            title="Descargar paquete ZIP con PDF de atril, archivos .cho (ChordPro), letras planas, CSV y JSON"
+          >
+            <Archive className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
+            <span>{isExportingZip ? 'Empaquetando...' : 'Exportar ZIP'}</span>
           </button>
 
           <button
@@ -776,6 +861,18 @@ export const SongbookPage: React.FC<SongbookPageProps> = ({
           overrides: overridesBySongId
         })}
         onClose={() => setIsShareModalOpen(false)}
+      />
+
+      <ListeningQueueModal
+        isOpen={isListeningQueueOpen}
+        title={setlistNameInput.trim() || `Repertorio (${orderedSelectedSongs.length} temas)`}
+        subtitle={`${orderedSelectedSongs.length} canciones · ${totalDurationLabel}`}
+        items={orderedSelectedSongs.map((song, idx) => ({
+          song,
+          audioUrl: song.audioUrl,
+          trackNumber: idx + 1
+        }))}
+        onClose={() => setIsListeningQueueOpen(false)}
       />
     </div>
   );

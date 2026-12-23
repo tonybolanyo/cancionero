@@ -20,7 +20,9 @@ import {
   FileDown,
   SlidersHorizontal,
   Printer,
-  Loader2
+  Loader2,
+  Headphones,
+  Archive
 } from 'lucide-react';
 import { Album } from '../types/album';
 import { Song } from '../types/song';
@@ -44,6 +46,8 @@ import {
   resolveTrackDuration
 } from '../utils/albumDuration';
 import { formatYearMonth } from '../utils/releaseDate';
+import { ListeningQueueModal } from '../components/modals/ListeningQueueModal';
+import { exportSetlistZipBundle } from '../utils/setlistExport';
 
 import { retryDynamicImport } from '../utils/lazyWithRetry';
 
@@ -78,6 +82,8 @@ export const AlbumDetailPage: React.FC<AlbumDetailPageProps> = ({
   const { isAuthor } = useAuth();
   const [copiedLink, setCopiedLink] = useState(false);
   const [isBatchAddOpen, setIsBatchAddOpen] = useState(false);
+  const [isListeningQueueOpen, setIsListeningQueueOpen] = useState(false);
+  const [isExportingZip, setIsExportingZip] = useState(false);
   const [playingTrackId, setPlayingTrackId] = useState<string | null>(null);
   const [audioElement, setAudioElement] = useState<HTMLAudioElement | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
@@ -257,6 +263,63 @@ export const AlbumDetailPage: React.FC<AlbumDetailPageProps> = ({
     });
   };
 
+  const handleExportAlbumZip = async () => {
+    if (albumSongbook.songs.length === 0 || isExportingZip) return;
+    setIsExportingZip(true);
+    setSongbookFeedback(null);
+    try {
+      await exportSetlistZipBundle(albumSongbook.songs, {
+        setlistName: album.title,
+        accidentalPreference,
+        songbookOptions: {
+          album,
+          title: album.title,
+          subtitle: 'Edición Songbook para Atril · Orden oficial del álbum',
+          author: album.artist || siteMetadata.author || 'Tony Bolaño',
+          trackNumbers: albumSongbook.trackNumbers,
+          showChords: true,
+          chordPosition,
+          accidentalPreference,
+          includeCover: true,
+          includeIndex: true,
+          includeNotes: includeSongNotes,
+          columnLayout
+        }
+      });
+      setSongbookFeedback({
+        type: 'success',
+        message: `Paquete ZIP de "${album.title}" descargado (PDF + ChordPro + Letras + CSV).`
+      });
+      setTimeout(() => setSongbookFeedback(null), 4500);
+    } catch (err) {
+      console.error('Error generating album ZIP:', err);
+      setSongbookFeedback({
+        type: 'error',
+        message: 'No se pudo generar el paquete ZIP del álbum.'
+      });
+      setTimeout(() => setSongbookFeedback(null), 5000);
+    } finally {
+      setIsExportingZip(false);
+    }
+  };
+
+  const listeningQueueItems = React.useMemo(
+    () =>
+      albumSongbook.songs.map((song, idx) => {
+        const trackNum = albumSongbook.trackNumbers?.[idx] ?? idx + 1;
+        const matchingTrack = album.tracks?.find((t) => t.songId === song.id);
+        return {
+          song,
+          audioUrl: song.audioUrl,
+          durationLabel: matchingTrack
+            ? resolveTrackDuration(matchingTrack, song, album, streamingDurationOptions)?.duration
+            : undefined,
+          trackNumber: trackNum
+        };
+      }),
+    [albumSongbook, album.tracks, streamingDurationOptions]
+  );
+
   return (
     <div className="max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10 animate-fade-in">
       {/* Top Breadcrumb Navigation */}
@@ -397,6 +460,28 @@ export const AlbumDetailPage: React.FC<AlbumDetailPageProps> = ({
                     : 'Descargar Songbook PDF (Atril)'}
                 </span>
                 {!isExportingSongbook && <FileDown className="w-3.5 h-3.5 opacity-80" />}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setIsListeningQueueOpen(true)}
+                disabled={albumSongbook.songs.length === 0}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-primary)] hover:border-[var(--accent-border)] transition-colors cursor-pointer disabled:opacity-45"
+                title="Abrir cola de escucha continua con letras sincronizadas del álbum"
+              >
+                <Headphones className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
+                <span>Modo Escucha</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => void handleExportAlbumZip()}
+                disabled={albumSongbook.songs.length === 0 || isExportingZip}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-medium)] transition-colors cursor-pointer disabled:opacity-45"
+                title="Descargar paquete ZIP con PDF de atril, ChordPro, letras planas y CSV"
+              >
+                <Archive className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
+                <span>{isExportingZip ? 'Empaquetando...' : 'ZIP'}</span>
               </button>
 
               <button
@@ -839,6 +924,14 @@ export const AlbumDetailPage: React.FC<AlbumDetailPageProps> = ({
           />
         </Suspense>
       )}
+      <ListeningQueueModal
+        isOpen={isListeningQueueOpen}
+        title={album.title}
+        subtitle={`${albumSongbook.songs.length} canciones · Orden oficial del álbum`}
+        items={listeningQueueItems}
+        onSelectSong={onSelectSong}
+        onClose={() => setIsListeningQueueOpen(false)}
+      />
     </div>
   );
 };
