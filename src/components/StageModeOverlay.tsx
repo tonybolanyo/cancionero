@@ -14,9 +14,12 @@ import {
   Pause,
   Guitar,
   SunMedium,
-  SlidersHorizontal
+  SlidersHorizontal,
+  Contrast,
+  Timer
 } from 'lucide-react';
 import { Song } from '../types/song';
+import { resolveSongDurationSeconds } from '../utils/songDuration';
 import {
   AccidentalPreference,
   transposeChord,
@@ -52,6 +55,8 @@ import { useDialogFocusManagement } from './modals/AccessibleModal';
 export interface StageSetlistItem {
   song: Song;
   cue?: string;
+  semitones?: number;
+  capoFret?: number;
 }
 
 interface StageModeOverlayProps {
@@ -69,13 +74,8 @@ interface StageModeOverlayProps {
 
 const CAPO_FRETS = [0, 1, 2, 3, 4, 5, 6, 7] as const;
 
-function parseDurationSeconds(durationStr?: string): number {
-  if (!durationStr) return 210;
-  const parts = durationStr.split(':').map(Number);
-  if (parts.length === 2 && Number.isFinite(parts[0]) && Number.isFinite(parts[1])) {
-    return Math.max(30, parts[0] * 60 + parts[1]);
-  }
-  return 210;
+function parseDurationSeconds(song: Song): number {
+  return resolveSongDurationSeconds(song) ?? 210;
 }
 
 export const StageModeOverlay: React.FC<StageModeOverlayProps> = ({
@@ -95,8 +95,28 @@ export const StageModeOverlay: React.FC<StageModeOverlayProps> = ({
   const [currentIndex, setCurrentIndex] = useState<number>(
     Math.max(0, Math.min(initialIndex, Math.max(0, items.length - 1)))
   );
-  const [semitones, setSemitones] = useState<number>(initialSemitones);
-  const [capoFret, setCapoFret] = useState<number>(() => clampCapo(initialCapoFret));
+  // Keep per-song transposition & capo overrides so switching songs in a setlist never forgets them
+  const [overridesBySongId, setOverridesBySongId] = useState<
+    Record<string, { semitones: number; capoFret: number }>
+  >(() => {
+    const seed: Record<string, { semitones: number; capoFret: number }> = {};
+    items.forEach((item, idx) => {
+      const s = idx === initialIndex ? initialSemitones : (item.semitones ?? 0);
+      const c = idx === initialIndex ? clampCapo(initialCapoFret) : clampCapo(item.capoFret ?? 0);
+      if (s !== 0 || c !== 0) {
+        seed[item.song.id] = { semitones: s, capoFret: c };
+      }
+    });
+    return seed;
+  });
+  const [highContrast, setHighContrast] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('cancionero_stage_high_contrast') === '1';
+    } catch {
+      return false;
+    }
+  });
+  const [countInRemaining, setCountInRemaining] = useState<number | null>(null);
   const [instrument] = useState<InstrumentType>(initialInstrument);
   const [notationView] = useState<HarmonicNotationView>(initialNotationView);
   const [showDiagrams, setShowDiagrams] = useState<boolean>(true);
@@ -113,10 +133,14 @@ export const StageModeOverlay: React.FC<StageModeOverlayProps> = ({
   const prevIndexRef = useRef<number>(currentIndex);
   const touchStartRef = useRef<{ x: number; y: number; time: number } | null>(null);
   const swipeTimerRef = useRef<number | null>(null);
+  const countInTimerRef = useRef<number | null>(null);
   const { register, unregister } = useKeyboardShortcuts();
 
   const activeItem = items[currentIndex];
   const song = activeItem?.song;
+  const activeOverride = song ? overridesBySongId[song.id] : undefined;
+  const semitones = activeOverride?.semitones ?? (currentIndex === initialIndex ? initialSemitones : (activeItem?.semitones ?? 0));
+  const capoFret = activeOverride?.capoFret ?? (currentIndex === initialIndex ? clampCapo(initialCapoFret) : clampCapo(activeItem?.capoFret ?? 0));
 
   useDialogFocusManagement({
     isOpen: Boolean(song),
@@ -125,22 +149,28 @@ export const StageModeOverlay: React.FC<StageModeOverlayProps> = ({
     lockBodyScroll: true
   });
 
-  // Reset per-song transposition & capo when changing song in setlist
+  // Scroll back to top and cancel any pending count-in when changing song
   useEffect(() => {
     if (prevIndexRef.current !== currentIndex) {
       prevIndexRef.current = currentIndex;
-      setSemitones(currentIndex === initialIndex ? initialSemitones : 0);
-      setCapoFret(currentIndex === initialIndex ? clampCapo(initialCapoFret) : 0);
+      if (countInTimerRef.current) {
+        window.clearInterval(countInTimerRef.current);
+        countInTimerRef.current = null;
+      }
+      setCountInRemaining(null);
     }
     if (scrollBodyRef.current) {
       scrollBodyRef.current.scrollTo({ top: 0 });
     }
-  }, [currentIndex, initialIndex, initialSemitones, initialCapoFret]);
+  }, [currentIndex]);
 
   useEffect(() => {
     return () => {
       if (swipeTimerRef.current) {
         window.clearTimeout(swipeTimerRef.current);
+      }
+      if (countInTimerRef.current) {
+        window.clearInterval(countInTimerRef.current);
       }
     };
   }, []);
@@ -206,7 +236,7 @@ export const StageModeOverlay: React.FC<StageModeOverlayProps> = ({
     if (!isAutoScrolling || !scrollBodyRef.current || !song) return;
 
     const el = scrollBodyRef.current;
-    const durationSec = parseDurationSeconds(song.duration);
+    const durationSec = parseDurationSeconds(song);
     const intervalMs = 50;
 
     const id = window.setInterval(() => {
@@ -291,14 +321,60 @@ export const StageModeOverlay: React.FC<StageModeOverlayProps> = ({
 
   const updateSemitones = (nextRaw: number) => {
     const wrapped = nextRaw > 11 ? nextRaw - 12 : nextRaw < -11 ? nextRaw + 12 : nextRaw;
-    setSemitones(wrapped);
+    setOverridesBySongId((prev) => ({
+      ...prev,
+      [song.id]: { semitones: wrapped, capoFret }
+    }));
     onSemitonesChange?.(wrapped, song);
   };
 
   const updateCapoFret = (nextRaw: number) => {
     const clamped = clampCapo(nextRaw);
-    setCapoFret(clamped);
+    setOverridesBySongId((prev) => ({
+      ...prev,
+      [song.id]: { semitones, capoFret: clamped }
+    }));
     onCapoChange?.(clamped, song);
+  };
+
+  const toggleHighContrast = () => {
+    setHighContrast((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem('cancionero_stage_high_contrast', next ? '1' : '0');
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  };
+
+  const startCountInAutoScroll = () => {
+    if (isAutoScrolling) {
+      setIsAutoScrolling(false);
+      return;
+    }
+    if (countInTimerRef.current) {
+      window.clearInterval(countInTimerRef.current);
+      countInTimerRef.current = null;
+      setCountInRemaining(null);
+      return;
+    }
+    let remaining = 3;
+    setCountInRemaining(remaining);
+    countInTimerRef.current = window.setInterval(() => {
+      remaining -= 1;
+      if (remaining <= 0) {
+        if (countInTimerRef.current) {
+          window.clearInterval(countInTimerRef.current);
+          countInTimerRef.current = null;
+        }
+        setCountInRemaining(null);
+        setIsAutoScrolling(true);
+      } else {
+        setCountInRemaining(remaining);
+      }
+    }, 800);
   };
 
   const showSwipeNotice = (label: string) => {
@@ -384,10 +460,43 @@ export const StageModeOverlay: React.FC<StageModeOverlayProps> = ({
   const chordSizeClass =
     fontScale === 'xl' ? 'text-base sm:text-lg' : fontScale === 'lg' ? 'text-sm sm:text-base' : 'text-xs sm:text-sm';
 
+  const nextItem = items[currentIndex + 1];
+  const nextItemPreviewMeta = nextItem
+    ? (() => {
+        const nextOv = overridesBySongId[nextItem.song.id];
+        const nextSt = nextOv?.semitones ?? nextItem.semitones ?? 0;
+        const nextCapo = nextOv?.capoFret ?? nextItem.capoFret ?? 0;
+        const nextKey = transposeChord(nextItem.song.key || '', nextSt, accidentalPreference);
+        const parts = [
+          nextKey ? `Tono ${nextKey}` : '',
+          nextCapo > 0 ? `Capo ${nextCapo}` : '',
+          nextItem.cue || ''
+        ].filter(Boolean);
+        return parts.join(' · ');
+      })()
+    : '';
+
   return (
     <div
       ref={containerRef}
       tabIndex={-1}
+      data-theme={highContrast ? 'dark' : undefined}
+      style={
+        highContrast
+          ? ({
+              '--bg-canvas': '#000000',
+              '--bg-surface': '#09090b',
+              '--bg-surface-subtle': '#111114',
+              '--text-primary': '#ffffff',
+              '--text-secondary': '#e4e4e7',
+              '--text-muted': '#a1a1aa',
+              '--border-subtle': '#27272a',
+              '--accent-primary': '#fbbf24',
+              '--accent-subtle': 'rgba(251, 191, 36, 0.14)',
+              '--accent-border': 'rgba(251, 191, 36, 0.45)'
+            } as React.CSSProperties)
+          : undefined
+      }
       className="fixed inset-0 z-50 bg-[var(--bg-canvas)] text-[var(--text-primary)] flex flex-col focus:outline-none"
       role="dialog"
       aria-modal="true"
@@ -634,6 +743,37 @@ export const StageModeOverlay: React.FC<StageModeOverlayProps> = ({
               <option value={1.6}>1.6x</option>
             </select>
           )}
+
+          <button
+            type="button"
+            onClick={startCountInAutoScroll}
+            className={`min-h-[44px] px-3 rounded-lg border whitespace-nowrap inline-flex items-center gap-1.5 cursor-pointer ${
+              countInRemaining !== null
+                ? 'bg-amber-500 border-amber-600 text-black font-bold'
+                : 'bg-[var(--bg-surface-subtle)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+            }`}
+            title="Iniciar desplazamiento automático con cuenta atrás (3-2-1)"
+            aria-label="Cuenta atrás para desplazamiento automático"
+          >
+            <Timer className="w-3.5 h-3.5" />
+            <span>{countInRemaining !== null ? `${countInRemaining}...` : '3-2-1'}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={toggleHighContrast}
+            aria-pressed={highContrast}
+            className={`min-h-[44px] px-3 rounded-lg border whitespace-nowrap inline-flex items-center gap-1.5 cursor-pointer ${
+              highContrast
+                ? 'bg-amber-400 border-amber-300 text-black font-bold'
+                : 'bg-[var(--bg-surface-subtle)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+            }`}
+            title="Modo de alto contraste negro puro para escenarios oscuros"
+            aria-label="Alternar alto contraste de escenario"
+          >
+            <Contrast className="w-3.5 h-3.5" />
+            <span className="hidden lg:inline">Contraste</span>
+          </button>
 
           <button
             type="button"
@@ -952,15 +1092,15 @@ export const StageModeOverlay: React.FC<StageModeOverlayProps> = ({
                 )}
               </div>
 
-              {items[currentIndex + 1] && (
+              {nextItem && (
                 <button
                   type="button"
                   onClick={goToNextSong}
                   className="min-h-[44px] inline-flex items-center gap-1.5 px-4 rounded-lg bg-[var(--accent-primary)] text-[var(--accent-text)] font-semibold cursor-pointer ml-auto"
                 >
                   <span>
-                    Siguiente: {items[currentIndex + 1].song.title}
-                    {items[currentIndex + 1].cue ? ` · ${items[currentIndex + 1].cue}` : ''}
+                    Siguiente: {nextItem.song.title}
+                    {nextItemPreviewMeta ? ` · ${nextItemPreviewMeta}` : ''}
                   </span>
                   <ChevronRight className="w-4 h-4" />
                 </button>

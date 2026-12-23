@@ -1760,6 +1760,39 @@ Reglas estrictas:
     });
   }
 
+  // Serve lightweight public catalog (published songs only, no inline DSP analysis or private drafts)
+  const publicCatalogRoutes = Array.from(
+    new Set(['/catalog.public.json', `${basePath}catalog.public.json`, '/cancionero/catalog.public.json'])
+  );
+  app.get(publicCatalogRoutes, (req, res, next) => {
+    if (isViteModuleRequest(req)) {
+      return next();
+    }
+    const litePath = path.resolve(__dirname, 'public', 'catalog.public.json');
+    if (!fs.existsSync(litePath)) {
+      return res.status(404).json({ success: false, error: 'catalog.public.json not found' });
+    }
+    res.setHeader('Cache-Control', 'public, max-age=60, stale-while-revalidate=300');
+    res.setHeader('Content-Type', 'application/json');
+    return res.sendFile(litePath);
+  });
+
+  // Serve per-song analysis JSON files on demand
+  const publicAnalysisDir = path.resolve(__dirname, 'public', 'analysis');
+  fs.mkdirSync(publicAnalysisDir, { recursive: true });
+  const analysisMountPaths = Array.from(
+    new Set(['/analysis', `${basePath}analysis`, '/cancionero/analysis'])
+  );
+  for (const mountPath of analysisMountPaths) {
+    app.use(
+      mountPath,
+      express.static(publicAnalysisDir, {
+        maxAge: '1d',
+        fallthrough: true
+      })
+    );
+  }
+
   // Serve generated/committed responsive album covers directly from public/covers
   const publicCoversDir = path.resolve(__dirname, 'public', 'covers');
   fs.mkdirSync(publicCoversDir, { recursive: true });

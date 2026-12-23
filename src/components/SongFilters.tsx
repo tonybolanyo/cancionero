@@ -8,7 +8,9 @@ import {
   LayoutGrid,
   List,
   AlignJustify,
-  ArrowUpDown
+  ArrowUpDown,
+  Heart,
+  Shuffle
 } from 'lucide-react';
 import { SongStatus, SongViewMode } from '../types/song';
 import {
@@ -53,6 +55,10 @@ interface SongFiltersProps {
   viewMode: SongViewMode;
   onViewModeChange: (mode: SongViewMode) => void;
   filteredCount?: number;
+  favoritesOnly?: boolean;
+  onToggleFavoritesOnly?: () => void;
+  favoriteCount?: number;
+  onPickRandom?: () => void;
 }
 
 export const SongFilters: React.FC<SongFiltersProps> = ({
@@ -85,6 +91,10 @@ export const SongFilters: React.FC<SongFiltersProps> = ({
   viewMode,
   onViewModeChange,
   filteredCount,
+  favoritesOnly = false,
+  onToggleFavoritesOnly,
+  favoriteCount = 0,
+  onPickRandom,
 }) => {
   const searchInputRef = useRef<HTMLInputElement>(null);
 
@@ -286,6 +296,35 @@ export const SongFilters: React.FC<SongFiltersProps> = ({
           <option value="soundcloud">SoundCloud</option>
           <option value="audio">Maquetas directas</option>
         </select>
+
+        {onToggleFavoritesOnly && (
+          <button
+            type="button"
+            aria-pressed={favoritesOnly}
+            onClick={onToggleFavoritesOnly}
+            className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium border transition-colors cursor-pointer whitespace-nowrap shadow-xs ${
+              favoritesOnly
+                ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400 border-rose-500/40 font-semibold'
+                : 'bg-[var(--bg-input)] text-[var(--text-primary)] border-[var(--border-subtle)] hover:border-rose-400/50'
+            }`}
+            title="Mostrar únicamente tus canciones guardadas en favoritas"
+          >
+            <Heart className={`w-3.5 h-3.5 ${favoritesOnly ? 'fill-current text-rose-500' : 'text-rose-500'}`} />
+            <span>Favoritas{favoriteCount > 0 ? ` (${favoriteCount})` : ''}</span>
+          </button>
+        )}
+
+        {onPickRandom && (
+          <button
+            type="button"
+            onClick={onPickRandom}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium text-[var(--text-primary)] bg-[var(--bg-input)] border border-[var(--border-subtle)] hover:border-[var(--accent-border)] hover:text-[var(--accent-primary)] transition-colors cursor-pointer whitespace-nowrap shadow-xs"
+            title="Abrir una canción al azar del repertorio visible"
+          >
+            <Shuffle className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
+            <span>Sorpréndeme</span>
+          </button>
+        )}
 
         {hasActiveFilters && onResetFilters && (
           <button

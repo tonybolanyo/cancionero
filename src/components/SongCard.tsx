@@ -12,7 +12,8 @@ import {
   Disc,
   Clock,
   CheckSquare,
-  Square
+  Square,
+  Heart
 } from 'lucide-react';
 import { Song } from '../types/song';
 import { Album } from '../types/album';
@@ -39,6 +40,8 @@ interface SongCardProps {
   selectionMode?: boolean;
   isSelected?: boolean;
   onToggleSelect?: (songId: string) => void;
+  isFavorite?: boolean;
+  onToggleFavorite?: (songId: string) => void;
 }
 
 export const SongCard: React.FC<SongCardProps> = ({
@@ -58,7 +61,9 @@ export const SongCard: React.FC<SongCardProps> = ({
   onAssignToAlbum,
   selectionMode = false,
   isSelected = false,
-  onToggleSelect
+  onToggleSelect,
+  isFavorite = false,
+  onToggleFavorite
 }) => {
   const meta = useMemo(() => resolveSongListMetadata(song, albums), [song, albums]);
   // Extract first 2-3 lines of lyrics for preview
@@ -325,6 +330,26 @@ export const SongCard: React.FC<SongCardProps> = ({
         </button>
 
         <div className="flex items-center gap-1.5 text-[var(--text-muted)]">
+          {onToggleFavorite && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onToggleFavorite(song.id);
+              }}
+              aria-pressed={isFavorite}
+              aria-label={isFavorite ? `Quitar ${song.title} de favoritas` : `Guardar ${song.title} en favoritas`}
+              className={`p-1.5 rounded-md transition-colors cursor-pointer ${
+                isFavorite
+                  ? 'text-rose-500 bg-rose-500/10 hover:bg-rose-500/15'
+                  : 'hover:text-rose-500 hover:bg-[var(--bg-surface-subtle)]'
+              }`}
+              title={isFavorite ? 'Quitar de mis favoritas (guardado local)' : 'Añadir a mis favoritas (guardado local)'}
+            >
+              <Heart className={`w-3.5 h-3.5 ${isFavorite ? 'fill-current' : ''}`} />
+            </button>
+          )}
+
           {isAuthor && onOpenVisualizer && (
             <button
               onClick={() => onOpenVisualizer(song)}

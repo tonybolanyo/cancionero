@@ -11,9 +11,14 @@ import { SongCard } from '../components/SongCard';
 import { SongExpandedRow } from '../components/SongExpandedRow';
 import { SongCompactView } from '../components/SongCompactView';
 import { Disc, ArrowRight, Plus, Music2, BarChart3, BookOpen, CheckSquare, X } from 'lucide-react';
+import { ErrorBoundary } from '../components/ErrorBoundary';
+import { retryDynamicImport } from '../utils/lazyWithRetry';
+import { useVisitorPreferences } from '../services/visitorPreferences';
 
 const SongDashboard = lazy(() =>
-  import('../components/SongDashboard').then((m) => ({ default: m.SongDashboard }))
+  retryDynamicImport(() =>
+    import('../components/SongDashboard').then((m) => ({ default: m.SongDashboard }))
+  )
 );
 
 export interface CatalogPageProps {
@@ -111,8 +116,28 @@ export const CatalogPage: React.FC<CatalogPageProps> = ({
 
   const featuredDurationOptions = useStreamingAlbumDurations(featuredAlbums, songs);
 
+  const { isFavorite, toggleFavorite, favoriteCount } = useVisitorPreferences();
+  const [favoritesOnly, setFavoritesOnly] = useState(false);
+
   const [isBatchSelectMode, setIsBatchSelectMode] = useState(false);
   const [selectedSongIds, setSelectedSongIds] = useState<string[]>([]);
+
+  const displayedSongs = useMemo(
+    () => (favoritesOnly ? filteredSongs.filter((s) => isFavorite(s.id)) : filteredSongs),
+    [favoritesOnly, filteredSongs, isFavorite]
+  );
+
+  const handlePickRandom = () => {
+    const pool = displayedSongs.length > 0 ? displayedSongs : filteredSongs.length > 0 ? filteredSongs : songs;
+    if (pool.length === 0) return;
+    const picked = pool[Math.floor(Math.random() * pool.length)];
+    onSelectSong(picked);
+  };
+
+  const handleResetAllFilters = () => {
+    setFavoritesOnly(false);
+    resetFilters();
+  };
 
   const selectedSongIdSet = useMemo(() => new Set(selectedSongIds), [selectedSongIds]);
 
@@ -130,7 +155,7 @@ export const CatalogPage: React.FC<CatalogPageProps> = ({
   };
 
   const selectAllVisible = () => {
-    const visibleIds = filteredSongs.map((s) => s.id);
+    const visibleIds = displayedSongs.map((s) => s.id);
     setSelectedSongIds((prev) => {
       const next = new Set(prev);
       visibleIds.forEach((id) => next.add(id));
@@ -140,9 +165,9 @@ export const CatalogPage: React.FC<CatalogPageProps> = ({
 
   const toggleSelectAllVisible = () => {
     const allVisibleSelected =
-      filteredSongs.length > 0 && filteredSongs.every((s) => selectedSongIdSet.has(s.id));
+      displayedSongs.length > 0 && displayedSongs.every((s) => selectedSongIdSet.has(s.id));
     if (allVisibleSelected) {
-      const visibleSet = new Set(filteredSongs.map((s) => s.id));
+      const visibleSet = new Set(displayedSongs.map((s) => s.id));
       setSelectedSongIds((prev) => prev.filter((id) => !visibleSet.has(id)));
     } else {
       selectAllVisible();
@@ -295,7 +320,7 @@ export const CatalogPage: React.FC<CatalogPageProps> = ({
           </div>
 
           <div className="flex flex-wrap items-center gap-3 text-xs text-[var(--text-muted)]">
-            <span className="font-mono tabular-nums font-semibold text-[var(--text-primary)]">{filteredSongs.length}</span>
+            <span className="font-mono tabular-nums font-semibold text-[var(--text-primary)]">{displayedSongs.length}</span>
             <span>de {isAuthor ? songs.length : counts.published} temas visibles</span>
             {isAuthor && onBatchAssignToAlbum && (
               <>
@@ -372,14 +397,18 @@ export const CatalogPage: React.FC<CatalogPageProps> = ({
           onToggleTag={toggleTag}
           onClearTags={clearTags}
           availableTags={availableTags}
-          hasActiveFilters={hasActiveFilters}
-          onResetFilters={resetFilters}
+          hasActiveFilters={hasActiveFilters || favoritesOnly}
+          onResetFilters={handleResetAllFilters}
           counts={counts}
           isAuthor={isAuthor}
           onOpenAuthModal={onOpenAuthModal}
           viewMode={viewMode}
           onViewModeChange={handleViewModeChange}
-          filteredCount={filteredSongs.length}
+          filteredCount={displayedSongs.length}
+          favoritesOnly={favoritesOnly}
+          onToggleFavoritesOnly={() => setFavoritesOnly((prev) => !prev)}
+          favoriteCount={favoriteCount}
+          onPickRandom={songs.length > 0 ? handlePickRandom : undefined}
         />
 
         {/* Batch Selection Action Bar */}
@@ -392,13 +421,13 @@ export const CatalogPage: React.FC<CatalogPageProps> = ({
                   ? 'Marca una o varias canciones del catálogo'
                   : `${selectedSongsList.length} ${selectedSongsList.length === 1 ? 'canción seleccionada' : 'canciones seleccionadas'}`}
               </span>
-              {filteredSongs.length > 0 && (
+              {displayedSongs.length > 0 && (
                 <button
                   type="button"
                   onClick={selectAllVisible}
                   className="text-[var(--accent-primary)] hover:underline font-medium cursor-pointer"
                 >
-                  Seleccionar visibles ({filteredSongs.length})
+                  Seleccionar visibles ({displayedSongs.length})
                 </button>
               )}
               {selectedSongsList.length > 0 && (
@@ -435,11 +464,11 @@ export const CatalogPage: React.FC<CatalogPageProps> = ({
         )}
 
         {/* Song Catalog Views */}
-        {filteredSongs.length > 0 ? (
+        {displayedSongs.length > 0 ? (
           <>
             {viewMode === 'grid' && (
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 3xl:grid-cols-6 gap-5 sm:gap-6">
-                {filteredSongs.map((song) => (
+                {displayedSongs.map((song) => (
                   <SongCard
                     key={song.id}
                     song={song}
@@ -459,6 +488,8 @@ export const CatalogPage: React.FC<CatalogPageProps> = ({
                     selectionMode={isAuthor && isBatchSelectMode}
                     isSelected={selectedSongIdSet.has(song.id)}
                     onToggleSelect={toggleSelectSong}
+                    isFavorite={isFavorite(song.id)}
+                    onToggleFavorite={toggleFavorite}
                   />
                 ))}
               </div>
@@ -466,7 +497,7 @@ export const CatalogPage: React.FC<CatalogPageProps> = ({
 
             {viewMode === 'expanded' && (
               <div className="flex flex-col gap-4">
-                {filteredSongs.map((song) => (
+                {displayedSongs.map((song) => (
                   <SongExpandedRow
                     key={song.id}
                     song={song}
@@ -493,7 +524,7 @@ export const CatalogPage: React.FC<CatalogPageProps> = ({
 
             {viewMode === 'compact' && (
               <SongCompactView
-                songs={filteredSongs}
+                songs={displayedSongs}
                 albums={albums}
                 onSelect={onSelectSong}
                 onSelectAlbum={onSelectAlbum}
@@ -517,14 +548,16 @@ export const CatalogPage: React.FC<CatalogPageProps> = ({
               <Music2 className="w-6 h-6" />
             </div>
             <h3 className="font-serif text-lg font-semibold text-[var(--text-primary)] mb-2">
-              No se encontraron canciones
+              {favoritesOnly ? 'Aún no tienes canciones favoritas en este filtro' : 'No se encontraron canciones'}
             </h3>
             <p className="text-xs text-[var(--text-muted)] mb-6">
-              No hay temas que coincidan con los filtros seleccionados o el término de búsqueda actual.
+              {favoritesOnly
+                ? 'Pulsa el icono del corazón en cualquier canción para guardarla en tu lista local sin necesidad de iniciar sesión.'
+                : 'No hay temas que coincidan con los filtros seleccionados o el término de búsqueda actual.'}
             </p>
             <div className="flex justify-center gap-3">
               <button
-                onClick={resetFilters}
+                onClick={handleResetAllFilters}
                 className="px-4 py-2 text-xs font-medium text-[var(--text-primary)] bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)] rounded-lg hover:border-[var(--border-medium)] transition-colors cursor-pointer"
               >
                 Restablecer filtros
@@ -544,23 +577,28 @@ export const CatalogPage: React.FC<CatalogPageProps> = ({
 
       {/* Recharts Data Visualization Dashboard Section (Exclusively for Author) */}
       {isAuthor && (
-        <Suspense
-          fallback={
-            <section
-              id="dashboard-section"
-              className="max-w-[1920px] 3xl:max-w-[2560px] 4xl:max-w-[3200px] w-full mx-auto px-4 sm:px-6 lg:px-8 xl:px-12 py-12 border-t border-[var(--border-subtle)]"
-            >
-              <div className="h-40 flex items-center justify-center text-xs text-[var(--text-muted)] font-mono">
-                Cargando analítica musical...
-              </div>
-            </section>
-          }
+        <ErrorBoundary
+          compact
+          title="No se pudo cargar la analítica musical"
         >
-          <SongDashboard
-            songs={songs}
-            isAuthor={isAuthor}
-          />
-        </Suspense>
+          <Suspense
+            fallback={
+              <section
+                id="dashboard-section"
+                className="max-w-[1920px] 3xl:max-w-[2560px] 4xl:max-w-[3200px] w-full mx-auto px-4 sm:px-6 lg:px-8 xl:px-12 py-12 border-t border-[var(--border-subtle)]"
+              >
+                <div className="h-40 flex items-center justify-center text-xs text-[var(--text-muted)] font-mono">
+                  Cargando analítica musical...
+                </div>
+              </section>
+            }
+          >
+            <SongDashboard
+              songs={songs}
+              isAuthor={isAuthor}
+            />
+          </Suspense>
+        </ErrorBoundary>
       )}
     </>
   );

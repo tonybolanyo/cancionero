@@ -41,8 +41,10 @@ import { TabBuilderModal } from './TabBuilderModal';
 import type { ParsedTabBlock } from '../../lib/music/tabNotation';
 import type { TabInsertionTarget } from '../../utils/tabInsertion';
 
+import { retryDynamicImport } from '../../utils/lazyWithRetry';
+
 const AudioAnalyzerSection = lazy(() =>
-  import('../AudioAnalyzerSection').then((m) => ({ default: m.AudioAnalyzerSection }))
+  retryDynamicImport(() => import('../AudioAnalyzerSection').then((m) => ({ default: m.AudioAnalyzerSection })))
 );
 
 export interface SongAudioToolsPanelProps {

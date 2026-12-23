@@ -1,0 +1,2 @@
+# Cloudflare Pages SPA fallback (does not override existing static files)
+/* /index.html 200

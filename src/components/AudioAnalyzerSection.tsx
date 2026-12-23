@@ -25,8 +25,10 @@ import { AnalyzerRhythmTab } from './audio/AnalyzerRhythmTab';
 import { AnalyzerAdvancedTab } from './audio/AnalyzerAdvancedTab';
 import { AnalyzerMobileMiniPlayer } from './audio/AnalyzerMobileMiniPlayer';
 
+import { retryDynamicImport } from '../utils/lazyWithRetry';
+
 const ChromaticTunerModal = lazy(() =>
-  import('./ChromaticTunerModal').then((m) => ({ default: m.ChromaticTunerModal }))
+  retryDynamicImport(() => import('./ChromaticTunerModal').then((m) => ({ default: m.ChromaticTunerModal })))
 );
 
 export interface AudioAnalyzerSectionProps {

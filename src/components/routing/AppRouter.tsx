@@ -10,52 +10,53 @@ import { PushResult } from '../../services/githubSyncService';
 import { CatalogPage } from '../../pages/CatalogPage';
 import { AuthorAccessGuard } from '../AuthorAccessGuard';
 import { ErrorBoundary } from '../ErrorBoundary';
+import { retryDynamicImport } from '../../utils/lazyWithRetry';
 
 // Secondary routes split into async chunks via React.lazy
 const AlbumsPage = lazy(() =>
-  import('../../pages/AlbumsPage').then((m) => ({ default: m.AlbumsPage }))
+  retryDynamicImport(() => import('../../pages/AlbumsPage').then((m) => ({ default: m.AlbumsPage })))
 );
 const AlbumDetailPage = lazy(() =>
-  import('../../pages/AlbumDetailPage').then((m) => ({ default: m.AlbumDetailPage }))
+  retryDynamicImport(() => import('../../pages/AlbumDetailPage').then((m) => ({ default: m.AlbumDetailPage })))
 );
 const AlbumEditorPage = lazy(() =>
-  import('../../pages/AlbumEditorPage').then((m) => ({ default: m.AlbumEditorPage }))
+  retryDynamicImport(() => import('../../pages/AlbumEditorPage').then((m) => ({ default: m.AlbumEditorPage })))
 );
 const SongDetailPage = lazy(() =>
-  import('../../pages/SongDetailPage').then((m) => ({ default: m.SongDetailPage }))
+  retryDynamicImport(() => import('../../pages/SongDetailPage').then((m) => ({ default: m.SongDetailPage })))
 );
 const SongEditorPage = lazy(() =>
-  import('../../pages/SongEditorPage').then((m) => ({ default: m.SongEditorPage }))
+  retryDynamicImport(() => import('../../pages/SongEditorPage').then((m) => ({ default: m.SongEditorPage })))
 );
 const SongbookPage = lazy(() =>
-  import('../../pages/SongbookPage').then((m) => ({ default: m.SongbookPage }))
+  retryDynamicImport(() => import('../../pages/SongbookPage').then((m) => ({ default: m.SongbookPage })))
 );
 const AudioAnalyzerPage = lazy(() =>
-  import('../../pages/AudioAnalyzerPage').then((m) => ({ default: m.AudioAnalyzerPage }))
+  retryDynamicImport(() => import('../../pages/AudioAnalyzerPage').then((m) => ({ default: m.AudioAnalyzerPage })))
 );
 const AboutPage = lazy(() =>
-  import('../../pages/AboutPage').then((m) => ({ default: m.AboutPage }))
+  retryDynamicImport(() => import('../../pages/AboutPage').then((m) => ({ default: m.AboutPage })))
 );
 const GitSyncPage = lazy(() =>
-  import('../../pages/GitSyncPage').then((m) => ({ default: m.GitSyncPage }))
+  retryDynamicImport(() => import('../../pages/GitSyncPage').then((m) => ({ default: m.GitSyncPage })))
 );
 const SpotifyImportPage = lazy(() =>
-  import('../../pages/SpotifyImportPage').then((m) => ({ default: m.SpotifyImportPage }))
+  retryDynamicImport(() => import('../../pages/SpotifyImportPage').then((m) => ({ default: m.SpotifyImportPage })))
 );
 const VideoVisualizerPage = lazy(() =>
-  import('../../pages/VideoVisualizerPage').then((m) => ({ default: m.VideoVisualizerPage }))
+  retryDynamicImport(() => import('../../pages/VideoVisualizerPage').then((m) => ({ default: m.VideoVisualizerPage })))
 );
 const ChordDictionaryDemoPage = lazy(() =>
-  import('../../pages/ChordDictionaryDemoPage').then((m) => ({ default: m.ChordDictionaryDemoPage }))
+  retryDynamicImport(() => import('../../pages/ChordDictionaryDemoPage').then((m) => ({ default: m.ChordDictionaryDemoPage })))
 );
 const ScaleDictionaryPage = lazy(() =>
-  import('../../pages/ScaleDictionaryPage').then((m) => ({ default: m.ScaleDictionaryPage }))
+  retryDynamicImport(() => import('../../pages/ScaleDictionaryPage').then((m) => ({ default: m.ScaleDictionaryPage })))
 );
 const DocsPage = lazy(() =>
-  import('../../pages/DocsPage').then((m) => ({ default: m.DocsPage }))
+  retryDynamicImport(() => import('../../pages/DocsPage').then((m) => ({ default: m.DocsPage })))
 );
 const AuthorGuidePage = lazy(() =>
-  import('../../pages/AuthorGuidePage').then((m) => ({ default: m.AuthorGuidePage }))
+  retryDynamicImport(() => import('../../pages/AuthorGuidePage').then((m) => ({ default: m.AuthorGuidePage })))
 );
 
 const RouteLoadingFallback: React.FC = () => (

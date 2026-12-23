@@ -32,6 +32,7 @@ export interface SongDetailToolbarProps {
   onToggleProgression: (progId: string, chords: string[]) => void;
   copied: boolean;
   onCopyLyrics: () => void;
+  isAuthor?: boolean;
 }
 
 export const SongDetailToolbar: React.FC<SongDetailToolbarProps> = ({
@@ -59,7 +60,8 @@ export const SongDetailToolbar: React.FC<SongDetailToolbarProps> = ({
   playingProgressionId,
   onToggleProgression,
   copied,
-  onCopyLyrics
+  onCopyLyrics,
+  isAuthor = false
 }) => {
   return (
     <div className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-2xl p-4 mb-6 shadow-sm flex flex-wrap items-center justify-between gap-4">
@@ -67,9 +69,9 @@ export const SongDetailToolbar: React.FC<SongDetailToolbarProps> = ({
         {(
           [
             { id: 'lyrics', label: 'Letra y Acordes' },
-            { id: 'synced_lyrics', label: 'Letras Sincronizadas (LRC)' },
+            { id: 'synced_lyrics', label: 'Letra Sincronizada' },
             { id: 'notes', label: 'Notas y Contexto' },
-            { id: 'markdown', label: 'Markdown' }
+            ...(isAuthor ? ([{ id: 'markdown', label: 'Markdown' }] as const) : [])
           ] as const
         ).map((tab) => (
           <button

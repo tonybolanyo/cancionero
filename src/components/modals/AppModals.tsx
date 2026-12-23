@@ -8,31 +8,32 @@ import { ConfirmDialog } from './ConfirmDialog';
 import { DuplicateTitleModal } from './DuplicateTitleModal';
 import type { AssignAlbumTarget } from './AssignSongsToAlbumModal';
 import { ErrorBoundary } from '../ErrorBoundary';
+import { retryDynamicImport } from '../../utils/lazyWithRetry';
 
 // Lazy-loaded heavy modals so they stay out of the initial bundle
 const GitHubAuthModal = lazy(() =>
-  import('../GitHubAuthModal').then((m) => ({ default: m.GitHubAuthModal }))
+  retryDynamicImport(() => import('../GitHubAuthModal').then((m) => ({ default: m.GitHubAuthModal })))
 );
 const RenameFileModal = lazy(() =>
-  import('../RenameFileModal').then((m) => ({ default: m.RenameFileModal }))
+  retryDynamicImport(() => import('../RenameFileModal').then((m) => ({ default: m.RenameFileModal })))
 );
 const DeleteSongModal = lazy(() =>
-  import('../DeleteSongModal').then((m) => ({ default: m.DeleteSongModal }))
+  retryDynamicImport(() => import('../DeleteSongModal').then((m) => ({ default: m.DeleteSongModal })))
 );
 const VersionHistory = lazy(() =>
-  import('../VersionHistory').then((m) => ({ default: m.VersionHistory }))
+  retryDynamicImport(() => import('../VersionHistory').then((m) => ({ default: m.VersionHistory })))
 );
 const KeyboardShortcutsModal = lazy(() =>
-  import('../KeyboardShortcutsModal').then((m) => ({ default: m.KeyboardShortcutsModal }))
+  retryDynamicImport(() => import('../KeyboardShortcutsModal').then((m) => ({ default: m.KeyboardShortcutsModal })))
 );
 const SongwritingQuickStartModal = lazy(() =>
-  import('../SongwritingQuickStartModal').then((m) => ({ default: m.SongwritingQuickStartModal }))
+  retryDynamicImport(() => import('../SongwritingQuickStartModal').then((m) => ({ default: m.SongwritingQuickStartModal })))
 );
 const SongVideoVisualizerModal = lazy(() =>
-  import('../SongVideoVisualizerModal').then((m) => ({ default: m.SongVideoVisualizerModal }))
+  retryDynamicImport(() => import('../SongVideoVisualizerModal').then((m) => ({ default: m.SongVideoVisualizerModal })))
 );
 const AssignSongsToAlbumModal = lazy(() =>
-  import('./AssignSongsToAlbumModal').then((m) => ({ default: m.AssignSongsToAlbumModal }))
+  retryDynamicImport(() => import('./AssignSongsToAlbumModal').then((m) => ({ default: m.AssignSongsToAlbumModal })))
 );
 
 export interface AppModalsProps {

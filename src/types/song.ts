@@ -98,6 +98,8 @@ export interface Song {
   lyrics: string; // Markdown formatted lyrics with [Chords] and section headers
   lrc?: string; // Optional synchronized lyrics in LRC format
   audioAnalysis?: SavedAudioAnalysis; // Persistent audio analysis results
+  hasAudioAnalysis?: boolean; // Lightweight marker emitted in catalog.public.json when analysis/<id>.json exists
+  referenceA4Hz?: number; // Cached A4 reference Hz for tuner without downloading full audioAnalysis
   chordVoicings?: Record<string, {
     frets: number[];
     baseFret: number;
@@ -126,11 +128,17 @@ export interface GitStatusSummary {
   isClean: boolean;
 }
 
+export interface SetlistSongOverride {
+  semitones?: number;
+  capoFret?: number;
+}
+
 export interface SavedSetlist {
   id: string;
   name: string;
   songIds: string[];
   cues: Record<string, string>;
+  overrides?: Record<string, SetlistSongOverride>;
   updatedAt: string;
 }
 

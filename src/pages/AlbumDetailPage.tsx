@@ -45,10 +45,14 @@ import {
 } from '../utils/albumDuration';
 import { formatYearMonth } from '../utils/releaseDate';
 
+import { retryDynamicImport } from '../utils/lazyWithRetry';
+
 const BatchAddSongsToAlbumModal = lazy(() =>
-  import('../components/modals/BatchAddSongsToAlbumModal').then((m) => ({
-    default: m.BatchAddSongsToAlbumModal
-  }))
+  retryDynamicImport(() =>
+    import('../components/modals/BatchAddSongsToAlbumModal').then((m) => ({
+      default: m.BatchAddSongsToAlbumModal
+    }))
+  )
 );
 
 interface AlbumDetailPageProps {

@@ -83,7 +83,126 @@ function parseMarkdownFile(filePath) {
   }
 }
 
-// Generate single canonical catalog.json from markdown files
+// Format seconds into M:SS (returns undefined if invalid/out of range)
+function formatDurationSeconds(totalSeconds) {
+  if (!Number.isFinite(totalSeconds) || totalSeconds < 15 || totalSeconds > 7200) {
+    return undefined;
+  }
+  const rounded = Math.round(totalSeconds);
+  const mins = Math.floor(rounded / 60);
+  const secs = rounded % 60;
+  return `${mins}:${String(secs).padStart(2, '0')}`;
+}
+
+// Parse last timestamp [mm:ss.xx] in LRC content to estimate track length
+function extractMaxLrcSeconds(lrcText) {
+  if (typeof lrcText !== 'string' || !lrcText.trim()) return 0;
+  const regex = /\[(\d{1,2}):([0-5]?\d)(?:\.(\d{1,3}))?\]/g;
+  let maxSec = 0;
+  let match;
+  while ((match = regex.exec(lrcText)) !== null) {
+    const mins = Number(match[1]) || 0;
+    const secs = Number(match[2]) || 0;
+    const frac = match[3] ? Number(`0.${match[3]}`) : 0;
+    const total = mins * 60 + secs + frac;
+    if (total > maxSec) maxSec = total;
+  }
+  return maxSec;
+}
+
+// Derive best available duration string without mutating source markdown files
+function deriveDurationString(song) {
+  if (typeof song.duration === 'string' && /^\d+:[0-5]\d$/.test(song.duration.trim())) {
+    return song.duration.trim();
+  }
+  if (typeof song.spotifyDuration === 'string' && /^\d+:[0-5]\d$/.test(song.spotifyDuration.trim())) {
+    return song.spotifyDuration.trim();
+  }
+  if (typeof song.soundcloudDuration === 'string' && /^\d+:[0-5]\d$/.test(song.soundcloudDuration.trim())) {
+    return song.soundcloudDuration.trim();
+  }
+  const analysis = song.audioAnalysis;
+  if (analysis && typeof analysis === 'object') {
+    if (Number.isFinite(analysis.durationSeconds) && analysis.durationSeconds > 15) {
+      return formatDurationSeconds(analysis.durationSeconds);
+    }
+    let maxEnd = 0;
+    if (Array.isArray(analysis.chords)) {
+      for (const c of analysis.chords) {
+        if (Number.isFinite(c?.endTime) && c.endTime > maxEnd) maxEnd = c.endTime;
+      }
+    }
+    if (Array.isArray(analysis.sections)) {
+      for (const s of analysis.sections) {
+        if (Number.isFinite(s?.endTime) && s.endTime > maxEnd) maxEnd = s.endTime;
+      }
+    }
+    if (maxEnd > 15) return formatDurationSeconds(maxEnd);
+  }
+  const lrcMax = extractMaxLrcSeconds(song.lrc);
+  if (lrcMax > 15) {
+    // Add modest outro tail since final timestamp marks the last sung line
+    return formatDurationSeconds(lrcMax + 6);
+  }
+  return undefined;
+}
+
+// Sanitize a published song entry for public static delivery (no private takes, no inline DSP blobs)
+function toPublicSongEntry(song) {
+  const {
+    audioAnalysis,
+    driveFileId,
+    driveFileName,
+    isPrivateDemo,
+    audioTakes,
+    primaryAudioTakeId,
+    ...rest
+  } = song;
+
+  const publicSong = { ...rest };
+
+  // Strip local-only or private demo takes so private metadata never leaks to public JSON
+  if (Array.isArray(audioTakes)) {
+    const publicTakes = audioTakes
+      .filter(
+        (t) =>
+          t &&
+          !t.isPrivateDemo &&
+          !t.localBlobKey &&
+          !t.driveFileId &&
+          typeof t.audioUrl === 'string' &&
+          /^https?:\/\//i.test(t.audioUrl)
+      )
+      .map(({ localBlobKey, driveFileId: _df, driveFileName: _dn, isPrivateDemo: _ip, ...take }) => take);
+
+    if (publicTakes.length > 0) {
+      publicSong.audioTakes = publicTakes;
+      if (primaryAudioTakeId && publicTakes.some((t) => t.id === primaryAudioTakeId)) {
+        publicSong.primaryAudioTakeId = primaryAudioTakeId;
+      }
+    }
+  }
+
+  if (typeof publicSong.audioUrl === 'string' && publicSong.audioUrl.startsWith('gdrive://')) {
+    delete publicSong.audioUrl;
+  }
+
+  if (audioAnalysis && typeof audioAnalysis === 'object') {
+    publicSong.hasAudioAnalysis = true;
+    if (Number.isFinite(audioAnalysis.referenceA4Hz)) {
+      publicSong.referenceA4Hz = audioAnalysis.referenceA4Hz;
+    }
+  }
+
+  const derivedDuration = deriveDurationString(song);
+  if (derivedDuration && !publicSong.duration) {
+    publicSong.duration = derivedDuration;
+  }
+
+  return publicSong;
+}
+
+// Generate single canonical catalog.json + lightweight public catalog.public.json + analysis/*.json
 function generateCatalog() {
   try {
     if (!fs.existsSync(songsDir)) {
@@ -119,7 +238,7 @@ function generateCatalog() {
       return (b.month || 0) - (a.month || 0);
     });
 
-    // Write to single canonical root catalog.json
+    // Write canonical root catalog.json (full author dataset)
     fs.writeFileSync(catalogPath, JSON.stringify(songs, null, 2) + '\n');
     console.log(`✅ Generated canonical catalog.json with ${songs.length} songs`);
 
@@ -128,6 +247,41 @@ function generateCatalog() {
       fs.mkdirSync(publicDir, { recursive: true });
     }
     fs.copyFileSync(catalogPath, publicCatalogPath);
+
+    // Emit minified, privacy-safe public/catalog.public.json (published only, no drafts or inline DSP)
+    const publishedSongs = songs.filter((s) => s && s.status === 'published');
+    const publicCatalog = publishedSongs.map(toPublicSongEntry);
+    const publicLitePath = path.join(publicDir, 'catalog.public.json');
+    fs.writeFileSync(publicLitePath, JSON.stringify(publicCatalog));
+
+    // Emit on-demand public/analysis/<id>.json files for published songs with audioAnalysis
+    const analysisDir = path.join(publicDir, 'analysis');
+    if (fs.existsSync(analysisDir)) {
+      fs.rmSync(analysisDir, { recursive: true, force: true });
+    }
+    fs.mkdirSync(analysisDir, { recursive: true });
+    let analysisFilesCount = 0;
+    for (const song of publishedSongs) {
+      if (song.id && song.audioAnalysis && typeof song.audioAnalysis === 'object') {
+        const safeId = String(song.id).replace(/[^a-zA-Z0-9_-]/g, '');
+        if (safeId && safeId === song.id) {
+          fs.writeFileSync(
+            path.join(analysisDir, `${safeId}.json`),
+            JSON.stringify(song.audioAnalysis)
+          );
+          analysisFilesCount++;
+        }
+      }
+    }
+
+    const fullKb = Math.round(fs.statSync(catalogPath).size / 1024);
+    const liteKb = Math.round(fs.statSync(publicLitePath).size / 1024);
+    const derivedDurCount = publicCatalog.filter((s) => Boolean(s.duration)).length;
+    console.log(
+      `✅ Generated public/catalog.public.json (${publicCatalog.length} published songs, ${liteKb} KB vs ${fullKb} KB full, ${derivedDurCount} with duration)`
+    );
+    console.log(`✅ Generated ${analysisFilesCount} on-demand analysis file(s) in public/analysis/`);
+
     for (const extraJson of ['albums.json', 'setlists.json']) {
       const srcPath = path.join(projectRoot, extraJson);
       if (fs.existsSync(srcPath)) {

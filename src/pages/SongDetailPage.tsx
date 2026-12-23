@@ -12,7 +12,10 @@ import {
   Youtube,
   Sliders,
   Maximize2,
-  ExternalLink
+  ExternalLink,
+  Heart,
+  Share2,
+  Flag
 } from 'lucide-react';
 import { Song } from '../types/song';
 import { Album } from '../types/album';
@@ -64,18 +67,25 @@ import {
   isEditableTarget,
   hasActiveModalDialog
 } from '../hooks/useKeyboardShortcuts';
+import { useVisitorPreferences, VisitorPreferencesService } from '../services/visitorPreferences';
+import { ShareQrModal } from '../components/modals/ShareQrModal';
+import { downloadSubtitleFile } from '../lib/lyrics/subtitleExport';
+import { resolveSongDurationSeconds, resolveSongDurationLabel } from '../utils/songDuration';
+import { GitHubSyncService } from '../services/githubSyncService';
+
+import { retryDynamicImport } from '../utils/lazyWithRetry';
 
 const SongVideoVisualizerModal = lazy(() =>
-  import('../components/SongVideoVisualizerModal').then((m) => ({ default: m.SongVideoVisualizerModal }))
+  retryDynamicImport(() => import('../components/SongVideoVisualizerModal').then((m) => ({ default: m.SongVideoVisualizerModal })))
 );
 const SyncedLyrics = lazy(() =>
-  import('../components/SyncedLyrics').then((m) => ({ default: m.SyncedLyrics }))
+  retryDynamicImport(() => import('../components/SyncedLyrics').then((m) => ({ default: m.SyncedLyrics })))
 );
 const ChromaticTunerModal = lazy(() =>
-  import('../components/ChromaticTunerModal').then((m) => ({ default: m.ChromaticTunerModal }))
+  retryDynamicImport(() => import('../components/ChromaticTunerModal').then((m) => ({ default: m.ChromaticTunerModal })))
 );
 const StageModeOverlay = lazy(() =>
-  import('../components/StageModeOverlay').then((m) => ({ default: m.StageModeOverlay }))
+  retryDynamicImport(() => import('../components/StageModeOverlay').then((m) => ({ default: m.StageModeOverlay })))
 );
 
 interface SongDetailPageProps {
@@ -106,6 +116,9 @@ export const SongDetailPage: React.FC<SongDetailPageProps> = ({
   const { navigate, goBack, previousRoute, canGoBack } = useAppNavigation();
   const { isGoogleDriveConnected, driveTokenStatus, loginWithGoogle } = useAuth();
   const { register, unregister } = useKeyboardShortcuts();
+  const { isFavorite, toggleFavorite } = useVisitorPreferences();
+  const [isShareModalOpen, setIsShareModalOpen] = useState<boolean>(false);
+  const hydratedSongIdRef = useRef<string | null>(null);
 
   const [semitones, setSemitones] = useState<number>(0);
   const [accidentalPreference, setAccidentalPreference] = useState<AccidentalPreference>('sharps');
@@ -154,13 +167,7 @@ export const SongDetailPage: React.FC<SongDetailPageProps> = ({
 
   useEffect(() => {
     if (isAutoScrolling) {
-      let targetSec = 210;
-      if (song.duration) {
-        const parts = song.duration.split(':').map(Number);
-        if (parts.length === 2 && Number.isFinite(parts[0]) && Number.isFinite(parts[1])) {
-          targetSec = Math.max(30, parts[0] * 60 + parts[1]);
-        }
-      }
+      const targetSec = Math.max(30, resolveSongDurationSeconds(song) ?? 210);
       const intervalMs = 50;
       scrollIntervalRef.current = window.setInterval(() => {
         const docScrollable = Math.max(300, document.documentElement.scrollHeight - window.innerHeight);
@@ -180,7 +187,7 @@ export const SongDetailPage: React.FC<SongDetailPageProps> = ({
         clearInterval(scrollIntervalRef.current);
       }
     };
-  }, [isAutoScrolling, scrollSpeed, song.duration]);
+  }, [isAutoScrolling, scrollSpeed, song]);
 
   const audioRef = useRef<HTMLAudioElement>(null);
   const dspPlayerRef = useRef<PitchShiftPlayer | null>(null);
@@ -327,8 +334,43 @@ export const SongDetailPage: React.FC<SongDetailPageProps> = ({
   ]);
 
   useEffect(() => {
-    setSemitones(0);
-    setCapoFret(0);
+    hydratedSongIdRef.current = null;
+    const savedPref = VisitorPreferencesService.getSongPreference(song.id);
+    let urlSemitones: number | null = null;
+    let urlCapo: number | null = null;
+    let urlInst: InstrumentType | null = null;
+    let openStageFromUrl = false;
+    if (typeof window !== 'undefined') {
+      try {
+        const params = new URLSearchParams(window.location.search);
+        const kRaw = params.get('k');
+        if (kRaw !== null && /^-?\d{1,2}$/.test(kRaw.trim())) {
+          urlSemitones = Math.max(-11, Math.min(11, parseInt(kRaw.trim(), 10)));
+        }
+        const capoRaw = params.get('capo');
+        if (capoRaw !== null && /^\d{1,2}$/.test(capoRaw.trim())) {
+          urlCapo = Math.max(0, Math.min(7, parseInt(capoRaw.trim(), 10)));
+        }
+        const instRaw = params.get('inst');
+        if (instRaw === 'guitar' || instRaw === 'ukulele' || instRaw === 'piano') {
+          urlInst = instRaw;
+        }
+        if (params.get('stage') === '1') {
+          openStageFromUrl = true;
+        }
+      } catch {
+        // ignore invalid URL search params
+      }
+    }
+
+    setSemitones(urlSemitones ?? savedPref.semitones ?? 0);
+    setCapoFret(urlCapo ?? savedPref.capoFret ?? 0);
+    setInstrument(urlInst ?? savedPref.instrument ?? 'guitar');
+    setAccidentalPreference(savedPref.accidentalPreference ?? 'sharps');
+    if (openStageFromUrl) {
+      setIsStageModeOpen(true);
+    }
+
     setActiveChordDiagram(null);
     setIsAutoScrolling(false);
     setIsPlayingAudio(false);
@@ -356,7 +398,30 @@ export const SongDetailPage: React.FC<SongDetailPageProps> = ({
       setLrcMetadata({});
       setCustomLrcText('');
     }
+    hydratedSongIdRef.current = song.id;
   }, [song.id, song.lrc, song.lyrics]);
+
+  useEffect(() => {
+    if (!isAuthor && activeTab === 'markdown') {
+      setActiveTab('lyrics');
+    }
+  }, [isAuthor, activeTab]);
+
+  const isFirstPrefPersistRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (hydratedSongIdRef.current !== song.id) return;
+    // Skip the first render right after switching songs (before hydrated state values flush)
+    if (isFirstPrefPersistRef.current !== song.id) {
+      isFirstPrefPersistRef.current = song.id;
+      return;
+    }
+    VisitorPreferencesService.updateSongPreference(song.id, {
+      semitones,
+      capoFret,
+      accidentalPreference,
+      instrument
+    });
+  }, [song.id, semitones, capoFret, accidentalPreference, instrument]);
 
   useEffect(() => {
     let cancelled = false;
@@ -766,6 +831,39 @@ export const SongDetailPage: React.FC<SongDetailPageProps> = ({
     return idx >= 0 ? idx : 0;
   }, [stageItems, song.id]);
 
+  const resolvedDurationLabel = useMemo(() => resolveSongDurationLabel(song), [song]);
+  const songIsFavorite = isFavorite(song.id);
+
+  const shareableSongUrl = useMemo(() => {
+    if (typeof window === 'undefined') return '';
+    try {
+      const url = new URL(window.location.href);
+      if (semitones !== 0) url.searchParams.set('k', String(semitones));
+      else url.searchParams.delete('k');
+      if (capoFret > 0) url.searchParams.set('capo', String(capoFret));
+      else url.searchParams.delete('capo');
+      if (instrument !== 'guitar') url.searchParams.set('inst', instrument);
+      else url.searchParams.delete('inst');
+      url.searchParams.delete('stage');
+      return url.toString();
+    } catch {
+      return window.location.href;
+    }
+  }, [semitones, capoFret, instrument, song.id]);
+
+  const issueReportUrl = useMemo(() => {
+    const cfg = GitHubSyncService.getRemoteConfig();
+    const issueTitle = `[Corrección] ${song.title} (${song.id})`;
+    const issueBody = [
+      `Canción: ${song.title} (id: \`${song.id}\`)`,
+      `Tonalidad mostrada: ${currentKey}${capoFret > 0 ? ` · Cejilla traste ${capoFret}` : ''}`,
+      '',
+      'Describe el acorde, verso o dato a corregir:'
+    ].join('\n');
+    const url = `https://github.com/${encodeURIComponent(cfg.owner)}/${encodeURIComponent(cfg.repo)}/issues/new?title=${encodeURIComponent(issueTitle)}&body=${encodeURIComponent(issueBody)}`;
+    return isSafeExternalUrl(url) ? url : null;
+  }, [song.id, song.title, currentKey, capoFret]);
+
   return (
     <div className="max-w-[1440px] 3xl:max-w-[2000px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 animate-fade-in">
       {/* Top Breadcrumb Navigation */}
@@ -802,6 +900,31 @@ export const SongDetailPage: React.FC<SongDetailPageProps> = ({
         />
 
         <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => toggleFavorite(song.id)}
+            aria-pressed={songIsFavorite}
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border transition-colors whitespace-nowrap cursor-pointer ${
+              songIsFavorite
+                ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400 border-rose-500/40 font-semibold'
+                : 'text-[var(--text-primary)] bg-[var(--bg-surface)] border-[var(--border-subtle)] hover:border-rose-400/50'
+            }`}
+            title={songIsFavorite ? 'Quitar de tus canciones favoritas' : 'Guardar en tus canciones favoritas (local)'}
+          >
+            <Heart className={`w-3.5 h-3.5 ${songIsFavorite ? 'fill-current text-rose-500' : 'text-rose-500'}`} />
+            <span>Favorita</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setIsShareModalOpen(true)}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] bg-[var(--bg-surface)] border border-[var(--border-subtle)] hover:border-[var(--accent-border)] rounded-lg transition-colors whitespace-nowrap cursor-pointer"
+            title="Compartir enlace exacto (con tono y cejilla) y código QR para atril"
+          >
+            <Share2 className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
+            <span>Compartir / QR</span>
+          </button>
+
           <button
             type="button"
             onClick={() => setIsTunerOpen(true)}
@@ -891,6 +1014,36 @@ export const SongDetailPage: React.FC<SongDetailPageProps> = ({
             >
               .mid
             </button>
+          )}
+          {syncedLines.length > 0 && (
+            <>
+              <button
+                type="button"
+                onClick={() =>
+                  downloadSubtitleFile(syncedLines, 'srt', song.id || song.title, {
+                    totalDurationSeconds: resolveSongDurationSeconds(song) ?? undefined,
+                    title: song.title
+                  })
+                }
+                className="px-2 py-1.5 text-[11px] font-mono font-semibold text-[var(--text-secondary)] hover:text-[var(--accent-primary)] rounded-lg hover:bg-[var(--bg-surface-subtle)] transition-colors cursor-pointer border border-[var(--border-subtle)]"
+                title="Exportar subtítulos SubRip (.srt) desde la letra sincronizada"
+              >
+                .srt
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  downloadSubtitleFile(syncedLines, 'vtt', song.id || song.title, {
+                    totalDurationSeconds: resolveSongDurationSeconds(song) ?? undefined,
+                    title: song.title
+                  })
+                }
+                className="px-2 py-1.5 text-[11px] font-mono font-semibold text-[var(--text-secondary)] hover:text-[var(--accent-primary)] rounded-lg hover:bg-[var(--bg-surface-subtle)] transition-colors cursor-pointer border border-[var(--border-subtle)]"
+                title="Exportar subtítulos WebVTT (.vtt) desde la letra sincronizada"
+              >
+                .vtt
+              </button>
+            </>
           )}
           <button
             onClick={() => void handleExportPdf()}
@@ -1028,10 +1181,10 @@ export const SongDetailPage: React.FC<SongDetailPageProps> = ({
               <span className="font-mono tabular-nums">{song.tempo} BPM</span>
             </>
           )}
-          {song.duration && (
+          {resolvedDurationLabel && (
             <>
               <span aria-hidden="true">·</span>
-              <span className="font-mono tabular-nums">{song.duration}</span>
+              <span className="font-mono tabular-nums">{resolvedDurationLabel}</span>
             </>
           )}
         </div>
@@ -1171,6 +1324,7 @@ export const SongDetailPage: React.FC<SongDetailPageProps> = ({
         onToggleProgression={handleToggleProgression}
         copied={copied}
         onCopyLyrics={handleCopyLyrics}
+        isAuthor={isAuthor}
       />
 
       {/* Dynamic SVG Chord Diagrams, Capo Calculator & Roman/Nashville View */}
@@ -1275,10 +1429,25 @@ export const SongDetailPage: React.FC<SongDetailPageProps> = ({
                 </span>
               </div>
             </div>
+
+            {issueReportUrl && (
+              <div className="pt-4 border-t border-[var(--border-subtle)]">
+                <a
+                  href={issueReportUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-2 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--accent-primary)] transition-colors"
+                >
+                  <Flag className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
+                  <span>¿Detectaste un error en un acorde o verso? Sugerir corrección</span>
+                  <ExternalLink className="w-3 h-3 opacity-70" />
+                </a>
+              </div>
+            )}
           </div>
         )}
 
-        {activeTab === 'markdown' && (
+        {activeTab === 'markdown' && isAuthor && (
           <div>
             <div className="flex items-center justify-between mb-3">
               <span className="text-xs font-mono text-[var(--text-muted)]">songs/{song.id}.md</span>
@@ -1318,7 +1487,7 @@ export const SongDetailPage: React.FC<SongDetailPageProps> = ({
         <Suspense fallback={null}>
           <ChromaticTunerModal
             initialTuning={song.tuning}
-            initialA4Hz={song.audioAnalysis?.referenceA4Hz || 440}
+            initialA4Hz={song.audioAnalysis?.referenceA4Hz || song.referenceA4Hz || 440}
             onClose={() => setIsTunerOpen(false)}
           />
         </Suspense>
@@ -1348,6 +1517,14 @@ export const SongDetailPage: React.FC<SongDetailPageProps> = ({
           />
         </Suspense>
       )}
+
+      <ShareQrModal
+        isOpen={isShareModalOpen}
+        title={song.title}
+        subtitle={`Tono: ${currentKey}${capoFret > 0 ? ` · Cejilla traste ${capoFret}` : ''}${instrument !== 'guitar' ? ` · ${instrument === 'ukulele' ? 'Ukelele' : 'Piano'}` : ''}`}
+        url={shareableSongUrl}
+        onClose={() => setIsShareModalOpen(false)}
+      />
     </div>
   );
 };

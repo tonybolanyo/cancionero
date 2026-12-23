@@ -1,19 +1,9 @@
 import React from 'react';
 import { AlertTriangle, Download, Home, RefreshCw } from 'lucide-react';
 import { StorageService } from '../services/storageService';
+import { isChunkLoadError } from '../utils/lazyWithRetry';
 
-export function isChunkLoadError(error: Error | null | undefined): boolean {
-  if (!error) return false;
-  const msg = String(error.message || error.name || '').toLowerCase();
-  return (
-    error.name === 'ChunkLoadError' ||
-    msg.includes('chunkloaderror') ||
-    msg.includes('failed to fetch dynamically imported module') ||
-    msg.includes('importing a module script failed') ||
-    msg.includes('error loading dynamically imported module') ||
-    msg.includes('loading chunk')
-  );
-}
+export { isChunkLoadError };
 
 export interface ErrorBoundaryProps {
   children: React.ReactNode;

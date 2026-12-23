@@ -123,9 +123,20 @@ export default defineConfig(() => {
           ]
         },
         workbox: {
-          maximumFileSizeToCacheInBytes: 15 * 1024 * 1024,
-          globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2,wasm}', 'data/*.json'],
-          globIgnores: ['**/sitemap*.xml', 'cancionero/**', '404.html', '**/ort-wasm*.wasm', '**/*.map'],
+          maximumFileSizeToCacheInBytes: 8 * 1024 * 1024,
+          // Keep initial PWA precache lightweight: defer WASM DSP binaries, full catalog, and analysis JSONs to runtime caching
+          globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
+          globIgnores: [
+            '**/sitemap*.xml',
+            '**/feed.xml',
+            'cancionero/**',
+            '404.html',
+            '**/*.wasm',
+            'analysis/**',
+            'catalog.json',
+            'data/*.json',
+            '**/*.map'
+          ],
           navigateFallback: 'index.html',
           navigateFallbackDenylist: [/\/api\//, /\.(?:json|wasm|xml|txt|webmanifest)$/i],
           cleanupOutdatedCaches: true,
@@ -173,7 +184,7 @@ export default defineConfig(() => {
               }
             },
             {
-              urlPattern: /\/(?:catalog|albums|setlists)\.json(?:\?.*)?$/i,
+              urlPattern: /\/(?:catalog\.public|catalog|albums|setlists)\.json(?:\?.*)?$/i,
               handler: 'NetworkFirst',
               options: {
                 cacheName: 'cancionero-catalog-data',
@@ -181,6 +192,20 @@ export default defineConfig(() => {
                 expiration: {
                   maxEntries: 20,
                   maxAgeSeconds: 60 * 60 * 24 * 7
+                },
+                cacheableResponse: {
+                  statuses: [0, 200]
+                }
+              }
+            },
+            {
+              urlPattern: /\/analysis\/[^/]+\.json(?:\?.*)?$/i,
+              handler: 'CacheFirst',
+              options: {
+                cacheName: 'cancionero-song-analysis',
+                expiration: {
+                  maxEntries: 100,
+                  maxAgeSeconds: 60 * 60 * 24 * 30
                 },
                 cacheableResponse: {
                   statuses: [0, 200]
@@ -338,16 +363,26 @@ export default defineConfig(() => {
         'react/jsx-runtime',
         'react/jsx-dev-runtime',
         'lucide-react',
-        'js-yaml'
+        'js-yaml',
+        'recharts',
+        'firebase/app',
+        'firebase/auth',
+        'jspdf',
+        'jszip',
+        'katex',
+        'marked',
+        'web-audio-beat-detector'
       ],
       exclude: ['@huggingface/transformers', 'mermaid']
     },
-    server: {
-      // HMR is disabled in AI Studio via DISABLE_HMR env var.
-      // Do not modify—file watching is disabled to prevent flickering during agent edits.
-      hmr: process.env.DISABLE_HMR !== 'true',
-      // Disable file watching when DISABLE_HMR is true to save CPU during agent edits.
-      watch: process.env.DISABLE_HMR === 'true' ? null : {}
-    }
+    server: (() => {
+      // HMR is disabled in AI Studio via DISABLE_HMR or Cloud Run K_SERVICE env var.
+      // Do not modify—file watching is disabled to prevent flickering and save CPU/RAM.
+      const disableHmr = process.env.DISABLE_HMR === 'true' || Boolean(process.env.K_SERVICE);
+      return {
+        hmr: !disableHmr,
+        watch: disableHmr ? null : {}
+      };
+    })()
   };
 });

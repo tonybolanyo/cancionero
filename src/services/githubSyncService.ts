@@ -606,6 +606,61 @@ export class GitHubSyncService {
       };
     }
 
+    const isAuthenticatedAuthorSync = Boolean(cleanToken) || (isServerCookieAuthActive() && isRuntimeAuthorVerified());
+
+    // 1b. Unauthenticated visitors: prefer lightweight public catalog (published only, no private drafts or inline DSP)
+    if (!remoteSongs && !isAuthenticatedAuthorSync) {
+      const cacheBust = Date.now();
+      const publicCandidateUrls = Array.from(
+        new Set([
+          resolveAppUrl(`catalog.public.json?_t=${cacheBust}`),
+          `/catalog.public.json?_t=${cacheBust}`
+        ])
+      );
+      for (const url of publicCandidateUrls) {
+        try {
+          const pubHeaders: Record<string, string> = { Accept: 'application/json' };
+          if (storedEtag) pubHeaders['If-None-Match'] = storedEtag;
+          const pubRes = await fetch(url, { cache: 'no-cache', headers: pubHeaders });
+          if (pubRes.status === 304) {
+            matchedEtag = true;
+            matchedSource = `Catálogo público ligero (${url})`;
+            const pubEtag = pubRes.headers.get('etag');
+            if (pubEtag) this.saveCatalogETag(pubEtag);
+            break;
+          }
+          if (pubRes.ok) {
+            const contentType = pubRes.headers?.get?.('content-type') || '';
+            if (contentType.includes('text/html')) continue;
+            const parsed = await pubRes.json();
+            const sanitized = sanitizeRemoteSongs(parsed).filter((s) => s.status === 'published');
+            if (sanitized.length > 0) {
+              remoteSongs = sanitized;
+              sourceLabel = `Catálogo público ligero (${url})`;
+              const pubEtag = pubRes.headers.get('etag');
+              if (pubEtag) newEtagToSave = pubEtag;
+              break;
+            }
+          }
+        } catch {
+          // fallback to existing sources
+        }
+      }
+    }
+
+    if (matchedEtag) {
+      const current = StorageService.getSongs();
+      return {
+        success: true,
+        message: `El catálogo público no ha cambiado (validado por ETag 304 en ${matchedSource || targetRepo}).`,
+        songs: current,
+        source: 'remote',
+        notModified: true,
+        etag: storedEtag,
+        remoteSha: this.getRemoteSha()
+      };
+    }
+
     // 2. GitHub Raw Content CDN (CORS simple request: raw.githubusercontent.com rejects OPTIONS preflights on custom headers)
     if (!remoteSongs) {
       try {

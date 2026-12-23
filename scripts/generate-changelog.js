@@ -270,8 +270,12 @@ function updateChangelogFile(version, changelog, date = new Date()) {
   // Keep the header
   const header = '# Changelog\n\nAll notable changes to this project will be documented in this file.\n\nThe format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),\nand this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).\n\n';
   
-  // Remove old header if exists
-  let bodyContent = content.replace(/^# Changelog\n\nAll notable.*?\n\n/s, '');
+  // Remove full old header (and any previously duplicated Keep a Changelog boilerplate lines)
+  let bodyContent = content
+    .replace(/\r\n/g, '\n')
+    .replace(/^# Changelog\s*\n+(?:All notable[^\n]*\n+)?(?:The format is based on \[Keep a Changelog\][^\n]*\n+and this project adheres to \[Semantic Versioning\][^\n]*\n+)?/i, '')
+    .replace(/^(?:The format is based on \[Keep a Changelog\][^\n]*\n+and this project adheres to \[Semantic Versioning\][^\n]*\n+)+/gm, '')
+    .trimStart();
   
   // Add new entry
   const updatedContent = header + newEntry + bodyContent;

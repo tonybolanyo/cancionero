@@ -10,9 +10,10 @@ import {
   BookmarkPlus,
   Trash2,
   Clock,
-  ListMusic
+  ListMusic,
+  Share2
 } from 'lucide-react';
-import { Song, SavedSetlist } from '../types/song';
+import { Song, SavedSetlist, SetlistSongOverride } from '../types/song';
 import { AccidentalPreference } from '../utils/markdownParser';
 import {
   SongbookColumnLayout,
@@ -26,20 +27,18 @@ import { StorageService } from '../services/storageService';
 import { GitHubSyncService } from '../services/githubSyncService';
 import { isRuntimeAuthorVerified, isServerCookieAuthActive } from '../utils/authConfig';
 import { StageModeOverlay } from '../components/StageModeOverlay';
+import { ShareQrModal } from '../components/modals/ShareQrModal';
 import { formatYearMonth } from '../utils/releaseDate';
+import { resolveSongDurationSeconds } from '../utils/songDuration';
+import { buildShareableSetlistUrl, decodeShareableSetlist } from '../utils/shareSetlistUrl';
 
 interface SongbookPageProps {
   songs: Song[];
   isAuthor?: boolean;
 }
 
-function parseDurationSeconds(durationStr?: string): number {
-  if (!durationStr) return 210; // 3:30 fallback
-  const parts = durationStr.split(':').map(Number);
-  if (parts.length === 2 && Number.isFinite(parts[0]) && Number.isFinite(parts[1])) {
-    return Math.max(30, parts[0] * 60 + parts[1]);
-  }
-  return 210;
+function parseDurationSeconds(song: Song): number {
+  return resolveSongDurationSeconds(song) ?? 210; // 3:30 fallback
 }
 
 function formatTotalDuration(totalSeconds: number): string {
@@ -73,6 +72,8 @@ export const SongbookPage: React.FC<SongbookPageProps> = ({
 
   // Per-song stage cues (e.g. "Subir cejilla traste 2", "Cambiar a Drop D")
   const [cuesBySongId, setCuesBySongId] = useState<Record<string, string>>({});
+  // Per-song transposition & capo overrides preserved inside setlists and Stage Mode
+  const [overridesBySongId, setOverridesBySongId] = useState<Record<string, SetlistSongOverride>>({});
 
   // Saved named setlists persisted in IndexedDB & synced with GitHub setlists.json
   const [savedSetlists, setSavedSetlists] = useState<SavedSetlist[]>(() =>
@@ -81,8 +82,9 @@ export const SongbookPage: React.FC<SongbookPageProps> = ({
   const [setlistNameInput, setSetlistNameInput] = useState<string>('');
   const [activeSetlistId, setActiveSetlistId] = useState<string | null>(null);
 
-  // Stage Mode overlay state
+  // Stage Mode overlay & Share QR modal states
   const [isStageModeOpen, setIsStageModeOpen] = useState<boolean>(false);
+  const [isShareModalOpen, setIsShareModalOpen] = useState<boolean>(false);
 
   // Options state
   const [showChords, setShowChords] = useState<boolean>(true);
@@ -97,6 +99,25 @@ export const SongbookPage: React.FC<SongbookPageProps> = ({
   const [isPrinting, setIsPrinting] = useState<boolean>(false);
   const [isExportingPdf, setIsExportingPdf] = useState<boolean>(false);
   const [feedbackMessage, setFeedbackMessage] = useState<string | null>(null);
+
+  // Hydrate shared setlist from ?setlist=... URL parameter once songs are available
+  useEffect(() => {
+    if (typeof window === 'undefined' || songs.length === 0) return;
+    const params = new URLSearchParams(window.location.search);
+    const encoded = params.get('setlist');
+    if (!encoded) return;
+    const decoded = decodeShareableSetlist(encoded);
+    if (!decoded) return;
+    const validIds = decoded.songIds.filter((id) => songs.some((s) => s.id === id));
+    if (validIds.length === 0) return;
+    setOrderedIds(validIds);
+    setCuesBySongId(decoded.cues || {});
+    setOverridesBySongId(decoded.overrides || {});
+    setSetlistNameInput(decoded.name);
+    setActiveSetlistId(null);
+    setFeedbackMessage(`Repertorio compartido "${decoded.name}" cargado (${validIds.length} temas).`);
+    setTimeout(() => setFeedbackMessage(null), 3500);
+  }, [songs]);
 
   useEffect(() => {
     let isMounted = true;
@@ -138,7 +159,7 @@ export const SongbookPage: React.FC<SongbookPageProps> = ({
 
   const totalDurationLabel = useMemo(() => {
     const totalSec = orderedSelectedSongs.reduce(
-      (sum, s) => sum + parseDurationSeconds(s.duration),
+      (sum, s) => sum + parseDurationSeconds(s),
       0
     );
     return formatTotalDuration(totalSec);
@@ -184,6 +205,7 @@ export const SongbookPage: React.FC<SongbookPageProps> = ({
       name: trimmedName,
       songIds: orderedSelectedSongs.map(s => s.id),
       cues: cuesBySongId,
+      overrides: overridesBySongId,
       updatedAt: new Date().toISOString()
     };
 
@@ -213,6 +235,7 @@ export const SongbookPage: React.FC<SongbookPageProps> = ({
     const validIds = setlist.songIds.filter(id => songById.has(id));
     setOrderedIds(validIds);
     setCuesBySongId(setlist.cues || {});
+    setOverridesBySongId(setlist.overrides || {});
     setActiveSetlistId(setlist.id);
     setSetlistNameInput(setlist.name);
     setFeedbackMessage(`Repertorio "${setlist.name}" cargado (${validIds.length} temas).`);
@@ -297,6 +320,17 @@ export const SongbookPage: React.FC<SongbookPageProps> = ({
         <PageBackNav />
 
         <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setIsShareModalOpen(true)}
+            disabled={orderedSelectedSongs.length === 0}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] bg-[var(--bg-surface)] border border-[var(--border-subtle)] hover:border-[var(--accent-border)] rounded-lg transition-colors cursor-pointer disabled:opacity-40 whitespace-nowrap"
+            title="Compartir repertorio mediante enlace comprimido y código QR"
+          >
+            <Share2 className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
+            <span>Compartir / QR</span>
+          </button>
+
           <button
             type="button"
             onClick={() => setIsStageModeOpen(true)}
@@ -710,12 +744,39 @@ export const SongbookPage: React.FC<SongbookPageProps> = ({
         <StageModeOverlay
           items={orderedSelectedSongs.map(song => ({
             song,
-            cue: cuesBySongId[song.id]?.trim() || undefined
+            cue: cuesBySongId[song.id]?.trim() || undefined,
+            semitones: overridesBySongId[song.id]?.semitones,
+            capoFret: overridesBySongId[song.id]?.capoFret
           }))}
           accidentalPreference={accidentalPreference}
+          onSemitonesChange={(semitones, activeSong) => {
+            setOverridesBySongId((prev) => ({
+              ...prev,
+              [activeSong.id]: { ...prev[activeSong.id], semitones }
+            }));
+          }}
+          onCapoChange={(capoFret, activeSong) => {
+            setOverridesBySongId((prev) => ({
+              ...prev,
+              [activeSong.id]: { ...prev[activeSong.id], capoFret }
+            }));
+          }}
           onClose={() => setIsStageModeOpen(false)}
         />
       )}
+
+      <ShareQrModal
+        isOpen={isShareModalOpen}
+        title={setlistNameInput.trim() || `Repertorio (${orderedSelectedSongs.length} temas)`}
+        subtitle={`${orderedSelectedSongs.length} canciones · ${totalDurationLabel} · Incluye orden, avisos y tono/cejilla`}
+        url={buildShareableSetlistUrl({
+          name: setlistNameInput.trim() || `Repertorio (${orderedSelectedSongs.length} temas)`,
+          songIds: orderedSelectedSongs.map((s) => s.id),
+          cues: cuesBySongId,
+          overrides: overridesBySongId
+        })}
+        onClose={() => setIsShareModalOpen(false)}
+      />
     </div>
   );
 };

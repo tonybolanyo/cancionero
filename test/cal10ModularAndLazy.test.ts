@@ -21,6 +21,7 @@ import {
   THEME_OPTIONS,
   formatFileSize as reExportedFormatFileSize
 } from '../src/components/SongVideoVisualizerModal';
+import { retryDynamicImport } from '../src/utils/lazyWithRetry';
 
 describe('CAL-10: Modular decomposition & React.lazy code splitting', () => {
   describe('Extracted video visualizer utilities (src/lib/video/presets.ts)', () => {
@@ -173,6 +174,36 @@ describe('CAL-10: Modular decomposition & React.lazy code splitting', () => {
         assert.ok(editorSrc.includes(subcomponent), `SongEditorPage should use ${subcomponent}`);
       }
       assert.ok(editorSrc.includes('lazy(') && editorSrc.includes('<Suspense'));
+    });
+
+    it('retryDynamicImport retries transient dynamic import errors and rethrows non-chunk errors', async () => {
+      let transientAttempts = 0;
+      const recovered = await retryDynamicImport(
+        async () => {
+          transientAttempts += 1;
+          if (transientAttempts < 2) {
+            throw new TypeError('Failed to fetch dynamically imported module: /src/components/SongDashboard.tsx');
+          }
+          return 'ok';
+        },
+        { retries: 2, baseDelayMs: 1, sleep: async () => {} }
+      );
+      assert.equal(recovered, 'ok');
+      assert.equal(transientAttempts, 2);
+
+      let nonChunkAttempts = 0;
+      await assert.rejects(
+        () =>
+          retryDynamicImport(
+            async () => {
+              nonChunkAttempts += 1;
+              throw new Error('Syntax error inside module');
+            },
+            { retries: 2, baseDelayMs: 1, sleep: async () => {} }
+          ),
+        /Syntax error inside module/
+      );
+      assert.equal(nonChunkAttempts, 1);
     });
   });
 });

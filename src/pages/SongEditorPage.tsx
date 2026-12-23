@@ -127,14 +127,16 @@ import { getAudioDurationSeconds } from '../lib/audio/duration';
 import { recordProbedSongAudioDuration } from '../hooks/useStreamingAlbumDurations';
 import { syncAlbumsWithSavedSong } from '../utils/albumDuration';
 
+import { retryDynamicImport } from '../utils/lazyWithRetry';
+
 const LrcSyncAssistant = lazy(() =>
-  import('../components/LrcSyncAssistant').then((m) => ({ default: m.LrcSyncAssistant }))
+  retryDynamicImport(() => import('../components/LrcSyncAssistant').then((m) => ({ default: m.LrcSyncAssistant })))
 );
 const Mp3MetadataComparisonModal = lazy(() =>
-  import('../components/Mp3MetadataComparisonModal').then((m) => ({ default: m.Mp3MetadataComparisonModal }))
+  retryDynamicImport(() => import('../components/Mp3MetadataComparisonModal').then((m) => ({ default: m.Mp3MetadataComparisonModal })))
 );
 const ChromaticTunerModal = lazy(() =>
-  import('../components/ChromaticTunerModal').then((m) => ({ default: m.ChromaticTunerModal }))
+  retryDynamicImport(() => import('../components/ChromaticTunerModal').then((m) => ({ default: m.ChromaticTunerModal })))
 );
 
 interface SongEditorPageProps {

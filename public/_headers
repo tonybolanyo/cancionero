@@ -1,0 +1,25 @@
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(self), geolocation=()
+
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/covers/*
+  Cache-Control: public, max-age=2592000, immutable
+
+/catalog.public.json
+  Cache-Control: public, max-age=60, stale-while-revalidate=300
+
+/albums.json
+  Cache-Control: public, max-age=60, stale-while-revalidate=300
+
+/setlists.json
+  Cache-Control: public, max-age=60, stale-while-revalidate=300
+
+/analysis/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/feed.xml
+  Cache-Control: public, max-age=3600
