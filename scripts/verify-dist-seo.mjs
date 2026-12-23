@@ -25,6 +25,25 @@ export function verifyDistSeo() {
     errors.push('public/catalog.json no debe existir en el directorio público.');
   }
 
+  // Verify no asset in dist/ exceeds Cloudflare Workers' 25 MiB per-file limit
+  const MAX_DIST_FILE_BYTES = 24 * 1024 * 1024;
+  const walkDist = (dir) => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const fullPath = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        walkDist(fullPath);
+      } else {
+        const size = fs.statSync(fullPath).size;
+        if (size > MAX_DIST_FILE_BYTES) {
+          errors.push(`Asset supera el límite de 24 MiB (Cloudflare Workers 25 MiB): ${path.relative(distDir, fullPath)} (${(size / 1024 / 1024).toFixed(1)} MiB)`);
+        }
+      }
+    }
+  };
+  if (fs.existsSync(distDir)) {
+    walkDist(distDir);
+  }
+
   const defaultOg = path.join(distDir, 'og', 'default.png');
   if (!fs.existsSync(defaultOg) || fs.statSync(defaultOg).size < 5000) {
     errors.push('dist/og/default.png falta o es demasiado pequeño.');

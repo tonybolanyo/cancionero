@@ -93,6 +93,21 @@ export default defineConfig(() => {
           if (fs.existsSync(distCatalog)) {
             fs.rmSync(distCatalog, { force: true });
           }
+
+          // Cloudflare Workers Static Assets enforces a 25 MiB per-file cap.
+          // @huggingface/transformers emits a 25.6 MiB ort-wasm binary into dist/assets/
+          // even though the worker loads ONNX Runtime WASM from jsDelivr CDN on demand.
+          const distAssetsDir = path.resolve(rootDir, 'dist/assets');
+          if (fs.existsSync(distAssetsDir)) {
+            const MAX_ASSET_BYTES = 20 * 1024 * 1024;
+            for (const entry of fs.readdirSync(distAssetsDir)) {
+              if (!/^ort-wasm.*\.wasm$/i.test(entry)) continue;
+              const fullPath = path.join(distAssetsDir, entry);
+              if (fs.statSync(fullPath).size > MAX_ASSET_BYTES) {
+                fs.rmSync(fullPath, { force: true });
+              }
+            }
+          }
         }
       },
       VitePWA({
