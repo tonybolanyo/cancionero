@@ -61,6 +61,7 @@ export interface SongExportActionsProps {
   audioCurrentTime: number;
   onRequestAudioUpload: () => void;
   onRequestChordProImport: () => void;
+  onRequestUniversalImport?: () => void;
   showStandPreview: boolean;
   onToggleStandPreview: () => void;
   onExportPdf: () => void;
@@ -115,6 +116,7 @@ export const SongExportActions: React.FC<SongExportActionsProps> = ({
   audioCurrentTime,
   onRequestAudioUpload,
   onRequestChordProImport,
+  onRequestUniversalImport,
   showStandPreview,
   onToggleStandPreview,
   onExportPdf,
@@ -242,6 +244,19 @@ export const SongExportActions: React.FC<SongExportActionsProps> = ({
                   <span>Importar ChordPro...</span>
                   <kbd className="font-mono text-[10px] opacity-70">.cho</kbd>
                 </button>
+                {onRequestUniversalImport && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onRequestUniversalImport();
+                      onSetOpenMenu(null);
+                    }}
+                    className="w-full text-left px-3 py-1.5 hover:bg-[var(--accent-subtle)] hover:text-[var(--accent-primary)] flex items-center justify-between cursor-pointer"
+                  >
+                    <span>Importar texto / UG / tabs...</span>
+                    <kbd className="font-mono text-[10px] opacity-70">TXT</kbd>
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => {

@@ -1,0 +1,30 @@
+{
+  "site": {
+    "name": "Cancionero de versos perdidos",
+    "subtitle": "Canciones de autor, letras íntimas y poesía acústica",
+    "description": "Versos que se perdieron un día y regresaron convertidos en canciones. Canciones propias, letras íntimas y pequeñas verdades hechas de guitarra, memoria y poesía.",
+    "url": "https://tonygb.com/cancionero",
+    "defaultLocale": "es",
+    "supportedLocales": ["es", "en"]
+  },
+  "author": {
+    "displayName": "Tony",
+    "fullName": "Tony García Bernal",
+    "email": "tony@tonygb.com",
+    "githubUser": "tonygb"
+  },
+  "features": {
+    "offlinePack": true,
+    "listeningQueue": true,
+    "universalImporter": true,
+    "languageSwitcher": true,
+    "ogImages": true
+  },
+  "theme": {
+    "ogBackground": "#141210",
+    "ogSurface": "#211c17",
+    "ogAccent": "#d97706",
+    "ogText": "#faf5ef",
+    "ogMuted": "#a8a095"
+  }
+}

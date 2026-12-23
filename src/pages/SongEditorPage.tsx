@@ -119,6 +119,8 @@ import {
   EditorShortcutsDialog,
   EditorWorkbenchTab
 } from '../components/editor/SongExportActions';
+import { UniversalImportModal } from '../components/editor/UniversalImportModal';
+import type { UniversalImportResult } from '../lib/lyrics/universalImporter';
 import { LyricsChordEditor } from '../components/editor/LyricsChordEditor';
 import { SongAudioToolsPanel } from '../components/editor/SongAudioToolsPanel';
 import { QuickAudioRecorderMeta } from '../components/editor/QuickAudioRecorder';
@@ -335,6 +337,7 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
   // Modals
   const [isSyncAssistantOpen, setIsSyncAssistantOpen] = useState<boolean>(false);
   const [isShortcutsModalOpen, setIsShortcutsModalOpen] = useState<boolean>(false);
+  const [isUniversalImportOpen, setIsUniversalImportOpen] = useState<boolean>(false);
   const [pendingMp3Metadata, setPendingMp3Metadata] = useState<ExtractedMp3Metadata | null>(null);
   const [isMp3MetadataModalOpen, setIsMp3MetadataModalOpen] = useState<boolean>(false);
   const [mp3MetadataFileName, setMp3MetadataFileName] = useState<string>('');
@@ -2612,6 +2615,7 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
           audioCurrentTime={audioCurrentTime}
           onRequestAudioUpload={() => audioFileInputRef.current?.click()}
           onRequestChordProImport={() => chordProInputRef.current?.click()}
+          onRequestUniversalImport={() => setIsUniversalImportOpen(true)}
           showStandPreview={showStandPreview}
           onToggleStandPreview={() => setShowStandPreview((prev) => !prev)}
           onExportPdf={handleExportCurrentPdf}
@@ -3159,6 +3163,23 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
       </Suspense>
 
       {isShortcutsModalOpen && <EditorShortcutsDialog onClose={() => setIsShortcutsModalOpen(false)} />}
+
+      <UniversalImportModal
+        isOpen={isUniversalImportOpen}
+        onClose={() => setIsUniversalImportOpen(false)}
+        onApply={(result: UniversalImportResult, applyMetadata: boolean) => {
+          setLyricsUndoHistory(lyrics);
+          setLyrics(result.lyrics);
+          if (applyMetadata) {
+            if (result.metadata.title) setTitle(result.metadata.title);
+            if (result.metadata.key) setKey(result.metadata.key);
+            if (result.metadata.tempo) setTempo(String(result.metadata.tempo));
+            if (result.metadata.timeSignature) setTimeSignature(result.metadata.timeSignature);
+            if (result.metadata.tuning) setTuning(result.metadata.tuning);
+          }
+          setActiveTab('lyrics.md');
+        }}
+      />
 
       <ConfirmDialog {...confirmDialogProps} />
 

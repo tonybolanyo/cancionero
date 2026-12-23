@@ -19,6 +19,7 @@ import {
   MediaFilter,
   CatalogSortOption
 } from '../hooks/useSongCatalog';
+import { useLocale } from '../context/LocaleContext';
 
 interface SongFiltersProps {
   searchQuery: string;
@@ -97,6 +98,7 @@ export const SongFilters: React.FC<SongFiltersProps> = ({
   onPickRandom,
 }) => {
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const { t } = useLocale();
 
   const activeTags = selectedTags ?? (tagFilter && tagFilter !== 'all' ? [tagFilter] : []);
 
@@ -145,7 +147,7 @@ export const SongFilters: React.FC<SongFiltersProps> = ({
             type="text"
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}
-            placeholder="Buscar por título, álbum, verso, tonalidad, género, fecha..."
+            placeholder={t('filters.searchPlaceholder')}
             className="w-full pl-10 pr-20 py-2.5 bg-[var(--bg-input)] border border-[var(--border-subtle)] rounded-xl text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--accent-primary)] focus:ring-1 focus:ring-[var(--accent-primary)] transition-colors shadow-sm"
           />
           <div className="absolute right-3 top-1/2 -translate-y-1/2 flex items-center gap-1.5">
@@ -310,7 +312,7 @@ export const SongFilters: React.FC<SongFiltersProps> = ({
             title="Mostrar únicamente tus canciones guardadas en favoritas"
           >
             <Heart className={`w-3.5 h-3.5 ${favoritesOnly ? 'fill-current text-rose-500' : 'text-rose-500'}`} />
-            <span>Favoritas{favoriteCount > 0 ? ` (${favoriteCount})` : ''}</span>
+            <span>{t('filters.favorites')}{favoriteCount > 0 ? ` (${favoriteCount})` : ''}</span>
           </button>
         )}
 
@@ -322,7 +324,7 @@ export const SongFilters: React.FC<SongFiltersProps> = ({
             title="Abrir una canción al azar del repertorio visible"
           >
             <Shuffle className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
-            <span>Sorpréndeme</span>
+            <span>{t('filters.surprise')}</span>
           </button>
         )}
 

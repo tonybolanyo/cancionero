@@ -17,6 +17,7 @@ import { isSafeExternalUrl } from '../../utils/authConfig';
 import { parseLrc, stripChordsFromText } from '../../lib/lyrics/parseLrc';
 import { useDialogFocusManagement } from './AccessibleModal';
 import { resolveSongDurationLabel } from '../../utils/songDuration';
+import { useLocale } from '../../context/LocaleContext';
 
 export interface ListeningQueueItem {
   song: Song;
@@ -54,6 +55,7 @@ export const ListeningQueueModal: React.FC<ListeningQueueModalProps> = ({
   const panelRef = useRef<HTMLDivElement>(null);
   const audioRef = useRef<HTMLAudioElement>(null);
   const activeLineRef = useRef<HTMLButtonElement | null>(null);
+  const { t } = useLocale();
 
   const [currentIndex, setCurrentIndex] = useState<number>(initialIndex);
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
@@ -256,7 +258,7 @@ export const ListeningQueueModal: React.FC<ListeningQueueModalProps> = ({
             type="button"
             onClick={onClose}
             className="p-2 rounded-lg text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface)] transition-colors cursor-pointer"
-            aria-label="Cerrar Modo Escucha"
+            aria-label={t('queue.closeAria')}
           >
             <X className="w-4 h-4" />
           </button>
@@ -286,7 +288,7 @@ export const ListeningQueueModal: React.FC<ListeningQueueModalProps> = ({
                   }}
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)] hover:border-[var(--accent-border)] text-[var(--text-primary)] transition-colors cursor-pointer shrink-0"
                 >
-                  <span>Abrir ficha</span>
+                  <span>{t('queue.openSong')}</span>
                   <ArrowUpRight className="w-3.5 h-3.5" />
                 </button>
               )}
@@ -331,14 +333,14 @@ export const ListeningQueueModal: React.FC<ListeningQueueModalProps> = ({
               ) : (
                 <div className="py-12 text-center text-sm text-[var(--text-muted)]">
                   <Music className="w-8 h-8 mx-auto mb-2 opacity-50" />
-                  <p>Esta pista todavía no tiene letra disponible.</p>
+                  <p>{t('queue.noLyrics')}</p>
                 </div>
               )}
 
               {!playableAudioUrl && externalLinks.length > 0 && (
                 <div className="mt-6 p-3.5 rounded-xl bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)] space-y-2">
                   <p className="text-[11px] font-medium text-[var(--text-muted)]">
-                    Esta pista no tiene archivo de audio directo aquí. Escúchala en plataformas:
+                    {t('queue.streamingHint')}
                   </p>
                   <div className="flex flex-wrap gap-2">
                     {externalLinks.map((link) => (
@@ -370,7 +372,7 @@ export const ListeningQueueModal: React.FC<ListeningQueueModalProps> = ({
             <div className="px-4 py-2.5 border-b border-[var(--border-subtle)] flex items-center justify-between text-[11px] font-mono uppercase tracking-wider text-[var(--text-muted)]">
               <span className="inline-flex items-center gap-1.5 font-semibold">
                 <ListMusic className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
-                Cola ({items.length})
+                {t('queue.queueLabel')} ({items.length})
               </span>
               <label className="inline-flex items-center gap-1.5 cursor-pointer normal-case tracking-normal font-sans text-[11px]">
                 <input
@@ -379,7 +381,7 @@ export const ListeningQueueModal: React.FC<ListeningQueueModalProps> = ({
                   onChange={(e) => setAutoAdvance(e.target.checked)}
                   className="accent-[var(--accent-primary)]"
                 />
-                Auto
+                {t('queue.auto')}
               </label>
             </div>
             <div className="flex-1 overflow-y-auto divide-y divide-[var(--border-subtle)]/60">
@@ -407,7 +409,7 @@ export const ListeningQueueModal: React.FC<ListeningQueueModalProps> = ({
                           {item.song.title}
                         </div>
                         {hasAudio && (
-                          <span className="text-[10px] font-mono opacity-70">Audio directo</span>
+                          <span className="text-[10px] font-mono opacity-70">{t('queue.directAudio')}</span>
                         )}
                       </div>
                     </div>

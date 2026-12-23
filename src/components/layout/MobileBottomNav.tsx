@@ -1,6 +1,7 @@
 import React from 'react';
 import { BookOpen, Disc, Music2, Search } from 'lucide-react';
 import { AppRoute } from '../../context/NavigationContext';
+import { useLocale } from '../../context/LocaleContext';
 
 export interface MobileBottomNavProps {
   activeRouteName?: AppRoute['name'];
@@ -32,6 +33,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
   onSelectSongbook,
   onFocusSearch
 }) => {
+  const { t } = useLocale();
   if (!shouldShowMobileBottomNav(activeRouteName)) return null;
 
   const isCatalogActive =
@@ -65,7 +67,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
           className={itemClass(isCatalogActive)}
         >
           <Music2 className="w-4.5 h-4.5" />
-          <span>Catálogo</span>
+          <span>{t('nav.catalog')}</span>
         </button>
 
         <button
@@ -75,7 +77,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
           className={itemClass(isAlbumsActive)}
         >
           <Disc className="w-4.5 h-4.5" />
-          <span>Álbumes</span>
+          <span>{t('nav.albums')}</span>
         </button>
 
         <button
@@ -85,17 +87,17 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
           className={itemClass(isSongbookActive)}
         >
           <BookOpen className="w-4.5 h-4.5" />
-          <span>Repertorio</span>
+          <span>{t('nav.songbook')}</span>
         </button>
 
         <button
           type="button"
           onClick={onFocusSearch}
           className={itemClass(false)}
-          aria-label="Buscar canciones"
+          aria-label={t('nav.search')}
         >
           <Search className="w-4.5 h-4.5" />
-          <span>Buscar</span>
+          <span>{t('nav.search')}</span>
         </button>
       </div>
     </nav>

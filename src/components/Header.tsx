@@ -23,7 +23,8 @@ import {
 } from 'lucide-react';
 import { useTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/AuthContext';
-import { siteMetadata } from '../utils/siteConfig';
+import { useLocale } from '../context/LocaleContext';
+import { siteConfig, siteMetadata } from '../utils/siteConfig';
 import { NavTab } from '../hooks/useSongCatalog';
 import { AppRoute } from '../context/NavigationContext';
 import { MobileNavDrawer } from './layout/MobileNavDrawer';
@@ -79,6 +80,7 @@ export const Header: React.FC<HeaderProps> = ({
 }) => {
   const { theme, toggleTheme } = useTheme();
   const { isAuthor, user } = useAuth();
+  const { locale, toggleLocale, t } = useLocale();
 
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [openDropdown, setOpenDropdown] = useState<DesktopDropdown>(null);
@@ -338,7 +340,13 @@ export const Header: React.FC<HeaderProps> = ({
                       : 'text-[var(--text-secondary)]'
                   }`}
                 >
-                  {item.label}
+                  {item.id === 'albums'
+                    ? t('nav.albums')
+                    : item.id === 'published' || item.id === 'all'
+                    ? t('nav.catalog')
+                    : item.id === 'songbook'
+                    ? t('nav.songbook')
+                    : item.label}
                 </button>
               );
             })}
@@ -357,7 +365,7 @@ export const Header: React.FC<HeaderProps> = ({
                         : 'text-[var(--text-muted)]'
                     }`}
                   >
-                    Manifiesto
+                    {t('footer.manifesto')}
                   </button>
 
                   {onOpenChordDictionary && (
@@ -409,7 +417,7 @@ export const Header: React.FC<HeaderProps> = ({
                         : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
                     }`}
                   >
-                    <span>Recursos</span>
+                    <span>{t('nav.resources')}</span>
                     <ChevronDown
                       className={`w-3.5 h-3.5 transition-transform ${
                         openDropdown === 'resources' ? 'rotate-180' : ''
@@ -464,7 +472,7 @@ export const Header: React.FC<HeaderProps> = ({
                       : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
                   }`}
                 >
-                  <span>Recursos</span>
+                  <span>{t('nav.resources')}</span>
                   <ChevronDown
                     className={`w-3.5 h-3.5 transition-transform ${
                       openDropdown === 'resources' ? 'rotate-180' : ''
@@ -623,6 +631,19 @@ export const Header: React.FC<HeaderProps> = ({
             {/* PWA Install trigger when available */}
             <PWAInstallButton variant="header" />
 
+            {/* Language switcher (ES / EN) */}
+            {siteConfig.features.languageSwitcher && (
+              <button
+                type="button"
+                onClick={toggleLocale}
+                aria-label={t('nav.switchLangLabel')}
+                title={t('nav.switchLangLabel')}
+                className="px-2 rounded-lg bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-medium)] transition-all cursor-pointer flex items-center justify-center min-h-[44px] min-w-[44px] text-xs font-mono font-bold uppercase"
+              >
+                {locale.toUpperCase()}
+              </button>
+            )}
+
             {/* Theme toggle */}
             <button
               type="button"
@@ -646,8 +667,8 @@ export const Header: React.FC<HeaderProps> = ({
                   className="min-h-[44px] flex items-center gap-1.5 px-3 sm:px-3.5 py-2 text-xs font-semibold tracking-wide text-[var(--accent-text)] bg-[var(--accent-primary)] hover:bg-[var(--accent-hover)] rounded-lg active:scale-95 transition-all shadow-sm cursor-pointer whitespace-nowrap"
                 >
                   <Plus className="w-4 h-4 shrink-0" />
-                  <span className="hidden sm:inline">Nueva Canción</span>
-                  <span className="sm:hidden">Nueva</span>
+                  <span className="hidden sm:inline">{t('nav.newSong')}</span>
+                  <span className="sm:hidden">{t('nav.newSongShort')}</span>
                 </button>
 
                 {/* Author badge on sm+ (also accessible in mobile drawer) */}
@@ -681,7 +702,7 @@ export const Header: React.FC<HeaderProps> = ({
                 title="Acceso para el autor (Tony) mediante GitHub"
               >
                 <Lock className="w-3.5 h-3.5 text-[var(--text-muted)]" />
-                <span className="hidden sm:inline">Acceso Autor</span>
+                <span className="hidden sm:inline">{t('nav.authorAccess')}</span>
               </button>
             )}
           </div>

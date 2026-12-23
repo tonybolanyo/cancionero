@@ -29,6 +29,7 @@ import { Song } from '../types/song';
 import { useAppNavigation } from '../context/NavigationContext';
 import { PageBackNav } from '../components/routing/PageBackNav';
 import { useAuth } from '../context/AuthContext';
+import { useLocale } from '../context/LocaleContext';
 import { isValidPlayableAudioUrl, AccidentalPreference } from '../utils/markdownParser';
 import { isSafeExternalUrl } from '../utils/authConfig';
 import { ResponsiveAlbumCover } from '../components/ResponsiveAlbumCover';
@@ -80,6 +81,7 @@ export const AlbumDetailPage: React.FC<AlbumDetailPageProps> = ({
 }) => {
   const { navigate, previousRoute } = useAppNavigation();
   const { isAuthor } = useAuth();
+  const { t } = useLocale();
   const [copiedLink, setCopiedLink] = useState(false);
   const [isBatchAddOpen, setIsBatchAddOpen] = useState(false);
   const [isListeningQueueOpen, setIsListeningQueueOpen] = useState(false);
@@ -350,7 +352,7 @@ export const AlbumDetailPage: React.FC<AlbumDetailPageProps> = ({
             title="Copiar enlace directo al álbum"
           >
             {copiedLink ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Share2 className="w-3.5 h-3.5" />}
-            <span>{copiedLink ? 'Enlace copiado' : 'Compartir'}</span>
+            <span>{copiedLink ? t('album.linkCopied') : t('album.share')}</span>
           </button>
 
           {isAuthor && onEditAlbum && (
@@ -456,8 +458,8 @@ export const AlbumDetailPage: React.FC<AlbumDetailPageProps> = ({
                 )}
                 <span>
                   {isExportingSongbook
-                    ? 'Generando Songbook PDF...'
-                    : 'Descargar Songbook PDF (Atril)'}
+                    ? t('album.generatingSongbook')
+                    : t('album.downloadSongbook')}
                 </span>
                 {!isExportingSongbook && <FileDown className="w-3.5 h-3.5 opacity-80" />}
               </button>
@@ -470,7 +472,7 @@ export const AlbumDetailPage: React.FC<AlbumDetailPageProps> = ({
                 title="Abrir cola de escucha continua con letras sincronizadas del álbum"
               >
                 <Headphones className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
-                <span>Modo Escucha</span>
+                <span>{t('album.listeningMode')}</span>
               </button>
 
               <button
@@ -481,7 +483,7 @@ export const AlbumDetailPage: React.FC<AlbumDetailPageProps> = ({
                 title="Descargar paquete ZIP con PDF de atril, ChordPro, letras planas y CSV"
               >
                 <Archive className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
-                <span>{isExportingZip ? 'Empaquetando...' : 'ZIP'}</span>
+                <span>{isExportingZip ? t('album.packingZip') : 'ZIP'}</span>
               </button>
 
               <button
@@ -497,7 +499,7 @@ export const AlbumDetailPage: React.FC<AlbumDetailPageProps> = ({
                 title="Configurar formato del songbook (acordes, diagramas, alteraciones o imprimir)"
               >
                 <SlidersHorizontal className="w-3.5 h-3.5" />
-                <span>Opciones</span>
+                <span>{t('album.options')}</span>
               </button>
             </div>
 

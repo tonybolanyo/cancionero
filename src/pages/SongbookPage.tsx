@@ -26,6 +26,7 @@ import {
 import { siteMetadata } from '../utils/siteConfig';
 import { PageBackNav } from '../components/routing/PageBackNav';
 import { useAuth } from '../context/AuthContext';
+import { useLocale } from '../context/LocaleContext';
 import { StorageService } from '../services/storageService';
 import { GitHubSyncService } from '../services/githubSyncService';
 import { isRuntimeAuthorVerified, isServerCookieAuthActive } from '../utils/authConfig';
@@ -61,6 +62,7 @@ export const SongbookPage: React.FC<SongbookPageProps> = ({
   isAuthor: isAuthorProp
 }) => {
   const { token, user, isAuthor: isAuthContextAuthor } = useAuth();
+  const { t } = useLocale();
   const isAuthor = isAuthorProp ?? isAuthContextAuthor;
 
   const alphabeticalSongs = useMemo(
@@ -380,7 +382,7 @@ export const SongbookPage: React.FC<SongbookPageProps> = ({
             title="Compartir repertorio mediante enlace comprimido y código QR"
           >
             <Share2 className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
-            <span>Compartir / QR</span>
+            <span>{t('songbook.shareQr')}</span>
           </button>
 
           <button
@@ -390,7 +392,7 @@ export const SongbookPage: React.FC<SongbookPageProps> = ({
             className="inline-flex items-center gap-2 px-3.5 py-1.5 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-500 rounded-lg transition-colors cursor-pointer shadow-sm disabled:opacity-40 whitespace-nowrap"
           >
             <Play className="w-3.5 h-3.5" />
-            <span>Iniciar Directo (Modo Escenario)</span>
+            <span>{t('songbook.startLive')}</span>
           </button>
 
           <button
@@ -401,7 +403,7 @@ export const SongbookPage: React.FC<SongbookPageProps> = ({
             title="Escuchar las canciones seleccionadas en cola continua con letras sincronizadas"
           >
             <Headphones className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
-            <span>Modo Escucha</span>
+            <span>{t('songbook.listeningMode')}</span>
           </button>
 
           <button
@@ -412,7 +414,7 @@ export const SongbookPage: React.FC<SongbookPageProps> = ({
             title="Imprimir hoja rápida de concierto en 1 página A4 (orden, tono, cejilla, BPM y acumulado)"
           >
             <ClipboardList className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
-            <span>Hoja 1 pág.</span>
+            <span>{t('songbook.quickSheet')}</span>
           </button>
 
           <button
@@ -423,7 +425,7 @@ export const SongbookPage: React.FC<SongbookPageProps> = ({
             title="Descargar paquete ZIP con PDF de atril, archivos .cho (ChordPro), letras planas, CSV y JSON"
           >
             <Archive className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
-            <span>{isExportingZip ? 'Empaquetando...' : 'Exportar ZIP'}</span>
+            <span>{isExportingZip ? t('songbook.packingZip') : t('songbook.exportZip')}</span>
           </button>
 
           <button
@@ -449,7 +451,7 @@ export const SongbookPage: React.FC<SongbookPageProps> = ({
       <div className="mb-8 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
           <div className="text-xs font-mono uppercase tracking-widest text-[var(--accent-primary)] font-semibold mb-1">
-            Edición Impresa y Repertorio de Directo
+            {t('songbook.heading')}
           </div>
           <h1 className="font-serif text-2xl sm:text-3xl font-bold text-[var(--text-primary)]">
             Cancionero y Setlists de Concierto
@@ -635,7 +637,7 @@ export const SongbookPage: React.FC<SongbookPageProps> = ({
           <div className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-2xl p-5 shadow-sm space-y-3.5">
             <h3 className="text-xs font-mono uppercase tracking-wider text-[var(--text-muted)] font-semibold flex items-center gap-2">
               <BookmarkPlus className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
-              <span>Repertorios Guardados</span>
+              <span>{t('songbook.savedSetlists')}</span>
             </h3>
 
             <div className="flex items-center gap-2">

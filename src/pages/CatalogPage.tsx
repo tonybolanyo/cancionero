@@ -14,6 +14,7 @@ import { Disc, ArrowRight, Plus, Music2, BarChart3, BookOpen, CheckSquare, X } f
 import { ErrorBoundary } from '../components/ErrorBoundary';
 import { retryDynamicImport } from '../utils/lazyWithRetry';
 import { useVisitorPreferences } from '../services/visitorPreferences';
+import { useLocale } from '../context/LocaleContext';
 
 const SongDashboard = lazy(() =>
   retryDynamicImport(() =>
@@ -117,6 +118,7 @@ export const CatalogPage: React.FC<CatalogPageProps> = ({
   const featuredDurationOptions = useStreamingAlbumDurations(featuredAlbums, songs);
 
   const { isFavorite, toggleFavorite, favoriteCount } = useVisitorPreferences();
+  const { t } = useLocale();
   const [favoritesOnly, setFavoritesOnly] = useState(false);
 
   const [isBatchSelectMode, setIsBatchSelectMode] = useState(false);
@@ -312,7 +314,7 @@ export const CatalogPage: React.FC<CatalogPageProps> = ({
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
           <div>
             <div className="text-xs font-mono uppercase tracking-widest text-[var(--accent-primary)] font-semibold mb-1">
-              {isAuthor ? 'Panel de Administración & Catálogo' : 'Repertorio Público'}
+              {isAuthor ? t('catalog.adminHeading') : t('catalog.publicHeading')}
             </div>
             <h2 className="font-serif text-2xl sm:text-3xl font-bold text-[var(--text-primary)] tracking-tight">
               {isAuthor ? 'Archivo Completo de Composiciones' : 'Canciones Editadas'}

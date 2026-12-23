@@ -17,9 +17,14 @@ const templatePath = path.join(distDir, 'index.html');
 const catalogPath = path.join(projectRoot, 'catalog.json');
 const albumsPath = path.join(projectRoot, 'albums.json');
 
-const siteUrl = (process.env.VITE_SITE_URL || `https://${process.env.DOMAIN || 'tonygb.com'}/cancionero`).replace(/\/+$/, '');
-const siteName = 'Cancionero de versos perdidos';
-const artistName = 'Tony García Bernal';
+const configPath = path.join(projectRoot, 'cancionero.config.json');
+const siteConfig = fs.existsSync(configPath)
+  ? JSON.parse(fs.readFileSync(configPath, 'utf-8'))
+  : {};
+const fallbackUrl = `https://${process.env.DOMAIN || 'tonygb.com'}/cancionero`;
+const siteUrl = (process.env.VITE_SITE_URL || siteConfig.site?.url || fallbackUrl).replace(/\/+$/, '');
+const siteName = siteConfig.site?.name || 'Cancionero de versos perdidos';
+const artistName = siteConfig.author?.fullName || 'Tony García Bernal';
 
 const MONTH_NAMES_ES = [
   'Enero',
@@ -124,6 +129,12 @@ function renderHtmlPage(template, meta) {
   out = upsertMetaTag(out, 'property', 'og:type', meta.ogType || 'website');
   out = upsertMetaTag(out, 'name', 'twitter:title', meta.title);
   out = upsertMetaTag(out, 'name', 'twitter:description', meta.description);
+  const ogImageUrl = meta.ogImageUrl || `${siteUrl}/og/default.png`;
+  out = upsertMetaTag(out, 'property', 'og:image', ogImageUrl);
+  out = upsertMetaTag(out, 'property', 'og:image:width', '1200');
+  out = upsertMetaTag(out, 'property', 'og:image:height', '630');
+  out = upsertMetaTag(out, 'name', 'twitter:card', 'summary_large_image');
+  out = upsertMetaTag(out, 'name', 'twitter:image', ogImageUrl);
   out = upsertCanonical(out, meta.canonicalUrl);
   if (meta.structuredData) {
     out = injectStructuredData(out, meta.structuredData);
@@ -200,6 +211,7 @@ export function prerenderSeoPages() {
       description,
       canonicalUrl,
       ogType: 'music.song',
+      ogImageUrl: `${siteUrl}/og/songs/${safeId}.png`,
       structuredData,
       articleHtml
     });
@@ -244,6 +256,7 @@ export function prerenderSeoPages() {
       description,
       canonicalUrl,
       ogType: 'music.album',
+      ogImageUrl: `${siteUrl}/og/albums/${encodeURIComponent(album.id)}.png`,
       structuredData,
       articleHtml
     });

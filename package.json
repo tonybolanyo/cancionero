@@ -20,7 +20,11 @@
     "copy-chord-dictionary": "node scripts/copy-chord-dictionary.mjs",
     "copy-dictionaries": "node scripts/copy-chord-dictionary.mjs",
     "prerender-seo": "node scripts/prerender-seo.mjs",
-    "build": "npm run generate-version && npm run generate-catalog && npm run copy-dictionaries && vite build && npm run prerender-seo && npm run generate-robots && npm run generate-sitemap && npm run generate-feed",
+    "generate-og": "node scripts/generate-og-images.mjs",
+    "audit:metadata": "node scripts/audit-metadata-gaps.mjs",
+    "verify:dist": "node scripts/verify-dist-seo.mjs",
+    "test:e2e": "playwright test",
+    "build": "npm run generate-version && npm run generate-catalog && npm run copy-dictionaries && vite build && npm run prerender-seo && npm run generate-og && npm run generate-robots && npm run generate-sitemap && npm run generate-feed",
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit"

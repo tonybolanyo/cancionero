@@ -11,6 +11,7 @@ import { buildUniqueSlugForSong, findDuplicateSongByTitle } from './utils/songSl
 import { ThemeProvider, useTheme } from './context/ThemeContext';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { NavigationProvider, useAppNavigation } from './context/NavigationContext';
+import { LocaleProvider } from './context/LocaleContext';
 
 // Hooks
 import { useSongsManager } from './hooks/useSongsManager';
@@ -616,13 +617,15 @@ export default function App() {
   return (
     <ErrorBoundary title="Error inesperado en Cancionero">
       <ThemeProvider>
-        <AuthProvider>
-          <NavigationProvider>
-            <KeyboardShortcutsProvider>
-              <CancioneroApp />
-            </KeyboardShortcutsProvider>
-          </NavigationProvider>
-        </AuthProvider>
+        <LocaleProvider>
+          <AuthProvider>
+            <NavigationProvider>
+              <KeyboardShortcutsProvider>
+                <CancioneroApp />
+              </KeyboardShortcutsProvider>
+            </NavigationProvider>
+          </AuthProvider>
+        </LocaleProvider>
       </ThemeProvider>
     </ErrorBoundary>
   );

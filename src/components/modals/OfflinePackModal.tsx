@@ -8,6 +8,7 @@ import {
   getOfflinePackStatus
 } from '../../services/offlinePackService';
 import { useDialogFocusManagement } from './AccessibleModal';
+import { useLocale } from '../../context/LocaleContext';
 
 export interface OfflinePackModalProps {
   isOpen: boolean;
@@ -19,6 +20,7 @@ export const OfflinePackModal: React.FC<OfflinePackModalProps> = ({ isOpen, onCl
   const [isWorking, setIsWorking] = useState(false);
   const [progress, setProgress] = useState<{ done: number; total: number; label: string } | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const { t } = useLocale();
   const panelRef = React.useRef<HTMLDivElement>(null);
 
   useDialogFocusManagement({
@@ -45,7 +47,7 @@ export const OfflinePackModal: React.FC<OfflinePackModalProps> = ({ isOpen, onCl
         setProgress({ done, total, label });
       });
       setStatus(next);
-      setMessage('Repertorio guardado para lectura y atril sin conexión.');
+      setMessage(t('offline.savedMessage'));
     } catch {
       setMessage('No se pudo completar la descarga offline. Comprueba tu conexión.');
     } finally {
@@ -75,7 +77,7 @@ export const OfflinePackModal: React.FC<OfflinePackModalProps> = ({ isOpen, onCl
         ref={panelRef}
         role="dialog"
         aria-modal="true"
-        aria-label="Repertorio sin conexión"
+        aria-label={t('offline.ariaLabel')}
         className="w-full max-w-md rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] shadow-2xl p-6 space-y-5"
         onClick={(e) => e.stopPropagation()}
       >
@@ -86,13 +88,13 @@ export const OfflinePackModal: React.FC<OfflinePackModalProps> = ({ isOpen, onCl
               <span>Modo Sin Conexión (PWA Ligera)</span>
             </div>
             <h2 className="font-serif text-lg font-bold text-[var(--text-primary)]">
-              Repertorio Offline para Atril
+              {t('offline.title')}
             </h2>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Cerrar"
+            aria-label={t('offline.close')}
             className="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-subtle)] cursor-pointer"
           >
             <X className="w-4 h-4" />
@@ -186,7 +188,7 @@ export const OfflinePackModal: React.FC<OfflinePackModalProps> = ({ isOpen, onCl
             className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium text-[var(--text-secondary)] hover:text-rose-500 bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)] disabled:opacity-40 cursor-pointer"
           >
             <Trash2 className="w-3.5 h-3.5" />
-            <span>Limpiar caché</span>
+            <span>{t('offline.clear')}</span>
           </button>
 
           <button
@@ -196,7 +198,7 @@ export const OfflinePackModal: React.FC<OfflinePackModalProps> = ({ isOpen, onCl
             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold bg-[var(--accent-primary)] hover:bg-[var(--accent-hover)] text-[var(--accent-text)] disabled:opacity-50 cursor-pointer"
           >
             <Download className="w-3.5 h-3.5" />
-            <span>{status?.isDownloaded ? 'Actualizar repertorio' : 'Descargar sin conexión'}</span>
+            <span>{t('offline.download')}</span>
           </button>
         </div>
       </div>

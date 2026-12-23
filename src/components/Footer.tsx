@@ -5,6 +5,7 @@ import { DISPLAY_VERSION, BUILD_BRANCH } from '../config/version';
 import { getDocRoutePath } from '../lib/docs/fundamentosMeta';
 import { routeToPath } from '../context/NavigationContext';
 import { OfflinePackModal } from './modals/OfflinePackModal';
+import { useLocale } from '../context/LocaleContext';
 
 interface FooterProps {
   isAuthor: boolean;
@@ -28,6 +29,7 @@ export function Footer({
   onAuthorGuideClick
 }: FooterProps) {
   const [isOfflineModalOpen, setIsOfflineModalOpen] = useState(false);
+  const { t, locale } = useLocale();
   const docsHref = getDocRoutePath();
   const authorGuideHref = routeToPath({ name: 'author-guide' });
 
@@ -53,7 +55,7 @@ export function Footer({
                 aria-label="Dashboard & Estadísticas de Autor"
               >
                 <BarChart3 className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
-                <span>Dashboard de Autor</span>
+                <span>{t('footer.dashboard')}</span>
               </button>
             )}
 
@@ -64,7 +66,7 @@ export function Footer({
                 aria-label="Sincronizar con Git"
               >
                 <FolderGit2 className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
-                <span>Sincronizar con Git</span>
+                <span>{t('footer.gitSync')}</span>
               </button>
             ) : (
               <button
@@ -73,7 +75,7 @@ export function Footer({
                 aria-label="Acceso Autor (GitHub)"
               >
                 <Lock className="w-3.5 h-3.5" />
-                <span>Acceso Autor (GitHub)</span>
+                <span>{t('footer.authorAccess')}</span>
               </button>
             )}
 
@@ -84,7 +86,7 @@ export function Footer({
                 aria-label="Cancionero PDF para atril"
               >
                 <BookOpen className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
-                <span>Cancionero PDF (Atril)</span>
+                <span>{t('footer.songbook')}</span>
               </button>
             )}
 
@@ -95,7 +97,7 @@ export function Footer({
               aria-label="Descargar repertorio sin conexión"
             >
               <CloudOff className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
-              <span>Repertorio offline</span>
+              <span>{t('footer.offlinePack')}</span>
             </button>
 
             <a
@@ -110,7 +112,7 @@ export function Footer({
               aria-label="Documentación técnica MIR y DSP"
             >
               <GraduationCap className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
-              <span>Documentación MIR &amp; DSP</span>
+              <span>{locale === 'en' ? t('footer.docs') : 'Documentación MIR & DSP'}</span>
             </a>
 
             <a
@@ -125,22 +127,22 @@ export function Footer({
               aria-label="Guía de codificación para el autor"
             >
               <FileCode2 className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
-              <span>Guía de Codificación</span>
+              <span>{t('footer.authorGuide')}</span>
             </a>
 
             <button
               onClick={onAboutClick}
               className="hover:text-[var(--text-primary)] transition-colors cursor-pointer"
-              aria-label="Manifiesto"
+              aria-label={t('footer.manifesto')}
             >
-              Manifiesto
+              {t('footer.manifesto')}
             </button>
             <a
-              href="mailto:tony@tonygb.com"
+              href={`mailto:${siteMetadata.authorEmail}`}
               className="hover:text-[var(--text-primary)] transition-colors"
-              aria-label="Contacto de Autor"
+              aria-label={t('footer.contact')}
             >
-              Contacto de Autor
+              {t('footer.contact')}
             </a>
           </div>
         </div>
@@ -157,7 +159,7 @@ export function Footer({
             )}
           </div>
           <p className="text-[0.7rem] opacity-50">
-            © {new Date().getFullYear()} {siteMetadata.name}. All rights reserved.
+            © {new Date().getFullYear()} {siteMetadata.name}. {t('footer.rights')}
           </p>
         </div>
       </div>
