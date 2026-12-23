@@ -72,6 +72,8 @@ import { ShareQrModal } from '../components/modals/ShareQrModal';
 import { downloadSubtitleFile } from '../lib/lyrics/subtitleExport';
 import { resolveSongDurationSeconds, resolveSongDurationLabel } from '../utils/songDuration';
 import { GitHubSyncService } from '../services/githubSyncService';
+import { loadSongAudioAnalysis } from '../services/songAnalysisService';
+import type { SavedAudioAnalysis } from '../types/song';
 
 import { retryDynamicImport } from '../utils/lazyWithRetry';
 
@@ -118,6 +120,7 @@ export const SongDetailPage: React.FC<SongDetailPageProps> = ({
   const { register, unregister } = useKeyboardShortcuts();
   const { isFavorite, toggleFavorite } = useVisitorPreferences();
   const [isShareModalOpen, setIsShareModalOpen] = useState<boolean>(false);
+  const [lazyAudioAnalysis, setLazyAudioAnalysis] = useState<SavedAudioAnalysis | null>(null);
   const hydratedSongIdRef = useRef<string | null>(null);
 
   const [semitones, setSemitones] = useState<number>(0);
@@ -424,6 +427,24 @@ export const SongDetailPage: React.FC<SongDetailPageProps> = ({
   }, [song.id, semitones, capoFret, accidentalPreference, instrument]);
 
   useEffect(() => {
+    let active = true;
+    setLazyAudioAnalysis(null);
+    if (song.audioAnalysis || !song.hasAudioAnalysis) {
+      return;
+    }
+    void loadSongAudioAnalysis(song.id).then((loaded) => {
+      if (active && loaded) {
+        setLazyAudioAnalysis(loaded);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [song.id, song.audioAnalysis, song.hasAudioAnalysis]);
+
+  const effectiveAudioAnalysis = song.audioAnalysis ?? lazyAudioAnalysis ?? undefined;
+
+  useEffect(() => {
     let cancelled = false;
     setUseDspPlayer(false);
 
@@ -705,7 +726,7 @@ export const SongDetailPage: React.FC<SongDetailPageProps> = ({
         semitones,
         accidentalPreference,
         referenceKey: currentKey,
-        audioAnalysisChords: song.audioAnalysis?.chords,
+        audioAnalysisChords: effectiveAudioAnalysis?.chords,
         savedVoicings: song.chordVoicings
       }),
     [
@@ -716,7 +737,7 @@ export const SongDetailPage: React.FC<SongDetailPageProps> = ({
       semitones,
       accidentalPreference,
       currentKey,
-      song.audioAnalysis?.chords,
+      effectiveAudioAnalysis?.chords,
       song.chordVoicings
     ]
   );
@@ -1341,7 +1362,7 @@ export const SongDetailPage: React.FC<SongDetailPageProps> = ({
           onNotationViewChange={setNotationView}
           accidentalPreference={accidentalPreference}
           semitones={semitones}
-          audioAnalysisChords={song.audioAnalysis?.chords}
+          audioAnalysisChords={effectiveAudioAnalysis?.chords}
           savedVoicings={song.chordVoicings}
           onSaveVoicing={isAuthor ? handleSaveChordVoicing : undefined}
           activeChord={activeChordDiagram}
@@ -1487,7 +1508,7 @@ export const SongDetailPage: React.FC<SongDetailPageProps> = ({
         <Suspense fallback={null}>
           <ChromaticTunerModal
             initialTuning={song.tuning}
-            initialA4Hz={song.audioAnalysis?.referenceA4Hz || song.referenceA4Hz || 440}
+            initialA4Hz={effectiveAudioAnalysis?.referenceA4Hz || song.referenceA4Hz || 440}
             onClose={() => setIsTunerOpen(false)}
           />
         </Suspense>

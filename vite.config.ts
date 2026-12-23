@@ -70,6 +70,31 @@ export default defineConfig(() => {
     plugins: [
       react(),
       tailwindcss(),
+      {
+        name: 'public-catalog-only-build-plugin',
+        apply: 'build',
+        enforce: 'pre',
+        resolveId(source, importer) {
+          if (
+            importer &&
+            importer.replace(/\\/g, '/').endsWith('/src/data/initialSongs.ts') &&
+            source.endsWith('catalog.json') &&
+            !source.endsWith('catalog.public.json')
+          ) {
+            const publicLite = path.resolve(rootDir, 'public/catalog.public.json');
+            if (fs.existsSync(publicLite)) {
+              return publicLite;
+            }
+          }
+          return null;
+        },
+        closeBundle() {
+          const distCatalog = path.resolve(rootDir, 'dist/catalog.json');
+          if (fs.existsSync(distCatalog)) {
+            fs.rmSync(distCatalog, { force: true });
+          }
+        }
+      },
       VitePWA({
         registerType: 'prompt',
         injectRegister: 'auto',
@@ -268,7 +293,11 @@ export default defineConfig(() => {
             if (!fs.existsSync(publicDir)) {
               fs.mkdirSync(publicDir, { recursive: true });
             }
-            for (const jsonFile of ['catalog.json', 'albums.json', 'setlists.json']) {
+            const publicCatalog = path.resolve(publicDir, 'catalog.json');
+            if (fs.existsSync(publicCatalog)) {
+              fs.rmSync(publicCatalog, { force: true });
+            }
+            for (const jsonFile of ['albums.json', 'setlists.json']) {
               copyIfChanged(
                 path.resolve(rootDir, jsonFile),
                 path.resolve(publicDir, jsonFile)

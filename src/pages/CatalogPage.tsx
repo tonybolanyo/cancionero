@@ -517,6 +517,8 @@ export const CatalogPage: React.FC<CatalogPageProps> = ({
                     selectionMode={isAuthor && isBatchSelectMode}
                     isSelected={selectedSongIdSet.has(song.id)}
                     onToggleSelect={toggleSelectSong}
+                    isFavorite={isFavorite(song.id)}
+                    onToggleFavorite={toggleFavorite}
                   />
                 ))}
               </div>
@@ -539,6 +541,8 @@ export const CatalogPage: React.FC<CatalogPageProps> = ({
                 selectedSongIds={selectedSongIdSet}
                 onToggleSelect={toggleSelectSong}
                 onToggleSelectAll={toggleSelectAllVisible}
+                isFavorite={isFavorite}
+                onToggleFavorite={toggleFavorite}
               />
             )}
           </>

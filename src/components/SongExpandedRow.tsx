@@ -13,7 +13,8 @@ import {
   Youtube,
   ExternalLink,
   CheckSquare,
-  Square
+  Square,
+  Heart
 } from 'lucide-react';
 import { Song } from '../types/song';
 import { Album } from '../types/album';
@@ -40,6 +41,8 @@ interface SongExpandedRowProps {
   selectionMode?: boolean;
   isSelected?: boolean;
   onToggleSelect?: (songId: string) => void;
+  isFavorite?: boolean;
+  onToggleFavorite?: (songId: string) => void;
 }
 
 export const SongExpandedRow: React.FC<SongExpandedRowProps> = ({
@@ -59,7 +62,9 @@ export const SongExpandedRow: React.FC<SongExpandedRowProps> = ({
   onAssignToAlbum,
   selectionMode = false,
   isSelected = false,
-  onToggleSelect
+  onToggleSelect,
+  isFavorite = false,
+  onToggleFavorite
 }) => {
   const meta = useMemo(() => resolveSongListMetadata(song, albums), [song, albums]);
   // Extract up to 3 lines of lyrics for expanded preview
@@ -377,6 +382,26 @@ export const SongExpandedRow: React.FC<SongExpandedRowProps> = ({
         </button>
 
         <div className="flex items-center gap-1.5 text-[var(--text-muted)]">
+          {onToggleFavorite && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onToggleFavorite(song.id);
+              }}
+              aria-pressed={isFavorite}
+              aria-label={isFavorite ? `Quitar ${song.title} de favoritas` : `Guardar ${song.title} en favoritas`}
+              className={`p-2 rounded-lg border transition-colors cursor-pointer ${
+                isFavorite
+                  ? 'text-rose-500 bg-rose-500/10 border-rose-500/30 hover:bg-rose-500/15'
+                  : 'hover:text-rose-500 hover:bg-[var(--bg-surface-subtle)] border-[var(--border-subtle)]'
+              }`}
+              title={isFavorite ? 'Quitar de mis favoritas (guardado local)' : 'Añadir a mis favoritas (guardado local)'}
+            >
+              <Heart className={`w-4 h-4 ${isFavorite ? 'fill-current' : ''}`} />
+            </button>
+          )}
+
           {isAuthor && onOpenVisualizer && (
             <button
               onClick={() => onOpenVisualizer(song)}

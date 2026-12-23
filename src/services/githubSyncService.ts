@@ -686,8 +686,11 @@ export class GitHubSyncService {
           }
           const parsed = await rawRes.json();
           const sanitized = sanitizeRemoteSongs(parsed);
-          if (sanitized.length > 0) {
-            remoteSongs = sanitized;
+          const visible = isAuthenticatedAuthorSync
+            ? sanitized
+            : sanitized.filter((s) => s.status === 'published');
+          if (visible.length > 0) {
+            remoteSongs = visible;
             sourceLabel = `GitHub CDN (${targetRepo}@${config.branch})`;
           }
         }
@@ -752,8 +755,11 @@ export class GitHubSyncService {
             }
             const parsed = await staticRes.json();
             const sanitized = sanitizeRemoteSongs(parsed);
-            if (sanitized.length > 0) {
-              remoteSongs = sanitized;
+            const visible = isAuthenticatedAuthorSync
+              ? sanitized
+              : sanitized.filter((s) => s.status === 'published');
+            if (visible.length > 0) {
+              remoteSongs = visible;
               sourceLabel = `Catálogo estático desplegado (${url})`;
               break;
             }

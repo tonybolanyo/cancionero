@@ -15,7 +15,8 @@ import {
   FileCode,
   Trash2,
   CheckSquare,
-  Square
+  Square,
+  Heart
 } from 'lucide-react';
 import { isValidPlayableAudioUrl } from '../utils/markdownParser';
 import { resolveSongListMetadata, ResolvedSongListMeta } from '../utils/songListMetadata';
@@ -37,6 +38,8 @@ interface SongCompactViewProps {
   selectedSongIds?: Set<string>;
   onToggleSelect?: (songId: string) => void;
   onToggleSelectAll?: () => void;
+  isFavorite?: (songId: string) => boolean;
+  onToggleFavorite?: (songId: string) => void;
 }
 
 type SortField = 'title' | 'album' | 'duration' | 'year' | 'key' | 'tempo' | 'genre' | 'status';
@@ -57,7 +60,9 @@ export const SongCompactView: React.FC<SongCompactViewProps> = ({
   selectionMode = false,
   selectedSongIds,
   onToggleSelect,
-  onToggleSelectAll
+  onToggleSelectAll,
+  isFavorite,
+  onToggleFavorite
 }) => {
   const [sortField, setSortField] = useState<SortField | null>(null);
   const [sortDirection, setSortDirection] = useState<SortDirection>('asc');
@@ -478,6 +483,26 @@ export const SongCompactView: React.FC<SongCompactViewProps> = ({
                         <FileText className="w-3.5 h-3.5" />
                         <span className="hidden sm:inline">Ver</span>
                       </button>
+
+                      {onToggleFavorite && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onToggleFavorite(song.id);
+                          }}
+                          aria-pressed={Boolean(isFavorite?.(song.id))}
+                          aria-label={isFavorite?.(song.id) ? `Quitar ${song.title} de favoritas` : `Guardar ${song.title} en favoritas`}
+                          className={`p-1 rounded transition-colors cursor-pointer ${
+                            isFavorite?.(song.id)
+                              ? 'text-rose-500 bg-rose-500/10 hover:bg-rose-500/15'
+                              : 'hover:text-rose-500 hover:bg-[var(--bg-surface-subtle)]'
+                          }`}
+                          title={isFavorite?.(song.id) ? 'Quitar de mis favoritas' : 'Añadir a mis favoritas'}
+                        >
+                          <Heart className={`w-3.5 h-3.5 ${isFavorite?.(song.id) ? 'fill-current' : ''}`} />
+                        </button>
+                      )}
 
                       <button
                         onClick={() => onDownloadMd(song)}

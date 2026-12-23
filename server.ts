@@ -1729,6 +1729,12 @@ Reglas estrictas:
     if (isViteModuleRequest(req)) {
       return next();
     }
+    if (isProd) {
+      const session = getSealedSessionFromRequest(req);
+      if (!session) {
+        return res.status(404).json({ success: false, error: 'catalog.json is restricted; use catalog.public.json' });
+      }
+    }
     const catalogPath = path.resolve(__dirname, 'catalog.json');
     if (!fs.existsSync(catalogPath)) {
       return res.status(404).json({ success: false, error: 'catalog.json not found' });

@@ -5,6 +5,7 @@ import { Footer } from '../Footer';
 import { SkipLink } from '../SkipLink';
 import { SeoHelper } from '../SeoHelper';
 import { OfflineStatusBanner } from '../OfflineStatusBanner';
+import { MobileBottomNav, shouldShowMobileBottomNav } from './MobileBottomNav';
 import { Song } from '../../types/song';
 import { NavTab } from '../../hooks/useSongCatalog';
 import { AppRoute } from '../../context/NavigationContext';
@@ -99,8 +100,36 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
     }
   };
 
+  const showMobileNav = shouldShowMobileBottomNav(activeRouteName);
+
+  const handleMobileFocusSearch = () => {
+    const focusSearchInput = () => {
+      const input = document.querySelector<HTMLInputElement>(
+        '#catalogo-section input[type="text"]'
+      );
+      if (input) {
+        input.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        window.setTimeout(() => input.focus({ preventScroll: true }), 180);
+        return true;
+      }
+      return false;
+    };
+
+    if (focusSearchInput()) return;
+    onSelectTab('all');
+    window.setTimeout(() => {
+      if (!focusSearchInput()) {
+        window.setTimeout(focusSearchInput, 260);
+      }
+    }, 120);
+  };
+
   return (
-    <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)] flex flex-col font-sans transition-colors duration-200">
+    <div
+      className={`min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)] flex flex-col font-sans transition-colors duration-200 ${
+        showMobileNav ? 'pb-16 md:pb-0' : ''
+      }`}
+    >
       {/* Accessibility Skip Link */}
       <SkipLink />
 
@@ -199,6 +228,16 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
         onSongbookClick={onOpenSongbook}
         onDocsClick={onOpenDocs}
         onAuthorGuideClick={onOpenAuthorGuide}
+      />
+
+      {/* Compact One-Handed Mobile Bottom Navigation */}
+      <MobileBottomNav
+        activeRouteName={activeRouteName}
+        isAlbumsActive={isAlbumsActive}
+        onSelectCatalog={() => onSelectTab('all')}
+        onSelectAlbums={onSelectAlbums}
+        onSelectSongbook={onOpenSongbook}
+        onFocusSearch={handleMobileFocusSearch}
       />
     </div>
   );
