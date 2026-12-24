@@ -1,5 +1,10 @@
 import { useState, useCallback, useRef, useEffect } from 'react';
-import { KeyAnalysis, KeyAnalysisOptions, analyzeKeyWithEssentia } from '../lib/audio/keyAnalysis';
+import {
+  KeyAnalysis,
+  KeyAnalysisOptions,
+  analyzeKeyFromChromagram,
+  analyzeKeyWithEssentia
+} from '../lib/audio/keyAnalysis';
 
 export interface UseKeyAnalysisReturn {
   keyAnalysis: KeyAnalysis | null;
@@ -48,11 +53,26 @@ export function useKeyAnalysis(): UseKeyAnalysisReturn {
       }
       return result;
     } catch (err: any) {
-      if (isMountedRef.current) {
-        setKeyError(err.message || 'Error al analizar tonalidad y escala con Essentia.');
-        setIsAnalyzingKey(false);
+      console.warn('Essentia key analysis failed, using Goertzel chromagram fallback:', err);
+      try {
+        const fallback = analyzeKeyFromChromagram(audioBuffer, {
+          beats,
+          detectedTempo: options?.tempo,
+          downbeats: options?.downbeats,
+          meter: options?.meter
+        });
+        if (isMountedRef.current) {
+          setKeyAnalysis(fallback);
+          setIsAnalyzingKey(false);
+        }
+        return fallback;
+      } catch (fallbackErr: any) {
+        if (isMountedRef.current) {
+          setKeyError(fallbackErr?.message || err?.message || 'Error al analizar tonalidad y escala.');
+          setIsAnalyzingKey(false);
+        }
+        return null;
       }
-      return null;
     }
   }, []);
 

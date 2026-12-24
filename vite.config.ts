@@ -6,8 +6,36 @@ import fs from 'fs';
 import { fileURLToPath } from 'url';
 import { defineConfig, type Plugin } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
+import { patchEssentiaWasmToEsm } from './scripts/essentiaCspPatch.mjs';
 
 const rootDir = path.dirname(fileURLToPath(import.meta.url));
+
+function essentiaCspSafePlugin(): Plugin {
+  const virtualId = '\0essentia-wasm-csp-safe.js';
+  const essentiaWasmFile = path.resolve(
+    rootDir,
+    'node_modules/essentia.js/dist/essentia-wasm.web.js'
+  );
+  return {
+    name: 'essentia-csp-safe-plugin',
+    enforce: 'pre',
+    resolveId(source) {
+      const normalized = source.replace(/\\/g, '/');
+      if (
+        normalized === 'essentia.js/dist/essentia-wasm.web.js' ||
+        normalized.endsWith('/essentia.js/dist/essentia-wasm.web.js')
+      ) {
+        return virtualId;
+      }
+      return null;
+    },
+    load(id) {
+      if (id !== virtualId) return null;
+      const raw = fs.readFileSync(essentiaWasmFile, 'utf-8');
+      return patchEssentiaWasmToEsm(raw);
+    }
+  };
+}
 
 function buildStaticCspMetaPlugin(): Plugin {
   return {
@@ -70,6 +98,7 @@ export default defineConfig(() => {
   return {
     base,
     plugins: [
+      essentiaCspSafePlugin(),
       react(),
       tailwindcss(),
       {
@@ -350,13 +379,15 @@ export default defineConfig(() => {
       }
     ],
     worker: {
-      format: 'es'
+      format: 'es',
+      plugins: () => [essentiaCspSafePlugin()]
     },
     build: {
       reportCompressedSize: false,
       rollupOptions: {
         output: {
           manualChunks(id) {
+            if (id.includes('essentia-wasm-csp-safe')) return 'vendor-audio';
             if (!id.includes('node_modules')) return undefined;
             if (
               id.includes('node_modules/react/') ||
