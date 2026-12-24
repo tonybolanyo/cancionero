@@ -9,13 +9,18 @@ compatibility_flags = ["nodejs_compat"]
 workers_dev = false
 preview_urls = false
 
-# Serves ./dist directly from Cloudflare's edge (0 Worker invocations for static files)
-# and executes worker.ts only for /api/* routes.
+# Route only /cancionero and /cancionero/* to this Worker (rest of tonygb.com stays on GitHub Pages)
+routes = [
+  { pattern = "tonygb.com/cancionero", zone_name = "tonygb.com" },
+  { pattern = "tonygb.com/cancionero/*", zone_name = "tonygb.com" }
+]
+
+# Serves ./dist through worker.ts prefix stripping for /cancionero/* and intercepts /api/* & /catalog.json
 [assets]
 directory = "./dist"
 binding = "ASSETS"
 not_found_handling = "single-page-application"
-run_worker_first = ["/api/*", "/catalog.json"]
+run_worker_first = ["/cancionero", "/cancionero/*", "/api/*", "/catalog.json"]
 
 # Zero-egress R2 bucket for public audio demos & covers (10 GB free)
 [[r2_buckets]]

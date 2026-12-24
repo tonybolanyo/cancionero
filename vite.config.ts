@@ -62,7 +62,9 @@ export default defineConfig(() => {
   const rawBase =
     process.env.VITE_BASE_URL ||
     process.env.BASE_PATH ||
-    (process.env.GITHUB_ACTIONS === 'true' ? '/cancionero/' : '/');
+    (process.env.GITHUB_ACTIONS === 'true' || process.env.WORKERS_CI === '1'
+      ? '/cancionero/'
+      : '/');
   const base = rawBase.endsWith('/') ? rawBase : `${rawBase}/`;
 
   return {
