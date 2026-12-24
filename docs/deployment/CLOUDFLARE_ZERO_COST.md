@@ -4,7 +4,7 @@ Guía paso a paso para publicar **Cancionero de versos perdidos** a **0 €/mes*
 
 ## 1. Arquitectura
 
-- **Cloudflare Pages (`dist/`)**: ancho de banda ilimitado, HTTPS automático, SPA routing vía `public/_redirects` y caché vía `public/_headers`.
+- **Cloudflare Workers con Static Assets (`dist/`)**: ancho de banda ilimitado, HTTPS automático, SPA routing vía `not_found_handling = "single-page-application"` en `wrangler.toml` (sin `public/_redirects`, que provoca el error `100324` en Workers) y caché vía `public/_headers`.
 - **Cloudflare Pages Functions (`functions/api/*`)**:
   - `GET /api/health` — comprobación de runtime y capacidades activas (sin secretos).
   - `POST /api/streaming/durations` — resolución de duraciones de Spotify / SoundCloud reutilizando `src/lib/server/streamingDurations.ts`.

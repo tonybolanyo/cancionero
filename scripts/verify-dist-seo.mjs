@@ -44,6 +44,20 @@ export function verifyDistSeo() {
     walkDist(distDir);
   }
 
+  // Cloudflare Workers Static Assets rejects /* /index.html 200 as an infinite loop (code 100324)
+  // because SPA fallback is already handled via not_found_handling = "single-page-application" in wrangler.toml.
+  const distRedirectsPath = path.join(distDir, '_redirects');
+  if (fs.existsSync(distRedirectsPath)) {
+    const lines = fs.readFileSync(distRedirectsPath, 'utf-8').split(/\r?\n/);
+    const hasSpaCatchAll = lines.some((line) => {
+      const trimmed = line.trim();
+      return trimmed && !trimmed.startsWith('#') && /^\/\*\s+\/index\.html\s+200\b/.test(trimmed);
+    });
+    if (hasSpaCatchAll) {
+      errors.push('dist/_redirects contiene "/* /index.html 200", incompatible con Cloudflare Workers Static Assets (error 100324). Usa not_found_handling = "single-page-application" en wrangler.toml.');
+    }
+  }
+
   const defaultOg = path.join(distDir, 'og', 'default.png');
   if (!fs.existsSync(defaultOg) || fs.statSync(defaultOg).size < 5000) {
     errors.push('dist/og/default.png falta o es demasiado pequeño.');
