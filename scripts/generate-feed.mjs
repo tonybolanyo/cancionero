@@ -76,7 +76,7 @@ function generateFeed() {
     try {
       const parsed = JSON.parse(fs.readFileSync(sourcePath, 'utf-8'));
       songs = Array.isArray(parsed)
-        ? parsed.filter((s) => s && s.id && s.status === 'published')
+        ? parsed.filter((s) => s && s.id && (s.status === 'published' || s.status === 'private'))
         : [];
     } catch {
       songs = [];

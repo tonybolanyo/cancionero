@@ -1,5 +1,14 @@
 export type SongStatus = 'published' | 'draft' | 'private';
 
+/**
+ * Only `draft` songs are private to the author.
+ * Both `published` (commercial release with platform code) and `private` ("Inédita")
+ * are publicly visible.
+ */
+export function isPublicSongStatus(status?: SongStatus | string | null): boolean {
+  return status === 'published' || status === 'private';
+}
+
 export type SongViewMode = 'grid' | 'expanded' | 'compact';
 
 export interface SavedAudioAnalysis {

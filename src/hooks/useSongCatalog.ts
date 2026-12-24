@@ -1,5 +1,5 @@
 import { useState, useMemo, useCallback, useEffect } from 'react';
-import { Song, SongStatus, SongViewMode } from '../types/song';
+import { Song, SongStatus, SongViewMode, isPublicSongStatus } from '../types/song';
 import { Album } from '../types/album';
 import { isLrcContent } from '../lib/lyrics/parseLrc';
 import { isValidPlayableAudioUrl } from '../utils/markdownParser';
@@ -139,8 +139,8 @@ export function filterSongsList(
     .filter(Boolean);
 
   const filtered = songs.filter(song => {
-    // Visibility guard: non-authors can only view published songs
-    if (!isAuthor && song.status !== 'published') return false;
+    // Visibility guard: non-authors can view published and unreleased (Inéditas) songs; only drafts are private
+    if (!isAuthor && !isPublicSongStatus(song.status)) return false;
 
     // Status filter
     if (statusFilter !== 'all' && song.status !== statusFilter) return false;
@@ -212,7 +212,7 @@ export function calculateSongCounts(songs: Song[], isAuthor: boolean) {
   const draft = songs.filter(s => s.status === 'draft').length;
   const priv = songs.filter(s => s.status === 'private').length;
   return {
-    all: isAuthor ? songs.length : published,
+    all: isAuthor ? songs.length : published + priv,
     published,
     draft,
     private: priv
@@ -222,7 +222,7 @@ export function calculateSongCounts(songs: Song[], isAuthor: boolean) {
 export function extractAvailableKeys(songs: Song[], isAuthor: boolean): string[] {
   const set = new Set<string>();
   songs.forEach(s => {
-    if (s.key && (isAuthor || s.status === 'published')) {
+    if (s.key && (isAuthor || isPublicSongStatus(s.status))) {
       set.add(s.key);
     }
   });
@@ -232,7 +232,7 @@ export function extractAvailableKeys(songs: Song[], isAuthor: boolean): string[]
 export function extractAvailableTags(songs: Song[], isAuthor: boolean): { tag: string; count: number }[] {
   const map = new Map<string, number>();
   songs.forEach(song => {
-    if (isAuthor || song.status === 'published') {
+    if (isAuthor || isPublicSongStatus(song.status)) {
       song.tags?.forEach(tag => {
         const clean = tag.trim().toLowerCase();
         if (clean) {
@@ -344,9 +344,9 @@ export function useSongCatalog({
     [toggleTag]
   );
 
-  // Reset tab if logged out and non-author shouldn't see draft/private
+  // Reset tab if logged out and non-author shouldn't see drafts
   useEffect(() => {
-    if (!isAuthor && (statusFilter === 'draft' || statusFilter === 'private')) {
+    if (!isAuthor && statusFilter === 'draft') {
       setStatusFilter('all');
       setActiveNavTab('all');
     }
@@ -442,10 +442,6 @@ export function useSongCatalog({
       }
 
       if (tab === 'private') {
-        if (!isAuthor) {
-          onOpenAuthModal?.();
-          return;
-        }
         setActiveNavTab('private');
         setStatusFilter('private');
         onNavigateToCatalog?.('catalog');

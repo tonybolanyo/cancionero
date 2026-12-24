@@ -167,9 +167,9 @@ export function prerenderSeoPages() {
 
   let count = 0;
 
-  // 1. Pre-render published songs under dist/cancion/<id>/index.html
+  // 1. Pre-render public songs (published + inéditas) under dist/cancion/<id>/index.html
   for (const song of Array.isArray(songs) ? songs : []) {
-    if (!song || !song.id || song.status !== 'published') continue;
+    if (!song || !song.id || (song.status !== 'published' && song.status !== 'private')) continue;
     const safeId = encodeURIComponent(song.id);
     const canonicalUrl = `${siteUrl}/cancion/${safeId}/`;
     const title = `${song.title} - ${siteName}`;

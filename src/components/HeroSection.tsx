@@ -186,16 +186,16 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
               {isAuthor ? draftCount : '100%'}
             </span>
             <span className="text-xs text-[var(--text-muted)] font-medium">
-              {isAuthor ? 'Borradores en desarrollo' : 'Web estática sin servidor'}
+              {isAuthor ? 'Borradores privados' : 'Web estática sin servidor'}
             </span>
           </div>
 
           <div className="p-4 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] shadow-[var(--shadow-card)]">
             <span className="text-2xl sm:text-3xl font-bold font-mono tabular-nums text-[var(--text-muted)] block">
-              {isAuthor ? privateCount : 'Markdown'}
+              {privateCount}
             </span>
             <span className="text-xs text-[var(--text-muted)] font-medium">
-              {isAuthor ? 'Inéditas privadas' : 'Archivos y control Git'}
+              Canciones inéditas
             </span>
           </div>
         </div>

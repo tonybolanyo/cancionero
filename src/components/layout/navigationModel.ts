@@ -48,22 +48,20 @@ export function getPrimaryNavItems(input: NavigationModelInput): NavItemDescript
       id: 'tab-published',
       label: 'Publicadas',
       isActive: onCatalog && input.activeTab === 'published'
+    },
+    {
+      id: 'tab-private',
+      label: 'Inéditas',
+      isActive: onCatalog && input.activeTab === 'private'
     }
   ];
 
   if (input.isAuthor) {
-    items.push(
-      {
-        id: 'tab-drafts',
-        label: 'Borradores',
-        isActive: onCatalog && input.activeTab === 'drafts'
-      },
-      {
-        id: 'tab-private',
-        label: 'Inéditas',
-        isActive: onCatalog && input.activeTab === 'private'
-      }
-    );
+    items.push({
+      id: 'tab-drafts',
+      label: 'Borradores',
+      isActive: onCatalog && input.activeTab === 'drafts'
+    });
   }
 
   return items;

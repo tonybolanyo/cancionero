@@ -73,8 +73,8 @@ export const SongbookPage: React.FC<SongbookPageProps> = ({
   // Ordered selection state (preserves setlist sequence)
   const [orderedIds, setOrderedIds] = useState<string[]>(() => {
     const sorted = [...songs].sort((a, b) => a.title.localeCompare(b.title, 'es', { sensitivity: 'base' }));
-    const published = sorted.filter(s => s.status === 'published').map(s => s.id);
-    return published.length > 0 ? published : sorted.map(s => s.id);
+    const publicSongs = sorted.filter(s => s.status !== 'draft').map(s => s.id);
+    return publicSongs.length > 0 ? publicSongs : sorted.map(s => s.id);
   });
 
   // Per-song stage cues (e.g. "Subir cejilla traste 2", "Cambiar a Drop D")
@@ -619,7 +619,9 @@ export const SongbookPage: React.FC<SongbookPageProps> = ({
                           {song.duration && <span className="font-mono">{song.duration}</span>}
                           {(song.year || song.month) && <span>{formatYearMonth(song.year, song.month, 'short')}</span>}
                           {song.status !== 'published' && (
-                            <span className="text-amber-500 font-mono">({song.status})</span>
+                            <span className="text-amber-500 font-mono">
+                              ({song.status === 'draft' ? 'Borrador' : 'Inédita'})
+                            </span>
                           )}
                         </div>
                       </div>

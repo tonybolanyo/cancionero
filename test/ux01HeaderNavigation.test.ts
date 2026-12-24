@@ -33,7 +33,7 @@ describe('UX-01: Header & Mobile Drawer role-aware navigation model', () => {
 
     assert.deepEqual(
       primary.map((i) => i.id),
-      ['tab-all', 'albums', 'tab-published']
+      ['tab-all', 'albums', 'tab-published', 'tab-private']
     );
     assert.equal(studio.length, 0);
     assert.deepEqual(
@@ -53,7 +53,7 @@ describe('UX-01: Header & Mobile Drawer role-aware navigation model', () => {
 
     assert.deepEqual(
       primary.map((i) => i.id),
-      ['tab-all', 'albums', 'tab-published', 'tab-drafts', 'tab-private']
+      ['tab-all', 'albums', 'tab-published', 'tab-private', 'tab-drafts']
     );
     assert.equal(primary.find((i) => i.id === 'tab-drafts')?.isActive, true);
     assert.equal(primary.find((i) => i.id === 'tab-all')?.isActive, false);

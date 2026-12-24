@@ -1766,7 +1766,7 @@ Reglas estrictas:
     });
   }
 
-  // Serve lightweight public catalog (published songs only, no inline DSP analysis or private drafts)
+  // Serve lightweight public catalog (published + inéditas, no inline DSP analysis or private drafts)
   const publicCatalogRoutes = Array.from(
     new Set(['/catalog.public.json', `${basePath}catalog.public.json`, '/cancionero/catalog.public.json'])
   );

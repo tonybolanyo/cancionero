@@ -1230,7 +1230,7 @@ export const SongDetailPage: React.FC<SongDetailPageProps> = ({
                   onSaveSong(updated);
                 }}
                 className="px-3.5 py-1.5 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg transition-colors cursor-pointer shadow-xs flex items-center gap-1.5"
-                title="Cambiar estado a publicada para que sea visible en el repertorio público"
+                title="Cambiar estado a publicada (disponible con código en plataforma comercial)"
               >
                 <Check className="w-3.5 h-3.5" />
                 <span>Publicar Canción</span>
@@ -1281,7 +1281,7 @@ export const SongDetailPage: React.FC<SongDetailPageProps> = ({
       <div className="mb-8">
         <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--text-muted)] font-medium mb-1.5">
           <span className="text-[var(--accent-primary)] font-semibold">
-            {song.status === 'published' ? 'Publicada' : song.status === 'draft' ? 'Borrador' : 'Inédita Privada'}
+            {song.status === 'published' ? 'Publicada' : song.status === 'draft' ? 'Borrador' : 'Inédita'}
           </span>
           <span aria-hidden="true">·</span>
           <span>{formatYearMonth(song.year, song.month, 'long')}</span>

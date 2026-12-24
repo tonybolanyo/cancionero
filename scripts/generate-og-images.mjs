@@ -176,10 +176,10 @@ export async function generateOgImages() {
     count += 1;
   }
 
-  // 3. Published songs ONLY (never drafts or private demos)
+  // 3. Public songs ONLY (published + inéditas; never drafts)
   const songs = fs.existsSync(catalogPath) ? JSON.parse(fs.readFileSync(catalogPath, 'utf-8')) : [];
   for (const song of Array.isArray(songs) ? songs : []) {
-    if (!song || !song.id || song.status !== 'published') continue;
+    if (!song || !song.id || (song.status !== 'published' && song.status !== 'private')) continue;
     const meta = [
       song.genre || '',
       song.key ? `Tono ${song.key}` : '',

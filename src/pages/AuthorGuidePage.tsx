@@ -560,9 +560,9 @@ export const AuthorGuidePage: React.FC<AuthorGuidePageProps> = ({
                   <tr>
                     <td className="py-2.5 px-3 font-mono font-semibold text-[var(--text-primary)]">status</td>
                     <td className="py-2.5 px-3">
-                      Visibilidad: <code className="font-mono">published</code> (pública),{' '}
-                      <code className="font-mono">draft</code> (borrador) o{' '}
-                      <code className="font-mono">private</code> (inédita de autor).
+                      Visibilidad: <code className="font-mono">published</code> (publicada con código en plataforma comercial),{' '}
+                      <code className="font-mono">private</code> (inédita, visible públicamente) o{' '}
+                      <code className="font-mono">draft</code> (borrador privado, solo autor).
                     </td>
                     <td className="py-2.5 px-3 font-mono">"published"</td>
                   </tr>

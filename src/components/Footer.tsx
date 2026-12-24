@@ -1,11 +1,25 @@
 import React, { useState } from 'react';
 import { Music2, FolderGit2, Lock, BarChart3, BookOpen, GraduationCap, FileCode2, CloudOff } from 'lucide-react';
 import { siteMetadata } from '../utils/siteConfig';
-import { DISPLAY_VERSION, BUILD_BRANCH } from '../config/version';
+import { DISPLAY_VERSION, BUILD_TIMESTAMP } from '../config/version';
 import { getDocRoutePath } from '../lib/docs/fundamentosMeta';
 import { routeToPath } from '../context/NavigationContext';
 import { OfflinePackModal } from './modals/OfflinePackModal';
 import { useLocale } from '../context/LocaleContext';
+
+function formatBuildTimestamp(iso: string, locale: 'es' | 'en'): string | null {
+  if (!iso) return null;
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return null;
+  try {
+    return new Intl.DateTimeFormat(locale === 'en' ? 'en-US' : 'es-ES', {
+      dateStyle: 'short',
+      timeStyle: 'short'
+    }).format(date);
+  } catch {
+    return iso.slice(0, 16).replace('T', ' ');
+  }
+}
 
 interface FooterProps {
   isAuthor: boolean;
@@ -32,6 +46,7 @@ export function Footer({
   const { t, locale } = useLocale();
   const docsHref = getDocRoutePath();
   const authorGuideHref = routeToPath({ name: 'author-guide' });
+  const formattedBuildDate = formatBuildTimestamp(BUILD_TIMESTAMP, locale === 'en' ? 'en' : 'es');
 
   return (
     <footer className="mt-auto border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] py-10 transition-colors duration-200">
@@ -148,13 +163,16 @@ export function Footer({
         </div>
 
         {/* Version info - subtle display at bottom */}
-        <div className="mt-6 pt-6 border-t border-[var(--border-subtle)] flex items-center justify-between text-xs text-[var(--text-muted)]">
-          <div className="flex items-center gap-2">
-            <Music2 className="w-3.5 h-3.5 text-[var(--accent-primary)] opacity-50" />
+        <div className="mt-6 pt-6 border-t border-[var(--border-subtle)] flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-[var(--text-muted)]">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <Music2 className="w-3.5 h-3.5 text-[var(--accent-primary)] opacity-50 shrink-0" />
             <span>{DISPLAY_VERSION}</span>
-            {BUILD_BRANCH && !['unknown', 'master', 'main'].includes(BUILD_BRANCH) && (
-              <span className="ml-2 px-2 py-0.5 rounded bg-[var(--bg-surface-subtle)] text-[var(--text-muted)] opacity-75">
-                {BUILD_BRANCH}
+            {formattedBuildDate && (
+              <span className="text-[var(--text-muted)] opacity-75">
+                <span aria-hidden="true" className="mr-3">·</span>
+                <time dateTime={BUILD_TIMESTAMP}>
+                  {t('footer.updatedAt')}: {formattedBuildDate}
+                </time>
               </span>
             )}
           </div>

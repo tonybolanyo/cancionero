@@ -90,7 +90,7 @@ export const SongCard: React.FC<SongCardProps> = ({
       case 'draft':
         return 'Borrador en desarrollo';
       case 'private':
-        return 'Inédita / Privada';
+        return 'Inédita';
     }
   };
 
