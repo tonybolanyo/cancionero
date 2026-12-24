@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.39.0] - 2026-12-24
+
+### 🔄 Other Changes
+
+- feat ([6861b4f](../../commit/6861b4f)) - catalog): include private songs in public catalog and build generation scripts (Tony G. Bolaño
+- ci: restrict deploy workflow to manual trigger and update config ([cad3305](../../commit/cad3305)) - Tony G. Bolaño
+
+---
+
 ## [2.38.0] - 2026-12-24
 
 ### 🔄 Other Changes
