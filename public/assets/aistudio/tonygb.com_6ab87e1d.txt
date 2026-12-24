@@ -1,0 +1,70 @@
+;;
+;; Domain:     tonygb.com.
+;; Exported:   2026-12-24 16:33:42
+;;
+;; This file is intended for use for informational and archival
+;; purposes ONLY and MUST be edited before use on a production
+;; DNS server.  In particular, you must:
+;;   -- update the SOA record with the correct authoritative name server
+;;   -- update the SOA record with the contact e-mail address information
+;;   -- update the NS record(s) with the authoritative name servers for this domain.
+;;
+;; For further information, please consult the BIND documentation
+;; located on the following website:
+;;
+;; http://www.isc.org/
+;;
+;; And RFC 1035:
+;;
+;; http://www.ietf.org/rfc/rfc1035.txt
+;;
+;; Please note that we do NOT offer technical support for any use
+;; of this zone data, the BIND name server, or any other third-party
+;; DNS software.
+;;
+;; Use at your own risk.
+;; SOA Record
+tonygb.com	3600	IN	SOA	walk.ns.cloudflare.com. dns.cloudflare.com. 2054979662 10000 2400 604800 3600
+
+;; NS Records
+tonygb.com.	86400	IN	NS	walk.ns.cloudflare.com.
+tonygb.com.	86400	IN	NS	zod.ns.cloudflare.com.
+
+;; A Records
+go.tonygb.com.	1	IN	A	185.183.222.220 ; cf_tags=cf-proxied:true
+tonygb.com.	1	IN	A	185.199.111.153 ; cf_tags=cf-proxied:true
+tonygb.com.	1	IN	A	185.199.110.153 ; cf_tags=cf-proxied:true
+tonygb.com.	1	IN	A	185.199.109.153 ; cf_tags=cf-proxied:true
+tonygb.com.	1	IN	A	185.199.108.153 ; cf_tags=cf-proxied:true
+
+;; CNAME Records
+ftp.tonygb.com.	1	IN	CNAME	tonygb.com. ; cf_tags=cf-proxied:true
+ovhmo3389274-selector1._domainkey.tonygb.com.	1	IN	CNAME	ovhmo3389274-selector1._domainkey.3358991.mi.dkim.mail.ovh.net. ; cf_tags=cf-proxied:false
+ovhmo3389274-selector2._domainkey.tonygb.com.	1	IN	CNAME	ovhmo3389274-selector2._domainkey.3358990.mi.dkim.mail.ovh.net. ; cf_tags=cf-proxied:false
+www.tonygb.com.	1	IN	CNAME	tonygb.com. ; cf_tags=cf-proxied:true
+
+;; MX Records
+tonygb.com.	1	IN	MX	10 alt4.aspmx.l.google.com.
+tonygb.com.	1	IN	MX	10 alt3.aspmx.l.google.com.
+tonygb.com.	1	IN	MX	5 alt2.aspmx.l.google.com.
+tonygb.com.	1	IN	MX	5 alt1.aspmx.l.google.com.
+tonygb.com.	1	IN	MX	1 aspmx.l.google.com.
+www.tonygb.com.	1	IN	MX	10 alt4.aspmx.l.google.com.
+www.tonygb.com.	1	IN	MX	10 alt3.aspmx.l.google.com.
+www.tonygb.com.	1	IN	MX	5 alt2.aspmx.l.google.com.
+www.tonygb.com.	1	IN	MX	5 alt1.aspmx.l.google.com.
+www.tonygb.com.	1	IN	MX	1 aspmx.l.google.com.
+
+;; SRV Records
+_submission._tcp.tonygb.com.	1	IN	SRV	0 0 465 ssl0.ovh.net.
+
+;; TXT Records
+_dmarc.tonygb.com.	1	IN	TXT	"v=DMARC1; p=none"
+_github-pages-challenge-tonybolanyo.tonygb.com.	1	IN	TXT	"90d71d5f4ab6851c50997ba11150bc"
+google._domainkey.tonygb.com.	1	IN	TXT	"v=DKIM1; k=rsa; p=MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEArKR5kyIH5pPSCi2BP9KWSaeTsuB2ZTWfJT9ymzMoLTbpXkiSHqQ0oNG1MasF7tNcfnNlOPEQtoGDnERuJ1h6Cydo2Z/xDdXViJ9qN3gpHVQcTPUXAsfNnnJQNcgaFzJdUJbYQu+6Bgu2mSyUhfKTeFvsGhbzPMJNuVjMoeHIVo3p/6WIGLaLrFK2uWs/" "8gpPNIRbgDAIi/fpuHoCMrtWTE9vBB4mRHeBXh63hOOIZL2bql3CFQqmIM8LyPpg89VVb+VOmoVW/pLcPfA9fUiv5Du1/gqfUn9OcfgrU3w/lMnbMBZCiKKqhr9/9X7qlJUVCLQVhop3T+/lWxl4FlNnwQIDAQAB"
+smtp._domainkey.tonygb.com.	1	IN	TXT	"v=DKIM1;t=s;p=MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAztapI2F5zYH0OAQVZuTzpl40v9DhrMCqp5EsWvMP2So6Mc5fbJKwBwUqTKSkyXOeP3WoEqhlELAQSF02ayAHTzUVOfWMd8GTyLiCN264jK48mq1oyX0QkLCNQiU6v4a8PH8exaZWvJQoFKSwn805WXIio5K/TNV8M8W+NCiK/b2OGDHtQaL3I3s2DP9RkJ1OGWc4C" "iobe1ORmj+5DNdZTFj1j0an8C4g5vbkds7lb//T6pZC30ltJLDDGDI+T6ooeREHxIc4wtwLoHjyVV0P933WkKSafZZUEfjMXXRTBVTCkO0MqHs0lQ4J2vuhk85oIRnp/OY7vox0lJFVJn3vXQIDAQAB"
+tonygb.com.	1	IN	TXT	"v=spf1 include:garmoma.com include:barmoma.com ~all"
+tonygb.com.	1	IN	TXT	"google-site-verification=taZcpWEAlixum0FqiRRvMStTymO2pMzE9PSMpDHe0bk"
+tonygb.com.	1	IN	TXT	"1|www.tonygb.com"
+www.tonygb.com.	1	IN	TXT	"3|welcome"
+www.tonygb.com.	1	IN	TXT	"l|es"
