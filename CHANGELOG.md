@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.37.1] - 2026-12-24
+
+### 📚 Documentation
+
+- update Cloudflare Workers static assets deployment guide ([21be2fd](../../commit/21be2fd)) - Tony G. Bolaño
+
+### 🔄 Other Changes
+
+- fix ([39b3884](../../commit/39b3884)) - deploy): update Cloudflare Workers configuration (Tony G. Bolaño
+
+---
+
 ## [2.37.0] - 2026-12-23
 
 ### 🎉 Features
