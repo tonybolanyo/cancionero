@@ -94,6 +94,14 @@ export default defineConfig(() => {
             fs.rmSync(distCatalog, { force: true });
           }
 
+          // Cloudflare Workers Static Assets rejects public/_redirects rule `/* /index.html 200` (code 100324).
+          // SPA routing is handled by `not_found_handling = "single-page-application"` in wrangler.toml.
+          // Strip dist/_redirects here so stale copies in remote branches never break deployment.
+          const distRedirects = path.resolve(rootDir, 'dist/_redirects');
+          if (fs.existsSync(distRedirects)) {
+            fs.rmSync(distRedirects, { force: true });
+          }
+
           // Cloudflare Workers Static Assets enforces a 25 MiB per-file cap.
           // @huggingface/transformers emits a 25.6 MiB ort-wasm binary into dist/assets/
           // even though the worker loads ONNX Runtime WASM from jsDelivr CDN on demand.
