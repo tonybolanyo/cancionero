@@ -140,7 +140,14 @@ export type ChordType =
   | 'min7'
   | 'sus2'
   | 'sus4'
+  | '7sus4'
+  | 'add9'
+  | 'madd9'
+  | '6'
+  | 'm6'
+  | 'm9'
   | 'dim'
+  | 'dim7'
   | 'm7b5'
   | 'aug';
 
@@ -148,7 +155,10 @@ export interface ChordTemplate {
   chord: string;
   rootIndex: number;
   type: ChordType;
+  /** L2-normalized 12-bin overtone-modeled spectral template */
   vector: Float32Array;
+  /** Fundamental chord-tone bitmask (excluding synthetic overtones) for out-of-chord penalty */
+  pitchMask?: number;
 }
 
 export interface KeyContext {
@@ -329,16 +339,37 @@ export function parseChordSymbol(chord: string): {
   } else if (suffix === 'm7' || suffix === 'min7') {
     type = 'min7';
     intervals = [0, 3, 7, 10];
+  } else if (suffix === '7sus4') {
+    type = '7sus4';
+    intervals = [0, 5, 7, 10];
+  } else if (suffix === 'add9' || suffix === 'add2') {
+    type = 'add9';
+    intervals = [0, 4, 7, 2];
+  } else if (suffix === 'madd9' || suffix === 'madd2') {
+    type = 'madd9';
+    intervals = [0, 3, 7, 2];
+  } else if (suffix === '6') {
+    type = '6';
+    intervals = [0, 4, 7, 9];
+  } else if (suffix === 'm6') {
+    type = 'm6';
+    intervals = [0, 3, 7, 9];
+  } else if (suffix === 'm9' || suffix === 'min9') {
+    type = 'm9';
+    intervals = [0, 3, 7, 10, 2];
+  } else if (suffix === 'dim7' || suffix === '°7') {
+    type = 'dim7';
+    intervals = [0, 3, 6, 9];
   } else if (suffix === 'sus2') {
     type = 'sus2';
     intervals = [0, 2, 7];
   } else if (suffix === 'sus4' || suffix === 'sus') {
     type = 'sus4';
     intervals = [0, 5, 7];
-  } else if (suffix === 'dim') {
+  } else if (suffix === 'dim' || suffix === '°') {
     type = 'dim';
     intervals = [0, 3, 6];
-  } else if (suffix === 'm7b5' || suffix === 'ø') {
+  } else if (suffix === 'm7b5' || suffix === 'ø' || suffix === 'ø7') {
     type = 'm7b5';
     intervals = [0, 3, 6, 10];
   } else if (suffix === 'aug' || suffix === '+') {
@@ -476,159 +507,110 @@ function enrichSegmentsWithVoicingContext(
 }
 
 /**
- * Builds standard 12-semitone pitch-class templates for:
- * 1. Major Triads: Root (1.0), Major 3rd (0.85), Perfect 5th (0.75)
- * 2. Minor Triads: Root (1.0), Minor 3rd (0.85), Perfect 5th (0.75)
- * 3. Power Chords (5): Root (1.0), Perfect 5th (0.85)
- * 4. Dominant 7th (7): Root (1.0), Major 3rd (0.85), Perfect 5th (0.70), Minor 7th (0.80)
- * 5. Major 7th (maj7): Root (1.0), Major 3rd (0.85), Perfect 5th (0.70), Major 7th (0.80)
- * 6. Minor 7th (m7): Root (1.0), Minor 3rd (0.85), Perfect 5th (0.70), Minor 7th (0.80)
- * 7. Suspended 2nd (sus2): Root (1.0), Major 2nd (0.85), Perfect 5th (0.75)
- * 8. Suspended 4th (sus4): Root (1.0), Perfect 4th (0.85), Perfect 5th (0.75)
- * 9. Diminished Triad (dim): Root (1.0), Minor 3rd (0.85), Diminished 5th (0.80)
- * 10. Half-Diminished 7th (m7b5): Root (1.0), Minor 3rd (0.85), Diminished 5th (0.75), Minor 7th (0.80)
- * 11. Augmented Triad (aug): Root (1.0), Major 3rd (0.85), Augmented 5th (0.80)
+ * Semitone offsets (mod 12) for the first 6 natural harmonics of a pitched string/pipe:
+ *   h=1: 0 (fundamental), h=2: 0 (octave), h=3: 7 (P5),
+ *   h=4: 0 (2 octaves), h=5: 4 (M3), h=6: 7 (P5 + oct)
  */
-export function buildAllChordTemplates(): ChordTemplate[] {
+const HARMONIC_SEMITONE_OFFSETS = [0, 0, 7, 0, 4, 7] as const;
+
+export const DEFAULT_OVERTONE_DECAY = 0.6;
+export const DEFAULT_OUT_OF_CHORD_PENALTY = 0.22;
+
+/**
+ * Generates an L2-normalized 12-bin chord template summing natural harmonics h=1..6
+ * with geometric decay s^(h-1) (default s = 0.6, calibrated for acoustic guitar/piano).
+ * Modeling overtones prevents natural 3rd/5th harmonics from mimicking maj7, add9, or
+ * relative minor chords.
+ */
+export function buildOvertoneTemplateVector(
+  rootIndex: number,
+  intervals: ReadonlyArray<number>,
+  noteWeights?: ReadonlyArray<number>,
+  overtoneDecay: number = DEFAULT_OVERTONE_DECAY
+): { vector: Float32Array; pitchMask: number } {
+  const vec = new Float32Array(12);
+  let pitchMask = 0;
+
+  for (let i = 0; i < intervals.length; i++) {
+    const pc = (rootIndex + ((intervals[i] % 12) + 12)) % 12;
+    const baseWeight = noteWeights?.[i] ?? (i === 0 ? 1.0 : 0.85);
+    pitchMask |= 1 << pc;
+
+    // Accumulate harmonics h=1..6 with decay s^(h-1)
+    // Scale upper harmonics down slightly (0.42 on h>=2) so fundamental pitch classes stay clearly
+    // dominant in L2 cosine matching against both synthetic HPCP and real acoustic spectra.
+    for (let h = 0; h < HARMONIC_SEMITONE_OFFSETS.length; h++) {
+      const targetPc = (pc + HARMONIC_SEMITONE_OFFSETS[h]) % 12;
+      const harmonicWeight = h === 0 ? 1.0 : 0.42 * Math.pow(overtoneDecay, h);
+      vec[targetPc] += baseWeight * harmonicWeight;
+    }
+  }
+
+  let normSq = 0;
+  for (let i = 0; i < 12; i++) {
+    normSq += vec[i] * vec[i];
+  }
+  const norm = Math.sqrt(normSq);
+  if (norm > 1e-8) {
+    for (let i = 0; i < 12; i++) {
+      vec[i] /= norm;
+    }
+  }
+
+  return { vector: vec, pitchMask };
+}
+
+/**
+ * Builds L2-normalized overtone-modeled 12-semitone chord templates unified with
+ * `src/lib/music/chordDiagrams.ts`:
+ * major, minor, 5, 7, maj7, m7, sus2, sus4, 7sus4, add9, madd9, 6, m6, m9, dim, dim7, m7b5, aug.
+ */
+export function buildAllChordTemplates(overtoneDecay: number = DEFAULT_OVERTONE_DECAY): ChordTemplate[] {
   const templates: ChordTemplate[] = [];
+
+  const specs: Array<{
+    suffix: string;
+    type: ChordType;
+    intervals: number[];
+    weights: number[];
+  }> = [
+    { suffix: '', type: 'major', intervals: [0, 4, 7], weights: [1.0, 0.88, 0.78] },
+    { suffix: 'm', type: 'minor', intervals: [0, 3, 7], weights: [1.0, 0.88, 0.78] },
+    { suffix: '5', type: 'power', intervals: [0, 7], weights: [1.0, 0.86] },
+    { suffix: '7', type: 'dom7', intervals: [0, 4, 7, 10], weights: [1.0, 0.86, 0.72, 0.82] },
+    { suffix: 'maj7', type: 'maj7', intervals: [0, 4, 7, 11], weights: [1.0, 0.86, 0.72, 0.84] },
+    { suffix: 'm7', type: 'min7', intervals: [0, 3, 7, 10], weights: [1.0, 0.86, 0.72, 0.82] },
+    { suffix: 'sus2', type: 'sus2', intervals: [0, 2, 7], weights: [1.0, 0.88, 0.76] },
+    { suffix: 'sus4', type: 'sus4', intervals: [0, 5, 7], weights: [1.0, 0.88, 0.76] },
+    { suffix: '7sus4', type: '7sus4', intervals: [0, 5, 7, 10], weights: [1.0, 0.86, 0.72, 0.82] },
+    { suffix: 'add9', type: 'add9', intervals: [0, 4, 7, 2], weights: [1.0, 0.86, 0.74, 0.84] },
+    { suffix: 'madd9', type: 'madd9', intervals: [0, 3, 7, 2], weights: [1.0, 0.86, 0.74, 0.84] },
+    { suffix: '6', type: '6', intervals: [0, 4, 7, 9], weights: [1.0, 0.85, 0.72, 0.82] },
+    { suffix: 'm6', type: 'm6', intervals: [0, 3, 7, 9], weights: [1.0, 0.85, 0.72, 0.82] },
+    { suffix: 'm9', type: 'm9', intervals: [0, 3, 7, 10, 2], weights: [1.0, 0.84, 0.70, 0.80, 0.80] },
+    { suffix: 'dim', type: 'dim', intervals: [0, 3, 6], weights: [1.0, 0.88, 0.84] },
+    { suffix: 'dim7', type: 'dim7', intervals: [0, 3, 6, 9], weights: [1.0, 0.86, 0.82, 0.80] },
+    { suffix: 'm7b5', type: 'm7b5', intervals: [0, 3, 6, 10], weights: [1.0, 0.86, 0.80, 0.82] },
+    { suffix: 'aug', type: 'aug', intervals: [0, 4, 8], weights: [1.0, 0.88, 0.84] }
+  ];
 
   for (let r = 0; r < 12; r++) {
     const rootName = PITCH_CLASSES[r];
-
-    // 1. Major Triad (e.g. C = C, E, G)
-    const maj = new Float32Array(12);
-    maj[r] = 1.0;
-    maj[(r + 4) % 12] = 0.85;
-    maj[(r + 7) % 12] = 0.75;
-    templates.push({
-      chord: rootName,
-      rootIndex: r,
-      type: 'major',
-      vector: maj
-    });
-
-    // 2. Minor Triad (e.g. Cm = C, Eb/D#, G)
-    const min = new Float32Array(12);
-    min[r] = 1.0;
-    min[(r + 3) % 12] = 0.85;
-    min[(r + 7) % 12] = 0.75;
-    templates.push({
-      chord: `${rootName}m`,
-      rootIndex: r,
-      type: 'minor',
-      vector: min
-    });
-
-    // 3. Power Chord (Fifth chord, e.g. C5 = C, G)
-    const p5 = new Float32Array(12);
-    p5[r] = 1.0;
-    p5[(r + 7) % 12] = 0.85;
-    templates.push({
-      chord: `${rootName}5`,
-      rootIndex: r,
-      type: 'power',
-      vector: p5
-    });
-
-    // 4. Dominant 7th (e.g. C7 = C, E, G, Bb/A#)
-    const d7 = new Float32Array(12);
-    d7[r] = 1.0;
-    d7[(r + 4) % 12] = 0.85;
-    d7[(r + 7) % 12] = 0.70;
-    d7[(r + 10) % 12] = 0.80;
-    templates.push({
-      chord: `${rootName}7`,
-      rootIndex: r,
-      type: 'dom7',
-      vector: d7
-    });
-
-    // 5. Major 7th (e.g. Cmaj7 = C, E, G, B)
-    const maj7 = new Float32Array(12);
-    maj7[r] = 1.0;
-    maj7[(r + 4) % 12] = 0.85;
-    maj7[(r + 7) % 12] = 0.70;
-    maj7[(r + 11) % 12] = 0.80;
-    templates.push({
-      chord: `${rootName}maj7`,
-      rootIndex: r,
-      type: 'maj7',
-      vector: maj7
-    });
-
-    // 6. Minor 7th (e.g. Cm7 = C, Eb, G, Bb/A#)
-    const m7 = new Float32Array(12);
-    m7[r] = 1.0;
-    m7[(r + 3) % 12] = 0.85;
-    m7[(r + 7) % 12] = 0.70;
-    m7[(r + 10) % 12] = 0.80;
-    templates.push({
-      chord: `${rootName}m7`,
-      rootIndex: r,
-      type: 'min7',
-      vector: m7
-    });
-
-    // 7. Suspended 2nd (e.g. Csus2 = C, D, G)
-    const sus2 = new Float32Array(12);
-    sus2[r] = 1.0;
-    sus2[(r + 2) % 12] = 0.85;
-    sus2[(r + 7) % 12] = 0.75;
-    templates.push({
-      chord: `${rootName}sus2`,
-      rootIndex: r,
-      type: 'sus2',
-      vector: sus2
-    });
-
-    // 8. Suspended 4th (e.g. Csus4 = C, F, G)
-    const sus4 = new Float32Array(12);
-    sus4[r] = 1.0;
-    sus4[(r + 5) % 12] = 0.85;
-    sus4[(r + 7) % 12] = 0.75;
-    templates.push({
-      chord: `${rootName}sus4`,
-      rootIndex: r,
-      type: 'sus4',
-      vector: sus4
-    });
-
-    // 9. Diminished Triad (e.g. Cdim = C, Eb, Gb/F#)
-    const dim = new Float32Array(12);
-    dim[r] = 1.0;
-    dim[(r + 3) % 12] = 0.85;
-    dim[(r + 6) % 12] = 0.80;
-    templates.push({
-      chord: `${rootName}dim`,
-      rootIndex: r,
-      type: 'dim',
-      vector: dim
-    });
-
-    // 10. Half-Diminished 7th / m7b5 (e.g. Cm7b5 = C, Eb, Gb, Bb)
-    const m7b5 = new Float32Array(12);
-    m7b5[r] = 1.0;
-    m7b5[(r + 3) % 12] = 0.85;
-    m7b5[(r + 6) % 12] = 0.75;
-    m7b5[(r + 10) % 12] = 0.80;
-    templates.push({
-      chord: `${rootName}m7b5`,
-      rootIndex: r,
-      type: 'm7b5',
-      vector: m7b5
-    });
-
-    // 11. Augmented Triad (e.g. Caug = C, E, G#/Ab)
-    const aug = new Float32Array(12);
-    aug[r] = 1.0;
-    aug[(r + 4) % 12] = 0.85;
-    aug[(r + 8) % 12] = 0.80;
-    templates.push({
-      chord: `${rootName}aug`,
-      rootIndex: r,
-      type: 'aug',
-      vector: aug
-    });
+    for (const spec of specs) {
+      const { vector, pitchMask } = buildOvertoneTemplateVector(
+        r,
+        spec.intervals,
+        spec.weights,
+        overtoneDecay
+      );
+      templates.push({
+        chord: `${rootName}${spec.suffix}`,
+        rootIndex: r,
+        type: spec.type,
+        vector,
+        pitchMask
+      });
+    }
   }
 
   return templates;
@@ -659,13 +641,67 @@ function cosineSimilarity(a: number[] | Float32Array, b: Float32Array): number {
 }
 
 /**
+ * Scores a 12-bin chroma vector against an overtone-modeled chord template using
+ * cosine similarity minus a calibrated out-of-chord penalty for strong pitch peaks
+ * outside the chord's true tones (beyond what natural overtones explain).
+ */
+export function scoreChordTemplateWithPenalty(
+  chroma: number[] | Float32Array,
+  template: ChordTemplate,
+  penaltyWeight: number = DEFAULT_OUT_OF_CHORD_PENALTY
+): number {
+  const sim = cosineSimilarity(chroma, template.vector);
+  if (penaltyWeight <= 0 || sim <= 0) return sim;
+
+  const pitchMask = template.pitchMask ?? parseChordSymbol(template.chord).pitchMask;
+  if (!pitchMask) return sim;
+
+  let maxA = 0;
+  for (let i = 0; i < 12; i++) {
+    const v = chroma[i] || 0;
+    if (v > maxA) maxA = v;
+  }
+  if (maxA <= 1e-6) return 0;
+
+  let maxT = 0;
+  for (let i = 0; i < 12; i++) {
+    if (template.vector[i] > maxT) maxT = template.vector[i];
+  }
+
+  const noiseFloor = 0.18;
+  let outExcessSq = 0;
+  let totalSq = 0;
+
+  for (let i = 0; i < 12; i++) {
+    const val = chroma[i] || 0;
+    if (val <= 0) continue;
+    const normVal = val / maxA;
+    totalSq += normVal * normVal;
+
+    if ((pitchMask & (1 << i)) === 0) {
+      const expectedOvertone = maxT > 1e-6 ? (template.vector[i] / maxT) * 0.9 : 0;
+      const excess = normVal - Math.max(noiseFloor, expectedOvertone);
+      if (excess > 0) {
+        outExcessSq += excess * excess;
+      }
+    }
+  }
+
+  if (totalSq <= 1e-6 || outExcessSq <= 1e-6) return sim;
+  const penalty = penaltyWeight * Math.sqrt(outExcessSq / totalSq);
+  return Math.max(0, sim - penalty);
+}
+
+/**
  * Initial template-based heuristic chord recognizer
  */
 export class TemplateChordRecognizer implements ChordRecognizer {
   private templates: ChordTemplate[];
+  private penaltyWeight: number;
 
-  constructor(customTemplates?: ChordTemplate[]) {
+  constructor(customTemplates?: ChordTemplate[], penaltyWeight: number = DEFAULT_OUT_OF_CHORD_PENALTY) {
     this.templates = customTemplates || buildTriadAndPowerTemplates();
+    this.penaltyWeight = penaltyWeight;
   }
 
   recognize(chroma: number[] | Float32Array): { chord: string; confidence: number } {
@@ -673,7 +709,7 @@ export class TemplateChordRecognizer implements ChordRecognizer {
     let bestScore = -1;
 
     for (const t of this.templates) {
-      const score = cosineSimilarity(chroma, t.vector);
+      const score = scoreChordTemplateWithPenalty(chroma, t, this.penaltyWeight);
       if (score > bestScore) {
         bestScore = score;
         bestChord = t.chord;
@@ -711,12 +747,39 @@ export function getKeyPriorLogProb(
   const type = parsedChord.type;
   const strength = keyWeight * (0.45 + 0.75 * parsedKey.confidence);
 
-  const isMajorFamily = type === 'major' || type === 'maj7' || type === 'dom7' || type === 'sus2' || type === 'sus4' || type === 'power';
-  const isMinorFamily = type === 'minor' || type === 'min7' || type === 'sus2' || type === 'sus4' || type === 'power';
+  const isMajorFamily =
+    type === 'major' ||
+    type === 'maj7' ||
+    type === 'dom7' ||
+    type === 'add9' ||
+    type === '6' ||
+    type === 'sus2' ||
+    type === 'sus4' ||
+    type === '7sus4' ||
+    type === 'power';
+  const isMinorFamily =
+    type === 'minor' ||
+    type === 'min7' ||
+    type === 'madd9' ||
+    type === 'm6' ||
+    type === 'm9' ||
+    type === 'sus2' ||
+    type === 'sus4' ||
+    type === '7sus4' ||
+    type === 'power';
 
   if (parsedKey.scale === 'major') {
     // I (Tonic)
-    if (degree === 0 && (type === 'major' || type === 'maj7' || type === 'sus2' || type === 'sus4' || type === 'power')) {
+    if (
+      degree === 0 &&
+      (type === 'major' ||
+        type === 'maj7' ||
+        type === 'add9' ||
+        type === '6' ||
+        type === 'sus2' ||
+        type === 'sus4' ||
+        type === 'power')
+    ) {
       return 0.85 * strength;
     }
     // IV, V (Primary subdominant/dominant)
@@ -732,7 +795,7 @@ export function getKeyPriorLogProb(
       return 0.35 * strength;
     }
     // vii° (Leading tone)
-    if (degree === 11 && (type === 'dim' || type === 'm7b5')) {
+    if (degree === 11 && (type === 'dim' || type === 'm7b5' || type === 'dim7')) {
       return 0.15 * strength;
     }
     // Common songwriter borrowed / secondary dominants in Major:
@@ -765,13 +828,17 @@ export function getKeyPriorLogProb(
       return 0.60 * strength;
     }
     // ii° (Supertonic diminished / minor)
-    if (degree === 2 && (type === 'dim' || type === 'm7b5' || isMinorFamily)) {
+    if (degree === 2 && (type === 'dim' || type === 'm7b5' || type === 'dim7' || isMinorFamily)) {
       return 0.25 * strength;
+    }
+    // vii°7 (Harmonic minor leading tone diminished)
+    if (degree === 11 && (type === 'dim' || type === 'dim7')) {
+      return 0.15 * strength;
     }
     // Common borrowed chords in Minor: IV (5 major - Dorian), I (0 major - Picardy/secondary), bII (1 major - Neapolitan)
     if (
       (degree === 5 && isMajorFamily) ||
-      (degree === 0 && type === 'major') ||
+      (degree === 0 && (type === 'major' || type === 'add9')) ||
       (degree === 1 && isMajorFamily)
     ) {
       return -0.25 * strength;
@@ -856,14 +923,24 @@ function getChordQualityParsimonyPrior(
     case 'min7':
     case 'maj7':
       return 0.02;
+    case '6':
+    case 'm6':
+      return -0.14;
+    case 'add9':
+    case 'madd9':
+      return -0.18;
     case 'sus2':
     case 'sus4':
+    case '7sus4':
       return -0.24;
+    case 'm9':
+      return -0.28;
     case 'power':
       return -0.35;
     case 'dim':
     case 'm7b5':
-      return isDiatonicDim ? -0.10 : -0.62;
+    case 'dim7':
+      return isDiatonicDim ? -0.10 : -0.58;
     case 'aug':
       return -0.65;
     default:
@@ -1829,9 +1906,9 @@ export function recognizeChordsWithViterbi(
 
     let maxSim = 0;
     for (let s = 0; s < N; s++) {
-      let sim = cosineSimilarity(vec, templates[s].vector);
+      let sim = scoreChordTemplateWithPenalty(vec, templates[s]);
       if (hasHighChroma && w.highChroma) {
-        const highSim = cosineSimilarity(w.highChroma, templates[s].vector);
+        const highSim = scoreChordTemplateWithPenalty(w.highChroma, templates[s]);
         sim = 0.78 * sim + 0.22 * highSim;
       }
       simScores[s] = sim;
@@ -1866,10 +1943,16 @@ export function recognizeChordsWithViterbi(
   const frameCandidates: FrameCandidates[] = new Array(T);
   const combinedScores = new Float64Array(N);
 
+  const getBassRootBonus = (t: number, rootIndex: number): number => {
+    const bass = windowedChroma[t].bassEstimate;
+    if (!bass || bass.pitchClass < 0 || bass.confidence < 0.5) return 0;
+    return bass.pitchClass === rootIndex ? 0.55 * Math.min(1, bass.confidence) : 0;
+  };
+
   // Initialization (t = 0)
   computeEmissions(0);
   for (let s = 0; s < N; s++) {
-    const score = logEmission[s] + stateMeta[s].keyPrior;
+    const score = logEmission[s] + stateMeta[s].keyPrior + getBassRootBonus(0, stateMeta[s].rootIndex);
     prevDp[s] = score;
     combinedScores[s] = score;
     backptr[s] = 0;
@@ -1897,7 +1980,7 @@ export function recognizeChordsWithViterbi(
           bestPrev = i;
         }
       }
-      const localPrior = logEmission[j] + stateMeta[j].keyPrior;
+      const localPrior = logEmission[j] + stateMeta[j].keyPrior + getBassRootBonus(t, stateMeta[j].rootIndex);
       combinedScores[j] = localPrior;
       currDp[j] = bestVal + localPrior;
       backptr[rowOffset + j] = bestPrev;
