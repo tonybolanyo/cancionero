@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.46.0] - 2026-12-25
+
+### 🔄 Other Changes
+
+- feat ([0f3d28b](../../commit/0f3d28b)) - audio): implement continuous HPCP pooling and Viterbi chord decoding integration (Tony G. Bolaño
+
+---
+
 ## [2.45.0] - 2026-12-25
 
 ### 🔄 Other Changes
