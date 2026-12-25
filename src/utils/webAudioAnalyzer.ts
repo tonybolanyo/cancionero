@@ -21,7 +21,12 @@ import {
 import { extractMonoChannelData } from '../lib/audio/bufferUtils';
 import { MusicalSection } from '../lib/audio/structure';
 import { analyzeStructureWithWorker } from '../lib/audio/structureWorkerClient';
-import { estimateDetuningCents } from '../lib/audio/tuning';
+import {
+  detectSuggestedCapoFret,
+  estimateDetuningCents,
+  inferGuitarTuning
+} from '../lib/audio/tuning';
+import { suggestOptimalCapo } from '../lib/music/chordDiagrams';
 import { analyzeBeatsAndOnsets } from '../lib/audio/onsets';
 import { estimateMeter, getMeterDescription } from '../lib/audio/meter';
 import {
@@ -60,6 +65,8 @@ export interface AudioAnalysisResult {
   tuning?: string;
   detuningCents?: number;
   referenceA4Hz?: number;
+  suggestedCapoFret?: number;
+  suggestedCapoKey?: string;
   durationSeconds: number;
   chordProgression: string;
   chords: DetectedChord[];
@@ -159,7 +166,8 @@ function formatEssentiaKey(rawKey: string, scale: 'major' | 'minor'): string {
  * Runs the unified client-side DSP analysis pipeline on a decoded AudioBuffer.
  */
 export async function analyzeAudioBufferWithWebAudio(
-  audioBuffer: AudioBuffer
+  audioBuffer: AudioBuffer,
+  options?: { tuningHint?: string }
 ): Promise<AudioAnalysisResult> {
   let bpm: number;
   let confidence: number;
@@ -420,12 +428,41 @@ export async function analyzeAudioBufferWithWebAudio(
     console.warn('DSP meter estimation warning:', meterErr);
   }
 
+  // Infer alternate tuning (Drop D, Eb, or author tuningHint) from low bass pitch distribution
+  const lowestMidis = [
+    ...dspSegments.map(s => s.lowestMidi).filter((m): m is number => typeof m === 'number'),
+    ...windowedChroma.map(w => w.lowestMidi).filter((m): m is number => typeof m === 'number')
+  ];
+  const bassFrequenciesHz = windowedChroma
+    .map(w => w.bassEstimate?.lowestFrequencyHz)
+    .filter((f): f is number => typeof f === 'number' && f > 0);
+  const tuningInference = inferGuitarTuning({
+    lowestMidis,
+    bassFrequenciesHz,
+    referenceA4Hz: calibratedA4,
+    tuningHint: options?.tuningHint
+  });
+
+  // Suggest optimal capo fret (1..5) when p5 lowest MIDI >= F2 (41) and open-chord ratio > 75%
+  const capoSuggestion = detectSuggestedCapoFret({
+    chords: chordTimeline.map(c => c.chord),
+    key,
+    lowestMidis,
+    suggestCapoFn: suggestOptimalCapo
+  });
+
   const structureSummary = detectedSections.length > 0
     ? ` Estructura detectada (SSM): ${detectedSections.map(s => s.label).join(' → ')}.`
     : '';
 
   const tuningNote = Math.abs(detuningCents) >= 6
     ? ` Desviación de afinación: ${detuningCents > 0 ? '+' : ''}${detuningCents} cents (A4≈${calibratedA4} Hz).`
+    : '';
+  const inferredTuningNote = tuningInference.inferred
+    ? ` Afinación inferida: ${tuningInference.tuning}.`
+    : '';
+  const capoNote = capoSuggestion
+    ? ` Cejilla sugerida: traste ${capoSuggestion.suggestedCapoFret} (tocar en ${capoSuggestion.playedKey}, ${Math.round(capoSuggestion.openChordRatio * 100)}% acordes abiertos).`
     : '';
 
   const meterNote = `${detectedTimeSignature}${meterGrouping && !['2', '3', '4'].includes(meterGrouping) ? ` (${meterGrouping})` : ''} — ${getMeterDescription(detectedTimeSignature)}`;
@@ -443,14 +480,20 @@ export async function analyzeAudioBufferWithWebAudio(
     keyConfidence,
     chroma,
     timeSignature: detectedTimeSignature,
-    tuning: 'Estándar (EADGBE)',
+    tuning: tuningInference.tuning,
     detuningCents,
     referenceA4Hz: calibratedA4,
+    ...(capoSuggestion
+      ? {
+          suggestedCapoFret: capoSuggestion.suggestedCapoFret,
+          suggestedCapoKey: capoSuggestion.playedKey
+        }
+      : {}),
     durationSeconds: duration,
     chordProgression: progressionStr,
     chords: chordTimeline,
     sections: detectedSections.length > 0 ? detectedSections : undefined,
-    musicalNotes: `Análisis de audio procesado por DSP local (${dspEngineLabel}). Tonalidad detectada ${key} (${scale}), compás ${meterNote}, pulso rítmico estimado en ${bpm} BPM (offset 1er beat: ${tempoOffset.toFixed(3)}s). Progresión tonal detectada: ${progressionStr}.${tuningNote}${structureSummary}`,
+    musicalNotes: `Análisis de audio procesado por DSP local (${dspEngineLabel}). Tonalidad detectada ${key} (${scale}), compás ${meterNote}, pulso rítmico estimado en ${bpm} BPM (offset 1er beat: ${tempoOffset.toFixed(3)}s). Progresión tonal detectada: ${progressionStr}.${inferredTuningNote}${tuningNote}${capoNote}${structureSummary}`,
     suggestedLyricsChords: suggestedLyricsBlocks.join('\n\n'),
     source: 'client_dsp'
   };
@@ -459,7 +502,10 @@ export async function analyzeAudioBufferWithWebAudio(
 /**
  * Full client-side audio analysis using Web Audio API
  */
-export async function analyzeAudioWithWebAudio(file: File): Promise<AudioAnalysisResult> {
+export async function analyzeAudioWithWebAudio(
+  file: File,
+  options?: { tuningHint?: string }
+): Promise<AudioAnalysisResult> {
   const AudioContextClass = window.AudioContext || (window as any).webkitAudioContext;
   if (!AudioContextClass) {
     throw new Error('Tu navegador no soporta la API Web Audio para análisis local.');
@@ -470,7 +516,7 @@ export async function analyzeAudioWithWebAudio(file: File): Promise<AudioAnalysi
   try {
     const arrayBuffer = await file.arrayBuffer();
     const audioBuffer = await decodeAudioArrayBufferWithFallback(audioContext, arrayBuffer);
-    return await analyzeAudioBufferWithWebAudio(audioBuffer);
+    return await analyzeAudioBufferWithWebAudio(audioBuffer, options);
   } finally {
     if (audioContext.state !== 'closed') {
       await audioContext.close();

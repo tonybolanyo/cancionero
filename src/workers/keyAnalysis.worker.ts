@@ -135,7 +135,12 @@ async function getEssentia(): Promise<any> {
  * Computes the 12-bin Harmonic Pitch Class Profile (HPCP / Chromagram)
  * averaged over key harmonic sections of the audio.
  */
-function computeAverageHpcp(essentia: any, signal: Float32Array): number[] {
+function computeAverageHpcp(
+  essentia: any,
+  signal: Float32Array,
+  sampleRate: number = 44100,
+  referenceFrequency: number = 440
+): number[] {
   const frameSize = 4096;
   const hopSize = 4096;
   const totalFrames = Math.floor((signal.length - frameSize) / hopSize);
@@ -165,7 +170,21 @@ function computeAverageHpcp(essentia: any, signal: Float32Array): number[] {
       peaks = essentia.SpectralPeaks(spec.spectrum);
 
       if (peaks.frequencies && peaks.frequencies.size() > 0) {
-        hpcpRes = essentia.HPCP(peaks.frequencies, peaks.magnitudes);
+        hpcpRes = essentia.HPCP(
+          peaks.frequencies,
+          peaks.magnitudes,
+          true, // bandPreset
+          500,  // bandSplitFrequency
+          0,    // harmonics
+          5000, // maxFrequency
+          false, // maxShifted
+          40,   // minFrequency
+          false, // nonLinear
+          'unitMax', // normalized
+          referenceFrequency,
+          sampleRate,
+          12    // size
+        );
         const chromaArr = essentia.vectorToArray(hpcpRes.hpcp);
         for (let i = 0; i < 12; i++) {
           avgChroma[i] += chromaArr[i] || 0;
@@ -462,6 +481,14 @@ self.onmessage = async (e: MessageEvent<KeyWorkerRequest>) => {
       processedSignal = channelData.subarray(startOffset, endOffset);
     }
 
+    // 1. Estimate tuning deviation relative to A4=440Hz FIRST so KeyExtractor, TonalExtractor,
+    //    and HPCP all compensate when |detuning| >= 12 cents.
+    const detuning = estimateDetuningCents(processedSignal, sampleRate);
+    const calibratedA4 = detuning.confidence >= 0.35 ? detuning.referenceA4Hz : 440;
+    const essentiaTuningHz =
+      detuning.confidence >= 0.35 && Math.abs(detuning.cents) >= 12 ? calibratedA4 : 440;
+
+    // 1.5 Detect musical Key & Scale with tuning compensation
     const audioVec = essentia.arrayToVector(processedSignal);
     let keyResult: any = null;
 
@@ -477,7 +504,9 @@ self.onmessage = async (e: MessageEvent<KeyWorkerRequest>) => {
         25,   // minFrequency
         0.2,  // pcpThreshold
         'bgate', // profileType
-        sampleRate
+        sampleRate,
+        0.0001, // spectralPeaksThreshold
+        essentiaTuningHz // tuningFrequency
       );
     } finally {
       if (audioVec?.delete) audioVec.delete();
@@ -491,10 +520,6 @@ self.onmessage = async (e: MessageEvent<KeyWorkerRequest>) => {
       keyResult.scale === 'minor' || keyResult.scale === 'min' ? 'minor' : 'major';
     const keyConfidence = Number(Math.min(1, Math.max(0, keyResult.strength || 0.75)).toFixed(2));
 
-    // 1.5 Estimate tuning deviation relative to A4=440Hz for acoustic demos
-    const detuning = estimateDetuningCents(processedSignal, sampleRate);
-    const calibratedA4 = detuning.confidence >= 0.35 ? detuning.referenceA4Hz : 440;
-
     // 2. Continuous chord progression with Beat-Synchronous / Metric-Aware Viterbi & Slash Chords
     const keyContext: KeyContext = {
       key: keyResult.key,
@@ -507,14 +532,14 @@ self.onmessage = async (e: MessageEvent<KeyWorkerRequest>) => {
       sampleRate,
       beats,
       keyContext,
-      calibratedA4,
+      essentiaTuningHz,
       tempo,
       downbeats,
       meter
     );
 
-    // 3. Compute averaged 12-bin chromagram profile
-    const chroma = computeAverageHpcp(essentia, processedSignal);
+    // 3. Compute averaged 12-bin chromagram profile with tuning compensation
+    const chroma = computeAverageHpcp(essentia, processedSignal, sampleRate, essentiaTuningHz);
 
     const result: KeyAnalysis = {
       key: keyResult.key,

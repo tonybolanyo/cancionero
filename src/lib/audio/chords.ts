@@ -842,13 +842,51 @@ function computeMetricTransitionMultipliers(
   return mults;
 }
 
+function circularSemitoneDist(a: number, b: number): number {
+  const diff = Math.abs(a - b) % 12;
+  return Math.min(diff, 12 - diff);
+}
+
+function isDiatonicBassInKey(bassPc: number, keyContext?: KeyContext): boolean {
+  const parsedKey = parseKeyContext(keyContext);
+  if (!parsedKey) return false;
+  const keyDegree = (bassPc - parsedKey.tonicIndex + 12) % 12;
+  const majorDegrees = [0, 2, 4, 5, 7, 9, 11];
+  const minorDegrees = [0, 2, 3, 5, 7, 8, 10, 11];
+  const scaleSet = parsedKey.scale === 'major' ? majorDegrees : minorDegrees;
+  return scaleSet.includes(keyDegree);
+}
+
+function isStepwiseNeighborBass(
+  bassPc: number,
+  neighborBassPc: number | undefined,
+  keyContext?: KeyContext
+): boolean {
+  if (neighborBassPc === undefined || neighborBassPc < 0) return false;
+  const dist = circularSemitoneDist(bassPc, neighborBassPc);
+  if (dist < 1 || dist > 2) return false;
+  if (keyContext && !isDiatonicBassInKey(bassPc, keyContext)) {
+    return false;
+  }
+  return true;
+}
+
+export interface SlashChordContext {
+  prevBassPc?: number;
+  nextBassPc?: number;
+  beatSec?: number;
+}
+
 /**
- * Collapses brief transient slash-chord fluctuations (e.g. alternating-bass C -> C/G (0.5s) -> C)
- * back into their adjacent parent chord while preserving genuine sustained inversions (>= minSlashDurationSec).
+ * Collapses brief transient slash-chord fluctuations:
+ * 1. Adjacent same-base fluctuations (e.g. C -> C/G (0.5s) -> C).
+ * 2. Cross-chord invalid/chromatic slash artifacts (e.g. C -> F/C# -> G) back to their baseChord
+ *    when the bass is neither a proper chord inversion nor a diatonic walking bass transition.
  */
 function consolidateTransientSlashChords(
   segments: ChordSegment[],
-  minSlashDurationSec: number
+  minSlashDurationSec: number,
+  keyContext?: KeyContext
 ): ChordSegment[] {
   if (segments.length <= 1 || minSlashDurationSec <= 0) return segments;
 
@@ -863,7 +901,8 @@ function consolidateTransientSlashChords(
       const dur = curr.endTime - curr.startTime;
       if (dur >= minSlashDurationSec) continue;
 
-      const currBase = parseChordSymbol(curr.chord).baseChord;
+      const parsedCurr = parseChordSymbol(curr.chord);
+      const currBase = parsedCurr.baseChord;
       const prev = i > 0 ? working[i - 1] : null;
       const next = i < working.length - 1 ? working[i + 1] : null;
       const prevMatches = prev && parseChordSymbol(prev.chord).baseChord === currBase;
@@ -884,6 +923,33 @@ function consolidateTransientSlashChords(
         changed = true;
         break;
       }
+
+      // Cross-chord absorption: strip slash suffix if bass is not a proper inversion
+      // and does not form a diatonic walking bass step with adjacent segments.
+      const slashParts = curr.chord.split('/');
+      const bassName = slashParts[1] || '';
+      const bassPc = PITCH_CLASSES.indexOf(bassName as (typeof PITCH_CLASSES)[number]);
+      if (bassPc >= 0 && parsedCurr.rootIndex >= 0) {
+        const isProperInversion = (parsedCurr.pitchMask & (1 << bassPc)) !== 0;
+        const getEffectiveBassPc = (seg: ChordSegment | null): number | undefined => {
+          if (!seg) return undefined;
+          const parts = seg.chord.split('/');
+          if (parts.length === 2) {
+            const idx = PITCH_CLASSES.indexOf(parts[1] as (typeof PITCH_CLASSES)[number]);
+            if (idx >= 0) return idx;
+          }
+          const r = parseChordSymbol(seg.chord).rootIndex;
+          return r >= 0 ? r : undefined;
+        };
+        const isWalkingStep =
+          isStepwiseNeighborBass(bassPc, getEffectiveBassPc(prev), keyContext) ||
+          isStepwiseNeighborBass(bassPc, getEffectiveBassPc(next), keyContext);
+        if (!isProperInversion && !isWalkingStep) {
+          curr.chord = currBase;
+          changed = true;
+          break;
+        }
+      }
     }
   }
 
@@ -892,12 +958,17 @@ function consolidateTransientSlashChords(
 
 /**
  * Resolves a chord + 40–180 Hz bass estimate into a slash chord (e.g. C/G, D/F#, Am/G)
- * when the lowest bass pitch is clear, musically valid, and differs from the chord root.
+ * using strict harmonic grammar:
+ * 1. Proper chord inversions (3rd, 5th, 7th).
+ * 2. Diatonic walking bass / pedal bass (±1 or ±2 semitones within active key).
+ * 3. Non-diatonic / chromatic basses (e.g. C/C#, F/A#, D/A#) are rejected unless
+ *    genuine bass band (40–180 Hz), confidence >= 0.90, and sustained >= 1 full beat.
  */
 export function resolveSlashChord(
   baseChord: string,
   bassEstimate?: BassPitchEstimate,
-  keyContext?: KeyContext
+  keyContext?: KeyContext,
+  context?: SlashChordContext
 ): string {
   if (!bassEstimate || bassEstimate.pitchClass < 0 || !bassEstimate.pitchName) {
     return baseChord;
@@ -908,7 +979,7 @@ export function resolveSlashChord(
     return baseChord;
   }
 
-  // Mejora C: Validate bass with temporal information
+  // Validate bass with temporal persistence information
   if (!isValidBassPitch(bassEstimate, parsed.rootIndex, parsed.pitchMask)) {
     return baseChord;
   }
@@ -929,38 +1000,70 @@ export function resolveSlashChord(
 
   const bassPc = bassEstimate.pitchClass;
   const intervalFromRoot = (bassPc - parsed.rootIndex + 12) % 12;
+  const enhanced = bassEstimate as {
+    estimatedDurationMs?: number;
+    isTransient?: boolean;
+    consecutiveFrames?: number;
+  };
+  const minOneBeatMs = Math.max(400, (context?.beatSec ?? 0.5) * 1000);
 
-  // 1. Chord tone in the bass (1st inversion 3rd, 2nd inversion 5th, or 7th)
+  // 1. Proper chord tone inversion (1st inversion 3rd, 2nd inversion 5th, or 7th)
   const isChordTone = (parsed.pitchMask & (1 << bassPc)) !== 0;
 
-  // 2. Common songwriter pedal / descending walking bass intervals (e.g. Am/G -> m7, C/B -> M7, G/A -> M2, D/G -> P4)
-  const isCommonWalkingBass =
+  // 2. Diatonic bass note & stepwise walking bass transitions
+  const hasKey = Boolean(parseKeyContext(keyContext));
+  const isDiatonicBass = isDiatonicBassInKey(bassPc, keyContext);
+  const isMinorSecondClash = intervalFromRoot === 1;
+  const isCommonPedalOrWalking =
     intervalFromRoot === 10 || // minor 7th in bass (Am/G, D/C, G/F, Em/D)
     intervalFromRoot === 11 || // major 7th in bass (C/B, Am/G#)
     intervalFromRoot === 2 ||  // 2nd/9th in bass (G/A, F/G)
     intervalFromRoot === 5;    // 4th pedal bass (G/C, A/D)
+  const hasWalkingNeighbor =
+    isStepwiseNeighborBass(bassPc, context?.prevBassPc, keyContext) ||
+    isStepwiseNeighborBass(bassPc, context?.nextBassPc, keyContext);
 
-  // 3. Diatonic bass note in the detected musical key
-  let isDiatonicBass = false;
-  const parsedKey = parseKeyContext(keyContext);
-  if (parsedKey) {
-    const keyDegree = (bassPc - parsedKey.tonicIndex + 12) % 12;
-    const majorDegrees = [0, 2, 4, 5, 7, 9, 11];
-    const minorDegrees = [0, 2, 3, 5, 7, 8, 10, 11];
-    const scaleSet = parsedKey.scale === 'major' ? majorDegrees : minorDegrees;
-    isDiatonicBass = scaleSet.includes(keyDegree);
-  }
-
-  let requiredConfidence = 0.68; // chromatic non-chord bass requires strong certainty
+  // Strict grammar gate for proper inversions
   if (isChordTone) {
-    requiredConfidence = bassEstimate.band === 'low-mid' ? 0.42 : 0.36;
-  } else if (isCommonWalkingBass) {
-    requiredConfidence = bassEstimate.band === 'low-mid' ? 0.52 : 0.42;
-  } else if (isDiatonicBass) {
-    requiredConfidence = bassEstimate.band === 'low-mid' ? 0.58 : 0.48;
+    const requiredConfidence = bassEstimate.band === 'low-mid' ? 0.42 : 0.36;
+    if (bassEstimate.confidence >= requiredConfidence) {
+      return `${parsed.baseChord}/${bassEstimate.pitchName}`;
+    }
+    return parsed.baseChord;
   }
 
-  if (bassEstimate.confidence >= requiredConfidence) {
+  // Strict grammar gate for diatonic walking bass / songwriter pedal intervals
+  if (!isMinorSecondClash && ((hasKey && isDiatonicBass) || (!hasKey && isCommonPedalOrWalking))) {
+    if (hasWalkingNeighbor && (isCommonPedalOrWalking || isDiatonicBass)) {
+      const requiredConfidence = bassEstimate.band === 'low-mid' ? 0.52 : 0.42;
+      if (bassEstimate.confidence >= requiredConfidence) {
+        return `${parsed.baseChord}/${bassEstimate.pitchName}`;
+      }
+    } else if (isCommonPedalOrWalking) {
+      const requiredConfidence = bassEstimate.band === 'low-mid' ? 0.56 : 0.46;
+      if (bassEstimate.confidence >= requiredConfidence) {
+        return `${parsed.baseChord}/${bassEstimate.pitchName}`;
+      }
+    } else if (isDiatonicBass) {
+      const requiredConfidence = bassEstimate.band === 'low-mid' ? 0.64 : 0.56;
+      if (
+        bassEstimate.confidence >= requiredConfidence &&
+        (enhanced.estimatedDurationMs === undefined || enhanced.estimatedDurationMs >= 300)
+      ) {
+        return `${parsed.baseChord}/${bassEstimate.pitchName}`;
+      }
+    }
+    return parsed.baseChord;
+  }
+
+  // 3. Non-diatonic or minor-2nd clashing bass (e.g. C/C#, F/C#, F/A#, D/A#):
+  // Require genuine bass band (never low-mid), extreme confidence >= 0.90, and >= 1 full beat sustained.
+  const isGenuineSustainedBass =
+    bassEstimate.band === 'bass' &&
+    bassEstimate.confidence >= 0.9 &&
+    (enhanced.estimatedDurationMs === undefined || enhanced.estimatedDurationMs >= minOneBeatMs);
+
+  if (isGenuineSustainedBass) {
     return `${parsed.baseChord}/${bassEstimate.pitchName}`;
   }
 
@@ -969,11 +1072,7 @@ export function resolveSlashChord(
 
 /**
  * Validates whether a bass note is a real chord note or a passing tone.
- * Used for Mejora C: distinguishes held bass notes from rapid passing notes.
- * @param bassEstimate The bass pitch estimate (should include temporal info)
- * @param chordRootIndex The root pitch class of the chord (0–11)
- * @param chordPitchMask Bitmask of pitch classes in this chord (12 bits)
- * @return true if the bass note is musically valid for this chord context
+ * Distinguishes held bass notes from rapid passing tones using temporal persistence.
  */
 export function isValidBassPitch(
   bassEstimate: BassPitchEstimate | undefined,
@@ -995,19 +1094,22 @@ export function isValidBassPitch(
     return false;
   }
 
-  // 2. Bass must be part of chord OR a valid extension
+  // 2. Reject minor-2nd dissonant clashes against the chord root from low-mid or sub-extreme confidence;
+  // allow moderate-confidence non-chord tones through so resolveSlashChord can apply walking-bass grammar.
+  const intervalFromRoot = chordRootIndex >= 0 ? (bassPc - chordRootIndex + 12) % 12 : -1;
   const isChordTone = (chordPitchMask & (1 << bassPc)) !== 0;
   if (!isChordTone) {
-    // Allow very weak confidence for non-chord tones (likely passing notes)
-    if (bassEstimate.confidence < 0.65) {
+    if (intervalFromRoot === 1 && (bassEstimate.band !== 'bass' || bassEstimate.confidence < 0.9)) {
+      return false;
+    }
+    if (bassEstimate.confidence < 0.42) {
       return false;
     }
   }
 
-  // 3. If this is an EnhancedBassPitchEstimate with temporal info, check duration
-  const enhanced = bassEstimate as any;
-  if (enhanced.isTransient && enhanced.estimatedDurationMs < 100) {
-    // Very short notes (< 100ms) are likely passing tones, not chord bass
+  // 3. Enforce real temporal persistence when populated by smoothBassEstimates / estimateBassNoteDuration
+  const enhanced = bassEstimate as { isTransient?: boolean; estimatedDurationMs?: number };
+  if (enhanced.isTransient && (enhanced.estimatedDurationMs ?? 0) < 250) {
     return false;
   }
 
@@ -1015,8 +1117,8 @@ export function isValidBassPitch(
 }
 
 /**
- * Applies lightweight temporal stabilization to per-window bass estimates so isolated
- * single-frame kick/thud glitches do not trigger spurious slash chords, while real
+ * Applies temporal stabilization and duration persistence tagging to per-window bass estimates
+ * so isolated single-frame kick/thud glitches do not trigger spurious slash chords, while real
  * walking basslines (Am -> Am/G) and sustained inversions (C/G, D/F#) are preserved.
  */
 function smoothBassEstimates(
@@ -1069,11 +1171,48 @@ function smoothBassEstimates(
         confidence: Number(Math.min(1, bestVote / Math.max(1e-6, totalWeight)).toFixed(3))
       };
     } else {
-      smoothed[i] = curr;
+      smoothed[i] = { ...curr };
     }
   }
 
-  return smoothed;
+  // Populate real temporal persistence (estimatedDurationMs, isHeldTone, isTransient)
+  // across consecutive frames so isValidBassPitch & resolveSlashChord filter single-frame glitches.
+  const hopDurationMs = Math.max(50, hopDurationSec * 1000);
+  const annotated: (BassPitchEstimate | undefined)[] = new Array(n);
+  for (let i = 0; i < n; i++) {
+    const curr = smoothed[i];
+    if (!curr || curr.pitchClass < 0) {
+      annotated[i] = curr;
+      continue;
+    }
+
+    let consecutiveFrames = 1;
+    for (let f = i + 1; f < n && f < i + 16; f++) {
+      const next = smoothed[f];
+      if (!next || next.pitchClass !== curr.pitchClass || next.confidence < 0.35) break;
+      consecutiveFrames++;
+    }
+    for (let b = i - 1; b >= Math.max(0, i - 15); b--) {
+      const prev = smoothed[b];
+      if (!prev || prev.pitchClass !== curr.pitchClass || prev.confidence < 0.35) break;
+      consecutiveFrames++;
+    }
+
+    const estimatedDurationMs = Math.round(consecutiveFrames * hopDurationMs);
+    const requiresTwoFrames = hopDurationSec < 0.35;
+    const isTransient = estimatedDurationMs < 250 || (requiresTwoFrames && consecutiveFrames < 2);
+    const isHeldTone = !isTransient && estimatedDurationMs >= 250;
+
+    annotated[i] = {
+      ...curr,
+      estimatedDurationMs,
+      isHeldTone,
+      isTransient,
+      consecutiveFrames
+    } as BassPitchEstimate;
+  }
+
+  return annotated;
 }
 
 /**
@@ -1408,10 +1547,17 @@ export function smoothChordsWithViterbi(
     ? smoothBassEstimates(rawFrames.map(f => f.bassEstimate), hopDurationSec)
     : new Array(T).fill(undefined);
 
+  const beatSec = options.detectedTempo && options.detectedTempo > 0 ? 60 / options.detectedTempo : 0.625;
   const decodedFrames = rawFrames.map((f, t) => {
     const baseChord = stateMeta[bestPath[t]].chord;
+    const prevBassPc = t > 0 ? smoothedBass[t - 1]?.pitchClass : undefined;
+    const nextBassPc = t < T - 1 ? smoothedBass[t + 1]?.pitchClass : undefined;
     const finalChord = enableSlashChords
-      ? resolveSlashChord(baseChord, smoothedBass[t], options.keyContext)
+      ? resolveSlashChord(baseChord, smoothedBass[t], options.keyContext, {
+          prevBassPc,
+          nextBassPc,
+          beatSec
+        })
       : baseChord;
     return {
       startTime: f.startTime,
@@ -1422,9 +1568,10 @@ export function smoothChordsWithViterbi(
   });
 
   const merged = aggregateAndMergeSegments(decodedFrames, minDurationSec);
-  const beatSec = options.detectedTempo && options.detectedTempo > 0 ? 60 / options.detectedTempo : 0.625;
   const minSlashDurationSec = options.minSlashDurationSec ?? Math.max(minDurationSec, Math.min(1.15, beatSec * 1.45));
-  const stabilized = enableSlashChords ? consolidateTransientSlashChords(merged, minSlashDurationSec) : merged;
+  const stabilized = enableSlashChords
+    ? consolidateTransientSlashChords(merged, minSlashDurationSec, options.keyContext)
+    : merged;
   return enrichSegmentsWithVoicingContext(stabilized, rawFrames);
 }
 
@@ -1646,10 +1793,17 @@ export function recognizeChordsWithViterbi(
     ? smoothBassEstimates(windowedChroma.map(w => w.bassEstimate), hopDurationSec)
     : new Array(T).fill(undefined);
 
+  const beatSec = options.detectedTempo && options.detectedTempo > 0 ? 60 / options.detectedTempo : 0.625;
   const decodedFrames = windowedChroma.map((w, t) => {
     const baseChord = templates[bestPath[t]].chord;
+    const prevBassPc = t > 0 ? smoothedBass[t - 1]?.pitchClass : undefined;
+    const nextBassPc = t < T - 1 ? smoothedBass[t + 1]?.pitchClass : undefined;
     const finalChord = enableSlashChords
-      ? resolveSlashChord(baseChord, smoothedBass[t], options.keyContext)
+      ? resolveSlashChord(baseChord, smoothedBass[t], options.keyContext, {
+          prevBassPc,
+          nextBassPc,
+          beatSec
+        })
       : baseChord;
     return {
       startTime: w.startTime,
@@ -1660,9 +1814,10 @@ export function recognizeChordsWithViterbi(
   });
 
   const merged = aggregateAndMergeSegments(decodedFrames, minDurationSec);
-  const beatSec = options.detectedTempo && options.detectedTempo > 0 ? 60 / options.detectedTempo : 0.625;
   const minSlashDurationSec = options.minSlashDurationSec ?? Math.max(minDurationSec, Math.min(1.15, beatSec * 1.45));
-  const stabilized = enableSlashChords ? consolidateTransientSlashChords(merged, minSlashDurationSec) : merged;
+  const stabilized = enableSlashChords
+    ? consolidateTransientSlashChords(merged, minSlashDurationSec, options.keyContext)
+    : merged;
   return enrichSegmentsWithVoicingContext(stabilized, windowedChroma);
 }
 

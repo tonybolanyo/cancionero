@@ -21,7 +21,7 @@ export class AudioAnalysisService {
   static async analyzeAudio(
     file: File,
     onProgress?: AnalysisProgressCallback,
-    options?: { useServerAi?: boolean; authToken?: string }
+    options?: { useServerAi?: boolean; authToken?: string; tuningHint?: string }
   ): Promise<AudioAnalysisResult> {
     if (!isSupportedAudioFile(file)) {
       throw new Error(
@@ -84,7 +84,9 @@ export class AudioAnalysisService {
 
   // 2. Default & reliable path: Local Client-Side Web Audio API + web-audio-beat-detector
     onProgress?.('dsp_analysis', 'Procesando señal con motor local Web Audio DSP...');
-    const dspResult = await analyzeAudioWithWebAudio(file);
+    const dspResult = await analyzeAudioWithWebAudio(file, {
+      tuningHint: options?.tuningHint
+    });
     onProgress?.('complete', 'Análisis local completado exitosamente.');
     return dspResult;
   }

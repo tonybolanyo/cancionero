@@ -6,6 +6,30 @@
 
 ---
 
+## 0. Estado de Avance (Auditoría 2026-12-25 · v2.40.0)
+
+### A. Mejoras de Producto, Infraestructura y Calidad — ✅ Completadas
+- [x] **Despliegue 0 €/mes en Cloudflare Workers con Static Assets + R2 (`cancionero-audio`)**: `worker.ts`, `wrangler.toml` con rutas `tonygb.com/cancionero` y `tonygb.com/cancionero/*`, streaming `/api/media/*` con `Range`, `/api/health`, `/api/streaming/durations`, parche CSP para Essentia WASM y `ort-wasm` por CDN para respetar el límite de 25 MiB.
+- [x] **Control de despliegues y CI**: `deploy-pages.yml` pasado a ejecución manual (`workflow_dispatch`), `verify-dist-seo.mjs` (privacidad de `catalog.json`, OG PNG, límite 24 MiB y bloqueo de `_redirects` `100324`), Playwright E2E (`tests/e2e/smoke.spec.ts`) en `ci.yml`.
+- [x] **SEO, OG y Sindicación**: 78 tarjetas PNG 1200×630 (canciones + álbumes + default), `og:image`/`summary_large_image` prerenderizados, `feed.xml` (RSS) y `audit:metadata` (`docs/content/METADATA_GAPS.md`).
+- [x] **Experiencia de Estudio y Repertorio**: bucle de práctica progresiva (`75% → 85% → 100%`) con chips de sección, cola de escucha continua (`ListeningQueueModal`) y exportación ZIP desde álbumes, favoritos de canciones.
+- [x] **Edición, Portabilidad y Multi-idioma**: importador universal (`UniversalImportModal`), configuración centralizada (`cancionero.config.json`) y selector ES/EN (`LocaleContext`).
+- [x] **Privacidad y Aligerado del Catálogo Público**: `public/catalog.public.json` (440 KB vs 3.27 MB de `catalog.json`, **−86.5 %**) + **99 archivos** `public/analysis/<id>.json` bajo demanda (`hasAudioAnalysis`, `referenceA4Hz`).
+
+### B. Estado de los 21 Pasos de Precisión Musical
+- **Completados (2):** Pasos **1** y **2** *(validados con `test/slashChordAndTuning.test.ts` + `keyAnalysis.test.ts` + `keyDetection.test.ts`)*.
+- **Muy avanzado (1):** Paso **12** *(falta sacar el JSON inline de `songs/*.md` → `analysis/<id>.json` en el repo para diffs limpios en Git)*.
+- **Parcial (3):** Pasos **14, 16 y 17** *(bases existentes en el código, faltan conexiones o campos clave)*.
+- **Pendiente (15):** Pasos **3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 18, 19, 20 y 21**.
+
+### C. Siguientes pasos recomendados (máximo ROI inmediato)
+1. **Paso 3 + Paso 4** *(tempo y blindaje de ediciones)*: árbitro BPM `{0.5x, 1x, 2x}` + `alternativeTempos` y flags `locked` / `beats[]` / `downbeats[]` / `candidates[]` en `SavedAudioAnalysis`.
+2. **Paso 5** *(UX en 1 clic)*: badges de `confidence` y popover con Top-3 alternativas + botón `Fijar (locked)` en `AnalyzerChordsTab` y `BeatTimeline`.
+3. **Paso 6** *(multi-toma)*: `leadingSilenceSec` y aislamiento de análisis/LRC por `takeId` (`takeSyncMap`).
+4. **Cerrar Paso 12 + Paso 17** *(diffs Git limpios y cejilla por canción)*: desacoplar `songs/*.md` a `analysis/<id>.json` y persistir `capoFret` en `Song`.
+
+---
+
 ## Índice Rápido
 
 1. [Diagnóstico de Partida del Pipeline Actual](#1-diagnóstico-de-partida-del-pipeline-actual)
@@ -46,29 +70,29 @@ La auditoría directa del código y de salidas reales persistidas en `catalog.js
 
 > Escala de **Viabilidad** (1 = muy costosa/arriesgada, 5 = inmediata y segura) y **Aporte de Valor / Accuracy** (1 = marginal, 5 = salto crítico de precisión).
 
-| Paso | Fase | Pilar | Mejora | Viabilidad | Valor Accuracy | Esfuerzo | Archivos clave |
-|---:|---|---|---|---:|---:|---|---|
-| **1** | F1 | Detección | Filtro armónico, validación temporal e histéresis para *slash chords* | **5/5** | **5/5** | Bajo | `src/lib/audio/chords.ts`, `src/lib/audio/chroma.ts` |
-| **2** | F1 | Detección | Detección real de afinación alternativa, compensación de *detuning* y sugerencia de cejilla | **5/5** | **4/5** | Bajo | `src/lib/audio/tuning.ts`, `src/utils/webAudioAnalyzer.ts`, `src/workers/keyAnalysis.worker.ts` |
-| **3** | F1 | Detección | Desambiguación de octava de BPM (0.5x/1x/2x) y unificación de `tempo.ts` + `onsets.ts` | **4/5** | **5/5** | Bajo-Medio | `src/lib/audio/tempo.ts`, `src/lib/audio/onsets.ts`, `src/hooks/useAudioAnalyzerWorkflow.ts` |
-| **4** | F1 | Almacenamiento | Tipado completo, flags `locked` (no sobrescribir edición humana) y persistencia de `beats`/`downbeats` | **5/5** | **4/5** | Bajo | `src/types/song.ts`, `src/utils/markdownParser.ts`, `src/hooks/useAudioAnalyzerWorkflow.ts` |
-| **5** | F1 | Representación | Indicadores de confianza (`confidence`) y selector rápido de candidatos alternativos en 1 clic | **5/5** | **4/5** | Bajo | `src/components/audio/AnalyzerChordsTab.tsx`, `src/lib/audio/beatTimelineRenderer.ts` |
-| **6** | F1 | Sincronización | Detección de silencio inicial (`leadingSilenceOffset`) y vinculación por `takeId` (`AudioTake`) | **4/5** | **4/5** | Medio | `src/types/song.ts`, `src/hooks/useAudioAnalyzerWorkflow.ts`, `src/components/SyncedLyrics.tsx` |
-| **7** | F2 | Detección | Uso del vector HPCP continuo (Top-K) en `keyAnalysis.worker.ts` en lugar de colapsar a string único | **4/5** | **5/5** | Medio | `src/workers/keyAnalysis.worker.ts`, `src/lib/audio/chords.ts` |
-| **8** | F2 | Detección | Separación Armónico-Percusiva (HPSS) y atenuación de voz centrada (Mid/Side) previo al croma | **4/5** | **5/5** | Medio | `src/lib/audio/chroma.ts`, `src/workers/keyAnalysis.worker.ts` |
-| **9** | F2 | Detección | Modelado de serie armónica (overtones) y ampliación de vocabulario acústico (`add9`, `sus4`, `6`, `dim7`) | **4/5** | **4/5** | Medio | `src/lib/audio/chords.ts`, `src/lib/audio/chroma.ts` |
-| **10** | F2 | Detección | Tonalidad multi-ventana, soporte modal (Dórico/Mixolidio/Frigio) y seguimiento de modulaciones | **4/5** | **4/5** | Medio | `src/lib/audio/keyDetection.ts`, `src/lib/audio/structure.ts`, `src/lib/audio/chords.ts` |
-| **11** | F2 | Detección | Matriz de transición Viterbi dirigida por armonía funcional y ritmo armónico adaptativo | **3/5** | **5/5** | Medio | `src/lib/audio/chords.ts`, `src/lib/music/harmonyEngine.ts` |
-| **12** | F2 | Almacenamiento | Desacoplar análisis denso a `analysis/<id>.json` + `catalog.json` ligero para diffs Git y carga rápida | **4/5** | **4/5** | Medio | `src/utils/markdownParser.ts`, `scripts/generate-catalog.mjs`, `src/services/storageService.ts` |
-| **13** | F3 | Detección | Fusión Híbrida IA + DSP (semántica de Gemini alineada a la rejilla de beats/HPCP local) | **3/5** | **5/5** | Medio-Alto | `server.ts`, `src/services/audioAnalysisService.ts`, `src/hooks/useAudioAnalyzerWorkflow.ts` |
-| **14** | F3 | Sincronización | Enhanced LRC (`<mm:ss.xx>`), anclaje prosódico-rítmico de sílabas y modelo bidireccional `lyrics ↔ audio` | **3/5** | **5/5** | Medio-Alto | `src/lib/lyrics/lrcSyncGenerator.ts`, `src/lib/lyrics/lyricsChordIntegration.ts`, `src/lib/lyrics/parseLrc.ts` |
-| **15** | F3 | Representación | Edición interactiva directa en `BeatTimeline` (arrastrar bordes con snap, split/merge, renombrar) | **3/5** | **5/5** | Medio-Alto | `src/components/BeatTimeline.tsx`, `src/lib/audio/beatTimelineRenderer.ts` |
-| **16** | F3 | Detección | Beat tracking con programación dinámica (tempo variable para *rubato* y tomas orgánicas) | **3/5** | **4/5** | Alto | `src/lib/audio/tempo.ts`, `src/lib/audio/onsets.ts`, `src/lib/audio/meter.ts` |
-| **17** | F3 | Representación | Persistencia de cejilla (*capo*), dualidad *Suena vs Postura* y compases en vista de letra/atril | **4/5** | **3/5** | Medio | `src/components/ChordDiagramCard.tsx`, `src/lib/music/chordDiagrams.ts`, `src/components/songDetail/` |
-| **18** | F4 | Sincronización | Alineamiento forzado (*Forced Alignment*) de letra existente contra audio sin alterar texto del autor | **2/5** | **5/5** | Alto | `src/workers/lyricsTranscription.worker.ts`, `server.ts`, `src/components/SyncedLyrics.tsx` |
-| **19** | F4 | Detección | Separación de pistas (*Stems*: Bajo / Guitarra / Voz / Batería) antes de extraer croma y bajo | **2/5** | **5/5** | Muy Alto | `server.ts`, `src/lib/audio/pitchShiftPlayer.ts`, `src/services/audioAnalysisService.ts` |
-| **20** | F4 | Detección | Modelo neuronal ONNX/WebGPU (Transformer/CNN-CRF) de reconocimiento de acordes como capa opcional | **2/5** | **4/5** | Muy Alto | `src/workers/keyAnalysis.worker.ts`, `src/lib/audio/chords.ts` |
-| **21** | F4 | Almacenamiento / Detección | Suite de *Golden Benchmark* (WCSR / Root Acc / Beat F1) y aprendizaje desde correcciones del autor | **3/5** | **4/5** | Medio-Alto | `scripts/`, tests de regresión DSP |
+| Paso | Fase | Estado | Pilar | Mejora | Viabilidad | Valor Accuracy | Esfuerzo | Archivos clave |
+|---:|---|---|---|---|---:|---:|---|---|
+| **1** | F1 | ✅ Hecho | Detección | Filtro armónico, validación temporal e histéresis para *slash chords* *(persistencia real + gramática estricta + absorción cruzada)* | **5/5** | **5/5** | Bajo | `src/lib/audio/chords.ts`, `src/lib/audio/chroma.ts` |
+| **2** | F1 | ✅ Hecho | Detección | Detección real de afinación alternativa, compensación de *detuning* y sugerencia de cejilla *(`tuningFrequency` en Essentia + `inferGuitarTuning` + `detectSuggestedCapoFret`)* | **5/5** | **4/5** | Bajo | `src/lib/audio/tuning.ts`, `src/utils/webAudioAnalyzer.ts`, `src/workers/keyAnalysis.worker.ts` |
+| **3** | F1 | ⬜ Pendiente | Detección | Desambiguación de octava de BPM (0.5x/1x/2x) y unificación de `tempo.ts` + `onsets.ts` | **4/5** | **5/5** | Bajo-Medio | `src/lib/audio/tempo.ts`, `src/lib/audio/onsets.ts`, `src/hooks/useAudioAnalyzerWorkflow.ts` |
+| **4** | F1 | ⬜ Pendiente | Almacenamiento | Tipado completo, flags `locked` (no sobrescribir edición humana) y persistencia de `beats`/`downbeats` | **5/5** | **4/5** | Bajo | `src/types/song.ts`, `src/utils/markdownParser.ts`, `src/hooks/useAudioAnalyzerWorkflow.ts` |
+| **5** | F1 | ⬜ Pendiente | Representación | Indicadores de confianza (`confidence`) y selector rápido de candidatos alternativos en 1 clic | **5/5** | **4/5** | Bajo | `src/components/audio/AnalyzerChordsTab.tsx`, `src/lib/audio/beatTimelineRenderer.ts` |
+| **6** | F1 | ⬜ Pendiente | Sincronización | Detección de silencio inicial (`leadingSilenceOffset`) y vinculación por `takeId` (`AudioTake`) | **4/5** | **4/5** | Medio | `src/types/song.ts`, `src/hooks/useAudioAnalyzerWorkflow.ts`, `src/components/SyncedLyrics.tsx` |
+| **7** | F2 | ⬜ Pendiente | Detección | Uso del vector HPCP continuo (Top-K) en `keyAnalysis.worker.ts` en lugar de colapsar a string único | **4/5** | **5/5** | Medio | `src/workers/keyAnalysis.worker.ts`, `src/lib/audio/chords.ts` |
+| **8** | F2 | ⬜ Pendiente | Detección | Separación Armónico-Percusiva (HPSS) y atenuación de voz centrada (Mid/Side) previo al croma | **4/5** | **5/5** | Medio | `src/lib/audio/chroma.ts`, `src/workers/keyAnalysis.worker.ts` |
+| **9** | F2 | ⬜ Pendiente | Detección | Modelado de serie armónica (overtones) y ampliación de vocabulario acústico (`add9`, `sus4`, `6`, `dim7`) | **4/5** | **4/5** | Medio | `src/lib/audio/chords.ts`, `src/lib/audio/chroma.ts` |
+| **10** | F2 | ⬜ Pendiente | Detección | Tonalidad multi-ventana, soporte modal (Dórico/Mixolidio/Frigio) y seguimiento de modulaciones | **4/5** | **4/5** | Medio | `src/lib/audio/keyDetection.ts`, `src/lib/audio/structure.ts`, `src/lib/audio/chords.ts` |
+| **11** | F2 | ⬜ Pendiente | Detección | Matriz de transición Viterbi dirigida por armonía funcional y ritmo armónico adaptativo | **3/5** | **5/5** | Medio | `src/lib/audio/chords.ts`, `src/lib/music/harmonyEngine.ts` |
+| **12** | F2 | 🟡 Avanzado | Almacenamiento | Desacoplar análisis denso a `analysis/<id>.json` + `catalog.json` ligero *(hecho en build público: −86.5 % y 99 JSON en `public/analysis/`; falta desacoplar `songs/*.md` en el repo)* | **4/5** | **4/5** | Medio | `src/utils/markdownParser.ts`, `scripts/generate-catalog.mjs`, `src/services/storageService.ts` |
+| **13** | F3 | ⬜ Pendiente | Detección | Fusión Híbrida IA + DSP (semántica de Gemini alineada a la rejilla de beats/HPCP local) | **3/5** | **5/5** | Medio-Alto | `server.ts`, `src/services/audioAnalysisService.ts`, `src/hooks/useAudioAnalyzerWorkflow.ts` |
+| **14** | F3 | 🟡 Parcial | Sincronización | Enhanced LRC (`<mm:ss.xx>`), anclaje prosódico-rítmico de sílabas y modelo bidireccional `lyrics ↔ audio` *(existe `calculateSyllableTiming`; faltan `<mm:ss.xx>`, anacrusa y vínculo bidireccional)* | **3/5** | **5/5** | Medio-Alto | `src/lib/lyrics/lrcSyncGenerator.ts`, `src/lib/lyrics/lyricsChordIntegration.ts`, `src/lib/lyrics/parseLrc.ts` |
+| **15** | F3 | ⬜ Pendiente | Representación | Edición interactiva directa en `BeatTimeline` (arrastrar bordes con snap, split/merge, renombrar) | **3/5** | **5/5** | Medio-Alto | `src/components/BeatTimeline.tsx`, `src/lib/audio/beatTimelineRenderer.ts` |
+| **16** | F3 | 🟡 Parcial | Detección | Beat tracking con programación dinámica (tempo variable para *rubato* y tomas orgánicas) *(`@audio/beat` usa Ellis DP; falta unificar con `tempo.ts` y curva BPM por sección)* | **3/5** | **4/5** | Alto | `src/lib/audio/tempo.ts`, `src/lib/audio/onsets.ts`, `src/lib/audio/meter.ts` |
+| **17** | F3 | 🟡 Parcial | Representación | Persistencia de cejilla (*capo*), dualidad *Suena vs Postura* y compases en vista de letra/atril *(existe `capoFret` en setlists y visor; falta en `Song` y barras `|` en letra)* | **4/5** | **3/5** | Medio | `src/components/ChordDiagramCard.tsx`, `src/lib/music/chordDiagrams.ts`, `src/components/songDetail/` |
+| **18** | F4 | ⬜ Pendiente | Sincronización | Alineamiento forzado (*Forced Alignment*) de letra existente contra audio sin alterar texto del autor | **2/5** | **5/5** | Alto | `src/workers/lyricsTranscription.worker.ts`, `server.ts`, `src/components/SyncedLyrics.tsx` |
+| **19** | F4 | ⬜ Pendiente | Detección | Separación de pistas (*Stems*: Bajo / Guitarra / Voz / Batería) antes de extraer croma y bajo | **2/5** | **5/5** | Muy Alto | `server.ts`, `src/lib/audio/pitchShiftPlayer.ts`, `src/services/audioAnalysisService.ts` |
+| **20** | F4 | ⬜ Pendiente | Detección | Modelo neuronal ONNX/WebGPU (Transformer/CNN-CRF) de reconocimiento de acordes como capa opcional | **2/5** | **4/5** | Muy Alto | `src/workers/keyAnalysis.worker.ts`, `src/lib/audio/chords.ts` |
+| **21** | F4 | ⬜ Pendiente | Almacenamiento / Detección | Suite de *Golden Benchmark* (WCSR / Root Acc / Beat F1) y aprendizaje desde correcciones del autor | **3/5** | **4/5** | Medio-Alto | `scripts/`, tests de regresión DSP |
 
 ---
 

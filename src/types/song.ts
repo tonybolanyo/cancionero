@@ -24,6 +24,8 @@ export interface SavedAudioAnalysis {
   tuning?: string;
   detuningCents?: number;
   referenceA4Hz?: number;
+  suggestedCapoFret?: number;
+  suggestedCapoKey?: string;
   durationSeconds?: number;
   chordProgression?: string;
   chords?: Array<{

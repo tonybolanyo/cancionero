@@ -56,6 +56,7 @@ export interface UseAudioAnalyzerWorkflowParams {
   savedAudioAnalysis?: SavedAudioAnalysis;
   currentKey?: string;
   currentTempo?: string;
+  currentTuning?: string;
   currentAudioUrl?: string;
   onAudioFileSelected?: (file: File) => void;
   externalAudioFile?: File | null;
@@ -67,6 +68,7 @@ export function useAudioAnalyzerWorkflow({
   savedAudioAnalysis,
   currentKey,
   currentTempo,
+  currentTuning,
   currentAudioUrl,
   onAudioFileSelected,
   externalAudioFile,
@@ -715,9 +717,13 @@ export function useAudioAnalyzerWorkflow({
     setProgressMessage('Preparando archivo...');
 
     try {
-      const result = await AudioAnalysisService.analyzeAudio(file, (_stage, msg) => {
-        setProgressMessage(msg);
-      });
+      const result = await AudioAnalysisService.analyzeAudio(
+        file,
+        (_stage, msg) => {
+          setProgressMessage(msg);
+        },
+        { tuningHint: currentTuning || savedAudioAnalysis?.tuning }
+      );
 
       setAnalysisResult(result);
       if (result.sections && result.sections.length > 0 && !structureAnalysis) {
@@ -851,6 +857,8 @@ export function useAudioAnalyzerWorkflow({
       tuning: analysisResult?.tuning || savedAudioAnalysis?.tuning || 'Estándar (EADGBE)',
       detuningCents: keyAnalysis?.detuningCents ?? analysisResult?.detuningCents ?? savedAudioAnalysis?.detuningCents,
       referenceA4Hz: keyAnalysis?.referenceA4Hz ?? analysisResult?.referenceA4Hz ?? savedAudioAnalysis?.referenceA4Hz,
+      suggestedCapoFret: analysisResult?.suggestedCapoFret ?? savedAudioAnalysis?.suggestedCapoFret,
+      suggestedCapoKey: analysisResult?.suggestedCapoKey ?? savedAudioAnalysis?.suggestedCapoKey,
       durationSeconds: duration || analysisResult?.durationSeconds || savedAudioAnalysis?.durationSeconds,
       chordProgression: getChordProgressionSummary(),
       chords: effectiveChords.length > 0 ? effectiveChords : undefined,
