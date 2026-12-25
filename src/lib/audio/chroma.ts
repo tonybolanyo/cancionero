@@ -596,29 +596,33 @@ export function estimateBassNoteDuration(
 
   const currentPitch = current.bassEstimate.pitchClass;
   let durationFrames = 1;
+  const circularDist = (a: number, b: number) => {
+    const diff = Math.abs(a - b) % 12;
+    return Math.min(diff, 12 - diff);
+  };
 
   // Look forward for sustained pitch
   for (let i = frameIndex + 1; i < windowedChroma.length && i < frameIndex + 15; i++) {
     const next = windowedChroma[i].bassEstimate;
     if (!next || next.pitchClass < 0) break;
-    // Allow ±1 semitone variance for vibrato/tolerance
-    if (Math.abs(next.pitchClass - currentPitch) > 1) break;
+    // Allow ±1 semitone circular variance (handles B<->C wrap-around) for vibrato/tolerance
+    if (circularDist(next.pitchClass, currentPitch) > 1) break;
     if (next.confidence < 0.4) break;
     durationFrames++;
   }
 
-  // Look backward for context
+  // Look backward for sustained pitch
   for (let i = frameIndex - 1; i >= Math.max(0, frameIndex - 15); i--) {
     const prev = windowedChroma[i].bassEstimate;
     if (!prev || prev.pitchClass < 0) break;
-    if (Math.abs(prev.pitchClass - currentPitch) > 1) break;
+    if (circularDist(prev.pitchClass, currentPitch) > 1) break;
     if (prev.confidence < 0.4) break;
-    durationFrames--;
+    durationFrames++;
   }
 
   const estimatedDurationMs = durationFrames * hopDurationMs;
-  const isHeldTone = estimatedDurationMs > 300;
-  const isTransient = estimatedDurationMs < 100;
+  const isHeldTone = estimatedDurationMs >= 250 && durationFrames >= 2;
+  const isTransient = estimatedDurationMs < 200 || (hopDurationMs < 350 && durationFrames < 2);
 
   return {
     ...current.bassEstimate,

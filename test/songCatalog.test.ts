@@ -65,13 +65,13 @@ test('calculateSongCounts accurately computes counts for author vs public visito
   assert.strictEqual(authorCounts.private, 1);
 
   const publicCounts = calculateSongCounts(MOCK_SONGS, false);
-  assert.strictEqual(publicCounts.all, 1);
+  assert.strictEqual(publicCounts.all, 2);
   assert.strictEqual(publicCounts.published, 1);
   assert.strictEqual(publicCounts.draft, 1);
   assert.strictEqual(publicCounts.private, 1);
 });
 
-test('filterSongsList enforces author access: public users only receive published songs', () => {
+test('filterSongsList enforces author access: public users receive published and Inédita songs, excluding drafts', () => {
   const publicResult = filterSongsList(MOCK_SONGS, false, {
     searchQuery: '',
     statusFilter: 'all',
@@ -80,8 +80,11 @@ test('filterSongsList enforces author access: public users only receive publishe
     tagFilter: 'all'
   });
 
-  assert.strictEqual(publicResult.length, 1);
-  assert.strictEqual(publicResult[0].id, 'cancion-1');
+  assert.strictEqual(publicResult.length, 2);
+  assert.deepStrictEqual(
+    publicResult.map(s => s.id).sort(),
+    ['cancion-1', 'cancion-3']
+  );
 
   const authorResult = filterSongsList(MOCK_SONGS, true, {
     searchQuery: '',
@@ -169,7 +172,7 @@ test('extractAvailableKeys and extractAvailableTags extract sorted distinct item
   assert.deepStrictEqual(keysAuthor, ['Am', 'C', 'G']);
 
   const keysPublic = extractAvailableKeys(MOCK_SONGS, false);
-  assert.deepStrictEqual(keysPublic, ['Am']);
+  assert.deepStrictEqual(keysPublic, ['Am', 'C']);
 
   const tagsAuthor = extractAvailableTags(MOCK_SONGS, true);
   const guitarTag = tagsAuthor.find(t => t.tag === 'guitarra');

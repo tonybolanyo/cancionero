@@ -41,6 +41,7 @@ import { PageBackNav } from '../components/routing/PageBackNav';
 import { calculateSongCompleteness } from '../utils/songwriterHelper';
 import { PitchShiftPlayer, AudioEqMode } from '../lib/audio/pitchShiftPlayer';
 import { decodeAudioArrayBufferWithFallback } from '../lib/audio/aiffDecoder';
+import { resolveTakeSyncContext, upsertTakeSyncEntry } from '../lib/audio/takeSync';
 import {
   InstrumentType,
   SavedChordVoicingOverride,
@@ -415,7 +416,11 @@ export const SongDetailPage: React.FC<SongDetailPageProps> = ({
     setPlayingProgressionId(null);
     setActiveProgressionStep(null);
 
-    const sourceText = song.lrc || (isLrcContent(song.lyrics) ? song.lyrics : (song.id === 'si-me-pierdo' ? SAMPLE_LRC_TEXT : ''));
+    const initialTakeId = song.primaryAudioTakeId || getSongAudioTakes(song)[0]?.id || null;
+    const initialTakeSync = resolveTakeSyncContext(song, initialTakeId);
+    const sourceText =
+      initialTakeSync.effectiveLrc ||
+      (isLrcContent(song.lyrics) ? song.lyrics : (song.id === 'si-me-pierdo' ? SAMPLE_LRC_TEXT : ''));
     if (sourceText) {
       const parsed = parseLrc(sourceText);
       setSyncedLines(parsed.lines);
@@ -467,7 +472,29 @@ export const SongDetailPage: React.FC<SongDetailPageProps> = ({
     };
   }, [song.id, song.audioAnalysis, song.hasAudioAnalysis]);
 
-  const effectiveAudioAnalysis = song.audioAnalysis ?? lazyAudioAnalysis ?? undefined;
+  const takeSyncContext = useMemo(
+    () => resolveTakeSyncContext(song, activeTake?.id || selectedTakeId, lazyAudioAnalysis ?? undefined),
+    [song, activeTake?.id, selectedTakeId, lazyAudioAnalysis]
+  );
+
+  const effectiveAudioAnalysis = takeSyncContext.effectiveAnalysis;
+
+  useEffect(() => {
+    if (hydratedSongIdRef.current !== song.id) return;
+    const sourceText =
+      takeSyncContext.effectiveLrc ||
+      (isLrcContent(song.lyrics) ? song.lyrics : (song.id === 'si-me-pierdo' ? SAMPLE_LRC_TEXT : ''));
+    if (sourceText) {
+      const parsed = parseLrc(sourceText);
+      setSyncedLines(parsed.lines);
+      setLrcMetadata(parsed.metadata);
+      setCustomLrcText(sourceText);
+    } else {
+      setSyncedLines([]);
+      setLrcMetadata({});
+      setCustomLrcText('');
+    }
+  }, [activeTake?.id, takeSyncContext.effectiveLrc, song.id, song.lyrics]);
 
   useEffect(() => {
     let cancelled = false;
@@ -757,9 +784,17 @@ export const SongDetailPage: React.FC<SongDetailPageProps> = ({
     setSyncedLines(newLines);
     setCustomLrcText(rawLrc);
 
+    const targetTakeId = activeTake?.id || selectedTakeId || song.primaryAudioTakeId;
+    const primaryId = song.primaryAudioTakeId || audioTakes[0]?.id;
+    const isPrimary = !targetTakeId || !primaryId || targetTakeId === primaryId;
+    const nextTakeSyncMap = targetTakeId
+      ? upsertTakeSyncEntry(song.takeSyncMap, targetTakeId, { lrc: rawLrc, offsetMs: 0 })
+      : song.takeSyncMap;
+
     const updatedSong: Song = {
       ...song,
-      lrc: rawLrc,
+      lrc: isPrimary ? rawLrc : song.lrc,
+      ...(nextTakeSyncMap ? { takeSyncMap: nextTakeSyncMap } : {}),
       updatedAt: new Date().toISOString()
     };
     StorageService.upsertSong(updatedSong);
@@ -1230,7 +1265,7 @@ export const SongDetailPage: React.FC<SongDetailPageProps> = ({
                   onSaveSong(updated);
                 }}
                 className="px-3.5 py-1.5 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg transition-colors cursor-pointer shadow-xs flex items-center gap-1.5"
-                title="Cambiar estado a publicada para que sea visible en el repertorio público"
+                title="Cambiar estado a publicada (disponible con código en plataforma comercial)"
               >
                 <Check className="w-3.5 h-3.5" />
                 <span>Publicar Canción</span>
@@ -1281,7 +1316,7 @@ export const SongDetailPage: React.FC<SongDetailPageProps> = ({
       <div className="mb-8">
         <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--text-muted)] font-medium mb-1.5">
           <span className="text-[var(--accent-primary)] font-semibold">
-            {song.status === 'published' ? 'Publicada' : song.status === 'draft' ? 'Borrador' : 'Inédita Privada'}
+            {song.status === 'published' ? 'Publicada' : song.status === 'draft' ? 'Borrador' : 'Inédita'}
           </span>
           <span aria-hidden="true">·</span>
           <span>{formatYearMonth(song.year, song.month, 'long')}</span>
@@ -1503,6 +1538,7 @@ export const SongDetailPage: React.FC<SongDetailPageProps> = ({
               songTitle={song.title}
               showChords={showChords}
               fontSize={fontSize}
+              offsetMs={takeSyncContext.deltaOffsetMs}
               onSaveToSong={isAuthor ? handleSaveSyncedLyrics : undefined}
             />
           </Suspense>

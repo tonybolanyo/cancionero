@@ -6,8 +6,36 @@ import fs from 'fs';
 import { fileURLToPath } from 'url';
 import { defineConfig, type Plugin } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
+import { patchEssentiaWasmToEsm } from './scripts/essentiaCspPatch.mjs';
 
 const rootDir = path.dirname(fileURLToPath(import.meta.url));
+
+function essentiaCspSafePlugin(): Plugin {
+  const virtualId = '\0essentia-wasm-csp-safe.js';
+  const essentiaWasmFile = path.resolve(
+    rootDir,
+    'node_modules/essentia.js/dist/essentia-wasm.web.js'
+  );
+  return {
+    name: 'essentia-csp-safe-plugin',
+    enforce: 'pre',
+    resolveId(source) {
+      const normalized = source.replace(/\\/g, '/');
+      if (
+        normalized === 'essentia.js/dist/essentia-wasm.web.js' ||
+        normalized.endsWith('/essentia.js/dist/essentia-wasm.web.js')
+      ) {
+        return virtualId;
+      }
+      return null;
+    },
+    load(id) {
+      if (id !== virtualId) return null;
+      const raw = fs.readFileSync(essentiaWasmFile, 'utf-8');
+      return patchEssentiaWasmToEsm(raw);
+    }
+  };
+}
 
 function buildStaticCspMetaPlugin(): Plugin {
   return {
@@ -62,12 +90,15 @@ export default defineConfig(() => {
   const rawBase =
     process.env.VITE_BASE_URL ||
     process.env.BASE_PATH ||
-    (process.env.GITHUB_ACTIONS === 'true' ? '/cancionero/' : '/');
+    (process.env.GITHUB_ACTIONS === 'true' || process.env.WORKERS_CI === '1'
+      ? '/cancionero/'
+      : '/');
   const base = rawBase.endsWith('/') ? rawBase : `${rawBase}/`;
 
   return {
     base,
     plugins: [
+      essentiaCspSafePlugin(),
       react(),
       tailwindcss(),
       {
@@ -92,6 +123,29 @@ export default defineConfig(() => {
           const distCatalog = path.resolve(rootDir, 'dist/catalog.json');
           if (fs.existsSync(distCatalog)) {
             fs.rmSync(distCatalog, { force: true });
+          }
+
+          // Cloudflare Workers Static Assets rejects public/_redirects rule `/* /index.html 200` (code 100324).
+          // SPA routing is handled by `not_found_handling = "single-page-application"` in wrangler.toml.
+          // Strip dist/_redirects here so stale copies in remote branches never break deployment.
+          const distRedirects = path.resolve(rootDir, 'dist/_redirects');
+          if (fs.existsSync(distRedirects)) {
+            fs.rmSync(distRedirects, { force: true });
+          }
+
+          // Cloudflare Workers Static Assets enforces a 25 MiB per-file cap.
+          // @huggingface/transformers emits a 25.6 MiB ort-wasm binary into dist/assets/
+          // even though the worker loads ONNX Runtime WASM from jsDelivr CDN on demand.
+          const distAssetsDir = path.resolve(rootDir, 'dist/assets');
+          if (fs.existsSync(distAssetsDir)) {
+            const MAX_ASSET_BYTES = 20 * 1024 * 1024;
+            for (const entry of fs.readdirSync(distAssetsDir)) {
+              if (!/^ort-wasm.*\.wasm$/i.test(entry)) continue;
+              const fullPath = path.join(distAssetsDir, entry);
+              if (fs.statSync(fullPath).size > MAX_ASSET_BYTES) {
+                fs.rmSync(fullPath, { force: true });
+              }
+            }
           }
         }
       },
@@ -325,13 +379,15 @@ export default defineConfig(() => {
       }
     ],
     worker: {
-      format: 'es'
+      format: 'es',
+      plugins: () => [essentiaCspSafePlugin()]
     },
     build: {
       reportCompressedSize: false,
       rollupOptions: {
         output: {
           manualChunks(id) {
+            if (id.includes('essentia-wasm-csp-safe')) return 'vendor-audio';
             if (!id.includes('node_modules')) return undefined;
             if (
               id.includes('node_modules/react/') ||

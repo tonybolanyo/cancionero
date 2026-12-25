@@ -281,12 +281,14 @@ export const GitHubAuthModal: React.FC<GitHubAuthModalProps> = ({ isOpen, onClos
             /* Logged in state for authorized author */
             <div className="space-y-4">
               <div className="p-4 rounded-xl bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)] flex items-start gap-4">
-                <img
-                  src={user.avatar_url}
-                  alt={user.login}
-                  className="w-13 h-13 rounded-full border-2 border-[var(--accent-primary)] object-cover shadow-sm shrink-0"
-                  referrerPolicy="no-referrer"
-                />
+                {user.avatar_url ? (
+                  <img
+                    src={user.avatar_url}
+                    alt={user.login}
+                    className="w-13 h-13 rounded-full border-2 border-[var(--accent-primary)] object-cover shadow-sm shrink-0"
+                    referrerPolicy="no-referrer"
+                  />
+                ) : null}
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-serif font-bold text-[var(--text-primary)] text-base truncate">

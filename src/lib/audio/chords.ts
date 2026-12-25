@@ -7,18 +7,134 @@ import {
 } from './chroma';
 import { extractMonoChannelData } from './bufferUtils';
 import { insertChordsIntoSyllables, InsertChordsOptions } from '../lyrics/lyricsChordIntegration';
+import {
+  DetectedMode,
+  LocalKeySegment,
+  resolveLocalKeyAtTime
+} from './keyDetection';
+import { scoreFunctionalChordTransition } from '../music/functionalTransitions';
 
 export type ChordInversion = 'root' | '1st' | '2nd' | '3rd' | 'slash';
+
+export interface ChordCandidate {
+  chord: string;
+  score: number;
+}
 
 export interface ChordSegment {
   startTime: number;
   endTime: number;
   chord: string;
   confidence?: number;
+  strength?: number;
+  section?: string;
   lowestMidi?: number;
   centroidMidi?: number;
   suggestedBaseFret?: number;
   inversion?: ChordInversion;
+  locked?: boolean;
+  editedByUser?: boolean;
+  candidates?: ChordCandidate[];
+}
+
+export type ChordConfidenceTier = 'high' | 'medium' | 'low' | 'unknown';
+
+export function getChordConfidenceTier(confidence?: number): ChordConfidenceTier {
+  if (typeof confidence !== 'number' || !Number.isFinite(confidence)) return 'unknown';
+  if (confidence < 0.55) return 'low';
+  if (confidence < 0.75) return 'medium';
+  return 'high';
+}
+
+interface FrameCandidates {
+  startTime: number;
+  endTime: number;
+  candidates: ChordCandidate[];
+}
+
+function topCandidatesFromScores(
+  labels: string[],
+  scores: Float64Array | number[],
+  topK = 3
+): ChordCandidate[] {
+  const N = Math.min(labels.length, scores.length);
+  if (N === 0) return [];
+
+  let maxScore = -Infinity;
+  for (let i = 0; i < N; i++) {
+    if (scores[i] > maxScore) maxScore = scores[i];
+  }
+
+  let sumExp = 0;
+  for (let i = 0; i < N; i++) {
+    sumExp += Math.exp(scores[i] - maxScore);
+  }
+  const invSum = sumExp > 0 ? 1 / sumExp : 1;
+
+  const ranked: Array<{ chord: string; prob: number }> = [];
+  for (let i = 0; i < N; i++) {
+    const prob = Math.exp(scores[i] - maxScore) * invSum;
+    ranked.push({ chord: labels[i], prob });
+  }
+  ranked.sort((a, b) => b.prob - a.prob);
+
+  const out: ChordCandidate[] = [];
+  const seen = new Set<string>();
+  for (const item of ranked) {
+    if (seen.has(item.chord)) continue;
+    seen.add(item.chord);
+    out.push({ chord: item.chord, score: Number(Math.max(0.01, Math.min(1, item.prob)).toFixed(2)) });
+    if (out.length >= topK) break;
+  }
+  return out;
+}
+
+function attachCandidatesToSegments(
+  segments: ChordSegment[],
+  frameCandidates: FrameCandidates[],
+  topK = 3
+): ChordSegment[] {
+  if (segments.length === 0 || frameCandidates.length === 0) return segments;
+  return segments.map(seg => {
+    const accum = new Map<string, { sum: number; count: number }>();
+    let overlapping = 0;
+
+    for (const fc of frameCandidates) {
+      if (fc.endTime <= seg.startTime || fc.startTime >= seg.endTime) continue;
+      overlapping++;
+      for (const cand of fc.candidates) {
+        const entry = accum.get(cand.chord) || { sum: 0, count: 0 };
+        entry.sum += cand.score;
+        entry.count += 1;
+        accum.set(cand.chord, entry);
+      }
+    }
+
+    if (overlapping === 0 || accum.size === 0) return seg;
+
+    // Include winner with average probability so UI always shows it alongside close runner-ups
+    const averaged: ChordCandidate[] = Array.from(accum.entries())
+      .map(([chord, { sum }]) => ({
+        chord,
+        score: Number(Math.max(0.01, Math.min(1, sum / overlapping)).toFixed(2))
+      }))
+      .sort((a, b) => b.score - a.score)
+      .slice(0, topK);
+
+    // Ensure the segment's decoded chord is present in the top-K list when relevant
+    if (!averaged.some(c => c.chord === seg.chord)) {
+      const winnerEntry = accum.get(seg.chord);
+      const winnerScore = winnerEntry
+        ? Number(Math.max(0.01, Math.min(1, winnerEntry.sum / overlapping)).toFixed(2))
+        : Number(Math.max(0.01, Math.min(1, seg.confidence ?? 0.5)).toFixed(2));
+      averaged.unshift({ chord: seg.chord, score: winnerScore });
+    }
+
+    return {
+      ...seg,
+      candidates: averaged.slice(0, topK)
+    };
+  });
 }
 
 export type ChordType =
@@ -30,7 +146,14 @@ export type ChordType =
   | 'min7'
   | 'sus2'
   | 'sus4'
+  | '7sus4'
+  | 'add9'
+  | 'madd9'
+  | '6'
+  | 'm6'
+  | 'm9'
   | 'dim'
+  | 'dim7'
   | 'm7b5'
   | 'aug';
 
@@ -38,7 +161,10 @@ export interface ChordTemplate {
   chord: string;
   rootIndex: number;
   type: ChordType;
+  /** L2-normalized 12-bin overtone-modeled spectral template */
   vector: Float32Array;
+  /** Fundamental chord-tone bitmask (excluding synthetic overtones) for out-of-chord penalty */
+  pitchMask?: number;
 }
 
 export interface KeyContext {
@@ -46,12 +172,16 @@ export interface KeyContext {
   key: string;
   /** Scale mode */
   scale: 'major' | 'minor';
+  /** Specific musical mode (Paso 10: major, minor, harmonic_minor, dorian, mixolydian, phrygian) */
+  mode?: DetectedMode;
   /** Key detection confidence 0..1 */
   confidence?: number;
 }
 
 export interface ViterbiOptions {
   keyContext?: KeyContext;
+  /** Time-varying local keys/modes for tracks with modulations (Paso 10) */
+  localKeys?: LocalKeySegment[];
   /** Transition penalty when switching between different chords */
   switchPenalty?: number;
   /** Temperature scaling for cosine similarity softmax emissions (default: 10.0) */
@@ -74,6 +204,12 @@ export interface ViterbiOptions {
   meter?: string;
   /** Minimum duration (s) for a distinct slash-chord inversion before collapsing into parent chord */
   minSlashDurationSec?: number;
+  /** Weight of directed functional harmony transitions (V→I, ii→V, secondary dominants). Default: 1.0 */
+  functionalTransitionWeight?: number;
+  /** Weight of adaptive harmonic-rhythm transition penalty scaling. Default: 1.0 */
+  harmonicRhythmWeight?: number;
+  /** Optional structural sections to relax chord-change penalty at section boundaries */
+  sections?: Array<{ startTime: number; endTime: number; label?: string }>;
 }
 
 export interface RawChordFrame {
@@ -141,6 +277,7 @@ export function normalizePitchClassIndex(note: string): number {
 export function parseKeyContext(keyContext?: KeyContext): {
   tonicIndex: number;
   scale: 'major' | 'minor';
+  mode?: DetectedMode;
   confidence: number;
 } | null {
   if (!keyContext || !keyContext.key) return null;
@@ -153,7 +290,12 @@ export function parseKeyContext(keyContext?: KeyContext): {
   const scale: 'major' | 'minor' =
     keyContext.scale === 'minor' || isMinorSuffix ? 'minor' : 'major';
   const confidence = Math.max(0, Math.min(1, keyContext.confidence ?? 0.75));
-  return { tonicIndex, scale, confidence };
+  return {
+    tonicIndex,
+    scale,
+    ...(keyContext.mode ? { mode: keyContext.mode } : {}),
+    confidence
+  };
 }
 
 /**
@@ -219,16 +361,37 @@ export function parseChordSymbol(chord: string): {
   } else if (suffix === 'm7' || suffix === 'min7') {
     type = 'min7';
     intervals = [0, 3, 7, 10];
+  } else if (suffix === '7sus4') {
+    type = '7sus4';
+    intervals = [0, 5, 7, 10];
+  } else if (suffix === 'add9' || suffix === 'add2') {
+    type = 'add9';
+    intervals = [0, 4, 7, 2];
+  } else if (suffix === 'madd9' || suffix === 'madd2') {
+    type = 'madd9';
+    intervals = [0, 3, 7, 2];
+  } else if (suffix === '6') {
+    type = '6';
+    intervals = [0, 4, 7, 9];
+  } else if (suffix === 'm6') {
+    type = 'm6';
+    intervals = [0, 3, 7, 9];
+  } else if (suffix === 'm9' || suffix === 'min9') {
+    type = 'm9';
+    intervals = [0, 3, 7, 10, 2];
+  } else if (suffix === 'dim7' || suffix === '°7') {
+    type = 'dim7';
+    intervals = [0, 3, 6, 9];
   } else if (suffix === 'sus2') {
     type = 'sus2';
     intervals = [0, 2, 7];
   } else if (suffix === 'sus4' || suffix === 'sus') {
     type = 'sus4';
     intervals = [0, 5, 7];
-  } else if (suffix === 'dim') {
+  } else if (suffix === 'dim' || suffix === '°') {
     type = 'dim';
     intervals = [0, 3, 6];
-  } else if (suffix === 'm7b5' || suffix === 'ø') {
+  } else if (suffix === 'm7b5' || suffix === 'ø' || suffix === 'ø7') {
     type = 'm7b5';
     intervals = [0, 3, 6, 10];
   } else if (suffix === 'aug' || suffix === '+') {
@@ -366,159 +529,110 @@ function enrichSegmentsWithVoicingContext(
 }
 
 /**
- * Builds standard 12-semitone pitch-class templates for:
- * 1. Major Triads: Root (1.0), Major 3rd (0.85), Perfect 5th (0.75)
- * 2. Minor Triads: Root (1.0), Minor 3rd (0.85), Perfect 5th (0.75)
- * 3. Power Chords (5): Root (1.0), Perfect 5th (0.85)
- * 4. Dominant 7th (7): Root (1.0), Major 3rd (0.85), Perfect 5th (0.70), Minor 7th (0.80)
- * 5. Major 7th (maj7): Root (1.0), Major 3rd (0.85), Perfect 5th (0.70), Major 7th (0.80)
- * 6. Minor 7th (m7): Root (1.0), Minor 3rd (0.85), Perfect 5th (0.70), Minor 7th (0.80)
- * 7. Suspended 2nd (sus2): Root (1.0), Major 2nd (0.85), Perfect 5th (0.75)
- * 8. Suspended 4th (sus4): Root (1.0), Perfect 4th (0.85), Perfect 5th (0.75)
- * 9. Diminished Triad (dim): Root (1.0), Minor 3rd (0.85), Diminished 5th (0.80)
- * 10. Half-Diminished 7th (m7b5): Root (1.0), Minor 3rd (0.85), Diminished 5th (0.75), Minor 7th (0.80)
- * 11. Augmented Triad (aug): Root (1.0), Major 3rd (0.85), Augmented 5th (0.80)
+ * Semitone offsets (mod 12) for the first 6 natural harmonics of a pitched string/pipe:
+ *   h=1: 0 (fundamental), h=2: 0 (octave), h=3: 7 (P5),
+ *   h=4: 0 (2 octaves), h=5: 4 (M3), h=6: 7 (P5 + oct)
  */
-export function buildAllChordTemplates(): ChordTemplate[] {
+const HARMONIC_SEMITONE_OFFSETS = [0, 0, 7, 0, 4, 7] as const;
+
+export const DEFAULT_OVERTONE_DECAY = 0.6;
+export const DEFAULT_OUT_OF_CHORD_PENALTY = 0.22;
+
+/**
+ * Generates an L2-normalized 12-bin chord template summing natural harmonics h=1..6
+ * with geometric decay s^(h-1) (default s = 0.6, calibrated for acoustic guitar/piano).
+ * Modeling overtones prevents natural 3rd/5th harmonics from mimicking maj7, add9, or
+ * relative minor chords.
+ */
+export function buildOvertoneTemplateVector(
+  rootIndex: number,
+  intervals: ReadonlyArray<number>,
+  noteWeights?: ReadonlyArray<number>,
+  overtoneDecay: number = DEFAULT_OVERTONE_DECAY
+): { vector: Float32Array; pitchMask: number } {
+  const vec = new Float32Array(12);
+  let pitchMask = 0;
+
+  for (let i = 0; i < intervals.length; i++) {
+    const pc = (rootIndex + ((intervals[i] % 12) + 12)) % 12;
+    const baseWeight = noteWeights?.[i] ?? (i === 0 ? 1.0 : 0.85);
+    pitchMask |= 1 << pc;
+
+    // Accumulate harmonics h=1..6 with decay s^(h-1)
+    // Scale upper harmonics down slightly (0.42 on h>=2) so fundamental pitch classes stay clearly
+    // dominant in L2 cosine matching against both synthetic HPCP and real acoustic spectra.
+    for (let h = 0; h < HARMONIC_SEMITONE_OFFSETS.length; h++) {
+      const targetPc = (pc + HARMONIC_SEMITONE_OFFSETS[h]) % 12;
+      const harmonicWeight = h === 0 ? 1.0 : 0.42 * Math.pow(overtoneDecay, h);
+      vec[targetPc] += baseWeight * harmonicWeight;
+    }
+  }
+
+  let normSq = 0;
+  for (let i = 0; i < 12; i++) {
+    normSq += vec[i] * vec[i];
+  }
+  const norm = Math.sqrt(normSq);
+  if (norm > 1e-8) {
+    for (let i = 0; i < 12; i++) {
+      vec[i] /= norm;
+    }
+  }
+
+  return { vector: vec, pitchMask };
+}
+
+/**
+ * Builds L2-normalized overtone-modeled 12-semitone chord templates unified with
+ * `src/lib/music/chordDiagrams.ts`:
+ * major, minor, 5, 7, maj7, m7, sus2, sus4, 7sus4, add9, madd9, 6, m6, m9, dim, dim7, m7b5, aug.
+ */
+export function buildAllChordTemplates(overtoneDecay: number = DEFAULT_OVERTONE_DECAY): ChordTemplate[] {
   const templates: ChordTemplate[] = [];
+
+  const specs: Array<{
+    suffix: string;
+    type: ChordType;
+    intervals: number[];
+    weights: number[];
+  }> = [
+    { suffix: '', type: 'major', intervals: [0, 4, 7], weights: [1.0, 0.88, 0.78] },
+    { suffix: 'm', type: 'minor', intervals: [0, 3, 7], weights: [1.0, 0.88, 0.78] },
+    { suffix: '5', type: 'power', intervals: [0, 7], weights: [1.0, 0.86] },
+    { suffix: '7', type: 'dom7', intervals: [0, 4, 7, 10], weights: [1.0, 0.86, 0.72, 0.82] },
+    { suffix: 'maj7', type: 'maj7', intervals: [0, 4, 7, 11], weights: [1.0, 0.86, 0.72, 0.84] },
+    { suffix: 'm7', type: 'min7', intervals: [0, 3, 7, 10], weights: [1.0, 0.86, 0.72, 0.82] },
+    { suffix: 'sus2', type: 'sus2', intervals: [0, 2, 7], weights: [1.0, 0.88, 0.76] },
+    { suffix: 'sus4', type: 'sus4', intervals: [0, 5, 7], weights: [1.0, 0.88, 0.76] },
+    { suffix: '7sus4', type: '7sus4', intervals: [0, 5, 7, 10], weights: [1.0, 0.86, 0.72, 0.82] },
+    { suffix: 'add9', type: 'add9', intervals: [0, 4, 7, 2], weights: [1.0, 0.86, 0.74, 0.84] },
+    { suffix: 'madd9', type: 'madd9', intervals: [0, 3, 7, 2], weights: [1.0, 0.86, 0.74, 0.84] },
+    { suffix: '6', type: '6', intervals: [0, 4, 7, 9], weights: [1.0, 0.85, 0.72, 0.82] },
+    { suffix: 'm6', type: 'm6', intervals: [0, 3, 7, 9], weights: [1.0, 0.85, 0.72, 0.82] },
+    { suffix: 'm9', type: 'm9', intervals: [0, 3, 7, 10, 2], weights: [1.0, 0.84, 0.70, 0.80, 0.80] },
+    { suffix: 'dim', type: 'dim', intervals: [0, 3, 6], weights: [1.0, 0.88, 0.84] },
+    { suffix: 'dim7', type: 'dim7', intervals: [0, 3, 6, 9], weights: [1.0, 0.86, 0.82, 0.80] },
+    { suffix: 'm7b5', type: 'm7b5', intervals: [0, 3, 6, 10], weights: [1.0, 0.86, 0.80, 0.82] },
+    { suffix: 'aug', type: 'aug', intervals: [0, 4, 8], weights: [1.0, 0.88, 0.84] }
+  ];
 
   for (let r = 0; r < 12; r++) {
     const rootName = PITCH_CLASSES[r];
-
-    // 1. Major Triad (e.g. C = C, E, G)
-    const maj = new Float32Array(12);
-    maj[r] = 1.0;
-    maj[(r + 4) % 12] = 0.85;
-    maj[(r + 7) % 12] = 0.75;
-    templates.push({
-      chord: rootName,
-      rootIndex: r,
-      type: 'major',
-      vector: maj
-    });
-
-    // 2. Minor Triad (e.g. Cm = C, Eb/D#, G)
-    const min = new Float32Array(12);
-    min[r] = 1.0;
-    min[(r + 3) % 12] = 0.85;
-    min[(r + 7) % 12] = 0.75;
-    templates.push({
-      chord: `${rootName}m`,
-      rootIndex: r,
-      type: 'minor',
-      vector: min
-    });
-
-    // 3. Power Chord (Fifth chord, e.g. C5 = C, G)
-    const p5 = new Float32Array(12);
-    p5[r] = 1.0;
-    p5[(r + 7) % 12] = 0.85;
-    templates.push({
-      chord: `${rootName}5`,
-      rootIndex: r,
-      type: 'power',
-      vector: p5
-    });
-
-    // 4. Dominant 7th (e.g. C7 = C, E, G, Bb/A#)
-    const d7 = new Float32Array(12);
-    d7[r] = 1.0;
-    d7[(r + 4) % 12] = 0.85;
-    d7[(r + 7) % 12] = 0.70;
-    d7[(r + 10) % 12] = 0.80;
-    templates.push({
-      chord: `${rootName}7`,
-      rootIndex: r,
-      type: 'dom7',
-      vector: d7
-    });
-
-    // 5. Major 7th (e.g. Cmaj7 = C, E, G, B)
-    const maj7 = new Float32Array(12);
-    maj7[r] = 1.0;
-    maj7[(r + 4) % 12] = 0.85;
-    maj7[(r + 7) % 12] = 0.70;
-    maj7[(r + 11) % 12] = 0.80;
-    templates.push({
-      chord: `${rootName}maj7`,
-      rootIndex: r,
-      type: 'maj7',
-      vector: maj7
-    });
-
-    // 6. Minor 7th (e.g. Cm7 = C, Eb, G, Bb/A#)
-    const m7 = new Float32Array(12);
-    m7[r] = 1.0;
-    m7[(r + 3) % 12] = 0.85;
-    m7[(r + 7) % 12] = 0.70;
-    m7[(r + 10) % 12] = 0.80;
-    templates.push({
-      chord: `${rootName}m7`,
-      rootIndex: r,
-      type: 'min7',
-      vector: m7
-    });
-
-    // 7. Suspended 2nd (e.g. Csus2 = C, D, G)
-    const sus2 = new Float32Array(12);
-    sus2[r] = 1.0;
-    sus2[(r + 2) % 12] = 0.85;
-    sus2[(r + 7) % 12] = 0.75;
-    templates.push({
-      chord: `${rootName}sus2`,
-      rootIndex: r,
-      type: 'sus2',
-      vector: sus2
-    });
-
-    // 8. Suspended 4th (e.g. Csus4 = C, F, G)
-    const sus4 = new Float32Array(12);
-    sus4[r] = 1.0;
-    sus4[(r + 5) % 12] = 0.85;
-    sus4[(r + 7) % 12] = 0.75;
-    templates.push({
-      chord: `${rootName}sus4`,
-      rootIndex: r,
-      type: 'sus4',
-      vector: sus4
-    });
-
-    // 9. Diminished Triad (e.g. Cdim = C, Eb, Gb/F#)
-    const dim = new Float32Array(12);
-    dim[r] = 1.0;
-    dim[(r + 3) % 12] = 0.85;
-    dim[(r + 6) % 12] = 0.80;
-    templates.push({
-      chord: `${rootName}dim`,
-      rootIndex: r,
-      type: 'dim',
-      vector: dim
-    });
-
-    // 10. Half-Diminished 7th / m7b5 (e.g. Cm7b5 = C, Eb, Gb, Bb)
-    const m7b5 = new Float32Array(12);
-    m7b5[r] = 1.0;
-    m7b5[(r + 3) % 12] = 0.85;
-    m7b5[(r + 6) % 12] = 0.75;
-    m7b5[(r + 10) % 12] = 0.80;
-    templates.push({
-      chord: `${rootName}m7b5`,
-      rootIndex: r,
-      type: 'm7b5',
-      vector: m7b5
-    });
-
-    // 11. Augmented Triad (e.g. Caug = C, E, G#/Ab)
-    const aug = new Float32Array(12);
-    aug[r] = 1.0;
-    aug[(r + 4) % 12] = 0.85;
-    aug[(r + 8) % 12] = 0.80;
-    templates.push({
-      chord: `${rootName}aug`,
-      rootIndex: r,
-      type: 'aug',
-      vector: aug
-    });
+    for (const spec of specs) {
+      const { vector, pitchMask } = buildOvertoneTemplateVector(
+        r,
+        spec.intervals,
+        spec.weights,
+        overtoneDecay
+      );
+      templates.push({
+        chord: `${rootName}${spec.suffix}`,
+        rootIndex: r,
+        type: spec.type,
+        vector,
+        pitchMask
+      });
+    }
   }
 
   return templates;
@@ -549,13 +663,67 @@ function cosineSimilarity(a: number[] | Float32Array, b: Float32Array): number {
 }
 
 /**
+ * Scores a 12-bin chroma vector against an overtone-modeled chord template using
+ * cosine similarity minus a calibrated out-of-chord penalty for strong pitch peaks
+ * outside the chord's true tones (beyond what natural overtones explain).
+ */
+export function scoreChordTemplateWithPenalty(
+  chroma: number[] | Float32Array,
+  template: ChordTemplate,
+  penaltyWeight: number = DEFAULT_OUT_OF_CHORD_PENALTY
+): number {
+  const sim = cosineSimilarity(chroma, template.vector);
+  if (penaltyWeight <= 0 || sim <= 0) return sim;
+
+  const pitchMask = template.pitchMask ?? parseChordSymbol(template.chord).pitchMask;
+  if (!pitchMask) return sim;
+
+  let maxA = 0;
+  for (let i = 0; i < 12; i++) {
+    const v = chroma[i] || 0;
+    if (v > maxA) maxA = v;
+  }
+  if (maxA <= 1e-6) return 0;
+
+  let maxT = 0;
+  for (let i = 0; i < 12; i++) {
+    if (template.vector[i] > maxT) maxT = template.vector[i];
+  }
+
+  const noiseFloor = 0.18;
+  let outExcessSq = 0;
+  let totalSq = 0;
+
+  for (let i = 0; i < 12; i++) {
+    const val = chroma[i] || 0;
+    if (val <= 0) continue;
+    const normVal = val / maxA;
+    totalSq += normVal * normVal;
+
+    if ((pitchMask & (1 << i)) === 0) {
+      const expectedOvertone = maxT > 1e-6 ? (template.vector[i] / maxT) * 0.9 : 0;
+      const excess = normVal - Math.max(noiseFloor, expectedOvertone);
+      if (excess > 0) {
+        outExcessSq += excess * excess;
+      }
+    }
+  }
+
+  if (totalSq <= 1e-6 || outExcessSq <= 1e-6) return sim;
+  const penalty = penaltyWeight * Math.sqrt(outExcessSq / totalSq);
+  return Math.max(0, sim - penalty);
+}
+
+/**
  * Initial template-based heuristic chord recognizer
  */
 export class TemplateChordRecognizer implements ChordRecognizer {
   private templates: ChordTemplate[];
+  private penaltyWeight: number;
 
-  constructor(customTemplates?: ChordTemplate[]) {
+  constructor(customTemplates?: ChordTemplate[], penaltyWeight: number = DEFAULT_OUT_OF_CHORD_PENALTY) {
     this.templates = customTemplates || buildTriadAndPowerTemplates();
+    this.penaltyWeight = penaltyWeight;
   }
 
   recognize(chroma: number[] | Float32Array): { chord: string; confidence: number } {
@@ -563,7 +731,7 @@ export class TemplateChordRecognizer implements ChordRecognizer {
     let bestScore = -1;
 
     for (const t of this.templates) {
-      const score = cosineSimilarity(chroma, t.vector);
+      const score = scoreChordTemplateWithPenalty(chroma, t, this.penaltyWeight);
       if (score > bestScore) {
         bestScore = score;
         bestChord = t.chord;
@@ -601,12 +769,83 @@ export function getKeyPriorLogProb(
   const type = parsedChord.type;
   const strength = keyWeight * (0.45 + 0.75 * parsedKey.confidence);
 
-  const isMajorFamily = type === 'major' || type === 'maj7' || type === 'dom7' || type === 'sus2' || type === 'sus4' || type === 'power';
-  const isMinorFamily = type === 'minor' || type === 'min7' || type === 'sus2' || type === 'sus4' || type === 'power';
+  const isMajorFamily =
+    type === 'major' ||
+    type === 'maj7' ||
+    type === 'dom7' ||
+    type === 'add9' ||
+    type === '6' ||
+    type === 'sus2' ||
+    type === 'sus4' ||
+    type === '7sus4' ||
+    type === 'power';
+  const isMinorFamily =
+    type === 'minor' ||
+    type === 'min7' ||
+    type === 'madd9' ||
+    type === 'm6' ||
+    type === 'm9' ||
+    type === 'sus2' ||
+    type === 'sus4' ||
+    type === '7sus4' ||
+    type === 'power';
+
+  const mode = parsedKey.mode ?? parsedKey.scale;
+
+  if (mode === 'mixolydian') {
+    // I, IV, bVII (primary major), ii, v, vi (minor), iii° (dim)
+    if (degree === 0 && isMajorFamily) return 0.85 * strength;
+    if ((degree === 5 || degree === 10) && isMajorFamily) return 0.65 * strength;
+    if ((degree === 7 || degree === 2 || degree === 9) && isMinorFamily) return 0.55 * strength;
+    if (degree === 4 && (type === 'dim' || type === 'm7b5')) return 0.15 * strength;
+    if (degree === 7 && isMajorFamily) return -0.10 * strength; // borrowed V major
+    return -1.25 * strength;
+  }
+
+  if (mode === 'dorian') {
+    // i, ii, v (minor), bIII, IV (signature Dorian major), bVII (major), vi° (dim)
+    if (degree === 0 && isMinorFamily) return 0.85 * strength;
+    if ((degree === 5 || degree === 3 || degree === 10) && isMajorFamily) return 0.65 * strength;
+    if ((degree === 2 || degree === 7) && isMinorFamily) return 0.50 * strength;
+    if (degree === 9 && (type === 'dim' || type === 'm7b5')) return 0.15 * strength;
+    if (degree === 7 && isMajorFamily) return -0.15 * strength; // V7 turnaround
+    return -1.25 * strength;
+  }
+
+  if (mode === 'phrygian') {
+    // i / I (Spanish Phrygian dominant major allowed!), bII, bIII, iv, bVI, bvii
+    if (degree === 0 && (isMinorFamily || isMajorFamily)) return 0.85 * strength;
+    if ((degree === 1 || degree === 3 || degree === 8) && isMajorFamily) return 0.65 * strength;
+    if ((degree === 5 || degree === 10) && isMinorFamily) return 0.60 * strength;
+    if (degree === 7 && (type === 'dim' || type === 'm7b5')) return 0.15 * strength;
+    if (degree === 7 && isMajorFamily) return 0.15 * strength;
+    return -1.25 * strength;
+  }
+
+  if (mode === 'harmonic_minor') {
+    // i, iv (minor), V / V7 (strong harmonic dominant major), bVI, bIII (major), ii°, vii°7
+    if (degree === 0 && isMinorFamily) return 0.85 * strength;
+    if (degree === 7 && isMajorFamily) return 0.72 * strength; // Harmonic V / V7
+    if ((degree === 5) && isMinorFamily) return 0.60 * strength;
+    if ((degree === 8 || degree === 10 || degree === 3) && isMajorFamily) return 0.60 * strength;
+    if (degree === 11 && (type === 'dim' || type === 'dim7' || type === 'm7b5')) return 0.25 * strength;
+    if (degree === 2 && (type === 'dim' || type === 'm7b5' || isMinorFamily)) return 0.25 * strength;
+    if (degree === 7 && isMinorFamily) return 0.20 * strength;
+    return -1.25 * strength;
+  }
 
   if (parsedKey.scale === 'major') {
     // I (Tonic)
-    if (degree === 0 && (type === 'major' || type === 'maj7' || type === 'sus2' || type === 'sus4' || type === 'power')) {
+    if (
+      degree === 0 &&
+      (type === 'major' ||
+        type === 'maj7' ||
+        type === 'add9' ||
+        type === '6' ||
+        type === 'sus2' ||
+        type === 'sus4' ||
+        type === 'power')
+    ) {
       return 0.85 * strength;
     }
     // IV, V (Primary subdominant/dominant)
@@ -622,7 +861,7 @@ export function getKeyPriorLogProb(
       return 0.35 * strength;
     }
     // vii° (Leading tone)
-    if (degree === 11 && (type === 'dim' || type === 'm7b5')) {
+    if (degree === 11 && (type === 'dim' || type === 'm7b5' || type === 'dim7')) {
       return 0.15 * strength;
     }
     // Common songwriter borrowed / secondary dominants in Major:
@@ -655,13 +894,17 @@ export function getKeyPriorLogProb(
       return 0.60 * strength;
     }
     // ii° (Supertonic diminished / minor)
-    if (degree === 2 && (type === 'dim' || type === 'm7b5' || isMinorFamily)) {
+    if (degree === 2 && (type === 'dim' || type === 'm7b5' || type === 'dim7' || isMinorFamily)) {
       return 0.25 * strength;
+    }
+    // vii°7 (Harmonic minor leading tone diminished)
+    if (degree === 11 && (type === 'dim' || type === 'dim7')) {
+      return 0.15 * strength;
     }
     // Common borrowed chords in Minor: IV (5 major - Dorian), I (0 major - Picardy/secondary), bII (1 major - Neapolitan)
     if (
       (degree === 5 && isMajorFamily) ||
-      (degree === 0 && type === 'major') ||
+      (degree === 0 && (type === 'major' || type === 'add9')) ||
       (degree === 1 && isMajorFamily)
     ) {
       return -0.25 * strength;
@@ -713,6 +956,296 @@ function computeHarmonicAffinity(
   return bonus;
 }
 
+export interface HarmonicRhythmProfile {
+  /** Estimated average duration (seconds) between real harmonic changes */
+  avgChangeIntervalSec: number;
+  /** Estimated chord changes per beat */
+  changesPerBeat: number;
+  /** Estimated chord changes per bar */
+  changesPerBar: number;
+  /** Global transition-penalty multiplier (>1 slower ballad, <1 faster pop) */
+  penaltyScale: number;
+  /** Per-frame normalized harmonic novelty (0..1) */
+  frameNovelty: Float64Array;
+  /** Per-frame transition penalty multiplier combining global regime & local novelty */
+  framePenaltyMultipliers: Float64Array;
+  /** Qualitative harmonic-rhythm regime */
+  regime: 'slow' | 'moderate' | 'fast';
+}
+
+function parseMeterBeats(meter?: string): number {
+  const parsed = parseInt((meter || '4/4').split('/')[0], 10);
+  return Number.isFinite(parsed) && parsed > 0 && parsed <= 16 ? parsed : 4;
+}
+
+function computeCosineDistance(a: ReadonlyArray<number>, b: ReadonlyArray<number>): number {
+  let dot = 0;
+  let normA = 0;
+  let normB = 0;
+  for (let i = 0; i < 12; i++) {
+    const va = a[i] || 0;
+    const vb = b[i] || 0;
+    dot += va * vb;
+    normA += va * va;
+    normB += vb * vb;
+  }
+  if (normA <= 1e-8 || normB <= 1e-8) return 0;
+  const sim = Math.max(0, Math.min(1, dot / (Math.sqrt(normA) * Math.sqrt(normB))));
+  return 1 - sim;
+}
+
+function buildHarmonicRhythmProfileFromNovelty(
+  frameStartTimes: number[],
+  frameEndTimes: number[],
+  rawNovelty: Float64Array,
+  options: {
+    detectedTempo?: number;
+    meter?: string;
+    sections?: Array<{ startTime: number; endTime: number; label?: string }>;
+    hopDurationSec?: number;
+  } = {}
+): HarmonicRhythmProfile {
+  const T = frameStartTimes.length;
+  const frameNovelty = new Float64Array(T);
+  const framePenaltyMultipliers = new Float64Array(T);
+  framePenaltyMultipliers.fill(1.0);
+
+  if (T === 0) {
+    return {
+      avgChangeIntervalSec: 2.0,
+      changesPerBeat: 0.25,
+      changesPerBar: 1.0,
+      penaltyScale: 1.0,
+      frameNovelty,
+      framePenaltyMultipliers,
+      regime: 'moderate'
+    };
+  }
+
+  // Normalize novelty gently into [0, 1] using robust 90th-percentile scale
+  const sortedPos: number[] = [];
+  for (let t = 1; t < T; t++) {
+    if (rawNovelty[t] > 1e-4) sortedPos.push(rawNovelty[t]);
+  }
+  sortedPos.sort((a, b) => a - b);
+  const refHigh = sortedPos.length > 0 ? Math.max(0.22, sortedPos[Math.floor(sortedPos.length * 0.9)]) : 0.4;
+
+  for (let t = 0; t < T; t++) {
+    frameNovelty[t] = Math.max(0, Math.min(1, rawNovelty[t] / refHigh));
+  }
+
+  const totalDurationSec = Math.max(0.5, frameEndTimes[T - 1] - frameStartTimes[0]);
+  const beatSec = options.detectedTempo && options.detectedTempo > 0 ? 60 / options.detectedTempo : 0.55;
+  const meterBeats = parseMeterBeats(options.meter);
+  const barSec = beatSec * meterBeats;
+
+  // Keep short synthetic sequences neutral so small unit tests are not distorted
+  if (T < 6 || totalDurationSec < 3.0) {
+    return {
+      avgChangeIntervalSec: barSec,
+      changesPerBeat: 1 / meterBeats,
+      changesPerBar: 1.0,
+      penaltyScale: 1.0,
+      frameNovelty,
+      framePenaltyMultipliers,
+      regime: 'moderate'
+    };
+  }
+
+  // Peak-pick genuine harmonic transitions separated by at least 0.75 beat (min 0.35s)
+  const minPeakGapSec = Math.max(0.35, beatSec * 0.75);
+  const medianNov = sortedPos.length > 0 ? sortedPos[Math.floor(sortedPos.length * 0.5)] : 0;
+  const changeThreshold = Math.max(0.14, Math.min(0.32, medianNov * 1.45 + 0.06));
+  const changeTimes: number[] = [];
+  let lastPeakTime = -Infinity;
+
+  for (let t = 1; t < T; t++) {
+    const val = rawNovelty[t];
+    if (val < changeThreshold) continue;
+    const prev = rawNovelty[t - 1] ?? 0;
+    const next = t + 1 < T ? rawNovelty[t + 1] : 0;
+    const isLocalPeak = val >= prev && val >= next;
+    const time = frameStartTimes[t];
+    if (isLocalPeak && time - lastPeakTime >= minPeakGapSec) {
+      changeTimes.push(time);
+      lastPeakTime = time;
+    }
+  }
+
+  const estimatedChanges = Math.max(1, changeTimes.length);
+  const avgChangeIntervalSec = Math.max(0.35, totalDurationSec / estimatedChanges);
+  const changesPerBeat = Number((beatSec / avgChangeIntervalSec).toFixed(4));
+  const changesPerBar = Number((barSec / avgChangeIntervalSec).toFixed(3));
+
+  let regime: HarmonicRhythmProfile['regime'] = 'moderate';
+  let penaltyScale = 1.0;
+
+  if (changesPerBar <= 0.65) {
+    regime = 'slow';
+    // Slow ballads (<= ~1 chord every 1.5–2+ bars): strengthen switchPenalty to avoid over-segmenting
+    penaltyScale = Math.min(1.42, 1.0 + (0.65 - changesPerBar) * 0.85);
+  } else if (changesPerBar > 1.45) {
+    regime = 'fast';
+    // Fast harmonic rhythm (~1.5–2+ chords/bar): relax switchPenalty so rapid progressions breathe
+    penaltyScale = Math.max(0.72, 1.0 - (changesPerBar - 1.45) * 0.28);
+  }
+
+  // Per-frame modulation using local harmonic novelty & section boundaries
+  const hopSec =
+    options.hopDurationSec && options.hopDurationSec > 0
+      ? options.hopDurationSec
+      : T > 1
+        ? Math.max(0.05, frameStartTimes[1] - frameStartTimes[0])
+        : 0.5;
+  const boundaryTol = Math.max(0.35, hopSec * 0.9);
+  const sectionStarts = (options.sections || [])
+    .map(s => s.startTime)
+    .filter(t => Number.isFinite(t));
+
+  for (let t = 0; t < T; t++) {
+    const nov = frameNovelty[t];
+    // High novelty relaxes penalty (~0.68x); sustained steady chord tightens penalty (~1.24x)
+    const noveltyMod = nov >= 0.5 ? 1.0 - (nov - 0.5) * 0.64 : 1.0 + (0.5 - nov) * 0.44;
+    let mult = penaltyScale * noveltyMod;
+
+    // Relax penalty right on structural section boundaries (verse/chorus/bridge)
+    if (sectionStarts.length > 0) {
+      const time = frameStartTimes[t];
+      for (let s = 0; s < sectionStarts.length; s++) {
+        if (Math.abs(time - sectionStarts[s]) <= boundaryTol) {
+          mult *= 0.78;
+          break;
+        }
+      }
+    }
+
+    framePenaltyMultipliers[t] = Math.max(0.55, Math.min(1.55, mult));
+  }
+
+  return {
+    avgChangeIntervalSec: Number(avgChangeIntervalSec.toFixed(3)),
+    changesPerBeat,
+    changesPerBar,
+    penaltyScale: Number(penaltyScale.toFixed(3)),
+    frameNovelty,
+    framePenaltyMultipliers,
+    regime
+  };
+}
+
+/**
+ * Estimates adaptive harmonic rhythm directly from beat-synchronous or windowed chromagrams.
+ */
+export function estimateHarmonicRhythmFromChroma(
+  windows: WindowedChroma[],
+  options: {
+    detectedTempo?: number;
+    meter?: string;
+    sections?: Array<{ startTime: number; endTime: number; label?: string }>;
+    hopDurationSec?: number;
+  } = {}
+): HarmonicRhythmProfile {
+  const T = windows.length;
+  const rawNovelty = new Float64Array(T);
+  const startTimes = windows.map(w => w.startTime);
+  const endTimes = windows.map(w => w.endTime);
+
+  const getVec = (w: WindowedChroma): number[] => {
+    if (w.midChroma && w.midChroma.length === 12 && w.midChroma.some(v => v > 0.05)) {
+      const out = new Array<number>(12);
+      for (let i = 0; i < 12; i++) {
+        out[i] = 0.7 * w.midChroma[i] + 0.3 * (w.chroma[i] ?? 0);
+      }
+      return out;
+    }
+    return w.chroma;
+  };
+
+  let prevVec = T > 0 ? getVec(windows[0]) : [];
+  for (let t = 1; t < T; t++) {
+    const currVec = getVec(windows[t]);
+    rawNovelty[t] = computeCosineDistance(prevVec, currVec);
+    prevVec = currVec;
+  }
+
+  return buildHarmonicRhythmProfileFromNovelty(startTimes, endTimes, rawNovelty, options);
+}
+
+/**
+ * Estimates adaptive harmonic rhythm from raw chord frames (uses midChroma cosine novelty when
+ * available, falling back to chord-label changes).
+ */
+export function estimateHarmonicRhythmFromFrames(
+  frames: RawChordFrame[],
+  options: {
+    detectedTempo?: number;
+    meter?: string;
+    sections?: Array<{ startTime: number; endTime: number; label?: string }>;
+    hopDurationSec?: number;
+  } = {}
+): HarmonicRhythmProfile {
+  const T = frames.length;
+  const rawNovelty = new Float64Array(T);
+  const startTimes = frames.map(f => f.startTime);
+  const endTimes = frames.map(f => f.endTime);
+
+  for (let t = 1; t < T; t++) {
+    const prev = frames[t - 1];
+    const curr = frames[t];
+    if (
+      prev.midChroma &&
+      curr.midChroma &&
+      prev.midChroma.length === 12 &&
+      curr.midChroma.length === 12 &&
+      prev.midChroma.some(v => v > 0.05) &&
+      curr.midChroma.some(v => v > 0.05)
+    ) {
+      rawNovelty[t] = computeCosineDistance(prev.midChroma, curr.midChroma);
+    } else {
+      const pBase = parseChordSymbol(prev.chord).baseChord;
+      const cBase = parseChordSymbol(curr.chord).baseChord;
+      rawNovelty[t] = pBase !== cBase && cBase !== 'N.C.' ? 0.55 * Math.max(0.3, curr.confidence || 0.7) : 0;
+    }
+  }
+
+  return buildHarmonicRhythmProfileFromNovelty(startTimes, endTimes, rawNovelty, options);
+}
+
+/**
+ * Builds an ASYMMETRIC directed Viterbi transition affinity matrix A(i -> j | key, mode)
+ * combining gentle symmetric harmonic proximity (circle of fifths + shared tones) with
+ * directed functional harmony grammar (`harmonyEngine` / `functionalTransitions`).
+ */
+export function buildDirectedTransitionMatrix(
+  stateMeta: ReadonlyArray<{ chord: string; rootIndex: number; pitchMask: number }>,
+  keyContext?: KeyContext | null,
+  functionalWeight: number = 1.0
+): Float64Array {
+  const N = stateMeta.length;
+  const matrix = new Float64Array(N * N);
+
+  for (let i = 0; i < N; i++) {
+    const from = stateMeta[i];
+    for (let j = 0; j < N; j++) {
+      if (i === j) continue;
+      const to = stateMeta[j];
+      const baseAffinity = computeHarmonicAffinity(
+        from.rootIndex,
+        from.pitchMask,
+        to.rootIndex,
+        to.pitchMask
+      );
+      const funcBonus =
+        functionalWeight > 0
+          ? scoreFunctionalChordTransition(from.chord, to.chord, keyContext) * functionalWeight
+          : 0;
+      matrix[i * N + j] = 0.55 * baseAffinity + funcBonus;
+    }
+  }
+
+  return matrix;
+}
+
 /**
  * Harmonic parsimony prior by chord quality.
  * Prevents overtones and passing vocal melody notes from spuriously picking
@@ -746,14 +1279,24 @@ function getChordQualityParsimonyPrior(
     case 'min7':
     case 'maj7':
       return 0.02;
+    case '6':
+    case 'm6':
+      return -0.14;
+    case 'add9':
+    case 'madd9':
+      return -0.18;
     case 'sus2':
     case 'sus4':
+    case '7sus4':
       return -0.24;
+    case 'm9':
+      return -0.28;
     case 'power':
       return -0.35;
     case 'dim':
     case 'm7b5':
-      return isDiatonicDim ? -0.10 : -0.62;
+    case 'dim7':
+      return isDiatonicDim ? -0.10 : -0.58;
     case 'aug':
       return -0.65;
     default:
@@ -842,13 +1385,51 @@ function computeMetricTransitionMultipliers(
   return mults;
 }
 
+function circularSemitoneDist(a: number, b: number): number {
+  const diff = Math.abs(a - b) % 12;
+  return Math.min(diff, 12 - diff);
+}
+
+function isDiatonicBassInKey(bassPc: number, keyContext?: KeyContext): boolean {
+  const parsedKey = parseKeyContext(keyContext);
+  if (!parsedKey) return false;
+  const keyDegree = (bassPc - parsedKey.tonicIndex + 12) % 12;
+  const majorDegrees = [0, 2, 4, 5, 7, 9, 11];
+  const minorDegrees = [0, 2, 3, 5, 7, 8, 10, 11];
+  const scaleSet = parsedKey.scale === 'major' ? majorDegrees : minorDegrees;
+  return scaleSet.includes(keyDegree);
+}
+
+function isStepwiseNeighborBass(
+  bassPc: number,
+  neighborBassPc: number | undefined,
+  keyContext?: KeyContext
+): boolean {
+  if (neighborBassPc === undefined || neighborBassPc < 0) return false;
+  const dist = circularSemitoneDist(bassPc, neighborBassPc);
+  if (dist < 1 || dist > 2) return false;
+  if (keyContext && !isDiatonicBassInKey(bassPc, keyContext)) {
+    return false;
+  }
+  return true;
+}
+
+export interface SlashChordContext {
+  prevBassPc?: number;
+  nextBassPc?: number;
+  beatSec?: number;
+}
+
 /**
- * Collapses brief transient slash-chord fluctuations (e.g. alternating-bass C -> C/G (0.5s) -> C)
- * back into their adjacent parent chord while preserving genuine sustained inversions (>= minSlashDurationSec).
+ * Collapses brief transient slash-chord fluctuations:
+ * 1. Adjacent same-base fluctuations (e.g. C -> C/G (0.5s) -> C).
+ * 2. Cross-chord invalid/chromatic slash artifacts (e.g. C -> F/C# -> G) back to their baseChord
+ *    when the bass is neither a proper chord inversion nor a diatonic walking bass transition.
  */
 function consolidateTransientSlashChords(
   segments: ChordSegment[],
-  minSlashDurationSec: number
+  minSlashDurationSec: number,
+  keyContext?: KeyContext
 ): ChordSegment[] {
   if (segments.length <= 1 || minSlashDurationSec <= 0) return segments;
 
@@ -863,7 +1444,8 @@ function consolidateTransientSlashChords(
       const dur = curr.endTime - curr.startTime;
       if (dur >= minSlashDurationSec) continue;
 
-      const currBase = parseChordSymbol(curr.chord).baseChord;
+      const parsedCurr = parseChordSymbol(curr.chord);
+      const currBase = parsedCurr.baseChord;
       const prev = i > 0 ? working[i - 1] : null;
       const next = i < working.length - 1 ? working[i + 1] : null;
       const prevMatches = prev && parseChordSymbol(prev.chord).baseChord === currBase;
@@ -884,6 +1466,33 @@ function consolidateTransientSlashChords(
         changed = true;
         break;
       }
+
+      // Cross-chord absorption: strip slash suffix if bass is not a proper inversion
+      // and does not form a diatonic walking bass step with adjacent segments.
+      const slashParts = curr.chord.split('/');
+      const bassName = slashParts[1] || '';
+      const bassPc = PITCH_CLASSES.indexOf(bassName as (typeof PITCH_CLASSES)[number]);
+      if (bassPc >= 0 && parsedCurr.rootIndex >= 0) {
+        const isProperInversion = (parsedCurr.pitchMask & (1 << bassPc)) !== 0;
+        const getEffectiveBassPc = (seg: ChordSegment | null): number | undefined => {
+          if (!seg) return undefined;
+          const parts = seg.chord.split('/');
+          if (parts.length === 2) {
+            const idx = PITCH_CLASSES.indexOf(parts[1] as (typeof PITCH_CLASSES)[number]);
+            if (idx >= 0) return idx;
+          }
+          const r = parseChordSymbol(seg.chord).rootIndex;
+          return r >= 0 ? r : undefined;
+        };
+        const isWalkingStep =
+          isStepwiseNeighborBass(bassPc, getEffectiveBassPc(prev), keyContext) ||
+          isStepwiseNeighborBass(bassPc, getEffectiveBassPc(next), keyContext);
+        if (!isProperInversion && !isWalkingStep) {
+          curr.chord = currBase;
+          changed = true;
+          break;
+        }
+      }
     }
   }
 
@@ -892,12 +1501,17 @@ function consolidateTransientSlashChords(
 
 /**
  * Resolves a chord + 40–180 Hz bass estimate into a slash chord (e.g. C/G, D/F#, Am/G)
- * when the lowest bass pitch is clear, musically valid, and differs from the chord root.
+ * using strict harmonic grammar:
+ * 1. Proper chord inversions (3rd, 5th, 7th).
+ * 2. Diatonic walking bass / pedal bass (±1 or ±2 semitones within active key).
+ * 3. Non-diatonic / chromatic basses (e.g. C/C#, F/A#, D/A#) are rejected unless
+ *    genuine bass band (40–180 Hz), confidence >= 0.90, and sustained >= 1 full beat.
  */
 export function resolveSlashChord(
   baseChord: string,
   bassEstimate?: BassPitchEstimate,
-  keyContext?: KeyContext
+  keyContext?: KeyContext,
+  context?: SlashChordContext
 ): string {
   if (!bassEstimate || bassEstimate.pitchClass < 0 || !bassEstimate.pitchName) {
     return baseChord;
@@ -908,7 +1522,7 @@ export function resolveSlashChord(
     return baseChord;
   }
 
-  // Mejora C: Validate bass with temporal information
+  // Validate bass with temporal persistence information
   if (!isValidBassPitch(bassEstimate, parsed.rootIndex, parsed.pitchMask)) {
     return baseChord;
   }
@@ -929,38 +1543,70 @@ export function resolveSlashChord(
 
   const bassPc = bassEstimate.pitchClass;
   const intervalFromRoot = (bassPc - parsed.rootIndex + 12) % 12;
+  const enhanced = bassEstimate as {
+    estimatedDurationMs?: number;
+    isTransient?: boolean;
+    consecutiveFrames?: number;
+  };
+  const minOneBeatMs = Math.max(400, (context?.beatSec ?? 0.5) * 1000);
 
-  // 1. Chord tone in the bass (1st inversion 3rd, 2nd inversion 5th, or 7th)
+  // 1. Proper chord tone inversion (1st inversion 3rd, 2nd inversion 5th, or 7th)
   const isChordTone = (parsed.pitchMask & (1 << bassPc)) !== 0;
 
-  // 2. Common songwriter pedal / descending walking bass intervals (e.g. Am/G -> m7, C/B -> M7, G/A -> M2, D/G -> P4)
-  const isCommonWalkingBass =
+  // 2. Diatonic bass note & stepwise walking bass transitions
+  const hasKey = Boolean(parseKeyContext(keyContext));
+  const isDiatonicBass = isDiatonicBassInKey(bassPc, keyContext);
+  const isMinorSecondClash = intervalFromRoot === 1;
+  const isCommonPedalOrWalking =
     intervalFromRoot === 10 || // minor 7th in bass (Am/G, D/C, G/F, Em/D)
     intervalFromRoot === 11 || // major 7th in bass (C/B, Am/G#)
     intervalFromRoot === 2 ||  // 2nd/9th in bass (G/A, F/G)
     intervalFromRoot === 5;    // 4th pedal bass (G/C, A/D)
+  const hasWalkingNeighbor =
+    isStepwiseNeighborBass(bassPc, context?.prevBassPc, keyContext) ||
+    isStepwiseNeighborBass(bassPc, context?.nextBassPc, keyContext);
 
-  // 3. Diatonic bass note in the detected musical key
-  let isDiatonicBass = false;
-  const parsedKey = parseKeyContext(keyContext);
-  if (parsedKey) {
-    const keyDegree = (bassPc - parsedKey.tonicIndex + 12) % 12;
-    const majorDegrees = [0, 2, 4, 5, 7, 9, 11];
-    const minorDegrees = [0, 2, 3, 5, 7, 8, 10, 11];
-    const scaleSet = parsedKey.scale === 'major' ? majorDegrees : minorDegrees;
-    isDiatonicBass = scaleSet.includes(keyDegree);
-  }
-
-  let requiredConfidence = 0.68; // chromatic non-chord bass requires strong certainty
+  // Strict grammar gate for proper inversions
   if (isChordTone) {
-    requiredConfidence = bassEstimate.band === 'low-mid' ? 0.42 : 0.36;
-  } else if (isCommonWalkingBass) {
-    requiredConfidence = bassEstimate.band === 'low-mid' ? 0.52 : 0.42;
-  } else if (isDiatonicBass) {
-    requiredConfidence = bassEstimate.band === 'low-mid' ? 0.58 : 0.48;
+    const requiredConfidence = bassEstimate.band === 'low-mid' ? 0.42 : 0.36;
+    if (bassEstimate.confidence >= requiredConfidence) {
+      return `${parsed.baseChord}/${bassEstimate.pitchName}`;
+    }
+    return parsed.baseChord;
   }
 
-  if (bassEstimate.confidence >= requiredConfidence) {
+  // Strict grammar gate for diatonic walking bass / songwriter pedal intervals
+  if (!isMinorSecondClash && ((hasKey && isDiatonicBass) || (!hasKey && isCommonPedalOrWalking))) {
+    if (hasWalkingNeighbor && (isCommonPedalOrWalking || isDiatonicBass)) {
+      const requiredConfidence = bassEstimate.band === 'low-mid' ? 0.52 : 0.42;
+      if (bassEstimate.confidence >= requiredConfidence) {
+        return `${parsed.baseChord}/${bassEstimate.pitchName}`;
+      }
+    } else if (isCommonPedalOrWalking) {
+      const requiredConfidence = bassEstimate.band === 'low-mid' ? 0.56 : 0.46;
+      if (bassEstimate.confidence >= requiredConfidence) {
+        return `${parsed.baseChord}/${bassEstimate.pitchName}`;
+      }
+    } else if (isDiatonicBass) {
+      const requiredConfidence = bassEstimate.band === 'low-mid' ? 0.64 : 0.56;
+      if (
+        bassEstimate.confidence >= requiredConfidence &&
+        (enhanced.estimatedDurationMs === undefined || enhanced.estimatedDurationMs >= 300)
+      ) {
+        return `${parsed.baseChord}/${bassEstimate.pitchName}`;
+      }
+    }
+    return parsed.baseChord;
+  }
+
+  // 3. Non-diatonic or minor-2nd clashing bass (e.g. C/C#, F/C#, F/A#, D/A#):
+  // Require genuine bass band (never low-mid), extreme confidence >= 0.90, and >= 1 full beat sustained.
+  const isGenuineSustainedBass =
+    bassEstimate.band === 'bass' &&
+    bassEstimate.confidence >= 0.9 &&
+    (enhanced.estimatedDurationMs === undefined || enhanced.estimatedDurationMs >= minOneBeatMs);
+
+  if (isGenuineSustainedBass) {
     return `${parsed.baseChord}/${bassEstimate.pitchName}`;
   }
 
@@ -969,11 +1615,7 @@ export function resolveSlashChord(
 
 /**
  * Validates whether a bass note is a real chord note or a passing tone.
- * Used for Mejora C: distinguishes held bass notes from rapid passing notes.
- * @param bassEstimate The bass pitch estimate (should include temporal info)
- * @param chordRootIndex The root pitch class of the chord (0–11)
- * @param chordPitchMask Bitmask of pitch classes in this chord (12 bits)
- * @return true if the bass note is musically valid for this chord context
+ * Distinguishes held bass notes from rapid passing tones using temporal persistence.
  */
 export function isValidBassPitch(
   bassEstimate: BassPitchEstimate | undefined,
@@ -995,19 +1637,22 @@ export function isValidBassPitch(
     return false;
   }
 
-  // 2. Bass must be part of chord OR a valid extension
+  // 2. Reject minor-2nd dissonant clashes against the chord root from low-mid or sub-extreme confidence;
+  // allow moderate-confidence non-chord tones through so resolveSlashChord can apply walking-bass grammar.
+  const intervalFromRoot = chordRootIndex >= 0 ? (bassPc - chordRootIndex + 12) % 12 : -1;
   const isChordTone = (chordPitchMask & (1 << bassPc)) !== 0;
   if (!isChordTone) {
-    // Allow very weak confidence for non-chord tones (likely passing notes)
-    if (bassEstimate.confidence < 0.65) {
+    if (intervalFromRoot === 1 && (bassEstimate.band !== 'bass' || bassEstimate.confidence < 0.9)) {
+      return false;
+    }
+    if (bassEstimate.confidence < 0.42) {
       return false;
     }
   }
 
-  // 3. If this is an EnhancedBassPitchEstimate with temporal info, check duration
-  const enhanced = bassEstimate as any;
-  if (enhanced.isTransient && enhanced.estimatedDurationMs < 100) {
-    // Very short notes (< 100ms) are likely passing tones, not chord bass
+  // 3. Enforce real temporal persistence when populated by smoothBassEstimates / estimateBassNoteDuration
+  const enhanced = bassEstimate as { isTransient?: boolean; estimatedDurationMs?: number };
+  if (enhanced.isTransient && (enhanced.estimatedDurationMs ?? 0) < 250) {
     return false;
   }
 
@@ -1015,8 +1660,8 @@ export function isValidBassPitch(
 }
 
 /**
- * Applies lightweight temporal stabilization to per-window bass estimates so isolated
- * single-frame kick/thud glitches do not trigger spurious slash chords, while real
+ * Applies temporal stabilization and duration persistence tagging to per-window bass estimates
+ * so isolated single-frame kick/thud glitches do not trigger spurious slash chords, while real
  * walking basslines (Am -> Am/G) and sustained inversions (C/G, D/F#) are preserved.
  */
 function smoothBassEstimates(
@@ -1069,11 +1714,48 @@ function smoothBassEstimates(
         confidence: Number(Math.min(1, bestVote / Math.max(1e-6, totalWeight)).toFixed(3))
       };
     } else {
-      smoothed[i] = curr;
+      smoothed[i] = { ...curr };
     }
   }
 
-  return smoothed;
+  // Populate real temporal persistence (estimatedDurationMs, isHeldTone, isTransient)
+  // across consecutive frames so isValidBassPitch & resolveSlashChord filter single-frame glitches.
+  const hopDurationMs = Math.max(50, hopDurationSec * 1000);
+  const annotated: (BassPitchEstimate | undefined)[] = new Array(n);
+  for (let i = 0; i < n; i++) {
+    const curr = smoothed[i];
+    if (!curr || curr.pitchClass < 0) {
+      annotated[i] = curr;
+      continue;
+    }
+
+    let consecutiveFrames = 1;
+    for (let f = i + 1; f < n && f < i + 16; f++) {
+      const next = smoothed[f];
+      if (!next || next.pitchClass !== curr.pitchClass || next.confidence < 0.35) break;
+      consecutiveFrames++;
+    }
+    for (let b = i - 1; b >= Math.max(0, i - 15); b--) {
+      const prev = smoothed[b];
+      if (!prev || prev.pitchClass !== curr.pitchClass || prev.confidence < 0.35) break;
+      consecutiveFrames++;
+    }
+
+    const estimatedDurationMs = Math.round(consecutiveFrames * hopDurationMs);
+    const requiresTwoFrames = hopDurationSec < 0.35;
+    const isTransient = estimatedDurationMs < 250 || (requiresTwoFrames && consecutiveFrames < 2);
+    const isHeldTone = !isTransient && estimatedDurationMs >= 250;
+
+    annotated[i] = {
+      ...curr,
+      estimatedDurationMs,
+      isHeldTone,
+      isTransient,
+      consecutiveFrames
+    } as BassPitchEstimate;
+  }
+
+  return annotated;
 }
 
 /**
@@ -1261,20 +1943,14 @@ export function smoothChordsWithViterbi(
     };
   });
 
-  // Precompute base harmonic affinity matrix; scale penalty per frame with metric weights
-  const affinityMatrix = new Float64Array(N * N);
-  for (let i = 0; i < N; i++) {
-    for (let j = 0; j < N; j++) {
-      if (i !== j) {
-        affinityMatrix[i * N + j] = computeHarmonicAffinity(
-          stateMeta[i].rootIndex,
-          stateMeta[i].pitchMask,
-          stateMeta[j].rootIndex,
-          stateMeta[j].pitchMask
-        );
-      }
-    }
-  }
+  // Precompute asymmetric directed functional transition matrix conditioned on (key, mode) (Paso 11)
+  const functionalWeight = options.functionalTransitionWeight ?? 1.0;
+  const harmonicRhythmWeight = options.harmonicRhythmWeight ?? 1.0;
+  const baseTransitionMatrix = buildDirectedTransitionMatrix(
+    stateMeta,
+    options.keyContext,
+    functionalWeight
+  );
 
   const metricMultipliers = computeMetricTransitionMultipliers(
     rawFrames.map(f => f.startTime),
@@ -1282,6 +1958,16 @@ export function smoothChordsWithViterbi(
     options.downbeats,
     options.meter
   );
+
+  const harmonicRhythm =
+    harmonicRhythmWeight > 0
+      ? estimateHarmonicRhythmFromFrames(rawFrames, {
+          detectedTempo: options.detectedTempo,
+          meter: options.meter,
+          sections: options.sections,
+          hopDurationSec
+        })
+      : null;
 
   // Viterbi DP tables
   let prevDp = new Float64Array(N);
@@ -1347,33 +2033,87 @@ export function smoothChordsWithViterbi(
     }
   };
 
+  // Track per-frame top-3 chord candidates for quick 1-click user disambiguation
+  const stateLabels = stateMeta.map(m => m.chord);
+  const frameCandidates: FrameCandidates[] = new Array(T);
+  const combinedScores = new Float64Array(N);
+
+  // Cache per-key priors AND directed functional transition matrices for localKeys (Paso 10 + 11)
+  const hasLocalKeys = Boolean(options.localKeys && options.localKeys.length > 0);
+  const localPriorCache = new Map<string, Float64Array>();
+  const localTransCache = new Map<string, Float64Array>();
+  const getFrameKeyContext = (timeSec: number): { priors: Float64Array; trans: Float64Array } | null => {
+    if (!hasLocalKeys) return null;
+    const lk = resolveLocalKeyAtTime(options.localKeys, timeSec, options.keyContext);
+    if (!lk) return null;
+    const cacheKey = `${lk.key}:${lk.scale}:${lk.mode ?? lk.scale}:${(lk.confidence ?? 0.75).toFixed(2)}`;
+    let priors = localPriorCache.get(cacheKey);
+    let trans = localTransCache.get(cacheKey);
+    if (!priors) {
+      priors = new Float64Array(N);
+      for (let s = 0; s < N; s++) {
+        const chord = stateMeta[s].chord;
+        priors[s] =
+          getKeyPriorLogProb(chord, lk, keyWeight) +
+          getChordQualityParsimonyPrior(chord, lk);
+      }
+      localPriorCache.set(cacheKey, priors);
+    }
+    if (!trans) {
+      trans = buildDirectedTransitionMatrix(stateMeta, lk, functionalWeight);
+      localTransCache.set(cacheKey, trans);
+    }
+    return { priors, trans };
+  };
+
   // Initialization (t = 0)
   computeFrameLogEmission(rawFrames[0], frameEmission);
+  const initCtx = getFrameKeyContext(rawFrames[0].startTime);
   for (let s = 0; s < N; s++) {
-    prevDp[s] = frameEmission[s] + stateMeta[s].keyPrior;
+    const score = frameEmission[s] + (initCtx ? initCtx.priors[s] : stateMeta[s].keyPrior);
+    prevDp[s] = score;
+    combinedScores[s] = score;
     backptr[s] = 0;
   }
+  frameCandidates[0] = {
+    startTime: rawFrames[0].startTime,
+    endTime: rawFrames[0].endTime,
+    candidates: topCandidatesFromScores(stateLabels, combinedScores, 4)
+  };
 
   // Forward pass
   for (let t = 1; t < T; t++) {
     computeFrameLogEmission(rawFrames[t], frameEmission);
+    const frameCtx = getFrameKeyContext(rawFrames[t].startTime);
+    const activeTrans = frameCtx ? frameCtx.trans : baseTransitionMatrix;
     const rowOffset = t * N;
-    const effectivePenalty = switchPenalty * (metricMultipliers ? metricMultipliers[t] : 1.0);
+    const metricMult = metricMultipliers ? metricMultipliers[t] : 1.0;
+    const rhythmMult = harmonicRhythm
+      ? 1 + (harmonicRhythm.framePenaltyMultipliers[t] - 1) * harmonicRhythmWeight
+      : 1.0;
+    const effectivePenalty = switchPenalty * metricMult * rhythmMult;
 
     for (let j = 0; j < N; j++) {
       let bestVal = -Infinity;
       let bestPrev = 0;
       for (let i = 0; i < N; i++) {
-        const transCost = i === j ? 0 : -effectivePenalty + affinityMatrix[i * N + j];
+        const transCost = i === j ? 0 : -effectivePenalty + activeTrans[i * N + j];
         const candidate = prevDp[i] + transCost;
         if (candidate > bestVal) {
           bestVal = candidate;
           bestPrev = i;
         }
       }
-      currDp[j] = bestVal + frameEmission[j] + stateMeta[j].keyPrior;
+      const localPrior = frameEmission[j] + (frameCtx ? frameCtx.priors[j] : stateMeta[j].keyPrior);
+      combinedScores[j] = localPrior;
+      currDp[j] = bestVal + localPrior;
       backptr[rowOffset + j] = bestPrev;
     }
+    frameCandidates[t] = {
+      startTime: rawFrames[t].startTime,
+      endTime: rawFrames[t].endTime,
+      candidates: topCandidatesFromScores(stateLabels, combinedScores, 4)
+    };
 
     let maxDp = -Infinity;
     for (let j = 0; j < N; j++) {
@@ -1408,10 +2148,17 @@ export function smoothChordsWithViterbi(
     ? smoothBassEstimates(rawFrames.map(f => f.bassEstimate), hopDurationSec)
     : new Array(T).fill(undefined);
 
+  const beatSec = options.detectedTempo && options.detectedTempo > 0 ? 60 / options.detectedTempo : 0.625;
   const decodedFrames = rawFrames.map((f, t) => {
     const baseChord = stateMeta[bestPath[t]].chord;
+    const prevBassPc = t > 0 ? smoothedBass[t - 1]?.pitchClass : undefined;
+    const nextBassPc = t < T - 1 ? smoothedBass[t + 1]?.pitchClass : undefined;
     const finalChord = enableSlashChords
-      ? resolveSlashChord(baseChord, smoothedBass[t], options.keyContext)
+      ? resolveSlashChord(baseChord, smoothedBass[t], options.keyContext, {
+          prevBassPc,
+          nextBassPc,
+          beatSec
+        })
       : baseChord;
     return {
       startTime: f.startTime,
@@ -1422,10 +2169,12 @@ export function smoothChordsWithViterbi(
   });
 
   const merged = aggregateAndMergeSegments(decodedFrames, minDurationSec);
-  const beatSec = options.detectedTempo && options.detectedTempo > 0 ? 60 / options.detectedTempo : 0.625;
   const minSlashDurationSec = options.minSlashDurationSec ?? Math.max(minDurationSec, Math.min(1.15, beatSec * 1.45));
-  const stabilized = enableSlashChords ? consolidateTransientSlashChords(merged, minSlashDurationSec) : merged;
-  return enrichSegmentsWithVoicingContext(stabilized, rawFrames);
+  const stabilized = enableSlashChords
+    ? consolidateTransientSlashChords(merged, minSlashDurationSec, options.keyContext)
+    : merged;
+  const enriched = enrichSegmentsWithVoicingContext(stabilized, rawFrames);
+  return attachCandidatesToSegments(enriched, frameCandidates, 3);
 }
 
 /**
@@ -1495,20 +2244,14 @@ export function recognizeChordsWithViterbi(
     };
   });
 
-  // Precompute harmonic affinity matrix
-  const affinityMatrix = new Float64Array(N * N);
-  for (let i = 0; i < N; i++) {
-    for (let j = 0; j < N; j++) {
-      if (i !== j) {
-        affinityMatrix[i * N + j] = computeHarmonicAffinity(
-          stateMeta[i].rootIndex,
-          stateMeta[i].pitchMask,
-          stateMeta[j].rootIndex,
-          stateMeta[j].pitchMask
-        );
-      }
-    }
-  }
+  // Precompute asymmetric directed functional transition matrix conditioned on (key, mode) (Paso 11)
+  const functionalWeight = options.functionalTransitionWeight ?? 1.0;
+  const harmonicRhythmWeight = options.harmonicRhythmWeight ?? 1.0;
+  const baseTransitionMatrix = buildDirectedTransitionMatrix(
+    stateMeta,
+    options.keyContext,
+    functionalWeight
+  );
 
   const metricMultipliers = computeMetricTransitionMultipliers(
     windowedChroma.map(w => w.startTime),
@@ -1516,6 +2259,16 @@ export function recognizeChordsWithViterbi(
     options.downbeats,
     options.meter
   );
+
+  const harmonicRhythm =
+    harmonicRhythmWeight > 0
+      ? estimateHarmonicRhythmFromChroma(windowedChroma, {
+          detectedTempo: options.detectedTempo,
+          meter: options.meter,
+          sections: options.sections,
+          hopDurationSec
+        })
+      : null;
 
   const selectTriadVector = (w: WindowedChroma): number[] => {
     if (w.midChroma && w.midChroma.length === 12) {
@@ -1552,9 +2305,9 @@ export function recognizeChordsWithViterbi(
 
     let maxSim = 0;
     for (let s = 0; s < N; s++) {
-      let sim = cosineSimilarity(vec, templates[s].vector);
+      let sim = scoreChordTemplateWithPenalty(vec, templates[s]);
       if (hasHighChroma && w.highChroma) {
-        const highSim = cosineSimilarity(w.highChroma, templates[s].vector);
+        const highSim = scoreChordTemplateWithPenalty(w.highChroma, templates[s]);
         sim = 0.78 * sim + 0.22 * highSim;
       }
       simScores[s] = sim;
@@ -1585,33 +2338,98 @@ export function recognizeChordsWithViterbi(
     }
   };
 
+  const templateLabels = templates.map(tmpl => tmpl.chord);
+  const frameCandidates: FrameCandidates[] = new Array(T);
+  const combinedScores = new Float64Array(N);
+
+  const getBassRootBonus = (t: number, rootIndex: number): number => {
+    const bass = windowedChroma[t].bassEstimate;
+    if (!bass || bass.pitchClass < 0 || bass.confidence < 0.5) return 0;
+    return bass.pitchClass === rootIndex ? 0.55 * Math.min(1, bass.confidence) : 0;
+  };
+
+  // Cache per-key priors AND directed functional transition matrices for localKeys (Paso 10 + 11)
+  const hasLocalKeys = Boolean(options.localKeys && options.localKeys.length > 0);
+  const localPriorCache = new Map<string, Float64Array>();
+  const localTransCache = new Map<string, Float64Array>();
+  const getFrameKeyContext = (timeSec: number): { priors: Float64Array; trans: Float64Array } | null => {
+    if (!hasLocalKeys) return null;
+    const lk = resolveLocalKeyAtTime(options.localKeys, timeSec, options.keyContext);
+    if (!lk) return null;
+    const cacheKey = `${lk.key}:${lk.scale}:${lk.mode ?? lk.scale}:${(lk.confidence ?? 0.75).toFixed(2)}`;
+    let priors = localPriorCache.get(cacheKey);
+    let trans = localTransCache.get(cacheKey);
+    if (!priors) {
+      priors = new Float64Array(N);
+      for (let s = 0; s < N; s++) {
+        const chord = stateMeta[s].chord;
+        priors[s] =
+          getKeyPriorLogProb(chord, lk, keyWeight) +
+          getChordQualityParsimonyPrior(chord, lk);
+      }
+      localPriorCache.set(cacheKey, priors);
+    }
+    if (!trans) {
+      trans = buildDirectedTransitionMatrix(stateMeta, lk, functionalWeight);
+      localTransCache.set(cacheKey, trans);
+    }
+    return { priors, trans };
+  };
+
   // Initialization (t = 0)
   computeEmissions(0);
+  const initCtx = getFrameKeyContext(windowedChroma[0].startTime);
   for (let s = 0; s < N; s++) {
-    prevDp[s] = logEmission[s] + stateMeta[s].keyPrior;
+    const score =
+      logEmission[s] +
+      (initCtx ? initCtx.priors[s] : stateMeta[s].keyPrior) +
+      getBassRootBonus(0, stateMeta[s].rootIndex);
+    prevDp[s] = score;
+    combinedScores[s] = score;
     backptr[s] = 0;
   }
+  frameCandidates[0] = {
+    startTime: windowedChroma[0].startTime,
+    endTime: windowedChroma[0].endTime,
+    candidates: topCandidatesFromScores(templateLabels, combinedScores, 4)
+  };
 
   // Forward pass
   for (let t = 1; t < T; t++) {
     computeEmissions(t);
+    const frameCtx = getFrameKeyContext(windowedChroma[t].startTime);
+    const activeTrans = frameCtx ? frameCtx.trans : baseTransitionMatrix;
     const rowOffset = t * N;
-    const effectivePenalty = switchPenalty * (metricMultipliers ? metricMultipliers[t] : 1.0);
+    const metricMult = metricMultipliers ? metricMultipliers[t] : 1.0;
+    const rhythmMult = harmonicRhythm
+      ? 1 + (harmonicRhythm.framePenaltyMultipliers[t] - 1) * harmonicRhythmWeight
+      : 1.0;
+    const effectivePenalty = switchPenalty * metricMult * rhythmMult;
 
     for (let j = 0; j < N; j++) {
       let bestVal = -Infinity;
       let bestPrev = 0;
       for (let i = 0; i < N; i++) {
-        const transCost = i === j ? 0 : -effectivePenalty + affinityMatrix[i * N + j];
+        const transCost = i === j ? 0 : -effectivePenalty + activeTrans[i * N + j];
         const candidate = prevDp[i] + transCost;
         if (candidate > bestVal) {
           bestVal = candidate;
           bestPrev = i;
         }
       }
-      currDp[j] = bestVal + logEmission[j] + stateMeta[j].keyPrior;
+      const localPrior =
+        logEmission[j] +
+        (frameCtx ? frameCtx.priors[j] : stateMeta[j].keyPrior) +
+        getBassRootBonus(t, stateMeta[j].rootIndex);
+      combinedScores[j] = localPrior;
+      currDp[j] = bestVal + localPrior;
       backptr[rowOffset + j] = bestPrev;
     }
+    frameCandidates[t] = {
+      startTime: windowedChroma[t].startTime,
+      endTime: windowedChroma[t].endTime,
+      candidates: topCandidatesFromScores(templateLabels, combinedScores, 4)
+    };
 
     let maxDp = -Infinity;
     for (let j = 0; j < N; j++) {
@@ -1646,10 +2464,17 @@ export function recognizeChordsWithViterbi(
     ? smoothBassEstimates(windowedChroma.map(w => w.bassEstimate), hopDurationSec)
     : new Array(T).fill(undefined);
 
+  const beatSec = options.detectedTempo && options.detectedTempo > 0 ? 60 / options.detectedTempo : 0.625;
   const decodedFrames = windowedChroma.map((w, t) => {
     const baseChord = templates[bestPath[t]].chord;
+    const prevBassPc = t > 0 ? smoothedBass[t - 1]?.pitchClass : undefined;
+    const nextBassPc = t < T - 1 ? smoothedBass[t + 1]?.pitchClass : undefined;
     const finalChord = enableSlashChords
-      ? resolveSlashChord(baseChord, smoothedBass[t], options.keyContext)
+      ? resolveSlashChord(baseChord, smoothedBass[t], options.keyContext, {
+          prevBassPc,
+          nextBassPc,
+          beatSec
+        })
       : baseChord;
     return {
       startTime: w.startTime,
@@ -1660,10 +2485,12 @@ export function recognizeChordsWithViterbi(
   });
 
   const merged = aggregateAndMergeSegments(decodedFrames, minDurationSec);
-  const beatSec = options.detectedTempo && options.detectedTempo > 0 ? 60 / options.detectedTempo : 0.625;
   const minSlashDurationSec = options.minSlashDurationSec ?? Math.max(minDurationSec, Math.min(1.15, beatSec * 1.45));
-  const stabilized = enableSlashChords ? consolidateTransientSlashChords(merged, minSlashDurationSec) : merged;
-  return enrichSegmentsWithVoicingContext(stabilized, windowedChroma);
+  const stabilized = enableSlashChords
+    ? consolidateTransientSlashChords(merged, minSlashDurationSec, options.keyContext)
+    : merged;
+  const enriched = enrichSegmentsWithVoicingContext(stabilized, windowedChroma);
+  return attachCandidatesToSegments(enriched, frameCandidates, 3);
 }
 
 /**

@@ -1,20 +1,34 @@
-# Cloudflare Pages configuration for Cancionero de versos perdidos (0 €/mes free tier)
+# Cloudflare Worker with Static Assets configuration (0 €/mes free tier)
+# Compatible directly with Cloudflare Dashboard "Workers & Pages" (`npx wrangler deploy`)
 # Docs: docs/deployment/CLOUDFLARE_ZERO_COST.md
 
-name = "cancionero-versos-perdidos"
-pages_build_output_dir = "dist"
-compatibility_date = "2026-01-15"
+name = "cancionero"
+main = "worker.ts"
+compatibility_date = "2026-12-23"
 compatibility_flags = ["nodejs_compat"]
+workers_dev = false
+preview_urls = false
 
-# Optional zero-egress R2 bucket for public/private audio demos & optimized covers (10 GB free)
-# 1. Run: npx wrangler r2 bucket create cancionero-audio
-# 2. Uncomment the block below and configure bucket name in Cloudflare Pages dashboard.
-# [[r2_buckets]]
-# binding = "AUDIO_BUCKET"
-# bucket_name = "cancionero-audio"
+# Route only /cancionero and /cancionero/* to this Worker (rest of tonygb.com stays on GitHub Pages)
+routes = [
+  { pattern = "tonygb.com/cancionero", zone_name = "tonygb.com" },
+  { pattern = "tonygb.com/cancionero/*", zone_name = "tonygb.com" }
+]
 
-# Configure secrets via Cloudflare Dashboard or CLI (never commit real values):
-#   npx wrangler pages secret put SPOTIFY_CLIENT_ID
-#   npx wrangler pages secret put SPOTIFY_CLIENT_SECRET
-#   npx wrangler pages secret put GEMINI_API_KEY
-#   npx wrangler pages secret put GITHUB_SESSION_SECRET
+# Serves ./dist through worker.ts prefix stripping for /cancionero/* and intercepts /api/* & /catalog.json
+[assets]
+directory = "./dist"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+run_worker_first = ["/cancionero", "/cancionero/*", "/api/*", "/catalog.json"]
+
+# Zero-egress R2 bucket for public audio demos & covers (10 GB free)
+[[r2_buckets]]
+binding = "AUDIO_BUCKET"
+bucket_name = "cancionero-audio"
+
+# Configure secrets via Cloudflare Dashboard (Settings -> Variables and Secrets) or CLI (never commit values):
+#   npx wrangler secret put SPOTIFY_CLIENT_ID
+#   npx wrangler secret put SPOTIFY_CLIENT_SECRET
+#   npx wrangler secret put GEMINI_API_KEY
+#   npx wrangler secret put GITHUB_SESSION_SECRET

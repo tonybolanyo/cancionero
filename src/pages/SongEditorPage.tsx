@@ -11,7 +11,7 @@ import {
   FolderGit2,
   Sparkles
 } from 'lucide-react';
-import { AudioTake, AudioTakeCategory, Song, SongStatus, SavedAudioAnalysis } from '../types/song';
+import { AudioTake, AudioTakeCategory, Song, SongStatus, SavedAudioAnalysis, TakeSyncEntry } from '../types/song';
 import { Album } from '../types/album';
 import {
   songToMarkdown,
@@ -35,6 +35,7 @@ import { AuthorAccessGuard } from '../components/AuthorAccessGuard';
 import { GoogleDriveService } from '../services/googleDriveService';
 import { IndexedDbStore } from '../services/indexedDbStore';
 import { ChordSegment } from '../lib/audio/chords';
+import { upsertTakeSyncEntry } from '../lib/audio/takeSync';
 import type { MusicalSection } from '../lib/audio/structure';
 import { insertChordsIntoSyllables } from '../lib/lyrics/lyricsChordIntegration';
 import {
@@ -307,6 +308,7 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
   // Audio Analysis & Transcription States
   const [detectedChords, setDetectedChords] = useState<ChordSegment[]>([]);
   const [savedAudioAnalysis, setSavedAudioAnalysis] = useState<SavedAudioAnalysis | null>(song?.audioAnalysis || null);
+  const [takeSyncMap, setTakeSyncMap] = useState<Record<string, TakeSyncEntry>>(song?.takeSyncMap || {});
   const [lyricsUndoHistory, setLyricsUndoHistory] = useState<string | null>(null);
   const [audioAnalysisNotice, setAudioAnalysisNotice] = useState<string | null>(null);
   const [isTranscribing, setIsTranscribing] = useState<boolean>(false);
@@ -437,6 +439,7 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
       setRawMarkdown(resolvedMd);
       setCommitMessage(`feat: actualizar canción "${song.title}"`);
       setSavedAudioAnalysis(song.audioAnalysis || null);
+      setTakeSyncMap(song.takeSyncMap || {});
       setLyricsUndoHistory(null);
       if (song.audioAnalysis?.chords && song.audioAnalysis.chords.length > 0) {
         setDetectedChords(song.audioAnalysis.chords);
@@ -513,6 +516,7 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
       setTags(defaultTags);
       setCommitMessage('feat: nueva composición en el cancionero');
       setSavedAudioAnalysis(null);
+      setTakeSyncMap({});
       setLyricsUndoHistory(null);
       setDetectedChords([]);
 
@@ -1274,6 +1278,9 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
             audioTakes: syncedAudio.audioTakes || parsed.audioTakes,
             primaryAudioTakeId: syncedAudio.primaryAudioTakeId || parsed.primaryAudioTakeId,
             audioAnalysis: parsed.audioAnalysis || savedAudioAnalysis || undefined,
+            takeSyncMap:
+              parsed.takeSyncMap ||
+              (Object.keys(takeSyncMap).length > 0 ? takeSyncMap : undefined),
             chordVoicings: parsed.chordVoicings || song?.chordVoicings || undefined,
             updatedAt: new Date().toISOString()
           };
@@ -1334,6 +1341,7 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
           lyrics: lyrics.trim(),
           lrc: lrc.trim() || undefined,
           audioAnalysis: savedAudioAnalysis || undefined,
+          takeSyncMap: Object.keys(takeSyncMap).length > 0 ? takeSyncMap : undefined,
           chordVoicings: song?.chordVoicings || undefined,
           createdAt: song?.createdAt || new Date().toISOString(),
           updatedAt: new Date().toISOString()
@@ -2032,7 +2040,32 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
       setDetectedChords(data.chords);
     }
     if (data.audioAnalysis) {
-      setSavedAudioAnalysis(data.audioAnalysis);
+      const targetTakeId = data.audioAnalysis.sourceTakeId || activeTakeId || primaryAudioTakeId || audioTakes[0]?.id;
+      const effectivePrimaryId = primaryAudioTakeId || audioTakes[0]?.id;
+      const isPrimary = !targetTakeId || !effectivePrimaryId || targetTakeId === effectivePrimaryId;
+
+      if (isPrimary) {
+        setSavedAudioAnalysis(data.audioAnalysis);
+      }
+      if (targetTakeId) {
+        setTakeSyncMap((prev) =>
+          upsertTakeSyncEntry(prev, targetTakeId, {
+            audioAnalysis: data.audioAnalysis,
+            ...(data.audioAnalysis?.leadingSilenceSec !== undefined
+              ? { leadingSilenceSec: data.audioAnalysis.leadingSilenceSec }
+              : {})
+          })
+        );
+        if (data.audioAnalysis.leadingSilenceSec !== undefined) {
+          setAudioTakes((prev) =>
+            prev.map((t) =>
+              t.id === targetTakeId
+                ? { ...t, leadingSilenceSec: data.audioAnalysis!.leadingSilenceSec }
+                : t
+            )
+          );
+        }
+      }
     }
     if (data.chordProgression && !notes) {
       setNotes(`Progresión armónica detectada: ${data.chordProgression}`);
@@ -2518,6 +2551,7 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
           isPrivateDemo: syncedAudio.isPrivateDemo ?? isPrivateDemo,
           audioTakes: syncedAudio.audioTakes,
           primaryAudioTakeId: syncedAudio.primaryAudioTakeId,
+          takeSyncMap: Object.keys(takeSyncMap).length > 0 ? takeSyncMap : undefined,
           createdAt: new Date().toISOString(),
           updatedAt: new Date().toISOString()
         })
@@ -2536,6 +2570,9 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
         if (parsed.audioTakes && parsed.audioTakes.length > 0) {
           setAudioTakes(parsed.audioTakes);
           setPrimaryAudioTakeId(parsed.primaryAudioTakeId || parsed.audioTakes[0]?.id);
+        }
+        if (parsed.takeSyncMap) {
+          setTakeSyncMap(parsed.takeSyncMap);
         }
       } catch {
         // Keep current form fields if markdown parsing fails
@@ -3108,7 +3145,17 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
             keySignature={key}
             onSaveSyncedLyrics={(lines, rawLrc, assignedChords) => {
               if (rawLrc) {
-                setLrc(rawLrc);
+                const targetTakeId = activeTakeId || primaryAudioTakeId || audioTakes[0]?.id;
+                const effectivePrimaryId = primaryAudioTakeId || audioTakes[0]?.id;
+                const isPrimary = !targetTakeId || !effectivePrimaryId || targetTakeId === effectivePrimaryId;
+                if (isPrimary) {
+                  setLrc(rawLrc);
+                }
+                if (targetTakeId) {
+                  setTakeSyncMap((prev) =>
+                    upsertTakeSyncEntry(prev, targetTakeId, { lrc: rawLrc, offsetMs: 0 })
+                  );
+                }
               }
               if (assignedChords && assignedChords.length > 0) {
                 setLyricsUndoHistory(lyrics);

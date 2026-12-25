@@ -130,6 +130,14 @@ async function loadTransformersRuntime(): Promise<{
   pipelineEnv.useBrowserCache = true;
   if (pipelineEnv.backends.onnx.wasm) {
     pipelineEnv.backends.onnx.wasm.numThreads = 1;
+    const onnxVersion = (pipelineEnv.backends.onnx as { versions?: { web?: string } }).versions?.web;
+    if (onnxVersion) {
+      const cdnPrefix = `https://cdn.jsdelivr.net/npm/onnxruntime-web@${onnxVersion}/dist/`;
+      pipelineEnv.backends.onnx.wasm.wasmPaths = {
+        mjs: `${cdnPrefix}ort-wasm-simd-threaded.asyncify.mjs`,
+        wasm: `${cdnPrefix}ort-wasm-simd-threaded.asyncify.wasm`
+      };
+    }
   }
   return { pipeline: pipelineFactory, env: pipelineEnv, WhisperTextStreamer: whisperStreamerCtor };
 }

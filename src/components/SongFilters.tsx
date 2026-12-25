@@ -437,7 +437,7 @@ export const SongFilters: React.FC<SongFiltersProps> = ({
               : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface)]'
           }`}
         >
-          {isAuthor ? `Todas las canciones (${counts.all})` : `Repertorio público (${counts.published})`}
+          {isAuthor ? `Todas las canciones (${counts.all})` : `Repertorio público (${counts.all})`}
         </button>
 
         <button
@@ -452,42 +452,40 @@ export const SongFilters: React.FC<SongFiltersProps> = ({
           Publicadas con letra ({counts.published})
         </button>
 
-        {/* Borradores and Inéditas are only accessible to the author */}
-        {isAuthor ? (
-          <>
-            <button
-              type="button"
-              onClick={() => onStatusChange('draft')}
-              className={`px-3.5 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap cursor-pointer ${
-                statusFilter === 'draft'
-                  ? 'bg-[var(--accent-primary)] text-[var(--accent-text)] font-semibold shadow-xs'
-                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface)]'
-              }`}
-            >
-              Borradores ({counts.draft})
-            </button>
+        <button
+          type="button"
+          onClick={() => onStatusChange('private')}
+          className={`px-3.5 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap cursor-pointer ${
+            statusFilter === 'private'
+              ? 'bg-[var(--accent-primary)] text-[var(--accent-text)] font-semibold shadow-xs'
+              : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface)]'
+          }`}
+        >
+          Inéditas ({counts.private})
+        </button>
 
-            <button
-              type="button"
-              onClick={() => onStatusChange('private')}
-              className={`px-3.5 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap cursor-pointer ${
-                statusFilter === 'private'
-                  ? 'bg-[var(--accent-primary)] text-[var(--accent-text)] font-semibold shadow-xs'
-                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface)]'
-              }`}
-            >
-              Inéditas Privadas ({counts.private})
-            </button>
-          </>
+        {/* Borradores are only accessible to the author */}
+        {isAuthor ? (
+          <button
+            type="button"
+            onClick={() => onStatusChange('draft')}
+            className={`px-3.5 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap cursor-pointer ${
+              statusFilter === 'draft'
+                ? 'bg-[var(--accent-primary)] text-[var(--accent-text)] font-semibold shadow-xs'
+                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface)]'
+            }`}
+          >
+            Borradores ({counts.draft})
+          </button>
         ) : (
           <button
             type="button"
             onClick={onOpenAuthModal}
             className="px-3 py-1.5 text-xs font-medium rounded-lg text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors whitespace-nowrap cursor-pointer flex items-center gap-1.5 ml-auto"
-            title="Inicia sesión con tu cuenta de GitHub para gestionar borradores e inéditas"
+            title="Inicia sesión con tu cuenta de GitHub para gestionar borradores"
           >
             <Lock className="w-3 h-3" />
-            <span>Borradores & Privadas (Solo autor)</span>
+            <span>Borradores (Solo autor)</span>
           </button>
         )}
       </div>

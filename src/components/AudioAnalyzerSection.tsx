@@ -57,6 +57,7 @@ export interface AudioAnalyzerSectionProps {
   onReanalyzeDriveAudio?: () => Promise<void>;
   isDriveLoading?: boolean;
   externalAudioFile?: File | null;
+  activeTakeId?: string;
   embedded?: boolean;
   onRequestAudioUpload?: () => void;
   onOpenGuitarTabTranscriber?: (loopRange?: { start: number; end: number } | null) => void;
@@ -77,6 +78,7 @@ export const AudioAnalyzerSection: React.FC<AudioAnalyzerSectionProps> = ({
   onReanalyzeDriveAudio,
   isDriveLoading,
   externalAudioFile,
+  activeTakeId,
   embedded = false,
   onRequestAudioUpload,
   onOpenGuitarTabTranscriber
@@ -89,6 +91,7 @@ export const AudioAnalyzerSection: React.FC<AudioAnalyzerSectionProps> = ({
     currentAudioUrl,
     onAudioFileSelected,
     externalAudioFile,
+    activeTakeId,
     embedded
   });
 
@@ -635,6 +638,9 @@ export const AudioAnalyzerSection: React.FC<AudioAnalyzerSectionProps> = ({
                 isAnalyzingKey={wf.isAnalyzingKey}
                 musicalNotes={wf.analysisResult?.musicalNotes || savedAudioAnalysis?.musicalNotes}
                 keyAnalysis={wf.keyAnalysis}
+                effectiveKey={wf.displayKey || undefined}
+                onUpdateChord={wf.handleUpdateChordSegment}
+                onToggleChordLock={wf.handleToggleChordLock}
                 showChromaChart={wf.showChromaChart}
                 onToggleChromaChart={() => wf.setShowChromaChart((prev) => !prev)}
               />

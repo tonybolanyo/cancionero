@@ -54,6 +54,7 @@ export interface SyncedLyricsProps {
   showChords?: boolean;
   fontSize?: 'sm' | 'base' | 'lg';
   rawLyrics?: string;
+  offsetMs?: number;
   onUpdateLyrics?: (newLines: SyncedLyricLine[], rawLrc: string, metadata?: LrcMetadata) => void;
   onSaveToSong?: (newLines: SyncedLyricLine[], rawLrc: string) => void;
 }
@@ -71,6 +72,7 @@ export const SyncedLyrics: React.FC<SyncedLyricsProps> = ({
   showChords = true,
   fontSize = 'base',
   rawLyrics,
+  offsetMs = 0,
   onUpdateLyrics,
   onSaveToSong
 }) => {
@@ -96,9 +98,12 @@ export const SyncedLyrics: React.FC<SyncedLyricsProps> = ({
   const [editableLines, setEditableLines] = useState<SyncedLyricLine[]>(lines);
   const [isEditing, setIsEditing] = useState<boolean>(false);
 
+  const effectiveOffsetSec = Number.isFinite(offsetMs) && Math.abs(offsetMs) >= 15 ? offsetMs / 1000 : 0;
+  const effectiveCurrentTime = Math.max(0, currentTime - effectiveOffsetSec);
+
   const { activeIndex, lineProgress } = useSyncedLyrics({
     lines,
-    currentTime,
+    currentTime: effectiveCurrentTime,
     autoScroll,
     scrollContainerRef: containerRef,
     scrollOffsetFraction: 0.38
@@ -137,7 +142,7 @@ export const SyncedLyrics: React.FC<SyncedLyricsProps> = ({
 
   const handleLineClick = (lineTime: number) => {
     if (onSeek) {
-      onSeek(lineTime);
+      onSeek(Math.max(0, lineTime + effectiveOffsetSec));
     }
   };
 
@@ -435,10 +440,12 @@ export const SyncedLyrics: React.FC<SyncedLyricsProps> = ({
             ) : null}
           </div>
 
-          {metadata?.offset ? (
+          {(metadata?.offset || Math.abs(offsetMs) >= 15) ? (
             <span className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[var(--accent-subtle)] border border-[var(--accent-border)] text-[10px] font-mono text-[var(--accent-primary)]">
               <Clock className="w-3 h-3" />
-              Offset: {metadata.offset > 0 ? `+${metadata.offset}` : metadata.offset}ms
+              Offset: {Math.round((metadata?.offset || 0) + (Math.abs(offsetMs) >= 15 ? offsetMs : 0)) > 0
+                ? `+${Math.round((metadata?.offset || 0) + (Math.abs(offsetMs) >= 15 ? offsetMs : 0))}`
+                : Math.round((metadata?.offset || 0) + (Math.abs(offsetMs) >= 15 ? offsetMs : 0))}ms
             </span>
           ) : null}
         </div>

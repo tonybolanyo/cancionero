@@ -1,5 +1,6 @@
 import type { KeyWorkerRequest, KeyWorkerResponse, KeyAnalysis, ChordSegment } from '../../workers/keyAnalysis.worker';
 import { extractMonoChannelData } from './bufferUtils';
+import { extractAccompanimentSignal } from './hpssVocalSuppression';
 import { computeBeatSynchronousChromagrams, computeWindowedChromagrams, WindowedChroma } from './chroma';
 import { detectChordsFromChromagram, defaultChordRecognizer } from './chords';
 import { averageWindowedChroma, detectKeyFromChroma } from './keyDetection';
@@ -172,7 +173,14 @@ export async function analyzeKeyWithEssentia(
     const requestId = `key-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`;
 
     try {
-      const channelData = extractMonoChannelData(audioBuffer);
+      const accompaniment = extractAccompanimentSignal(audioBuffer);
+      const channelData = accompaniment.mono;
+      const transferables: ArrayBuffer[] = [channelData.buffer as ArrayBuffer];
+      const useHarmonicBuffer = accompaniment.sideSuppressionApplied;
+      if (useHarmonicBuffer) {
+        transferables.push(accompaniment.harmonic.buffer as ArrayBuffer);
+      }
+
       worker = new KeyWorker();
 
       timeoutId = setTimeout(() => {
@@ -188,6 +196,12 @@ export async function analyzeKeyWithEssentia(
       const request: KeyWorkerRequest = {
         id: requestId,
         channelData,
+        ...(useHarmonicBuffer
+          ? {
+              harmonicChannelData: accompaniment.harmonic,
+              sideSuppressionApplied: true
+            }
+          : {}),
         sampleRate: audioBuffer.sampleRate,
         beats,
         tempo: options?.tempo,
@@ -195,8 +209,8 @@ export async function analyzeKeyWithEssentia(
         meter: options?.meter
       };
 
-      // Transfer Float32Array buffer for zero-copy memory performance
-      worker.postMessage(request, [channelData.buffer]);
+      // Transfer Float32Array buffer(s) for zero-copy memory performance
+      worker.postMessage(request, transferables);
     } catch (err: any) {
       if (!settled) {
         settled = true;

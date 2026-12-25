@@ -1,4 +1,4 @@
-import { Song, SavedSetlist } from '../types/song';
+import { Song, SavedSetlist, isPublicSongStatus } from '../types/song';
 import { Album } from '../types/album';
 import { StorageService } from './storageService';
 import { songToMarkdown } from '../utils/markdownParser';
@@ -608,7 +608,7 @@ export class GitHubSyncService {
 
     const isAuthenticatedAuthorSync = Boolean(cleanToken) || (isServerCookieAuthActive() && isRuntimeAuthorVerified());
 
-    // 1b. Unauthenticated visitors: prefer lightweight public catalog (published only, no private drafts or inline DSP)
+    // 1b. Unauthenticated visitors: prefer lightweight public catalog (published + inéditas, no private drafts or inline DSP)
     if (!remoteSongs && !isAuthenticatedAuthorSync) {
       const cacheBust = Date.now();
       const publicCandidateUrls = Array.from(
@@ -633,7 +633,7 @@ export class GitHubSyncService {
             const contentType = pubRes.headers?.get?.('content-type') || '';
             if (contentType.includes('text/html')) continue;
             const parsed = await pubRes.json();
-            const sanitized = sanitizeRemoteSongs(parsed).filter((s) => s.status === 'published');
+            const sanitized = sanitizeRemoteSongs(parsed).filter((s) => isPublicSongStatus(s.status));
             if (sanitized.length > 0) {
               remoteSongs = sanitized;
               sourceLabel = `Catálogo público ligero (${url})`;
@@ -688,7 +688,7 @@ export class GitHubSyncService {
           const sanitized = sanitizeRemoteSongs(parsed);
           const visible = isAuthenticatedAuthorSync
             ? sanitized
-            : sanitized.filter((s) => s.status === 'published');
+            : sanitized.filter((s) => isPublicSongStatus(s.status));
           if (visible.length > 0) {
             remoteSongs = visible;
             sourceLabel = `GitHub CDN (${targetRepo}@${config.branch})`;
@@ -757,7 +757,7 @@ export class GitHubSyncService {
             const sanitized = sanitizeRemoteSongs(parsed);
             const visible = isAuthenticatedAuthorSync
               ? sanitized
-              : sanitized.filter((s) => s.status === 'published');
+              : sanitized.filter((s) => isPublicSongStatus(s.status));
             if (visible.length > 0) {
               remoteSongs = visible;
               sourceLabel = `Catálogo estático desplegado (${url})`;

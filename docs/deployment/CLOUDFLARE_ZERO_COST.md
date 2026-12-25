@@ -4,34 +4,30 @@ Guía paso a paso para publicar **Cancionero de versos perdidos** a **0 €/mes*
 
 ## 1. Arquitectura
 
-- **Cloudflare Pages (`dist/`)**: ancho de banda ilimitado, HTTPS automático, SPA routing vía `public/_redirects` y caché vía `public/_headers`.
+- **Cloudflare Workers con Static Assets (`dist/`)**: ancho de banda ilimitado, HTTPS automático, SPA routing vía `not_found_handling = "single-page-application"` en `wrangler.toml` (sin `public/_redirects`, que provoca el error `100324` en Workers) y caché vía `public/_headers`.
 - **Cloudflare Pages Functions (`functions/api/*`)**:
   - `GET /api/health` — comprobación de runtime y capacidades activas (sin secretos).
   - `POST /api/streaming/durations` — resolución de duraciones de Spotify / SoundCloud reutilizando `src/lib/server/streamingDurations.ts`.
   - `GET /api/media/[[key]]` — streaming de audio desde R2 para claves `public/*` con soporte `Range` (imprescindible para saltar por la barra en móvil).
 - **Cloudflare R2 (10 GB gratis, 0 € egress)**: ideal para sustituir tomas que hoy solo viven en `localBlobKey` (local del navegador) y escucharlas desde cualquier dispositivo.
 
-## 2. Crear proyecto y desplegar por primera vez
+## 2. Desplegar desde Cloudflare Dashboard (incluso desde el móvil)
 
-1. Inicia sesión con Wrangler (o conecta GitHub en **Cloudflare Dashboard → Workers & Pages → Create → Pages**):
-   ```bash
-   npx wrangler login
-   ```
-2. Crea el proyecto en Pages (una sola vez):
-   ```bash
-   npx wrangler pages project create cancionero-versos-perdidos --production-branch=main
-   ```
-3. Configura los parámetros de compilación en Cloudflare Dashboard (o usa el workflow `.github/workflows/deploy-cloudflare-pages.yml`):
+El repositorio incluye `worker.ts` y `wrangler.toml` configurados como **Cloudflare Worker con Static Assets**, por lo que funciona directamente con el comando por defecto **`npx wrangler deploy`**:
+
+1. En **Cloudflare Dashboard → Workers & Pages → Create**, conecta tu repositorio de GitHub.
+2. Configura:
    - **Build command:** `npm run build`
-   - **Build output directory:** `dist`
-   - **Variables:**
-     - `VITE_BASE_URL=/` (si usas un subdominio propio como `cancionero.tonygb.com`) o `/cancionero/` (si cuelga de subruta).
+   - **Deploy command:** `npx wrangler deploy` *(valor por defecto)*
+   - **Variables de build:**
+     - `VITE_BASE_URL=/` (o `/cancionero/` si comparte subruta bajo otro dominio).
      - `DOMAIN=tonygb.com`
      - `VITE_GITHUB_ALLOWED_USER=tonygb`
-4. Despliega manualmente desde local cuando quieras probar:
+3. Los archivos estáticos de `dist/` se sirven gratis desde el borde sin consumir ejecuciones de Worker (`run_worker_first = ["/api/*", "/catalog.json"]`).
+4. También puedes desplegar desde local con CLI:
    ```bash
    VITE_BASE_URL=/ npm run build
-   npx wrangler pages deploy dist --project-name=cancionero-versos-perdidos
+   npx wrangler deploy
    ```
 5. Configura los **secretos** (nunca en el repositorio):
    ```bash

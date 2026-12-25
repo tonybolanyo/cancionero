@@ -704,6 +704,7 @@ export const SongAudioToolsPanel: React.FC<SongAudioToolsPanelProps> = ({
                 driveFileName={driveFileName}
                 onAudioFileSelected={onAudioFileChosen}
                 externalAudioFile={activeAudioFile}
+                activeTakeId={activeTakeId || undefined}
                 onOpenGuitarTabTranscriber={
                   onInsertTab
                     ? (loopRange) => {

@@ -5,6 +5,135 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.50.0] - 2026-12-25
+
+### 🔄 Other Changes
+
+- feat ([9923d57](../../commit/9923d57)) - music): implement functional Viterbi and rhythm rules (Step 11) (Tony G. Bolaño
+
+---
+
+## [2.49.0] - 2026-12-25
+
+### 🔄 Other Changes
+
+- feat ([25336e6](../../commit/25336e6)) - audio): implement Paso 10 modal keys and local key detection (Tony G. Bolaño
+
+---
+
+## [2.48.0] - 2026-12-25
+
+### 🔄 Other Changes
+
+- feat ([8a1c2b6](../../commit/8a1c2b6)) - audio): add overtone chord templates and expand chord vocabulary (Tony G. Bolaño
+
+---
+
+## [2.47.0] - 2026-12-25
+
+### 🔄 Other Changes
+
+- feat ([ee4d062](../../commit/ee4d062)) - audio): implement HPSS vocal suppression for key analysis (Paso 8) (Tony G. Bolaño
+
+---
+
+## [2.46.0] - 2026-12-25
+
+### 🔄 Other Changes
+
+- feat ([0f3d28b](../../commit/0f3d28b)) - audio): implement continuous HPCP pooling and Viterbi chord decoding integration (Tony G. Bolaño
+
+---
+
+## [2.45.0] - 2026-12-25
+
+### 🔄 Other Changes
+
+- feat ([37eda78](../../commit/37eda78)) - audio): add take sync and silence detection for multi-take analysis (Tony G. Bolaño
+
+---
+
+## [2.44.0] - 2026-12-25
+
+### 🔄 Other Changes
+
+- feat ([1c81582](../../commit/1c81582)) - audio): add chord confidence badges, locking, and timeline enhancements (Tony G. Bolaño
+
+---
+
+## [2.43.0] - 2026-12-25
+
+### 🔄 Other Changes
+
+- feat ([e41e27d](../../commit/e41e27d)) - audio): add tempo arbitration and locked chord merging for audio analysis (Tony G. Bolaño
+
+---
+
+## [2.42.0] - 2026-12-25
+
+### 🔄 Other Changes
+
+- feat ([c12b9ea](../../commit/c12b9ea)) - audio): improve musical precision and chord analysis (Tony G. Bolaño
+
+---
+
+## [2.41.0] - 2026-12-25
+
+### 🔄 Other Changes
+
+- feat ([653cf27](../../commit/653cf27)) - version): improve git repository versioning and unshallow handling (Tony G. Bolaño
+
+---
+
+## [2.40.0] - 2026-12-24
+
+### 🔄 Other Changes
+
+- feat ([b114ff0](../../commit/b114ff0)) - audio): add CSP safety patch for Essentia WASM (Tony G. Bolaño
+
+---
+
+## [2.39.0] - 2026-12-24
+
+### 🔄 Other Changes
+
+- feat ([6861b4f](../../commit/6861b4f)) - catalog): include private songs in public catalog and build generation scripts (Tony G. Bolaño
+- ci: restrict deploy workflow to manual trigger and update config ([cad3305](../../commit/cad3305)) - Tony G. Bolaño
+
+---
+
+## [2.38.0] - 2026-12-24
+
+### 🔄 Other Changes
+
+- feat ([9d6868e](../../commit/9d6868e)) - worker): add subpath routing support for Cloudflare Workers (Tony G. Bolaño
+
+---
+
+## [2.37.1] - 2026-12-24
+
+### 📚 Documentation
+
+- update Cloudflare Workers static assets deployment guide ([21be2fd](../../commit/21be2fd)) - Tony G. Bolaño
+
+### 🔄 Other Changes
+
+- fix ([39b3884](../../commit/39b3884)) - deploy): update Cloudflare Workers configuration (Tony G. Bolaño
+
+---
+
+## [2.37.0] - 2026-12-23
+
+### 🎉 Features
+
+- configure CDN for ONNX WASM and enforce Cloudflare limits ([2e15e6a](../../commit/2e15e6a)) - Tony G. Bolaño
+
+### 🔄 Other Changes
+
+- refactor ([31121be](../../commit/31121be)) - deployment): migrate from Cloudflare Pages to Workers with Static Assets (Tony G. Bolaño
+
+---
+
 ## [2.36.0] - 2026-12-23
 
 ### 🔄 Other Changes

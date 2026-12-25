@@ -262,16 +262,35 @@ export function renderBeatTimelineCanvas({
       const xEnd = (Math.min(totalDuration, c.endTime) / totalDuration) * width;
       const segWidth = Math.max(1, xEnd - xStart);
       const isActive = currentTime >= c.startTime && currentTime < c.endTime;
+      const isLocked = c.locked === true;
+      const isLowConf = !isLocked && typeof c.confidence === 'number' && c.confidence < 0.55;
 
-      ctx.fillStyle = isActive ? 'rgba(168, 85, 247, 0.45)' : 'rgba(139, 92, 246, 0.16)';
+      if (isLocked) {
+        ctx.fillStyle = isActive ? 'rgba(16, 185, 129, 0.42)' : 'rgba(16, 185, 129, 0.16)';
+      } else if (isLowConf) {
+        ctx.fillStyle = isActive ? 'rgba(245, 158, 11, 0.40)' : 'rgba(245, 158, 11, 0.16)';
+      } else {
+        ctx.fillStyle = isActive ? 'rgba(168, 85, 247, 0.45)' : 'rgba(139, 92, 246, 0.16)';
+      }
       ctx.fillRect(xStart, chordsY, segWidth, chordsH);
 
-      ctx.strokeStyle = isActive ? '#c084fc' : 'rgba(168, 85, 247, 0.32)';
-      ctx.lineWidth = isActive ? 1.5 : 1;
+      ctx.save();
+      if (isLocked) {
+        ctx.strokeStyle = isActive ? '#34d399' : 'rgba(16, 185, 129, 0.65)';
+        ctx.lineWidth = isActive ? 1.5 : 1.2;
+      } else if (isLowConf) {
+        ctx.strokeStyle = isActive ? '#fbbf24' : 'rgba(245, 158, 11, 0.72)';
+        ctx.lineWidth = isActive ? 1.5 : 1.1;
+        ctx.setLineDash([3, 2]);
+      } else {
+        ctx.strokeStyle = isActive ? '#c084fc' : 'rgba(168, 85, 247, 0.36)';
+        ctx.lineWidth = isActive ? 1.5 : 1;
+      }
       ctx.strokeRect(xStart, chordsY, segWidth, chordsH);
+      ctx.restore();
 
       ctx.save();
-      ctx.strokeStyle = isActive ? 'rgba(192, 132, 252, 0.5)' : 'rgba(168, 85, 247, 0.18)';
+      ctx.strokeStyle = isActive ? 'rgba(192, 132, 252, 0.5)' : isLowConf ? 'rgba(245, 158, 11, 0.18)' : 'rgba(168, 85, 247, 0.18)';
       ctx.lineWidth = 1;
       ctx.setLineDash([2, 4]);
       ctx.beginPath();
@@ -280,8 +299,20 @@ export function renderBeatTimelineCanvas({
       ctx.stroke();
       ctx.restore();
 
+      if (isLocked && segWidth > 8) {
+        ctx.fillStyle = '#34d399';
+        ctx.beginPath();
+        ctx.arc(xEnd - 4, chordsY + 4, 2, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (isLowConf && segWidth > 8) {
+        ctx.fillStyle = '#fbbf24';
+        ctx.beginPath();
+        ctx.arc(xEnd - 4, chordsY + 4, 1.8, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
       if (segWidth > 16) {
-        ctx.fillStyle = isActive ? '#ffffff' : '#e9d5ff';
+        ctx.fillStyle = isActive ? '#ffffff' : isLocked ? '#d1fae5' : isLowConf ? '#fef3c7' : '#e9d5ff';
         ctx.font = `bold ${segWidth > 32 ? '11px' : '9px'} monospace`;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
@@ -409,7 +440,15 @@ export function renderBeatTimelineCanvas({
 
     const labelParts = [`${hMins}:${Number(hSecs) < 10 ? '0' : ''}${hSecs}`];
     if (hoverSec) labelParts.push(hoverSec.label);
-    if (hoverChordName) labelParts.push(hoverChordName);
+    if (hoverChordName && hoverChord) {
+      if (hoverChord.locked) {
+        labelParts.push(`${hoverChordName} · Fijado`);
+      } else if (typeof hoverChord.confidence === 'number') {
+        labelParts.push(`${hoverChordName} (${Math.round(hoverChord.confidence * 100)}%)`);
+      } else {
+        labelParts.push(hoverChordName);
+      }
+    }
     const hoverLabel = labelParts.join(' · ');
 
     ctx.font = 'bold 10px monospace';
@@ -420,7 +459,16 @@ export function renderBeatTimelineCanvas({
     const boxY = viewportW <= 640 ? 14 : height - 26;
     ctx.fillStyle = 'rgba(0, 0, 0, 0.9)';
     ctx.fillRect(boxX, boxY, textWidth + 8, 16);
-    ctx.fillStyle = hoverChord ? '#c084fc' : hoverSec ? '#38bdf8' : '#f59e0b';
+    const hoverLowConf = hoverChord && !hoverChord.locked && typeof hoverChord.confidence === 'number' && hoverChord.confidence < 0.55;
+    ctx.fillStyle = hoverChord?.locked
+      ? '#34d399'
+      : hoverLowConf
+      ? '#fbbf24'
+      : hoverChord
+      ? '#c084fc'
+      : hoverSec
+      ? '#38bdf8'
+      : '#f59e0b';
     ctx.fillText(hoverLabel, boxX + 4, boxY + 11.5);
   }
 

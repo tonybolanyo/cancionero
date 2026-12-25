@@ -1,4 +1,5 @@
 import { AccidentalPreference, shiftNote } from '../../utils/markdownParser';
+import { getFunctionalRulesForDegree } from './functionalTransitions';
 
 export type MusicalMode =
   | 'major'
@@ -487,101 +488,61 @@ export function suggestNextChords(
     ];
   }
 
-  if (isMinor) {
-    // Minor key harmonic transitions (degrees: 0=i, 2=ii°, 3=bIII, 5=iv, 7=v/V, 8=bVI, 10=bVII)
+  // Use shared functional transition rules for the active key & mode (Paso 11)
+  const sharedRules = getFunctionalRulesForDegree(degree, palette.mode);
+  if (sharedRules.length > 0) {
     const domV7 = palette.secondaryDominants[0]?.chord || `${noteAtInterval(rootIndex, 7, preference)}7`;
-    switch (degree) {
-      case 0: // i
-        return [
-          { chord: triads[5].chord, roman: triads[5].roman, reason: 'Progresión andaluza / folk', weight: 0.95 },
-          { chord: triads[3].chord, roman: triads[3].roman, reason: 'Subdominante', weight: 0.90 },
-          { chord: triads[6].chord, roman: triads[6].roman, reason: 'Descenso modal', weight: 0.85 },
-          { chord: domV7, roman: 'V7', reason: 'Tensión armónica', weight: 0.78 }
-        ];
-      case 5: // iv
-        return [
-          { chord: domV7, roman: 'V7', reason: 'Cadencia clásica iv → V7', weight: 0.98 },
-          { chord: triads[0].chord, roman: triads[0].roman, reason: 'Cadencia plagal iv → i', weight: 0.86 },
-          { chord: triads[6].chord, roman: triads[6].roman, reason: 'Hacia bVII', weight: 0.80 },
-          { chord: triads[2].chord, roman: triads[2].roman, reason: 'Hacia relativo mayor', weight: 0.72 }
-        ];
-      case 7: // V / v
-        return [
-          { chord: triads[0].chord, roman: triads[0].roman, reason: 'Resolución a tónica (i)', weight: 1.0 },
-          { chord: triads[5].chord, roman: triads[5].roman, reason: 'Cadencia rota (bVI)', weight: 0.82 },
-          { chord: triads[3].chord, roman: triads[3].roman, reason: 'Retorno suave (iv)', weight: 0.65 },
-          { chord: palette.modalInterchange[2]?.chord || triads[0].chord, roman: 'I', reason: 'Picardia luminosa', weight: 0.55 }
-        ];
-      case 8: // bVI
-        return [
-          { chord: triads[6].chord, roman: triads[6].roman, reason: 'Ascenso bVI → bVII', weight: 0.94 },
-          { chord: domV7, roman: 'V7', reason: 'Cadencia andaluza bVI → V7', weight: 0.92 },
-          { chord: triads[2].chord, roman: triads[2].roman, reason: 'Hacia relativo bIII', weight: 0.82 },
-          { chord: triads[3].chord, roman: triads[3].roman, reason: 'Predominante iv', weight: 0.74 }
-        ];
-      case 10: // bVII
-        return [
-          { chord: triads[0].chord, roman: triads[0].roman, reason: 'Resolución modal bVII → i', weight: 0.95 },
-          { chord: triads[2].chord, roman: triads[2].roman, reason: 'Dominante del relativo bIII', weight: 0.88 },
-          { chord: triads[5].chord, roman: triads[5].roman, reason: 'Descenso i-bVII-bVI', weight: 0.84 },
-          { chord: domV7, roman: 'V7', reason: 'Tensión final', weight: 0.72 }
-        ];
-      default:
-        return [
-          { chord: triads[6].chord, roman: triads[6].roman, reason: 'Movimiento diatónico', weight: 0.9 },
-          { chord: domV7, roman: 'V7', reason: 'Hacia dominante', weight: 0.85 },
-          { chord: triads[3].chord, roman: triads[3].roman, reason: 'Subdominante', weight: 0.8 },
-          { chord: triads[0].chord, roman: triads[0].roman, reason: 'Tónica', weight: 0.75 }
-        ];
+    const v7Chord = palette.diatonicSevenths[4]?.chord || triads[4].chord;
+    const allCandidates = [...triads, ...palette.modalInterchange, ...palette.diatonicSevenths];
+
+    const resolveRuleChord = (toDegree: number, toQuality: string): { chord: string; roman: string } => {
+      if (toDegree === 7 && toQuality === 'dom7') {
+        return { chord: isMinor ? domV7 : v7Chord, roman: 'V7' };
+      }
+      const matchEntry = allCandidates.find(entry => {
+        const m = entry.chord.match(/^([A-G][#b]?)(.*)$/);
+        if (!m) return false;
+        const pc = NOTE_TO_PC[m[1]];
+        if (pc === undefined || ((pc - rootIndex + 12) % 12) !== toDegree) return false;
+        const suf = m[2];
+        if (toQuality === 'minor') return suf === 'm' || suf === 'm7';
+        if (toQuality === 'major') return suf === '' || suf === 'maj7' || suf === '7';
+        if (toQuality === 'dim') return suf === 'dim' || suf === 'm7b5' || suf === 'dim7';
+        return true;
+      });
+      if (matchEntry) {
+        return { chord: matchEntry.chord, roman: matchEntry.roman };
+      }
+      const note = noteAtInterval(rootIndex, toDegree, preference);
+      const qSuffix = toQuality === 'minor' ? 'm' : toQuality === 'dom7' ? '7' : toQuality === 'dim' ? 'dim' : '';
+      return { chord: `${note}${qSuffix}`, roman: note };
+    };
+
+    const mapped: ChordSuggestion[] = [];
+    const seen = new Set<string>();
+    for (const rule of sharedRules) {
+      const resolved = resolveRuleChord(rule.toDegree, rule.toQuality);
+      if (seen.has(resolved.chord)) continue;
+      seen.add(resolved.chord);
+      mapped.push({
+        chord: resolved.chord,
+        roman: resolved.roman,
+        reason: rule.reason,
+        weight: Number(Math.min(1, Math.max(0.5, 0.55 + rule.weight * 0.45)).toFixed(2))
+      });
+      if (mapped.length >= 4) break;
+    }
+    if (mapped.length >= 3) {
+      return mapped.sort((a, b) => b.weight - a.weight);
     }
   }
 
-  // Major key transitions (0=I, 2=ii, 4=iii, 5=IV, 7=V, 9=vi, 11=vii°)
-  const v7Chord = palette.diatonicSevenths[4]?.chord || triads[4].chord;
-  switch (degree) {
-    case 0: // I
-      return [
-        { chord: triads[4].chord, roman: triads[4].roman, reason: 'Hacia dominante (V)', weight: 0.95 },
-        { chord: triads[3].chord, roman: triads[3].roman, reason: 'Hacia subdominante (IV)', weight: 0.92 },
-        { chord: triads[5].chord, roman: triads[5].roman, reason: 'Relativo menor (vi)', weight: 0.88 },
-        { chord: triads[1].chord, roman: triads[1].roman, reason: 'Preparación jazz/pop (ii)', weight: 0.76 }
-      ];
-    case 2: // ii
-      return [
-        { chord: v7Chord, roman: 'V7', reason: 'Cadencia ii → V7', weight: 0.98 },
-        { chord: triads[4].chord, roman: triads[4].roman, reason: 'Dominante V', weight: 0.92 },
-        { chord: triads[3].chord, roman: triads[3].roman, reason: 'Subdominante IV', weight: 0.72 },
-        { chord: triads[0].chord, roman: triads[0].roman, reason: 'Retorno directo a I', weight: 0.65 }
-      ];
-    case 5: // IV
-      return [
-        { chord: triads[4].chord, roman: triads[4].roman, reason: 'Cadencia auténtica IV → V', weight: 0.96 },
-        { chord: triads[0].chord, roman: triads[0].roman, reason: 'Cadencia plagal IV → I', weight: 0.88 },
-        { chord: palette.modalInterchange[0]?.chord || `${noteAtInterval(rootIndex, 5, preference)}m`, roman: 'iv', reason: 'Nostalgia IV → iv', weight: 0.82 },
-        { chord: triads[1].chord, roman: triads[1].roman, reason: 'Prolongación ii', weight: 0.74 }
-      ];
-    case 7: // V
-      return [
-        { chord: triads[0].chord, roman: triads[0].roman, reason: 'Resolución auténtica V → I', weight: 1.0 },
-        { chord: triads[5].chord, roman: triads[5].roman, reason: 'Cadencia rota V → vi', weight: 0.86 },
-        { chord: triads[3].chord, roman: triads[3].roman, reason: 'V → IV (rock/folk)', weight: 0.72 },
-        { chord: palette.modalInterchange[1]?.chord || triads[3].chord, roman: 'bVII', reason: 'Giro modal', weight: 0.58 }
-      ];
-    case 9: // vi
-      return [
-        { chord: triads[3].chord, roman: triads[3].roman, reason: 'Progresión pop vi → IV', weight: 0.96 },
-        { chord: triads[1].chord, roman: triads[1].roman, reason: 'Círculo de quintas vi → ii', weight: 0.88 },
-        { chord: triads[4].chord, roman: triads[4].roman, reason: 'Hacia dominante V', weight: 0.82 },
-        { chord: triads[0].chord, roman: triads[0].roman, reason: 'Retorno a I', weight: 0.72 }
-      ];
-    default:
-      return [
-        { chord: triads[3].chord, roman: triads[3].roman, reason: 'Subdominante IV', weight: 0.9 },
-        { chord: triads[4].chord, roman: triads[4].roman, reason: 'Dominante V', weight: 0.85 },
-        { chord: triads[5].chord, roman: triads[5].roman, reason: 'Relativo vi', weight: 0.8 },
-        { chord: triads[0].chord, roman: triads[0].roman, reason: 'Tónica I', weight: 0.75 }
-      ];
-  }
+  return [
+    { chord: triads[isMinor ? 6 : 3].chord, roman: triads[isMinor ? 6 : 3].roman, reason: isMinor ? 'Movimiento diatónico' : 'Subdominante IV', weight: 0.9 },
+    { chord: isMinor ? (palette.secondaryDominants[0]?.chord || triads[4].chord) : triads[4].chord, roman: isMinor ? 'V7' : triads[4].roman, reason: isMinor ? 'Hacia dominante' : 'Dominante V', weight: 0.85 },
+    { chord: triads[isMinor ? 3 : 5].chord, roman: triads[isMinor ? 3 : 5].roman, reason: isMinor ? 'Subdominante' : 'Relativo vi', weight: 0.8 },
+    { chord: triads[0].chord, roman: triads[0].roman, reason: isMinor ? 'Tónica' : 'Tónica I', weight: 0.75 }
+  ];
 }
 
 /**

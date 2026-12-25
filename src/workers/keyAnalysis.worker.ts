@@ -26,6 +26,22 @@ import {
   recognizeChordsWithViterbi,
   smoothChordsWithViterbi
 } from '../lib/audio/chords';
+import {
+  HpcpFrame,
+  computeHpcpClarityWeight,
+  foldHpcpTo12Bins,
+  poolHpcpFramesWithStats
+} from '../lib/audio/hpcpPooling';
+import {
+  applyHpssToSpectrogram,
+  applyVocalPresenceAttenuationInPlace
+} from '../lib/audio/hpssVocalSuppression';
+import {
+  DetectedMode,
+  LocalKeySegment,
+  detectLocalKeysTimeline,
+  detectModeAndKeyFromChroma
+} from '../lib/audio/keyDetection';
 import { estimateDetuningCents } from '../lib/audio/tuning';
 import { resolveAppUrl } from '../utils/appUrl';
 
@@ -35,19 +51,25 @@ export interface ChordSegment {
   chord: string;
   confidence: number;
   strength?: number;
+  section?: string;
   lowestMidi?: number;
   centroidMidi?: number;
   suggestedBaseFret?: number;
   inversion?: 'root' | '1st' | '2nd' | '3rd' | 'slash';
+  locked?: boolean;
+  editedByUser?: boolean;
+  candidates?: Array<{ chord: string; score: number }>;
 }
 
 export interface KeyAnalysis {
   key: string;
   scale: 'major' | 'minor';
+  mode?: DetectedMode;
   confidence: number;
   chroma: number[];
   algorithm: string;
   chords?: ChordSegment[];
+  localKeys?: LocalKeySegment[];
   detuningCents?: number;
   referenceA4Hz?: number;
 }
@@ -55,6 +77,10 @@ export interface KeyAnalysis {
 export interface KeyWorkerRequest {
   id: string;
   channelData: Float32Array;
+  /** Optional Mid/Side vocal-suppressed accompaniment signal (keeps mono <220 Hz intact). */
+  harmonicChannelData?: Float32Array;
+  /** True when stereo Mid/Side vocal suppression was applied on harmonicChannelData. */
+  sideSuppressionApplied?: boolean;
   sampleRate: number;
   beats?: number[];
   tempo?: number;
@@ -135,7 +161,12 @@ async function getEssentia(): Promise<any> {
  * Computes the 12-bin Harmonic Pitch Class Profile (HPCP / Chromagram)
  * averaged over key harmonic sections of the audio.
  */
-function computeAverageHpcp(essentia: any, signal: Float32Array): number[] {
+function computeAverageHpcp(
+  essentia: any,
+  signal: Float32Array,
+  sampleRate: number = 44100,
+  referenceFrequency: number = 440
+): number[] {
   const frameSize = 4096;
   const hopSize = 4096;
   const totalFrames = Math.floor((signal.length - frameSize) / hopSize);
@@ -147,11 +178,14 @@ function computeAverageHpcp(essentia: any, signal: Float32Array): number[] {
   const maxFramesToAnalyze = 60;
   const step = Math.max(1, Math.floor(totalFrames / maxFramesToAnalyze));
   const avgChroma = new Float32Array(12);
-  let validFrames = 0;
+  let totalWeight = 0;
 
   for (let f = 0; f < totalFrames; f += step) {
     const start = f * hopSize;
     const slice = signal.subarray(start, start + frameSize);
+    const rms = computeFrameRms(slice);
+    if (rms < 0.006) continue;
+
     let frameVec: any = null;
     let win: any = null;
     let spec: any = null;
@@ -160,17 +194,35 @@ function computeAverageHpcp(essentia: any, signal: Float32Array): number[] {
 
     try {
       frameVec = essentia.arrayToVector(slice);
-      win = essentia.Windowing(frameVec);
+      win = essentia.Windowing(frameVec, true, frameSize, 'hann');
       spec = essentia.Spectrum(win.frame);
-      peaks = essentia.SpectralPeaks(spec.spectrum);
+      peaks = essentia.SpectralPeaks(spec.spectrum, 0.0005, 5000, 60, 40, 'magnitude', sampleRate);
 
       if (peaks.frequencies && peaks.frequencies.size() > 0) {
-        hpcpRes = essentia.HPCP(peaks.frequencies, peaks.magnitudes);
-        const chromaArr = essentia.vectorToArray(hpcpRes.hpcp);
+        hpcpRes = essentia.HPCP(
+          peaks.frequencies,
+          peaks.magnitudes,
+          true, // bandPreset
+          500,  // bandSplitFrequency
+          0,    // harmonics
+          5000, // maxFrequency
+          false, // maxShifted
+          40,   // minFrequency
+          false, // nonLinear
+          'unitMax', // normalized
+          referenceFrequency,
+          sampleRate,
+          36,   // size (36 bins folded cleanly to 12 for detuning robustness)
+          'squaredCosine',
+          1
+        );
+        const rawArr = essentia.vectorToArray(hpcpRes.hpcp);
+        const chromaArr = foldHpcpTo12Bins(rawArr, { rotateFromA: true, normalize: true });
+        const weight = Math.max(0.05, computeHpcpClarityWeight(chromaArr, rms));
         for (let i = 0; i < 12; i++) {
-          avgChroma[i] += chromaArr[i] || 0;
+          avgChroma[i] += chromaArr[i] * weight;
         }
-        validFrames++;
+        totalWeight += weight;
       }
     } catch {
       // Ignore individual frame errors
@@ -184,10 +236,10 @@ function computeAverageHpcp(essentia: any, signal: Float32Array): number[] {
     }
   }
 
-  if (validFrames > 0) {
+  if (totalWeight > 0) {
     let maxVal = 0;
     for (let i = 0; i < 12; i++) {
-      avgChroma[i] /= validFrames;
+      avgChroma[i] /= totalWeight;
       if (avgChroma[i] > maxVal) maxVal = avgChroma[i];
     }
     if (maxVal > 0) {
@@ -198,6 +250,205 @@ function computeAverageHpcp(essentia: any, signal: Float32Array): number[] {
   }
 
   return Array.from(avgChroma);
+}
+
+function computeFrameRms(slice: Float32Array): number {
+  let sumSq = 0;
+  for (let i = 0; i < slice.length; i++) {
+    const s = slice[i];
+    sumSq += s * s;
+  }
+  return slice.length > 0 ? Math.sqrt(sumSq / slice.length) : 0;
+}
+
+/**
+ * Extracts continuous frame-level 36->12 HPCP vectors (aligned to C=0..B=11) using a
+ * 2-pass pipeline (Paso 7 + Paso 8):
+ *   Pass 1: STFT magnitude frames (up to ~5.2 kHz) via Essentia Windowing + Spectrum.
+ *   Pass 1.5: Lightweight 2D HPSS Wiener soft masking + vocal-presence band (800-2400 Hz)
+ *             attenuation during modulated singing phrases.
+ *   Pass 2: SpectralPeaks + 36->12 HPCP extraction (rotated A=0 -> C=0) with clarity weighting.
+ */
+function extractContinuousHpcpFrames(
+  essentia: any,
+  signal: Float32Array,
+  sampleRate: number,
+  referenceFrequency: number = 440,
+  frameSize: number = 4096,
+  hopSize: number = 2048
+): { frames: HpcpFrame[]; hpssApplied: boolean; vocalAttenuatedFrames: number } {
+  const totalFrames = Math.floor((signal.length - frameSize) / hopSize) + 1;
+  if (totalFrames <= 0) {
+    return { frames: [], hpssApplied: false, vocalAttenuatedFrames: 0 };
+  }
+
+  const frameDurationSec = frameSize / sampleRate;
+  const hopDurationSec = hopSize / sampleRate;
+  const fullSpecSize = Math.floor(frameSize / 2) + 1;
+  const hzPerBin = sampleRate / frameSize;
+  const maxBin = Math.min(fullSpecSize, Math.ceil(5200 / hzPerBin) + 2);
+
+  // Pass 1: Extract compact STFT magnitudes (0..~5.2 kHz) & RMS per frame
+  const rawMagnitudes: Float32Array[] = new Array(totalFrames);
+  const frameRms = new Float32Array(totalFrames);
+  let activeFrames = 0;
+
+  for (let f = 0; f < totalFrames; f++) {
+    const startSample = f * hopSize;
+    const slice = signal.subarray(startSample, startSample + frameSize);
+    const rms = computeFrameRms(slice);
+    frameRms[f] = rms;
+
+    if (rms < 0.006) {
+      rawMagnitudes[f] = new Float32Array(maxBin);
+      continue;
+    }
+
+    activeFrames++;
+    let frameVec: any = null;
+    let win: any = null;
+    let spec: any = null;
+    const compactSpec = new Float32Array(maxBin);
+
+    try {
+      frameVec = essentia.arrayToVector(slice);
+      win = essentia.Windowing(frameVec, true, frameSize, 'hann');
+      spec = essentia.Spectrum(win.frame);
+      const specArr = essentia.vectorToArray(spec.spectrum);
+      const copyLen = Math.min(maxBin, specArr.length);
+      for (let k = 0; k < copyLen; k++) {
+        compactSpec[k] = specArr[k];
+      }
+    } catch {
+      // Leave compactSpec zeroed on individual frame error
+    } finally {
+      if (frameVec?.delete) frameVec.delete();
+      if (win?.frame?.delete) win.frame.delete();
+      if (spec?.spectrum?.delete) spec.spectrum.delete();
+    }
+
+    rawMagnitudes[f] = compactSpec;
+  }
+
+  if (activeFrames === 0) {
+    return { frames: [], hpssApplied: false, vocalAttenuatedFrames: 0 };
+  }
+
+  // Pass 1.5: 2D HPSS Wiener soft masking + dynamic vocal-presence attenuation (800-2400 Hz)
+  let filteredMagnitudes = rawMagnitudes;
+  let hpssApplied = false;
+  let vocalAttenuatedFrames = 0;
+
+  try {
+    const hpssResult = applyHpssToSpectrogram(rawMagnitudes, {
+      timeKernelSize: 11,
+      freqKernelSize: 11,
+      wienerPower: 2,
+      maskFloor: 0.05,
+      maxBin
+    });
+    filteredMagnitudes = hpssResult.harmonicMagnitudes;
+    hpssApplied = hpssResult.frameCount >= 3;
+
+    const vocalResult = applyVocalPresenceAttenuationInPlace(filteredMagnitudes, {
+      sampleRate,
+      fftSize: frameSize,
+      minGain: 0.42
+    });
+    vocalAttenuatedFrames = vocalResult.attenuatedFrames;
+  } catch (hpssErr) {
+    console.warn('HPSS/vocal attenuation warning, using raw magnitudes:', hpssErr);
+  }
+
+  // Pass 2: SpectralPeaks + 36->12 HPCP over harmonic-filtered spectra
+  const frames: HpcpFrame[] = [];
+  const paddedSpec = new Float32Array(fullSpecSize);
+
+  for (let f = 0; f < totalFrames; f++) {
+    const rms = frameRms[f];
+    const startTime = f * hopDurationSec;
+    const endTime = startTime + frameDurationSec;
+
+    if (rms < 0.006) {
+      frames.push({
+        startTime,
+        endTime,
+        hpcp: new Array<number>(12).fill(0),
+        rms,
+        clarity: 0
+      });
+      continue;
+    }
+
+    const harmSpec = filteredMagnitudes[f];
+    paddedSpec.fill(0);
+    paddedSpec.set(harmSpec.subarray(0, Math.min(maxBin, fullSpecSize)));
+
+    let specVec: any = null;
+    let peaks: any = null;
+    let hpcpRes: any = null;
+
+    try {
+      specVec = essentia.arrayToVector(paddedSpec);
+      peaks = essentia.SpectralPeaks(specVec, 0.0005, 5000, 60, 40, 'magnitude', sampleRate);
+
+      if (peaks.frequencies && peaks.frequencies.size() > 0) {
+        hpcpRes = essentia.HPCP(
+          peaks.frequencies,
+          peaks.magnitudes,
+          true, // bandPreset
+          500,  // bandSplitFrequency
+          0,    // harmonics
+          5000, // maxFrequency
+          false, // maxShifted
+          40,   // minFrequency
+          false, // nonLinear
+          'unitMax', // normalized
+          referenceFrequency,
+          sampleRate,
+          36,   // 36 bins folded to 12 for slight detuning/vibrato resilience
+          'squaredCosine',
+          1
+        );
+        const rawArr = essentia.vectorToArray(hpcpRes.hpcp);
+        const hpcp = foldHpcpTo12Bins(rawArr, { rotateFromA: true, normalize: true });
+        const clarity = computeHpcpClarityWeight(hpcp, rms);
+        frames.push({
+          startTime,
+          endTime,
+          hpcp,
+          rms,
+          clarity
+        });
+      }
+    } catch {
+      // Ignore individual frame extraction failures and keep pipeline resilient
+    } finally {
+      if (specVec?.delete) specVec.delete();
+      if (peaks?.frequencies?.delete) peaks.frequencies.delete();
+      if (peaks?.magnitudes?.delete) peaks.magnitudes.delete();
+      if (hpcpRes?.hpcp?.delete) hpcpRes.hpcp.delete();
+    }
+  }
+
+  return { frames, hpssApplied, vocalAttenuatedFrames };
+}
+
+function mapAlignedToWorkerSegments(aligned: Array<any>): ChordSegment[] {
+  return aligned.map(seg => ({
+    startTime: seg.startTime,
+    endTime: seg.endTime,
+    chord: seg.chord,
+    confidence: seg.confidence ?? 0.75,
+    strength: seg.strength ?? seg.confidence ?? 0.75,
+    lowestMidi: seg.lowestMidi,
+    centroidMidi: seg.centroidMidi,
+    suggestedBaseFret: seg.suggestedBaseFret,
+    inversion: seg.inversion,
+    ...(Array.isArray(seg.candidates) && seg.candidates.length > 0
+      ? { candidates: seg.candidates.slice(0, 3) }
+      : {})
+  }));
 }
 
 /**
@@ -279,7 +530,8 @@ function poolEssentiaFramesToBeatWindows(
  */
 function extractChordProgression(
   essentia: any,
-  signal: Float32Array,
+  monoSignal: Float32Array,
+  harmonicSignal: Float32Array,
   sampleRate: number,
   beats?: number[],
   keyContext?: KeyContext,
@@ -287,23 +539,28 @@ function extractChordProgression(
   tempo?: number,
   downbeats?: number[],
   meter?: string
-): ChordSegment[] {
-  const hopSize = signal.length > sampleRate * 75 ? 4096 : 2048;
+): {
+  chords: ChordSegment[];
+  usedContinuousHpcp: boolean;
+  hpssApplied: boolean;
+  localKeys: LocalKeySegment[];
+} {
+  const hopSize = monoSignal.length > sampleRate * 90 ? 4096 : 2048;
   const frameSize = 4096;
   const hopDurationSec = hopSize / sampleRate;
   const hasBeatGrid = Boolean(beats && beats.length >= 4);
 
-  // Use beat-synchronous triple-band chromagrams when beat grid is available;
-  // otherwise use onset-masked 1.5s windows (0.75s hop).
+  // Use original monoSignal for bass/low-end & slash-chord chromagrams so mono fundamentals (<220 Hz)
+  // are never hollowed out by Mid/Side vocal suppression.
   const chromaHopSec = 0.75;
   const syncWindows: WindowedChroma[] = hasBeatGrid
-    ? computeBeatSynchronousChromagrams(signal, sampleRate, beats!, {
+    ? computeBeatSynchronousChromagrams(monoSignal, sampleRate, beats!, {
         downbeats,
         referenceA4Hz,
         suppressOnsets: true,
         onsetSilenceWindowMs: 70
       })
-    : computeWindowedChromagrams(signal, sampleRate, {
+    : computeWindowedChromagrams(monoSignal, sampleRate, {
         windowDurationSec: 1.5,
         hopDurationSec: chromaHopSec,
         dualBand: true,
@@ -313,6 +570,75 @@ function extractChordProgression(
         referenceA4Hz
       });
 
+  // Paso 10: Estimate time-varying local keys/modes across the ENTIRE song (20s window / 10s hop, 9s hysteresis)
+  let localKeys = detectLocalKeysTimeline(syncWindows, {
+    windowDurationSec: 20,
+    hopDurationSec: 10,
+    minSegmentDurationSec: 9
+  });
+
+  // PRIMARY PATH (Paso 7 + Paso 8 + Paso 10): Extract continuous 36->12 HPCP vectors per frame
+  // over the HPSS + vocal-attenuated harmonic accompaniment signal, pool onto beat windows
+  // weighted by harmonic clarity + RMS (attack-trimmed), and decode via recognizeChordsWithViterbi.
+  if (syncWindows.length > 0) {
+    try {
+      const { frames: hpcpFrames, hpssApplied } = extractContinuousHpcpFrames(
+        essentia,
+        harmonicSignal,
+        sampleRate,
+        referenceA4Hz,
+        frameSize,
+        hopSize
+      );
+
+      if (hpcpFrames.length > 0) {
+        const pooled = poolHpcpFramesWithStats(syncWindows, hpcpFrames, {
+          attackTrimRatio: 0.12,
+          maxAttackTrimSec: 0.04,
+          minTrimDurationSec: 0.28,
+          hpcpWeight: 0.80
+        });
+
+        // Re-estimate localKeys over the cleaner HPSS-pooled HPCP windows!
+        const hpcpLocalKeys = detectLocalKeysTimeline(pooled.windows, {
+          windowDurationSec: 20,
+          hopDurationSec: 10,
+          minSegmentDurationSec: 9
+        });
+        if (hpcpLocalKeys.length > 0) {
+          localKeys = hpcpLocalKeys;
+        }
+
+        if (pooled.coveredWindows >= Math.min(2, syncWindows.length) && pooled.coverageRatio >= 0.45) {
+          const decoded = recognizeChordsWithViterbi(pooled.windows, {
+            keyContext,
+            localKeys: localKeys.length > 1 || (localKeys[0]?.mode && localKeys[0].mode !== keyContext?.scale)
+              ? localKeys
+              : undefined,
+            minDurationSec: tempo ? undefined : 0.9,
+            detectedTempo: tempo,
+            beats,
+            downbeats,
+            meter,
+            enableSlashChords: true
+          });
+          const aligned = alignChordsToBeats(decoded, beats, undefined, downbeats);
+          if (aligned.length > 0) {
+            return {
+              chords: mapAlignedToWorkerSegments(aligned),
+              usedContinuousHpcp: true,
+              hpssApplied,
+              localKeys
+            };
+          }
+        }
+      }
+    } catch (hpcpErr) {
+      console.warn('Continuous HPCP Viterbi warning, falling back to TonalExtractor:', hpcpErr);
+    }
+  }
+
+  // FALLBACK PATH: Legacy TonalExtractor frame progression + Viterbi smoothing
   const lookupChromaWindow = (timeSec: number) => {
     if (syncWindows.length === 0) return undefined;
     const idx = Math.max(0, Math.min(syncWindows.length - 1, Math.round(timeSec / chromaHopSec)));
@@ -323,7 +649,7 @@ function extractChordProgression(
   let tonalRes: any = null;
 
   try {
-    audioVec = essentia.arrayToVector(signal);
+    audioVec = essentia.arrayToVector(harmonicSignal);
     tonalRes = essentia.TonalExtractor(audioVec, frameSize, hopSize, referenceA4Hz);
 
     const progression = tonalRes.chords_progression;
@@ -340,17 +666,12 @@ function extractChordProgression(
         meter,
         enableSlashChords: true
       });
-      return alignChordsToBeats(fallback, beats, undefined, downbeats).map(s => ({
-        startTime: s.startTime,
-        endTime: s.endTime,
-        chord: s.chord,
-        confidence: s.confidence ?? 0.75,
-        strength: s.confidence ?? 0.75,
-        lowestMidi: s.lowestMidi,
-        centroidMidi: s.centroidMidi,
-        suggestedBaseFret: s.suggestedBaseFret,
-        inversion: s.inversion
-      }));
+      return {
+        chords: mapAlignedToWorkerSegments(alignChordsToBeats(fallback, beats, undefined, downbeats)),
+        usedContinuousHpcp: false,
+        hpssApplied: false,
+        localKeys
+      };
     }
 
     let rawFrames: RawChordFrame[];
@@ -385,9 +706,10 @@ function extractChordProgression(
       }
     }
 
-    // Contextual Key-Weighted & Metric-Aware Viterbi smoothing + slash chord stabilization
+    // Contextual Key-Weighted & Metric-Aware Viterbi smoothing + local key modulation curve
     const viterbiSegments = smoothChordsWithViterbi(rawFrames, {
       keyContext,
+      localKeys: localKeys.length > 1 ? localKeys : undefined,
       hopDurationSec: hasBeatGrid ? undefined : hopDurationSec,
       minDurationSec: tempo ? undefined : 0.9,
       detectedTempo: tempo,
@@ -398,22 +720,18 @@ function extractChordProgression(
     });
 
     const aligned = alignChordsToBeats(viterbiSegments, beats, undefined, downbeats);
-    return aligned.map(seg => ({
-      startTime: seg.startTime,
-      endTime: seg.endTime,
-      chord: seg.chord,
-      confidence: seg.confidence ?? 0.75,
-      strength: seg.confidence ?? 0.75,
-      lowestMidi: seg.lowestMidi,
-      centroidMidi: seg.centroidMidi,
-      suggestedBaseFret: seg.suggestedBaseFret,
-      inversion: seg.inversion
-    }));
+    return {
+      chords: mapAlignedToWorkerSegments(aligned),
+      usedContinuousHpcp: false,
+      hpssApplied: false,
+      localKeys
+    };
   } catch (err) {
     console.warn('Essentia continuous chord detection warning:', err);
     if (syncWindows.length > 0) {
       const fallback = recognizeChordsWithViterbi(syncWindows, {
         keyContext,
+        localKeys: localKeys.length > 1 ? localKeys : undefined,
         minDurationSec: tempo ? undefined : 0.9,
         detectedTempo: tempo,
         beats,
@@ -421,19 +739,14 @@ function extractChordProgression(
         meter,
         enableSlashChords: true
       });
-      return alignChordsToBeats(fallback, beats, undefined, downbeats).map(s => ({
-        startTime: s.startTime,
-        endTime: s.endTime,
-        chord: s.chord,
-        confidence: s.confidence ?? 0.75,
-        strength: s.confidence ?? 0.75,
-        lowestMidi: s.lowestMidi,
-        centroidMidi: s.centroidMidi,
-        suggestedBaseFret: s.suggestedBaseFret,
-        inversion: s.inversion
-      }));
+      return {
+        chords: mapAlignedToWorkerSegments(alignChordsToBeats(fallback, beats, undefined, downbeats)),
+        usedContinuousHpcp: false,
+        hpssApplied: false,
+        localKeys
+      };
     }
-    return [];
+    return { chords: [], usedContinuousHpcp: false, hpssApplied: false, localKeys };
   } finally {
     if (tonalRes) {
       if (tonalRes.chords_progression?.delete) tonalRes.chords_progression.delete();
@@ -447,21 +760,40 @@ function extractChordProgression(
 }
 
 self.onmessage = async (e: MessageEvent<KeyWorkerRequest>) => {
-  const { id, channelData, sampleRate, beats, tempo, downbeats, meter } = e.data;
+  const {
+    id,
+    channelData,
+    harmonicChannelData,
+    sideSuppressionApplied,
+    sampleRate,
+    beats,
+    tempo,
+    downbeats,
+    meter
+  } = e.data;
 
   try {
     const essentia = await getEssentia();
+    const harmonicSignal = harmonicChannelData ?? channelData;
 
     // 1. Sample representative audio (up to 45s) and detect musical Key & Scale FIRST
-    let processedSignal = channelData;
+    let processedSignal = harmonicSignal;
     const maxSamples = Math.floor(sampleRate * 45);
 
-    if (channelData.length > maxSamples) {
-      const startOffset = Math.floor(channelData.length * 0.1);
-      const endOffset = Math.min(channelData.length, startOffset + maxSamples);
-      processedSignal = channelData.subarray(startOffset, endOffset);
+    if (harmonicSignal.length > maxSamples) {
+      const startOffset = Math.floor(harmonicSignal.length * 0.1);
+      const endOffset = Math.min(harmonicSignal.length, startOffset + maxSamples);
+      processedSignal = harmonicSignal.subarray(startOffset, endOffset);
     }
 
+    // 1. Estimate tuning deviation relative to A4=440Hz FIRST so KeyExtractor, HPSS/HPCP,
+    //    and TonalExtractor all compensate when |detuning| >= 12 cents.
+    const detuning = estimateDetuningCents(processedSignal, sampleRate);
+    const calibratedA4 = detuning.confidence >= 0.35 ? detuning.referenceA4Hz : 440;
+    const essentiaTuningHz =
+      detuning.confidence >= 0.35 && Math.abs(detuning.cents) >= 12 ? calibratedA4 : 440;
+
+    // 1.5 Detect musical Key & Scale with tuning compensation
     const audioVec = essentia.arrayToVector(processedSignal);
     let keyResult: any = null;
 
@@ -477,7 +809,9 @@ self.onmessage = async (e: MessageEvent<KeyWorkerRequest>) => {
         25,   // minFrequency
         0.2,  // pcpThreshold
         'bgate', // profileType
-        sampleRate
+        sampleRate,
+        0.0001, // spectralPeaksThreshold
+        essentiaTuningHz // tuningFrequency
       );
     } finally {
       if (audioVec?.delete) audioVec.delete();
@@ -491,38 +825,51 @@ self.onmessage = async (e: MessageEvent<KeyWorkerRequest>) => {
       keyResult.scale === 'minor' || keyResult.scale === 'min' ? 'minor' : 'major';
     const keyConfidence = Number(Math.min(1, Math.max(0, keyResult.strength || 0.75)).toFixed(2));
 
-    // 1.5 Estimate tuning deviation relative to A4=440Hz for acoustic demos
-    const detuning = estimateDetuningCents(processedSignal, sampleRate);
-    const calibratedA4 = detuning.confidence >= 0.35 ? detuning.referenceA4Hz : 440;
-
-    // 2. Continuous chord progression with Beat-Synchronous / Metric-Aware Viterbi & Slash Chords
+    // 2. Continuous chord progression with HPSS + Mid/Side vocal suppression + Metric Viterbi
     const keyContext: KeyContext = {
       key: keyResult.key,
       scale,
       confidence: keyConfidence
     };
-    const chords = extractChordProgression(
+    const { chords, usedContinuousHpcp, hpssApplied, localKeys } = extractChordProgression(
       essentia,
       channelData,
+      harmonicSignal,
       sampleRate,
       beats,
       keyContext,
-      calibratedA4,
+      essentiaTuningHz,
       tempo,
       downbeats,
       meter
     );
 
-    // 3. Compute averaged 12-bin chromagram profile
-    const chroma = computeAverageHpcp(essentia, processedSignal);
+    // 3. Compute averaged 12-bin chromagram profile with tuning compensation & modal classification
+    const chroma = computeAverageHpcp(essentia, processedSignal, sampleRate, essentiaTuningHz);
+    const modalEstimate = detectModeAndKeyFromChroma(chroma);
+    const detectedMode: DetectedMode =
+      modalEstimate.root === keyResult.key && modalEstimate.scale === scale
+        ? modalEstimate.mode
+        : scale;
+
+    const tags = [
+      'KeyExtractor',
+      ...(hpssApplied ? ['HPSS'] : []),
+      ...(sideSuppressionApplied ? ['Mid/Side'] : []),
+      ...(localKeys.length > 1 || detectedMode !== scale ? ['Modal/LocalKeys'] : []),
+      usedContinuousHpcp ? 'Continuous 36→12 HPCP' : 'TonalExtractor Fallback',
+      'Beat-Sync Functional Viterbi'
+    ];
 
     const result: KeyAnalysis = {
       key: keyResult.key,
       scale,
+      mode: detectedMode,
       confidence: keyConfidence,
       chroma,
-      algorithm: 'Essentia.js (KeyExtractor + Beat-Sync Metric Viterbi + Dual-Band Slash Chords)',
+      algorithm: `Essentia.js (${tags.join(' + ')})`,
       chords,
+      localKeys,
       detuningCents: detuning.cents,
       referenceA4Hz: calibratedA4
     };

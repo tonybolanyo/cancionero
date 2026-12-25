@@ -291,3 +291,169 @@ export function detectPitchYIN(
     clarity
   };
 }
+
+export interface TuningInferenceOptions {
+  lowestMidis?: number[];
+  bassFrequenciesHz?: number[];
+  referenceA4Hz?: number;
+  tuningHint?: string;
+}
+
+export interface TuningInferenceResult {
+  tuning: string;
+  lowestMidiP5?: number;
+  inferred: boolean;
+  confidence: number;
+}
+
+function percentileSorted(sorted: number[], p: number): number | undefined {
+  if (sorted.length === 0) return undefined;
+  const idx = Math.max(0, Math.min(sorted.length - 1, Math.floor((sorted.length - 1) * p)));
+  return sorted[idx];
+}
+
+/**
+ * Infers alternate guitar tuning (Drop D, Half-step down Eb, or author tuningHint)
+ * from the 5th-percentile lowest detected MIDI pitch and sustained low-string hits.
+ */
+export function inferGuitarTuning(options: TuningInferenceOptions): TuningInferenceResult {
+  const refA4 = options.referenceA4Hz && options.referenceA4Hz > 0 ? options.referenceA4Hz : 440;
+  const midiSamples: number[] = [];
+
+  if (Array.isArray(options.lowestMidis)) {
+    for (const m of options.lowestMidis) {
+      if (Number.isFinite(m) && m >= 28 && m <= 76) {
+        midiSamples.push(Math.round(m));
+      }
+    }
+  }
+  if (Array.isArray(options.bassFrequenciesHz)) {
+    for (const hz of options.bassFrequenciesHz) {
+      if (Number.isFinite(hz) && hz >= 55 && hz <= 330) {
+        midiSamples.push(Math.round(69 + 12 * Math.log2(hz / refA4)));
+      }
+    }
+  }
+
+  midiSamples.sort((a, b) => a - b);
+  const p5 = percentileSorted(midiSamples, 0.05);
+  const hint = (options.tuningHint || '').trim();
+  const normalizedHint = hint.toLowerCase();
+
+  const countMidi = (target: number) => midiSamples.filter(m => m === target).length;
+  const minSampleThreshold = midiSamples.length >= 6 ? 2 : 1;
+
+  const d2Count = countMidi(38);   // D2 (~73.4 Hz)
+  const eb2Count = countMidi(39);  // D#2 / Eb2 (~77.8 Hz)
+  const cSharp2Count = countMidi(37); // C#2 / Db2 (~69.3 Hz)
+
+  // If author explicitly configured an alternate tuning and audio doesn't strongly contradict it
+  if (hint && !normalizedHint.includes('estándar') && !normalizedHint.includes('standard')) {
+    return {
+      tuning: hint,
+      lowestMidiP5: p5,
+      inferred: false,
+      confidence: 0.9
+    };
+  }
+
+  // Half-step down (Eb / D# standard): prominent Eb2 / C#2 low hits without standard open E2 floor
+  if (p5 !== undefined && p5 <= 39) {
+    if (cSharp2Count >= minSampleThreshold || (eb2Count >= minSampleThreshold && eb2Count >= d2Count)) {
+      return {
+        tuning: 'Medio tono abajo (Eb)',
+        lowestMidiP5: p5,
+        inferred: true,
+        confidence: Number(Math.min(0.95, 0.55 + (eb2Count + cSharp2Count) / Math.max(1, midiSamples.length)).toFixed(2))
+      };
+    }
+
+    // Drop D (DADGBE): sustained D2 (MIDI 38) below standard E2 (40)
+    if (d2Count >= minSampleThreshold) {
+      return {
+        tuning: 'Drop D (DADGBE)',
+        lowestMidiP5: p5,
+        inferred: true,
+        confidence: Number(Math.min(0.95, 0.55 + d2Count / Math.max(1, midiSamples.length)).toFixed(2))
+      };
+    }
+  }
+
+  return {
+    tuning: 'Estándar (EADGBE)',
+    lowestMidiP5: p5,
+    inferred: false,
+    confidence: midiSamples.length >= 4 ? 0.75 : 0.4
+  };
+}
+
+export interface CapoDetectionOptions {
+  chords: string[];
+  key: string;
+  lowestMidis?: number[];
+  preference?: 'sharps' | 'flats';
+  suggestCapoFn: (
+    chordsInSong: string[],
+    soundingKey: string,
+    preference?: 'sharps' | 'flats'
+  ) => Array<{
+    capoFret: number;
+    playedKey: string;
+    openChordRatio: number;
+    summary: string;
+  }>;
+}
+
+export interface CapoDetectionResult {
+  suggestedCapoFret: number;
+  playedKey: string;
+  openChordRatio: number;
+  summary: string;
+}
+
+/**
+ * Suggests a guitar capo fret (1..5) when the audio's 5th-percentile lowest MIDI
+ * stays at or above F2 (MIDI 41) and placing a capo turns >75% of unique chords
+ * into idiomatic open chord shapes.
+ */
+export function detectSuggestedCapoFret(options: CapoDetectionOptions): CapoDetectionResult | null {
+  const validMidis = (options.lowestMidis || [])
+    .filter(m => Number.isFinite(m) && m >= 28 && m <= 76)
+    .map(m => Math.round(m))
+    .sort((a, b) => a - b);
+
+  // If we have observed bass pitches and p5 drops to E2 (40) or lower, open low strings rule out capo 1+
+  const p5 = percentileSorted(validMidis, 0.05);
+  if (p5 === undefined || p5 < 41) {
+    return null;
+  }
+
+  const uniqueChords = Array.from(new Set(options.chords.filter(c => c && c !== 'N.C.')));
+  if (uniqueChords.length < 2) {
+    return null;
+  }
+
+  const suggestions = options.suggestCapoFn(uniqueChords, options.key, options.preference ?? 'sharps');
+  const openNoCapo = suggestions.find(s => s.capoFret === 0)?.openChordRatio ?? 0;
+
+  // Prefer lowest fret 1..5 meeting >75% open shapes with meaningful ergonomic gain over fret 0
+  const candidates = suggestions
+    .filter(s => s.capoFret >= 1 && s.capoFret <= 5 && s.openChordRatio > 0.75)
+    .filter(s => s.openChordRatio > openNoCapo + 0.05 || (openNoCapo < 0.75 && s.openChordRatio > 0.75))
+    .sort((a, b) => {
+      if (Math.abs(b.openChordRatio - a.openChordRatio) > 0.01) {
+        return b.openChordRatio - a.openChordRatio;
+      }
+      return a.capoFret - b.capoFret;
+    });
+
+  const best = candidates[0];
+  if (!best) return null;
+
+  return {
+    suggestedCapoFret: best.capoFret,
+    playedKey: best.playedKey,
+    openChordRatio: best.openChordRatio,
+    summary: best.summary
+  };
+}

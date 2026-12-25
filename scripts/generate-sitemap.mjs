@@ -65,7 +65,7 @@ function getSongs() {
     const today = new Date().toISOString().split('T')[0];
 
     return parsed
-      .filter((song) => song && song.id && song.status === 'published')
+      .filter((song) => song && song.id && (song.status === 'published' || song.status === 'private'))
       .map((song) => {
         const safeId = encodeURIComponent(String(song.id));
         const url = `https://${domain}${basePath}/cancion/${safeId}/`;

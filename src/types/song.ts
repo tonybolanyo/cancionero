@@ -1,44 +1,86 @@
 export type SongStatus = 'published' | 'draft' | 'private';
 
+/**
+ * Only `draft` songs are private to the author.
+ * Both `published` (commercial release with platform code) and `private` ("Inédita")
+ * are publicly visible.
+ */
+export function isPublicSongStatus(status?: SongStatus | string | null): boolean {
+  return status === 'published' || status === 'private';
+}
+
 export type SongViewMode = 'grid' | 'expanded' | 'compact';
+
+export interface ChordCandidate {
+  chord: string;
+  score: number;
+}
+
+export interface SavedChordSegment {
+  startTime: number;
+  endTime: number;
+  chord: string;
+  confidence?: number;
+  strength?: number;
+  section?: string;
+  lowestMidi?: number;
+  centroidMidi?: number;
+  suggestedBaseFret?: number;
+  inversion?: 'root' | '1st' | '2nd' | '3rd' | 'slash';
+  locked?: boolean;
+  editedByUser?: boolean;
+  candidates?: ChordCandidate[];
+}
+
+export interface SavedMusicalSection {
+  id: string;
+  type: 'Intro' | 'Estrofa' | 'Estribillo' | 'Puente' | 'Instrumental' | 'Outro';
+  label: string;
+  startTime: number;
+  endTime: number;
+  confidence: number;
+  avgRms: number;
+  repetitionGroup?: number;
+  isVocal?: boolean;
+  locked?: boolean;
+  editedByUser?: boolean;
+}
 
 export interface SavedAudioAnalysis {
   analyzedAt: string;
+  schemaVersion?: number;
+  pipelineTag?: string;
   source?: 'gemini_ai' | 'client_dsp' | 'essentia_wasm';
   tempo?: number;
   tempoConfidence?: number;
   tempoOffset?: number;
   rawTempo?: number;
+  alternativeTempos?: number[];
   key?: string;
   scale?: string;
   timeSignature?: string;
   tuning?: string;
   detuningCents?: number;
   referenceA4Hz?: number;
+  suggestedCapoFret?: number;
+  suggestedCapoKey?: string;
+  leadingSilenceSec?: number;
+  sourceTakeId?: string;
+  beats?: number[];
+  downbeats?: number[];
+  beatSaliences?: number[];
   durationSeconds?: number;
   chordProgression?: string;
-  chords?: Array<{
-    startTime: number;
-    endTime: number;
-    chord: string;
-    confidence?: number;
-    lowestMidi?: number;
-    centroidMidi?: number;
-    suggestedBaseFret?: number;
-    inversion?: 'root' | '1st' | '2nd' | '3rd' | 'slash';
-  }>;
-  sections?: Array<{
-    id: string;
-    type: 'Intro' | 'Estrofa' | 'Estribillo' | 'Puente' | 'Instrumental' | 'Outro';
-    label: string;
-    startTime: number;
-    endTime: number;
-    confidence: number;
-    avgRms: number;
-    repetitionGroup?: number;
-    isVocal?: boolean;
-  }>;
+  chords?: SavedChordSegment[];
+  sections?: SavedMusicalSection[];
   musicalNotes?: string;
+}
+
+export interface TakeSyncEntry {
+  lrc?: string;
+  audioAnalysis?: SavedAudioAnalysis;
+  offsetMs?: number;
+  leadingSilenceSec?: number;
 }
 
 export type AudioTakeCategory =
@@ -61,6 +103,7 @@ export interface AudioTake {
   isPrivateDemo?: boolean;
   mimeType?: string;
   durationSeconds?: number;
+  leadingSilenceSec?: number;
   notes?: string;
   createdAt: string;
 }
@@ -92,6 +135,7 @@ export interface Song {
   isPrivateDemo?: boolean; // True if audio is a private author demo
   audioTakes?: AudioTake[]; // Multiple labeled audio takes / demos
   primaryAudioTakeId?: string; // Selected primary take ID
+  takeSyncMap?: Record<string, TakeSyncEntry>; // Per-take isolated LRC, analysis, and offsetMs
   coverImage?: string;
   notes?: string; // Songwriting notes, history, instrumentation
   tags?: string[]; // Thematic tags e.g. 'acústico', 'en vivo', 'colaboración', 'maqueta'

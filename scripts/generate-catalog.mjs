@@ -250,20 +250,22 @@ function generateCatalog() {
       fs.rmSync(publicCatalogPath, { force: true });
     }
 
-    // Emit minified, privacy-safe public/catalog.public.json (published only, no drafts or inline DSP)
-    const publishedSongs = songs.filter((s) => s && s.status === 'published');
-    const publicCatalog = publishedSongs.map(toPublicSongEntry);
+    // Emit minified, privacy-safe public/catalog.public.json (published + inéditas, no drafts or inline DSP)
+    const publicSongs = songs.filter(
+      (s) => s && (s.status === 'published' || s.status === 'private')
+    );
+    const publicCatalog = publicSongs.map(toPublicSongEntry);
     const publicLitePath = path.join(publicDir, 'catalog.public.json');
     fs.writeFileSync(publicLitePath, JSON.stringify(publicCatalog));
 
-    // Emit on-demand public/analysis/<id>.json files for published songs with audioAnalysis
+    // Emit on-demand public/analysis/<id>.json files for public songs with audioAnalysis
     const analysisDir = path.join(publicDir, 'analysis');
     if (fs.existsSync(analysisDir)) {
       fs.rmSync(analysisDir, { recursive: true, force: true });
     }
     fs.mkdirSync(analysisDir, { recursive: true });
     let analysisFilesCount = 0;
-    for (const song of publishedSongs) {
+    for (const song of publicSongs) {
       if (song.id && song.audioAnalysis && typeof song.audioAnalysis === 'object') {
         const safeId = String(song.id).replace(/[^a-zA-Z0-9_-]/g, '');
         if (safeId && safeId === song.id) {
@@ -280,7 +282,7 @@ function generateCatalog() {
     const liteKb = Math.round(fs.statSync(publicLitePath).size / 1024);
     const derivedDurCount = publicCatalog.filter((s) => Boolean(s.duration)).length;
     console.log(
-      `✅ Generated public/catalog.public.json (${publicCatalog.length} published songs, ${liteKb} KB vs ${fullKb} KB full, ${derivedDurCount} with duration)`
+      `✅ Generated public/catalog.public.json (${publicCatalog.length} public songs [published + inéditas], ${liteKb} KB vs ${fullKb} KB full, ${derivedDurCount} with duration)`
     );
     console.log(`✅ Generated ${analysisFilesCount} on-demand analysis file(s) in public/analysis/`);
 

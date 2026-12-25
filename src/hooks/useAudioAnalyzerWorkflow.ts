@@ -2,7 +2,9 @@ import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { AudioAnalysisResult } from '../utils/webAudioAnalyzer';
 import { AudioAnalysisService } from '../services/audioAnalysisService';
 import { SavedAudioAnalysis } from '../types/song';
-import { TempoAnalysis, analyzeTempo, decodeAudioBuffer } from '../lib/audio/tempo';
+import { TempoAnalysis, analyzeTempo, arbitrateTempoBpm, decodeAudioBuffer } from '../lib/audio/tempo';
+import { buildVersionedAudioAnalysis } from '../lib/audio/analysisMerge';
+import { detectLeadingSilenceSeconds } from '../lib/audio/takeSync';
 import { BeatAnalysis, analyzeBeatsAndOnsets } from '../lib/audio/onsets';
 import { useKeyAnalysis } from './useKeyAnalysis';
 import { ChordSegment, exportChordsToJSON, exportChordsToCSV, downloadChordExport } from '../lib/audio/chords';
@@ -56,9 +58,11 @@ export interface UseAudioAnalyzerWorkflowParams {
   savedAudioAnalysis?: SavedAudioAnalysis;
   currentKey?: string;
   currentTempo?: string;
+  currentTuning?: string;
   currentAudioUrl?: string;
   onAudioFileSelected?: (file: File) => void;
   externalAudioFile?: File | null;
+  activeTakeId?: string;
   embedded?: boolean;
 }
 
@@ -67,9 +71,11 @@ export function useAudioAnalyzerWorkflow({
   savedAudioAnalysis,
   currentKey,
   currentTempo,
+  currentTuning,
   currentAudioUrl,
   onAudioFileSelected,
   externalAudioFile,
+  activeTakeId,
   embedded = false
 }: UseAudioAnalyzerWorkflowParams) {
   const [file, setFile] = useState<File | null>(null);
@@ -91,6 +97,9 @@ export function useAudioAnalyzerWorkflow({
   const [followActiveChord, setFollowActiveChord] = useState<boolean>(true);
   const [activeKpiEditor, setActiveKpiEditor] = useState<'key' | 'meter' | null>(null);
   const [manualKeyOverride, setManualKeyOverride] = useState<string | null>(null);
+  const [chordOverrides, setChordOverrides] = useState<
+    Record<string, { chord?: string; locked?: boolean; editedByUser?: boolean }>
+  >({});
 
   const exportMenuRef = useRef<HTMLDivElement>(null);
   const timelineContainerRef = useRef<HTMLDivElement>(null);
@@ -123,6 +132,9 @@ export function useAudioAnalyzerWorkflow({
   const [isAnalyzingBeats, setIsAnalyzingBeats] = useState<boolean>(false);
   const [currentTime, setCurrentTime] = useState<number>(0);
   const [duration, setDuration] = useState<number>(0);
+  const [leadingSilenceSec, setLeadingSilenceSec] = useState<number | undefined>(
+    savedAudioAnalysis?.leadingSilenceSec
+  );
 
   const {
     keyAnalysis,
@@ -356,11 +368,17 @@ export function useAudioAnalyzerWorkflow({
       ctx = audioContext;
       setDecodedAudioBuffer(audioBuffer);
       setDuration(audioBuffer.duration);
+      const detectedLeadingSilence = detectLeadingSilenceSeconds(audioBuffer);
+      setLeadingSilenceSec(detectedLeadingSilence);
 
       const minT = customMin ?? minTempo;
       const maxT = customMax ?? maxTempo;
 
-      const res = await analyzeTempo(audioBuffer, { minTempo: minT, maxTempo: maxT });
+      const rawRes = await analyzeTempo(audioBuffer, { minTempo: minT, maxTempo: maxT });
+      const res: TempoAnalysis =
+        rawRes.offset < detectedLeadingSilence
+          ? { ...rawRes, offset: detectedLeadingSilence }
+          : rawRes;
       setTempoAnalysis(res);
       setAnalysisResult((prev) =>
         prev
@@ -368,6 +386,7 @@ export function useAudioAnalyzerWorkflow({
               ...prev,
               tempo: res.bpm,
               tempoOffset: res.offset,
+              leadingSilenceSec: detectedLeadingSilence > 0 ? detectedLeadingSilence : undefined,
               rawTempo: res.tempo
             }
           : null
@@ -435,12 +454,15 @@ export function useAudioAnalyzerWorkflow({
     }
   };
 
+  const chordOverrideKey = (seg: { startTime: number; endTime: number }) =>
+    `${Math.round(seg.startTime * 100)}-${Math.round(seg.endTime * 100)}`;
+
   const effectiveChords = useMemo<ChordSegment[]>(() => {
+    let base: ChordSegment[] = [];
     if (keyAnalysis?.chords && keyAnalysis.chords.length > 0) {
-      return keyAnalysis.chords;
-    }
-    if (analysisResult?.chords && analysisResult.chords.length > 0) {
-      return analysisResult.chords.map((c, idx, arr) => {
+      base = keyAnalysis.chords;
+    } else if (analysisResult?.chords && analysisResult.chords.length > 0) {
+      base = analysisResult.chords.map((c, idx, arr) => {
         const start = typeof c.seconds === 'number' ? c.seconds : idx * 3.0;
         const nextStart = arr[idx + 1]?.seconds;
         const end = typeof nextStart === 'number' ? nextStart : start + 3.0;
@@ -455,12 +477,58 @@ export function useAudioAnalyzerWorkflow({
           ...(c.inversion !== undefined ? { inversion: c.inversion } : {})
         };
       });
+    } else if (savedAudioAnalysis?.chords && savedAudioAnalysis.chords.length > 0) {
+      base = savedAudioAnalysis.chords;
     }
-    if (savedAudioAnalysis?.chords && savedAudioAnalysis.chords.length > 0) {
-      return savedAudioAnalysis.chords;
-    }
-    return [];
-  }, [keyAnalysis?.chords, analysisResult?.chords, savedAudioAnalysis?.chords]);
+
+    if (base.length === 0) return [];
+    const overrideKeys = Object.keys(chordOverrides);
+    if (overrideKeys.length === 0) return base;
+
+    return base.map((seg) => {
+      const ov = chordOverrides[chordOverrideKey(seg)];
+      if (!ov) return seg;
+      return {
+        ...seg,
+        ...(ov.chord !== undefined ? { chord: ov.chord } : {}),
+        ...(ov.locked !== undefined ? { locked: ov.locked } : {}),
+        ...(ov.editedByUser !== undefined ? { editedByUser: ov.editedByUser } : {})
+      };
+    });
+  }, [keyAnalysis?.chords, analysisResult?.chords, savedAudioAnalysis?.chords, chordOverrides]);
+
+  const handleUpdateChordSegment = (
+    index: number,
+    newChord: string,
+    options?: { lock?: boolean }
+  ) => {
+    const seg = effectiveChords[index];
+    if (!seg || !newChord.trim()) return;
+    const key = chordOverrideKey(seg);
+    setChordOverrides((prev) => ({
+      ...prev,
+      [key]: {
+        ...prev[key],
+        chord: newChord.trim(),
+        locked: options?.lock ?? true,
+        editedByUser: true
+      }
+    }));
+  };
+
+  const handleToggleChordLock = (index: number) => {
+    const seg = effectiveChords[index];
+    if (!seg) return;
+    const key = chordOverrideKey(seg);
+    const nextLocked = !(seg.locked === true);
+    setChordOverrides((prev) => ({
+      ...prev,
+      [key]: {
+        ...prev[key],
+        locked: nextLocked
+      }
+    }));
+  };
 
   const effectiveSections = useMemo<MusicalSection[]>(() => {
     if (structureAnalysis?.sections && structureAnalysis.sections.length > 0) {
@@ -606,9 +674,11 @@ export function useAudioAnalyzerWorkflow({
     setStructureAnalysis(null);
     setIsAnalyzingStructure(false);
     setManualKeyOverride(null);
+    setChordOverrides({});
     setActiveKpiEditor(null);
     resetKeyAnalysis();
     setCurrentTime(0);
+    setLeadingSilenceSec(undefined);
     setLoopStart(null);
     setLoopEnd(null);
     if (playerRef.current) {
@@ -685,7 +755,9 @@ export function useAudioAnalyzerWorkflow({
     setMeterAnalysis(null);
     setStructureAnalysis(null);
     setManualKeyOverride(null);
+    setChordOverrides({});
     setActiveKpiEditor(null);
+    setLeadingSilenceSec(undefined);
     resetKeyAnalysis();
     if (audioRef.current) audioRef.current.pause();
   };
@@ -715,9 +787,13 @@ export function useAudioAnalyzerWorkflow({
     setProgressMessage('Preparando archivo...');
 
     try {
-      const result = await AudioAnalysisService.analyzeAudio(file, (_stage, msg) => {
-        setProgressMessage(msg);
-      });
+      const result = await AudioAnalysisService.analyzeAudio(
+        file,
+        (_stage, msg) => {
+          setProgressMessage(msg);
+        },
+        { tuningHint: currentTuning || savedAudioAnalysis?.tuning }
+      );
 
       setAnalysisResult(result);
       if (result.sections && result.sections.length > 0 && !structureAnalysis) {
@@ -828,17 +904,42 @@ export function useAudioAnalyzerWorkflow({
   const handleApplyAll = () => {
     if (!analysisResult && !tempoAnalysis && !keyAnalysis && !meterAnalysis && !savedAudioAnalysis) return;
 
-    const resolvedTempo: number = tempoAnalysis?.bpm || analysisResult?.tempo || savedAudioAnalysis?.tempo || 120;
+    const basePrimaryTempo: number =
+      tempoAnalysis?.bpm || analysisResult?.tempo || savedAudioAnalysis?.tempo || 120;
+    const tempoArb =
+      tempoAnalysis?.bpm && beatAnalysis?.tempo
+        ? arbitrateTempoBpm({
+            primaryBpm: tempoAnalysis.bpm,
+            secondaryBpm: beatAnalysis.tempo,
+            onsets: beatAnalysis.onsets,
+            beats: beatAnalysis.beats,
+            minBpm: 55,
+            maxBpm: 175
+          })
+        : null;
+    const resolvedTempo: number = tempoArb ? tempoArb.bpm : basePrimaryTempo;
+    const resolvedAlternativeTempos =
+      tempoArb?.alternativeTempos ??
+      analysisResult?.alternativeTempos ??
+      savedAudioAnalysis?.alternativeTempos;
     const resolvedKey: string = getEffectiveKey();
     const resolvedTimeSignature: string = meterAnalysis?.meter || analysisResult?.timeSignature || savedAudioAnalysis?.timeSignature || '4/4';
 
-    const completeAudioAnalysis: SavedAudioAnalysis = {
+    const rawNextAnalysis: SavedAudioAnalysis = {
       analyzedAt: new Date().toISOString(),
       source: analysisResult?.source || (keyAnalysis ? 'essentia_wasm' : savedAudioAnalysis?.source || 'client_dsp'),
       tempo: resolvedTempo,
-      tempoConfidence: tempoAnalysis ? 0.95 : analysisResult?.tempoConfidence ?? savedAudioAnalysis?.tempoConfidence,
+      tempoConfidence: tempoArb?.confidence ?? (tempoAnalysis ? 0.95 : analysisResult?.tempoConfidence ?? savedAudioAnalysis?.tempoConfidence),
       tempoOffset: tempoAnalysis?.offset ?? analysisResult?.tempoOffset ?? savedAudioAnalysis?.tempoOffset,
+      leadingSilenceSec:
+        leadingSilenceSec ??
+        analysisResult?.leadingSilenceSec ??
+        savedAudioAnalysis?.leadingSilenceSec,
+      sourceTakeId: activeTakeId || savedAudioAnalysis?.sourceTakeId,
       rawTempo: tempoAnalysis?.tempo ?? analysisResult?.rawTempo ?? savedAudioAnalysis?.rawTempo,
+      alternativeTempos: resolvedAlternativeTempos,
+      beats: beatAnalysis?.beats ?? analysisResult?.beats ?? savedAudioAnalysis?.beats,
+      downbeats: meterAnalysis?.downbeats ?? analysisResult?.downbeats ?? savedAudioAnalysis?.downbeats,
       key: resolvedKey,
       scale: manualKeyOverride
         ? (manualKeyOverride.endsWith('m') ? 'Menor' : 'Mayor')
@@ -851,12 +952,16 @@ export function useAudioAnalyzerWorkflow({
       tuning: analysisResult?.tuning || savedAudioAnalysis?.tuning || 'Estándar (EADGBE)',
       detuningCents: keyAnalysis?.detuningCents ?? analysisResult?.detuningCents ?? savedAudioAnalysis?.detuningCents,
       referenceA4Hz: keyAnalysis?.referenceA4Hz ?? analysisResult?.referenceA4Hz ?? savedAudioAnalysis?.referenceA4Hz,
+      suggestedCapoFret: analysisResult?.suggestedCapoFret ?? savedAudioAnalysis?.suggestedCapoFret,
+      suggestedCapoKey: analysisResult?.suggestedCapoKey ?? savedAudioAnalysis?.suggestedCapoKey,
       durationSeconds: duration || analysisResult?.durationSeconds || savedAudioAnalysis?.durationSeconds,
       chordProgression: getChordProgressionSummary(),
       chords: effectiveChords.length > 0 ? effectiveChords : undefined,
       sections: effectiveSections.length > 0 ? effectiveSections : undefined,
       musicalNotes: analysisResult?.musicalNotes || savedAudioAnalysis?.musicalNotes || (keyAnalysis ? `Tonalidad ${resolvedKey} analizada con Essentia WASM.` : undefined)
     };
+
+    const completeAudioAnalysis = buildVersionedAudioAnalysis(rawNextAnalysis, savedAudioAnalysis);
 
     onApplyDetection({
       tempo: resolvedTempo,
@@ -867,7 +972,23 @@ export function useAudioAnalyzerWorkflow({
       chordProgression: completeAudioAnalysis.chordProgression,
       suggestedLyricsChords: analysisResult?.suggestedLyricsChords,
       tempoOffset: completeAudioAnalysis.tempoOffset,
-      chords: effectiveChords.length > 0 ? effectiveChords : undefined,
+      chords: completeAudioAnalysis.chords && completeAudioAnalysis.chords.length > 0
+        ? completeAudioAnalysis.chords.map((c) => ({
+            startTime: c.startTime,
+            endTime: c.endTime,
+            chord: c.chord,
+            confidence: c.confidence ?? 0.75,
+            strength: c.strength,
+            section: c.section,
+            lowestMidi: c.lowestMidi,
+            centroidMidi: c.centroidMidi,
+            suggestedBaseFret: c.suggestedBaseFret,
+            inversion: c.inversion,
+            locked: c.locked,
+            editedByUser: c.editedByUser,
+            candidates: c.candidates
+          }))
+        : undefined,
       audioAnalysis: completeAudioAnalysis
     });
 
@@ -1039,6 +1160,8 @@ export function useAudioAnalyzerWorkflow({
     handleApplyOnlyMeter,
     handleApplyOnlyKey,
     handleApplyAll,
+    handleUpdateChordSegment,
+    handleToggleChordLock,
     togglePlayback
   };
 }
