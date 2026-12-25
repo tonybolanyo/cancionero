@@ -860,7 +860,8 @@
         "songId": "la-cortesia-del-filo",
         "title": "La cortesía del filo",
         "order": 15,
-        "duration": "3:42"
+        "duration": "2:54",
+        "audioDuration": "3:10"
       },
       {
         "id": "track-1796723970503",
@@ -878,6 +879,6 @@
       }
     ],
     "createdAt": "2024-05-10T12:00:00.000Z",
-    "updatedAt": "2026-12-08T09:59:39.929Z"
+    "updatedAt": "2026-12-25T18:21:31.631Z"
   }
 ]

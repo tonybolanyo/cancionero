@@ -11,68 +11,74 @@ albumTitle: "Cartas sin sello"
 trackNumber: 15
 timeSignature: "4/4"
 tuning: "Estándar (EADGBE)"
+duration: "2:54"
 spotifyUrl: "https://open.spotify.com/album/2OxjqlugoDnXgt3EbAdmRk"
 isPrivateDemo: true
+primaryAudioTakeId: "take-1798222600521-yl9u"
+audioTakes: "[{\"id\":\"take-1798222600521-yl9u\",\"label\":\"La cortesía del filo (Cover)\",\"category\":\"Demo\",\"localBlobKey\":\"take_la-cortesia-del-filo_take-1798222600521-yl9u\",\"isPrivateDemo\":true,\"mimeType\":\"audio/mpeg\",\"durationSeconds\":190,\"createdAt\":\"2026-12-25T18:16:40.723Z\"}]"
 notes: "Del disco 'Cartas sin sello' de Tony Bolaño\nÁlbum original: Cartas sin sello (2025)\nÁlbum original: Cartas sin sello (2025)\nÁlbum original: Cartas sin sello (2025)\nÁlbum original: Cartas sin sello (2025)"
 lrc: "[00:18.04]Hoy traes la voz envuelta en terciopelo,\n[00:23.62]un “perdón” de bolsillo,\n[00:26.36]por si acaso el viento gira.\n[00:30.82]Pero yo conozco el juego de tus dedos,\n[00:36.01]la moneda en el aire\n[00:38.26]que nunca termina.\n\n[00:42.67]Y me dices “lo siento”\n[00:45.20]como quien cruza un puente\n[00:48.64]sin mirar el río.\n[00:51.23]Pero yo, que he visto\n[00:54.98]la danza de tus pasos,\n[00:58.08]ya no me lo creo,\n[01:00.93]ya no, ya no me fío.\n\n[01:05.95]Hay un arte en tu modo de inclinar la cabeza,\n[01:10.93]en la pausa precisa\n[01:13.76]que parece ternura.\n[01:17.57]Pero bajo la mesa\n[01:20.43]se asoma la fiera,\n[01:23.49]y el perdón es un filo\n[01:26.62]que nunca se cura.\n\n[01:30.16]Y me dices “lo siento”\n[01:32.85]como quien cruza un puente\n[01:36.06]sin mojarse el alma.\n[01:39.01]Pero yo, que he visto\n[01:42.38]la sombra en tu palabra,\n[01:45.44]ya no me lo creo,\n[01:48.31]ya no, no me desarma.\n\n[01:53.23]Quizás aprendí de tus gestos\n[01:55.69]la ciencia del disimulo,\n[01:59.31]la flor que se da con espinas,\n[02:02.27]el abrazo que es nudo.\n\n[02:05.50]Así que guarda el “perdón” en tu bolsillo de siempre,\n[02:10.77]que yo ya no lo cambio\n[02:13.86]por promesas de humo.\n[02:17.95]He leído tus cartas,\n[02:20.46]he contado tus dados,\n[02:23.58]y en la ruleta del miedo\n[02:26.13]ya no apuesto ninguno.\n\n[02:30.14]Y me dices “lo siento”\n[02:32.69]como quien cruza un puente\n[02:36.00]sin dejar huella.\n[02:39.00]Pero yo, que he visto\n[02:42.38]el mapa de tus rutas,\n[02:45.41]ya no me lo creo,\n[02:48.13]ya no, ya no me resulta."
 tags: ["cartas-sin-sello", "acústico"]
 createdAt: "2026-11-01T00:17:35.091Z"
-updatedAt: "2026-11-22T17:09:25.237Z"
+updatedAt: "2026-12-25T18:21:31.625Z"
 ---
+[Gmaj7] [Cmaj7] [D] [Am7] [Csus2] [Am] [Dsus4] [Dsus2] [C#m7] [Em] [C] [Bsus4] [G] [Bm] [Gsus4] [Asus2] [Em7] [C#maj7] [Cadd9] [Gadd9]
+{tab "Intro": E:3@0.75 e:3@0.41 B:0@0.25-0@0.4 D:4@0.25 G:2@0.25 (B:3+G:2)@0.25 G:2@0.25 e:3@0.25 (e:2+D:4)@0.25 B:3@0.25 G:2@0.33 (e:3+D:2)@0.39 | (G:0+D:2)@0.25 B:0@0.33-0@0.25-1@0.25-1@0.25 (B:1+A:3)@0.33 B:0@0.25 G:2@0.25 B:0@0.25 G:5@0.25 B:3@0.25 (e:0+D:2)@0.25 e:2@0.25 (e:3+G:0)@0.33 A:3@0.33 | D:2@0.25 B:1@0.25-0@0.25-1@0.25-0@0.25 G:2@0.25-0@0.33 D:4@0.25 G:0@0.25-2@0.25 (B:3+G:2)@0.25 (e:2+B:3)@0.25 e:0@0.33 (e:0+B:3)@0.33 e:0@0.33 | B:3@0.33 D:4@0.33 B:0@0.25 (e:2+B:0)@0.33 D:2@4}
+
 ## Intro
-[G]  [G/E]  [C/E]  [C]  [D]  [C/B]  [G/B]  [G/E]  [G]  [F/D]  [C/D]  [Am/D]  [C/D]
+[G]  [D]  [Em]  [Cmaj7/E]  [Em]  [C]  [Cmaj7]  [G5/D]  [D]  [Dsus2]  [Bm]  [Esus2/B]  [Gsus4]  [Dsus2]
 
-[G] Hoy traes la voz envuel[G/E]ta en [Am/E]tercio[G/D]pelo,
-[G/D] un “per[C]dón” de bolsi[C/B]llo,
-[C/B] por si [F/A]acaso el [F/D]viento gi[F/G]ra.
-[F/G] Pe[G]ro yo co[G/F#]nozco el [Em]juego de tus [G/D]dedos,
-[G/D] la moneda en [C]el aire
-[C] que nun[Am/D]ca termina.
+[G] Hoy traes la [Gmaj7]voz envuelta [Em7]en terciopelo,
+[Dsus2] un “perdón” de bolsi[G/B]llo,
+[G/B] por si a[A7sus4]caso el [G5/D]viento gira.
+[G5] Pero yo co[G5/F#]nozco el jue[E5]go de tus dedos,
+[Dsus2] la moneda [C5]en el aire
+[C5] que nun[B7sus4/C#]ca termi[Dsus2]na.
 
-[Am/D] Y me [Am/E]dices “lo sien[Am/B]to”
-[Am/B] como [D/B]quien [F/C]cruza un puen[F/D]te
-[F/D] sin mi[Am/E]rar el río.
-[Am/E] Pero yo, [Am/C]que he vis[Bb/D]to
-[Bb/D] la danza [G/E]de tus [G/B]pasos,
-[G/B] ya no me [C]lo cre[G]o,
-[G] ya no, [Am/D]ya no me fí[G]o.
+[D] Y me dices “lo sien[Bm]to”
+[Bm] como quien [C]cruza un puente
+[C] sin mi[Em9]rar el río.
+[Bm] Pero yo, [C]que he vis[D7]to
+[D7] la danza [Em]de tus pa[Gmaj7/B]sos,
+[Gmaj7/B] ya no [C]me lo cre[Gmaj7]o,
+[Gmaj7] ya no, [Dsus2]ya no me fí[G/D]o.
 
-[G] Hay un ar[G/F#]te en tu modo [G/E]de inclinar la ca[G/D]be[Bb/D]za,
-[Bb/D] en la [C]pausa preci[G/B]sa
-[G/B] que pa[C/A]rece ter[C/D]nura.
-[C/D] Pero ba[G]jo la me[Am/F#]sa
-[G/F#] se aso[G/E]ma la [G/D]fiera,
-[G/D] y el [Bb/D]perdón es un [Bb/C#]fi[G/C#]lo
-[G/C#] que [Am/D]nunca se cura.
+[G] Hay un arte [D/F#]en tu modo de [Em]inclinar la ca[Dsus2]beza,
+[Dsus2] en la [C]pausa precisa
+[G/B] que pa[Am7]rece ternu[D]ra.
+[D] Pero ba[G5]jo la mesa
+[D/F#] se aso[Em]ma la [Dsus2]fiera,
+[Dsus2] y el per[C]dón es un [A/C#]filo
+[A/C#] que nun[Dadd9]ca se cu[D]ra.
 
-[Am/D] Y me [Am/E]dices “[Em]lo [G/B]siento”
-[G/B] como [C]quien cruza un [Bb/D]puente
-[Bb/D] sin mo[G/E]jarse el [G/B]alma.
-[G/B] Pe[F/B]ro [F/C]yo, que [Am/C]he vis[D]to
-[D] la sombra [G/E]en tu pala[G/B]bra,
-[G/B] ya no me [C]lo cre[G]o,
-[G] ya no, [Am/D]no me de[C/D]sar[C]ma.
+[D] Y me dices “lo [Em7]siento”
+[Gmaj7/B] como quien [Cadd9]cruza un puen[D]te
+[D] sin mo[Em9]jarse el alma.
+[Bm] Pero yo, [C]que he vis[D]to
+[D] la sombra [Emadd9]en tu palabra,
+[Em7] ya no me [C]lo cre[D/G]o,
+[D/G] ya no, [D]no me desarma.
 
-[C] Quizás aprendí de tus gestos
-[C] la cien[Am/G]cia [C/D]del disimu[C]lo,
-[C] la flor que se da con [G/C]espi[G/D]nas,
-[G/D] el abrazo [C/D]que es [D]nudo.
+[C6] Quizás aprendí de tus gestos
+[Cadd9] la ciencia del [D]disimulo,
+[D] la flor que se da con es[C5]pinas,
+[D] el abrazo que es [Gsus2/D]nudo.
 
-[D] Así [C/G]que guar[C/F#]da el “perdón” en tu bolsi[G/E]llo de siem[Bb/D]pre,
-[Bb/D] que yo ya [C]no lo cam[G/B]bio
-[G/B] por pro[F/A]me[C/A]sas de [C/D]humo.
-[C/D] He [C/G]leído tus car[C/F#]tas,
-[C/F#] he con[G/E]tado tus [G/D]dados,
-[G/D] y en la ru[C]leta del mie[G/C#]do
-[G/C#] ya no apues[D]to ninguno.
+[Gsus2] Así que guarda [D/F#]el “perdón” en tu [Em]bolsillo de [Dsus4]siempre,
+[Dsus4] que yo [C]ya no lo cam[G/B]bio
+[G/B] por prome[C6/A]sas de hu[Dadd9]mo.
+[G5] He leído tus [D/F#]cartas,
+[D/F#] he con[Em]tado tus [D]dados,
+[D] y en la ru[C]leta del miedo
+[C] ya no a[Dsus4]puesto ningu[D]no.
 
-[D] Y me [G/E]dices “lo sien[D/B]to”
-[D/B] como [Em/C]quien cruza un [Bb/D]puente
-[Bb/D] sin de[G/E]jar hue[G/B]lla.
-[G/B] Pero [C]yo, que he vis[D]to
-[D] el mapa [Em]de tus ru[D/B]tas,
-[D/B] ya no me [C]lo creo,
-[C] ya no, ya no [F/D]me resulta.
+[D] Y me dices “lo sien[Em9/B]to”
+[Em9/B] como quien [Cadd9]cruza un puente
+[Dadd9] sin de[Em]jar hue[D/B]lla.
+[D/B] Pero yo, [C]que he vis[D]to
+[D] el mapa [Em7]de tus rutas,
+[Bm] ya no me [C]lo creo,
+[G] ya no, ya no [Dsus2]me re[D]sulta.
 
 ## Outro
-[Am/D]  [Am/G]  [D/G#]  [Em]  [Bb/F]  [C]  [G/C]  [D]  [C/D]  [G]  [G/D]  [G]
+[Em7]  [C]  [Dmaj7]  [Dsus4]  [D]  [G]  [Dsus4]  [D]
