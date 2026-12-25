@@ -31,7 +31,14 @@ declare module 'essentia.js/dist/essentia.js-core.es.js' {
       strength: number;
       firstToSecondRelativeStrength?: number;
     };
-    Windowing(frame: any, type?: string, zeroPadding?: number, zeroPhase?: boolean): { frame: any };
+    Windowing(
+      frame: any,
+      normalized?: boolean,
+      size?: number,
+      type?: string,
+      zeroPadding?: number,
+      zeroPhase?: boolean
+    ): { frame: any };
     Spectrum(frame: any, size?: number): { spectrum: any };
     SpectralPeaks(
       spectrum: any,
