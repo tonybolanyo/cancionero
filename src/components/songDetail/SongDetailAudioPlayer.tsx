@@ -190,7 +190,7 @@ export const SongDetailAudioPlayer: React.FC<SongDetailAudioPlayerProps> = ({
 
           <audio
             ref={audioRef}
-            src={!useDspPlayer ? resolvedAudioUrl : undefined}
+            src={!useDspPlayer && resolvedAudioUrl ? resolvedAudioUrl : undefined}
             onTimeUpdate={onTimeUpdate}
             onLoadedMetadata={onLoadedMetadata}
             onEnded={onAudioEnded}

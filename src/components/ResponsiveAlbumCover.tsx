@@ -120,6 +120,10 @@ export const ResponsiveAlbumCover: React.FC<ResponsiveAlbumCoverProps> = ({
         ? buildRawGitHubCoverUrl(rawPath)
         : resolveAppUrl(rawPath));
 
+    if (!resolvedSrc) {
+      return null;
+    }
+
     return (
       <img
         src={resolvedSrc}

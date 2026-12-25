@@ -11,7 +11,12 @@ import {
   computeNextVersion,
   isNonCodeFile
 } from '../scripts/version-analyzer.mjs';
-import { generateVersionFile } from '../scripts/generate-version.js';
+import {
+  countChangelogEntries,
+  generateVersionFile,
+  isShallowRepository,
+  resolveBuildNumber
+} from '../scripts/generate-version.js';
 
 describe('File-aware semantic versioning', () => {
   it('identifies sitemaps, songs, covers, audio, media, and docs as non-code files', () => {
@@ -253,6 +258,145 @@ describe('File-aware semantic versioning', () => {
       assert.equal(codeFeatureResult.shouldRelease, true);
     } finally {
       await fs.promises.rm(tempRepo, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('Incremental build number resolution', () => {
+  it('uses explicit BUILD_NUMBER env override when positive', async () => {
+    const tempDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'cancionero-build-env-'));
+    try {
+      const resolved = resolveBuildNumber({
+        targetRoot: tempDir,
+        env: { BUILD_NUMBER: '742', GITHUB_RUN_NUMBER: '12' },
+        gitAvailable: true,
+        isShallow: true,
+        gitCommitCount: 1
+      });
+      assert.equal(resolved.buildNumber, 742);
+      assert.equal(resolved.source, 'env:BUILD_NUMBER');
+      assert.equal(resolved.warning, null);
+    } finally {
+      await fs.promises.rm(tempDir, { recursive: true, force: true });
+    }
+  });
+
+  it('uses full git commit count when history is not shallow', async () => {
+    const tempDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'cancionero-build-full-'));
+    try {
+      const resolved = resolveBuildNumber({
+        targetRoot: tempDir,
+        env: { GITHUB_RUN_NUMBER: '5' },
+        gitAvailable: true,
+        isShallow: false,
+        gitCommitCount: 418
+      });
+      assert.equal(resolved.buildNumber, 418);
+      assert.equal(resolved.source, 'git-full-history');
+      assert.equal(resolved.warning, null);
+    } finally {
+      await fs.promises.rm(tempDir, { recursive: true, force: true });
+    }
+  });
+
+  it('falls back to highest known monotonic value when git is shallow or unavailable', async () => {
+    const tempDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'cancionero-build-fallback-'));
+    try {
+      await fs.promises.mkdir(path.join(tempDir, 'src/config'), { recursive: true });
+      await fs.promises.writeFile(
+        path.join(tempDir, 'src/config/version.ts'),
+        'export const BUILD_NUMBER = 250;\n'
+      );
+      await fs.promises.writeFile(
+        path.join(tempDir, 'CHANGELOG.md'),
+        [
+          '## [2.0.0] - 2026-01-01',
+          '- feat ([abc1234](../../commit/abc1234)) - one',
+          '- fix ([def5678](../../commit/def5678)) - two',
+          '- feat ([abc1234](../../commit/abc1234)) - duplicate ignored'
+        ].join('\n')
+      );
+
+      assert.equal(countChangelogEntries(tempDir), 2);
+
+      // Existing version.ts (250) beats shallow count (1) and changelog (2)
+      const shallowFallback = resolveBuildNumber({
+        targetRoot: tempDir,
+        env: {},
+        gitAvailable: true,
+        isShallow: true,
+        gitCommitCount: 1
+      });
+      assert.equal(shallowFallback.buildNumber, 250);
+      assert.equal(shallowFallback.source, 'existing-version-file');
+      assert.ok(shallowFallback.warning?.includes('Shallow git clone'));
+
+      // GITHUB_RUN_NUMBER (300) beats existing version.ts (250)
+      const ciFallback = resolveBuildNumber({
+        targetRoot: tempDir,
+        env: { GITHUB_RUN_NUMBER: '300' },
+        gitAvailable: false,
+        isShallow: false,
+        gitCommitCount: 0
+      });
+      assert.equal(ciFallback.buildNumber, 300);
+      assert.equal(ciFallback.source, 'env:GITHUB_RUN_NUMBER');
+      assert.ok(ciFallback.warning?.includes('Git history is unavailable'));
+    } finally {
+      await fs.promises.rm(tempDir, { recursive: true, force: true });
+    }
+  });
+
+  it('unshallows a shallow git clone to recover exact incremental commit count', async () => {
+    const baseDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'cancionero-shallow-'));
+    const originRepo = path.join(baseDir, 'origin');
+    const shallowRepo = path.join(baseDir, 'shallow');
+    const run = (cmd: string, cwd: string) =>
+      execSync(cmd, { cwd, stdio: ['pipe', 'pipe', 'ignore'] });
+
+    try {
+      await fs.promises.mkdir(originRepo, { recursive: true });
+      run('git init -b main', originRepo);
+      run('git config user.email "test@example.com"', originRepo);
+      run('git config user.name "Test User"', originRepo);
+      await fs.promises.writeFile(
+        path.join(originRepo, 'package.json'),
+        JSON.stringify({ name: 'test-app', version: '1.0.0' }, null, 2)
+      );
+      for (let i = 1; i <= 4; i += 1) {
+        await fs.promises.writeFile(path.join(originRepo, `file-${i}.txt`), `v${i}\n`);
+        run('git add .', originRepo);
+        run(`git commit -m "chore: commit ${i}"`, originRepo);
+      }
+      run('git tag v1.0.0', originRepo);
+
+      run(`git clone --depth 1 file://${originRepo} ${shallowRepo}`, baseDir);
+      assert.equal(isShallowRepository(shallowRepo), true);
+
+      // Without unshallow, shallow clone falls back cleanly instead of staying at 1
+      await fs.promises.writeFile(
+        path.join(shallowRepo, 'CHANGELOG.md'),
+        [
+          '## [1.0.0] - 2026-01-01',
+          '- feat ([1111111](../../commit/1111111)) - a',
+          '- feat ([2222222](../../commit/2222222)) - b',
+          '- feat ([3333333](../../commit/3333333)) - c'
+        ].join('\n')
+      );
+      const withoutUnshallow = generateVersionFile(shallowRepo, {
+        skipUnshallow: true,
+        env: {}
+      });
+      assert.equal(withoutUnshallow.buildNumber, 3);
+      assert.equal(withoutUnshallow.buildNumberSource, 'changelog-commit-count');
+
+      // With automatic unshallow, recovers exact commit count (4)
+      const withUnshallow = generateVersionFile(shallowRepo, { env: {} });
+      assert.equal(isShallowRepository(shallowRepo), false);
+      assert.equal(withUnshallow.buildNumber, 4);
+      assert.equal(withUnshallow.buildNumberSource, 'git-full-history');
+    } finally {
+      await fs.promises.rm(baseDir, { recursive: true, force: true });
     }
   });
 });

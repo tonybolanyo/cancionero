@@ -21,56 +21,205 @@ import { analyzeGitRepository } from './version-analyzer.mjs';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const projectRoot = path.resolve(__dirname, '..');
 
-function getGitInfo(semanticVersion, targetRoot = projectRoot) {
+function parsePositiveInt(value) {
+  if (value === undefined || value === null || value === '') return 0;
+  const parsed = Number.parseInt(String(value).trim(), 10);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
+}
+
+function runGit(command, cwd, options = {}) {
+  return execSync(command, {
+    cwd,
+    encoding: 'utf-8',
+    stdio: ['pipe', 'pipe', 'ignore'],
+    ...options
+  }).trim();
+}
+
+export function isShallowRepository(targetRoot = projectRoot) {
   try {
-    // Get total commit count (standard build number formula in industry)
-    let buildNumber = 0;
-    try {
-      buildNumber = parseInt(
-        execSync('git rev-list --count HEAD', {
-          cwd: targetRoot,
-          encoding: 'utf-8',
-          stdio: ['pipe', 'pipe', 'ignore']
-        }).trim(),
-        10
-      ) || 0;
-    } catch {
-      buildNumber = 0;
-    }
-
-    // Get short commit hash
-    const commitHash = execSync('git rev-parse --short HEAD', {
-      cwd: targetRoot,
-      encoding: 'utf-8',
-      stdio: ['pipe', 'pipe', 'ignore']
-    }).trim();
-
-    // Get branch name
-    const branch = execSync('git rev-parse --abbrev-ref HEAD', {
-      cwd: targetRoot,
-      encoding: 'utf-8',
-      stdio: ['pipe', 'pipe', 'ignore']
-    }).trim();
-
-    return {
-      version: semanticVersion,
-      buildNumber,
-      commitHash,
-      branch,
-      timestamp: new Date().toISOString()
-    };
+    return runGit('git rev-parse --is-shallow-repository', targetRoot) === 'true';
   } catch {
-    return {
-      version: semanticVersion,
-      buildNumber: 0,
-      commitHash: 'unknown',
-      branch: 'unknown',
-      timestamp: new Date().toISOString()
-    };
+    return false;
   }
 }
 
-export function generateVersionFile(targetRoot = projectRoot) {
+export function tryUnshallowRepository(targetRoot = projectRoot, env = process.env) {
+  if (!isShallowRepository(targetRoot)) {
+    return { isShallow: false, unshallowed: false };
+  }
+
+  if (env.SKIP_GIT_UNSHALLOW === 'true') {
+    return { isShallow: true, unshallowed: false };
+  }
+
+  try {
+    const remotes = runGit('git remote', targetRoot);
+    if (!remotes) {
+      return { isShallow: true, unshallowed: false };
+    }
+  } catch {
+    return { isShallow: true, unshallowed: false };
+  }
+
+  const fetchEnv = { ...env, GIT_TERMINAL_PROMPT: '0' };
+  const fetchOptions = { env: fetchEnv, timeout: 20000 };
+
+  try {
+    runGit('git fetch --unshallow --tags', targetRoot, fetchOptions);
+  } catch {
+    try {
+      runGit('git fetch --unshallow', targetRoot, fetchOptions);
+    } catch {
+      return { isShallow: true, unshallowed: false };
+    }
+  }
+
+  const stillShallow = isShallowRepository(targetRoot);
+  if (!stillShallow) {
+    console.log('✓ Unshallowed git repository for accurate build number and version analysis');
+  }
+  return { isShallow: stillShallow, unshallowed: !stillShallow };
+}
+
+export function readExistingBuildNumber(targetRoot = projectRoot) {
+  try {
+    const versionFilePath = path.join(targetRoot, 'src/config/version.ts');
+    if (!fs.existsSync(versionFilePath)) return 0;
+    const content = fs.readFileSync(versionFilePath, 'utf-8');
+    const match = content.match(/export\s+const\s+BUILD_NUMBER\s*=\s*(\d+)\s*;/);
+    return match ? parsePositiveInt(match[1]) : 0;
+  } catch {
+    return 0;
+  }
+}
+
+export function countChangelogEntries(targetRoot = projectRoot) {
+  try {
+    const changelogPath = path.join(targetRoot, 'CHANGELOG.md');
+    if (!fs.existsSync(changelogPath)) return 0;
+    const content = fs.readFileSync(changelogPath, 'utf-8');
+    const commitRefs = content.match(/commit\/[a-f0-9]{7,40}/gi) || [];
+    if (commitRefs.length > 0) {
+      return new Set(commitRefs.map((ref) => ref.toLowerCase())).size;
+    }
+    const releaseHeaders = content.match(/^##\s+\[[^\]]+\]/gm) || [];
+    return releaseHeaders.length;
+  } catch {
+    return 0;
+  }
+}
+
+export function resolveBuildNumber({
+  targetRoot = projectRoot,
+  env = process.env,
+  gitAvailable = false,
+  isShallow = false,
+  gitCommitCount = 0
+} = {}) {
+  const explicitBuildNumber = parsePositiveInt(env.BUILD_NUMBER);
+  if (explicitBuildNumber > 0) {
+    return {
+      buildNumber: explicitBuildNumber,
+      source: 'env:BUILD_NUMBER',
+      warning: null
+    };
+  }
+
+  if (gitAvailable && !isShallow && gitCommitCount > 0) {
+    return {
+      buildNumber: gitCommitCount,
+      source: 'git-full-history',
+      warning: null
+    };
+  }
+
+  const ciRunNumber = parsePositiveInt(env.GITHUB_RUN_NUMBER);
+  const existingBuildNumber = readExistingBuildNumber(targetRoot);
+  const changelogCount = countChangelogEntries(targetRoot);
+
+  const candidates = [
+    { value: ciRunNumber, source: 'env:GITHUB_RUN_NUMBER' },
+    { value: existingBuildNumber, source: 'existing-version-file' },
+    { value: changelogCount, source: 'changelog-commit-count' },
+    { value: parsePositiveInt(gitCommitCount), source: 'git-shallow' }
+  ];
+
+  const best = candidates.reduce(
+    (max, item) => (item.value > max.value ? item : max),
+    { value: 0, source: 'none' }
+  );
+
+  let warning = null;
+  if (isShallow) {
+    warning =
+      `Shallow git clone detected (commit count: ${gitCommitCount}); ` +
+      `using fallback build number ${best.value} (${best.source}). ` +
+      `Configure fetch-depth: 0 or set BUILD_NUMBER for exact commit counts.`;
+  } else if (!gitAvailable) {
+    warning =
+      `Git history is unavailable; using fallback build number ${best.value} (${best.source}).`;
+  }
+
+  return {
+    buildNumber: best.value,
+    source: best.source,
+    warning
+  };
+}
+
+function getGitInfo(semanticVersion, targetRoot = projectRoot, options = {}) {
+  const env = options.env || process.env;
+  let gitAvailable = false;
+  let isShallow = false;
+  let gitCommitCount = 0;
+  let commitHash = 'unknown';
+  let branch = 'unknown';
+
+  try {
+    commitHash = runGit('git rev-parse --short HEAD', targetRoot);
+    branch = runGit('git rev-parse --abbrev-ref HEAD', targetRoot);
+    gitAvailable = true;
+    isShallow = isShallowRepository(targetRoot);
+
+    try {
+      gitCommitCount = parsePositiveInt(runGit('git rev-list --count HEAD', targetRoot));
+    } catch {
+      gitCommitCount = 0;
+    }
+  } catch {
+    gitAvailable = false;
+  }
+
+  const resolved = resolveBuildNumber({
+    targetRoot,
+    env,
+    gitAvailable,
+    isShallow,
+    gitCommitCount
+  });
+
+  if (resolved.warning) {
+    console.warn(`⚠️  ${resolved.warning}`);
+  }
+
+  return {
+    version: semanticVersion,
+    buildNumber: resolved.buildNumber,
+    buildNumberSource: resolved.source,
+    commitHash,
+    branch,
+    timestamp: new Date().toISOString()
+  };
+}
+
+export function generateVersionFile(targetRoot = projectRoot, options = {}) {
+  const env = options.env || process.env;
+
+  if (!options.skipUnshallow) {
+    tryUnshallowRepository(targetRoot, env);
+  }
+
   const analysis = analyzeGitRepository(targetRoot);
   console.log(`📊 Commit Analysis: ${analysis.bump} bump`);
   if (analysis.latestTag) {
@@ -85,7 +234,7 @@ export function generateVersionFile(targetRoot = projectRoot) {
   }
 
   // Get git info
-  const versionInfo = getGitInfo(analysis.version, targetRoot);
+  const versionInfo = getGitInfo(analysis.version, targetRoot, options);
 
   const versionContent = `// Auto-generated version file - DO NOT EDIT
 // Generated at ${versionInfo.timestamp}
@@ -131,7 +280,7 @@ export const DISPLAY_VERSION = \`v\$\{APP_VERSION\} (build: \$\{BUILD_NUMBER\})\
   fs.writeFileSync(outputPath, versionContent);
   console.log('✓ Version file generated at src/config/version.ts');
   console.log(`  App Version: ${versionInfo.version}`);
-  console.log(`  Build Number: ${versionInfo.buildNumber}`);
+  console.log(`  Build Number: ${versionInfo.buildNumber} (${versionInfo.buildNumberSource})`);
   console.log(`  Commit: ${versionInfo.commitHash}`);
   console.log(`  Branch: ${versionInfo.branch}`);
 
