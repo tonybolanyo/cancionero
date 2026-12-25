@@ -35,10 +35,14 @@ export interface ChordSegment {
   chord: string;
   confidence: number;
   strength?: number;
+  section?: string;
   lowestMidi?: number;
   centroidMidi?: number;
   suggestedBaseFret?: number;
   inversion?: 'root' | '1st' | '2nd' | '3rd' | 'slash';
+  locked?: boolean;
+  editedByUser?: boolean;
+  candidates?: Array<{ chord: string; score: number }>;
 }
 
 export interface KeyAnalysis {

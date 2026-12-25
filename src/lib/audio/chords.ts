@@ -10,15 +10,125 @@ import { insertChordsIntoSyllables, InsertChordsOptions } from '../lyrics/lyrics
 
 export type ChordInversion = 'root' | '1st' | '2nd' | '3rd' | 'slash';
 
+export interface ChordCandidate {
+  chord: string;
+  score: number;
+}
+
 export interface ChordSegment {
   startTime: number;
   endTime: number;
   chord: string;
   confidence?: number;
+  strength?: number;
+  section?: string;
   lowestMidi?: number;
   centroidMidi?: number;
   suggestedBaseFret?: number;
   inversion?: ChordInversion;
+  locked?: boolean;
+  editedByUser?: boolean;
+  candidates?: ChordCandidate[];
+}
+
+export type ChordConfidenceTier = 'high' | 'medium' | 'low' | 'unknown';
+
+export function getChordConfidenceTier(confidence?: number): ChordConfidenceTier {
+  if (typeof confidence !== 'number' || !Number.isFinite(confidence)) return 'unknown';
+  if (confidence < 0.55) return 'low';
+  if (confidence < 0.75) return 'medium';
+  return 'high';
+}
+
+interface FrameCandidates {
+  startTime: number;
+  endTime: number;
+  candidates: ChordCandidate[];
+}
+
+function topCandidatesFromScores(
+  labels: string[],
+  scores: Float64Array | number[],
+  topK = 3
+): ChordCandidate[] {
+  const N = Math.min(labels.length, scores.length);
+  if (N === 0) return [];
+
+  let maxScore = -Infinity;
+  for (let i = 0; i < N; i++) {
+    if (scores[i] > maxScore) maxScore = scores[i];
+  }
+
+  let sumExp = 0;
+  for (let i = 0; i < N; i++) {
+    sumExp += Math.exp(scores[i] - maxScore);
+  }
+  const invSum = sumExp > 0 ? 1 / sumExp : 1;
+
+  const ranked: Array<{ chord: string; prob: number }> = [];
+  for (let i = 0; i < N; i++) {
+    const prob = Math.exp(scores[i] - maxScore) * invSum;
+    ranked.push({ chord: labels[i], prob });
+  }
+  ranked.sort((a, b) => b.prob - a.prob);
+
+  const out: ChordCandidate[] = [];
+  const seen = new Set<string>();
+  for (const item of ranked) {
+    if (seen.has(item.chord)) continue;
+    seen.add(item.chord);
+    out.push({ chord: item.chord, score: Number(Math.max(0.01, Math.min(1, item.prob)).toFixed(2)) });
+    if (out.length >= topK) break;
+  }
+  return out;
+}
+
+function attachCandidatesToSegments(
+  segments: ChordSegment[],
+  frameCandidates: FrameCandidates[],
+  topK = 3
+): ChordSegment[] {
+  if (segments.length === 0 || frameCandidates.length === 0) return segments;
+  return segments.map(seg => {
+    const accum = new Map<string, { sum: number; count: number }>();
+    let overlapping = 0;
+
+    for (const fc of frameCandidates) {
+      if (fc.endTime <= seg.startTime || fc.startTime >= seg.endTime) continue;
+      overlapping++;
+      for (const cand of fc.candidates) {
+        const entry = accum.get(cand.chord) || { sum: 0, count: 0 };
+        entry.sum += cand.score;
+        entry.count += 1;
+        accum.set(cand.chord, entry);
+      }
+    }
+
+    if (overlapping === 0 || accum.size === 0) return seg;
+
+    // Include winner with average probability so UI always shows it alongside close runner-ups
+    const averaged: ChordCandidate[] = Array.from(accum.entries())
+      .map(([chord, { sum }]) => ({
+        chord,
+        score: Number(Math.max(0.01, Math.min(1, sum / overlapping)).toFixed(2))
+      }))
+      .sort((a, b) => b.score - a.score)
+      .slice(0, topK);
+
+    // Ensure the segment's decoded chord is present in the top-K list when relevant
+    if (!averaged.some(c => c.chord === seg.chord)) {
+      const winnerEntry = accum.get(seg.chord);
+      const winnerScore = winnerEntry
+        ? Number(Math.max(0.01, Math.min(1, winnerEntry.sum / overlapping)).toFixed(2))
+        : Number(Math.max(0.01, Math.min(1, seg.confidence ?? 0.5)).toFixed(2));
+      averaged.unshift({ chord: seg.chord, score: winnerScore });
+    }
+
+    return {
+      ...seg,
+      candidates: averaged.slice(0, topK)
+    };
+  });
 }
 
 export type ChordType =
@@ -1486,12 +1596,24 @@ export function smoothChordsWithViterbi(
     }
   };
 
+  // Track per-frame top-3 chord candidates for quick 1-click user disambiguation
+  const stateLabels = stateMeta.map(m => m.chord);
+  const frameCandidates: FrameCandidates[] = new Array(T);
+  const combinedScores = new Float64Array(N);
+
   // Initialization (t = 0)
   computeFrameLogEmission(rawFrames[0], frameEmission);
   for (let s = 0; s < N; s++) {
-    prevDp[s] = frameEmission[s] + stateMeta[s].keyPrior;
+    const score = frameEmission[s] + stateMeta[s].keyPrior;
+    prevDp[s] = score;
+    combinedScores[s] = score;
     backptr[s] = 0;
   }
+  frameCandidates[0] = {
+    startTime: rawFrames[0].startTime,
+    endTime: rawFrames[0].endTime,
+    candidates: topCandidatesFromScores(stateLabels, combinedScores, 4)
+  };
 
   // Forward pass
   for (let t = 1; t < T; t++) {
@@ -1510,9 +1632,16 @@ export function smoothChordsWithViterbi(
           bestPrev = i;
         }
       }
-      currDp[j] = bestVal + frameEmission[j] + stateMeta[j].keyPrior;
+      const localPrior = frameEmission[j] + stateMeta[j].keyPrior;
+      combinedScores[j] = localPrior;
+      currDp[j] = bestVal + localPrior;
       backptr[rowOffset + j] = bestPrev;
     }
+    frameCandidates[t] = {
+      startTime: rawFrames[t].startTime,
+      endTime: rawFrames[t].endTime,
+      candidates: topCandidatesFromScores(stateLabels, combinedScores, 4)
+    };
 
     let maxDp = -Infinity;
     for (let j = 0; j < N; j++) {
@@ -1572,7 +1701,8 @@ export function smoothChordsWithViterbi(
   const stabilized = enableSlashChords
     ? consolidateTransientSlashChords(merged, minSlashDurationSec, options.keyContext)
     : merged;
-  return enrichSegmentsWithVoicingContext(stabilized, rawFrames);
+  const enriched = enrichSegmentsWithVoicingContext(stabilized, rawFrames);
+  return attachCandidatesToSegments(enriched, frameCandidates, 3);
 }
 
 /**
@@ -1732,12 +1862,23 @@ export function recognizeChordsWithViterbi(
     }
   };
 
+  const templateLabels = templates.map(tmpl => tmpl.chord);
+  const frameCandidates: FrameCandidates[] = new Array(T);
+  const combinedScores = new Float64Array(N);
+
   // Initialization (t = 0)
   computeEmissions(0);
   for (let s = 0; s < N; s++) {
-    prevDp[s] = logEmission[s] + stateMeta[s].keyPrior;
+    const score = logEmission[s] + stateMeta[s].keyPrior;
+    prevDp[s] = score;
+    combinedScores[s] = score;
     backptr[s] = 0;
   }
+  frameCandidates[0] = {
+    startTime: windowedChroma[0].startTime,
+    endTime: windowedChroma[0].endTime,
+    candidates: topCandidatesFromScores(templateLabels, combinedScores, 4)
+  };
 
   // Forward pass
   for (let t = 1; t < T; t++) {
@@ -1756,9 +1897,16 @@ export function recognizeChordsWithViterbi(
           bestPrev = i;
         }
       }
-      currDp[j] = bestVal + logEmission[j] + stateMeta[j].keyPrior;
+      const localPrior = logEmission[j] + stateMeta[j].keyPrior;
+      combinedScores[j] = localPrior;
+      currDp[j] = bestVal + localPrior;
       backptr[rowOffset + j] = bestPrev;
     }
+    frameCandidates[t] = {
+      startTime: windowedChroma[t].startTime,
+      endTime: windowedChroma[t].endTime,
+      candidates: topCandidatesFromScores(templateLabels, combinedScores, 4)
+    };
 
     let maxDp = -Infinity;
     for (let j = 0; j < N; j++) {
@@ -1818,7 +1966,8 @@ export function recognizeChordsWithViterbi(
   const stabilized = enableSlashChords
     ? consolidateTransientSlashChords(merged, minSlashDurationSec, options.keyContext)
     : merged;
-  return enrichSegmentsWithVoicingContext(stabilized, windowedChroma);
+  const enriched = enrichSegmentsWithVoicingContext(stabilized, windowedChroma);
+  return attachCandidatesToSegments(enriched, frameCandidates, 3);
 }
 
 /**

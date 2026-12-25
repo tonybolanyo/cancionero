@@ -17,14 +17,14 @@
 - [x] **Privacidad y Aligerado del Catálogo Público**: `public/catalog.public.json` (440 KB vs 3.27 MB de `catalog.json`, **−86.5 %**) + **99 archivos** `public/analysis/<id>.json` bajo demanda (`hasAudioAnalysis`, `referenceA4Hz`).
 
 ### B. Estado de los 21 Pasos de Precisión Musical
-- **Completados (4):** Pasos **1, 2, 3 y 4** *(validados con `tempoArbiterAndAnalysisMerge.test.ts` + `slashChordAndTuning.test.ts` + `keyAnalysis.test.ts` + `keyDetection.test.ts`)*.
+- **Completados (5):** Pasos **1, 2, 3, 4 y 5** *(validados con `chordCandidatesAndConfidence.test.ts` + `tempoArbiterAndAnalysisMerge.test.ts` + `slashChordAndTuning.test.ts` + `keyAnalysis.test.ts` + `keyDetection.test.ts`)*.
 - **Muy avanzado (1):** Paso **12** *(falta sacar el JSON inline de `songs/*.md` → `analysis/<id>.json` en el repo para diffs limpios en Git)*.
 - **Parcial (3):** Pasos **14, 16 y 17** *(bases existentes en el código, faltan conexiones o campos clave)*.
-- **Pendiente (13):** Pasos **5, 6, 7, 8, 9, 10, 11, 13, 15, 18, 19, 20 y 21**.
+- **Pendiente (12):** Pasos **6, 7, 8, 9, 10, 11, 13, 15, 18, 19, 20 y 21**.
 
 ### C. Siguientes pasos recomendados (máximo ROI inmediato)
-1. **Paso 5** *(UX en 1 clic)*: badges de `confidence` y popover con Top-3 alternativas + botón `Fijar (locked)` en `AnalyzerChordsTab` y `BeatTimeline`.
-2. **Paso 6** *(multi-toma)*: `leadingSilenceSec` y aislamiento de análisis/LRC por `takeId` (`takeSyncMap`).
+1. **Paso 6** *(multi-toma)*: `leadingSilenceSec` y aislamiento de análisis/LRC por `takeId` (`takeSyncMap`).
+2. **Paso 7** *(núcleo DSP)*: usar el vector HPCP continuo (Top-K) en `keyAnalysis.worker.ts` en lugar de colapsar a string único antes de Viterbi.
 3. **Cerrar Paso 12 + Paso 17** *(diffs Git limpios y cejilla por canción)*: desacoplar `songs/*.md` a `analysis/<id>.json` y persistir `capoFret` en `Song`.
 
 ---
@@ -75,7 +75,7 @@ La auditoría directa del código y de salidas reales persistidas en `catalog.js
 | **2** | F1 | ✅ Hecho | Detección | Detección real de afinación alternativa, compensación de *detuning* y sugerencia de cejilla *(`tuningFrequency` en Essentia + `inferGuitarTuning` + `detectSuggestedCapoFret`)* | **5/5** | **4/5** | Bajo | `src/lib/audio/tuning.ts`, `src/utils/webAudioAnalyzer.ts`, `src/workers/keyAnalysis.worker.ts` |
 | **3** | F1 | ✅ Hecho | Detección | Desambiguación de octava de BPM (0.5x/1x/2x) y unificación de `tempo.ts` + `onsets.ts` *(`arbitrateTempoBpm` + `alternativeTempos`)* | **4/5** | **5/5** | Bajo-Medio | `src/lib/audio/tempo.ts`, `src/lib/audio/onsets.ts`, `src/hooks/useAudioAnalyzerWorkflow.ts` |
 | **4** | F1 | ✅ Hecho | Almacenamiento | Tipado completo, flags `locked` (no sobrescribir edición humana) y persistencia de `beats`/`downbeats` *(`schemaVersion: 2`, `analysisMerge.ts`, preservación de `locked`)* | **5/5** | **4/5** | Bajo | `src/types/song.ts`, `src/lib/audio/analysisMerge.ts`, `src/hooks/useAudioAnalyzerWorkflow.ts` |
-| **5** | F1 | ⬜ Pendiente | Representación | Indicadores de confianza (`confidence`) y selector rápido de candidatos alternativos en 1 clic | **5/5** | **4/5** | Bajo | `src/components/audio/AnalyzerChordsTab.tsx`, `src/lib/audio/beatTimelineRenderer.ts` |
+| **5** | F1 | ✅ Hecho | Representación | Indicadores de confianza (`confidence`) y selector rápido de candidatos alternativos en 1 clic *(Top-3 `candidates`, diatónicos, botón `Fijar`, borde ámbar discontinuo en `BeatTimeline` y `AnalyzerChordsTab`)* | **5/5** | **4/5** | Bajo | `src/components/audio/AnalyzerChordsTab.tsx`, `src/lib/audio/beatTimelineRenderer.ts`, `src/lib/audio/chords.ts` |
 | **6** | F1 | ⬜ Pendiente | Sincronización | Detección de silencio inicial (`leadingSilenceOffset`) y vinculación por `takeId` (`AudioTake`) | **4/5** | **4/5** | Medio | `src/types/song.ts`, `src/hooks/useAudioAnalyzerWorkflow.ts`, `src/components/SyncedLyrics.tsx` |
 | **7** | F2 | ⬜ Pendiente | Detección | Uso del vector HPCP continuo (Top-K) en `keyAnalysis.worker.ts` en lugar de colapsar a string único | **4/5** | **5/5** | Medio | `src/workers/keyAnalysis.worker.ts`, `src/lib/audio/chords.ts` |
 | **8** | F2 | ⬜ Pendiente | Detección | Separación Armónico-Percusiva (HPSS) y atenuación de voz centrada (Mid/Side) previo al croma | **4/5** | **5/5** | Medio | `src/lib/audio/chroma.ts`, `src/workers/keyAnalysis.worker.ts` |

@@ -635,6 +635,9 @@ export const AudioAnalyzerSection: React.FC<AudioAnalyzerSectionProps> = ({
                 isAnalyzingKey={wf.isAnalyzingKey}
                 musicalNotes={wf.analysisResult?.musicalNotes || savedAudioAnalysis?.musicalNotes}
                 keyAnalysis={wf.keyAnalysis}
+                effectiveKey={wf.displayKey || undefined}
+                onUpdateChord={wf.handleUpdateChordSegment}
+                onToggleChordLock={wf.handleToggleChordLock}
                 showChromaChart={wf.showChromaChart}
                 onToggleChromaChart={() => wf.setShowChromaChart((prev) => !prev)}
               />
