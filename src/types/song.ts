@@ -65,6 +65,7 @@ export interface SavedAudioAnalysis {
   suggestedCapoFret?: number;
   suggestedCapoKey?: string;
   leadingSilenceSec?: number;
+  sourceTakeId?: string;
   beats?: number[];
   downbeats?: number[];
   beatSaliences?: number[];
@@ -73,6 +74,13 @@ export interface SavedAudioAnalysis {
   chords?: SavedChordSegment[];
   sections?: SavedMusicalSection[];
   musicalNotes?: string;
+}
+
+export interface TakeSyncEntry {
+  lrc?: string;
+  audioAnalysis?: SavedAudioAnalysis;
+  offsetMs?: number;
+  leadingSilenceSec?: number;
 }
 
 export type AudioTakeCategory =
@@ -95,6 +103,7 @@ export interface AudioTake {
   isPrivateDemo?: boolean;
   mimeType?: string;
   durationSeconds?: number;
+  leadingSilenceSec?: number;
   notes?: string;
   createdAt: string;
 }
@@ -126,6 +135,7 @@ export interface Song {
   isPrivateDemo?: boolean; // True if audio is a private author demo
   audioTakes?: AudioTake[]; // Multiple labeled audio takes / demos
   primaryAudioTakeId?: string; // Selected primary take ID
+  takeSyncMap?: Record<string, TakeSyncEntry>; // Per-take isolated LRC, analysis, and offsetMs
   coverImage?: string;
   notes?: string; // Songwriting notes, history, instrumentation
   tags?: string[]; // Thematic tags e.g. 'acústico', 'en vivo', 'colaboración', 'maqueta'

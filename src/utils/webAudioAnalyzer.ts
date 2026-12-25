@@ -20,6 +20,7 @@ import {
   WindowedChroma
 } from '../lib/audio/chroma';
 import { extractMonoChannelData } from '../lib/audio/bufferUtils';
+import { detectLeadingSilenceSeconds } from '../lib/audio/takeSync';
 import { MusicalSection } from '../lib/audio/structure';
 import { analyzeStructureWithWorker } from '../lib/audio/structureWorkerClient';
 import {
@@ -57,6 +58,7 @@ export interface AudioAnalysisResult {
   tempo: number;
   tempoConfidence?: number;
   tempoOffset?: number;
+  leadingSilenceSec?: number;
   rawTempo?: number;
   alternativeTempos?: number[];
   beats?: number[];
@@ -195,6 +197,10 @@ export async function analyzeAudioBufferWithWebAudio(
 
   const duration = Math.round(audioBuffer.duration);
   const channelData = extractMonoChannelData(audioBuffer);
+  const leadingSilenceSec = detectLeadingSilenceSeconds(channelData, audioBuffer.sampleRate);
+  if (tempoOffset < leadingSilenceSec) {
+    tempoOffset = leadingSilenceSec;
+  }
 
   // Estimate beat & onset grid early so tempo arbitration, Essentia chord alignment, and meter share the same grid
   let detectedBeats: number[] = [];
@@ -501,6 +507,7 @@ export async function analyzeAudioBufferWithWebAudio(
     tempo: bpm,
     tempoConfidence: Number(confidence.toFixed(2)),
     tempoOffset,
+    ...(leadingSilenceSec > 0 ? { leadingSilenceSec } : {}),
     rawTempo,
     alternativeTempos: alternativeTempos.length > 0 ? alternativeTempos : undefined,
     beats: detectedBeats.length > 0 ? detectedBeats.map(b => Number(b.toFixed(3))) : undefined,
@@ -525,7 +532,7 @@ export async function analyzeAudioBufferWithWebAudio(
     chordProgression: progressionStr,
     chords: chordTimeline,
     sections: detectedSections.length > 0 ? detectedSections : undefined,
-    musicalNotes: `Análisis de audio procesado por DSP local (${dspEngineLabel}). Tonalidad detectada ${key} (${scale}), compás ${meterNote}, pulso rítmico estimado en ${bpm} BPM${tempoAltNote} (offset 1er beat: ${tempoOffset.toFixed(3)}s). Progresión tonal detectada: ${progressionStr}.${inferredTuningNote}${tuningNote}${capoNote}${structureSummary}`,
+    musicalNotes: `Análisis de audio procesado por DSP local (${dspEngineLabel}). Tonalidad detectada ${key} (${scale}), compás ${meterNote}, pulso rítmico estimado en ${bpm} BPM${tempoAltNote} (offset 1er beat: ${tempoOffset.toFixed(3)}s${leadingSilenceSec >= 0.15 ? `, silencio inicial: ${leadingSilenceSec.toFixed(2)}s` : ''}). Progresión tonal detectada: ${progressionStr}.${inferredTuningNote}${tuningNote}${capoNote}${structureSummary}`,
     suggestedLyricsChords: suggestedLyricsBlocks.join('\n\n'),
     source: 'client_dsp'
   };

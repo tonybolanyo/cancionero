@@ -4,6 +4,7 @@ import { AudioAnalysisService } from '../services/audioAnalysisService';
 import { SavedAudioAnalysis } from '../types/song';
 import { TempoAnalysis, analyzeTempo, arbitrateTempoBpm, decodeAudioBuffer } from '../lib/audio/tempo';
 import { buildVersionedAudioAnalysis } from '../lib/audio/analysisMerge';
+import { detectLeadingSilenceSeconds } from '../lib/audio/takeSync';
 import { BeatAnalysis, analyzeBeatsAndOnsets } from '../lib/audio/onsets';
 import { useKeyAnalysis } from './useKeyAnalysis';
 import { ChordSegment, exportChordsToJSON, exportChordsToCSV, downloadChordExport } from '../lib/audio/chords';
@@ -61,6 +62,7 @@ export interface UseAudioAnalyzerWorkflowParams {
   currentAudioUrl?: string;
   onAudioFileSelected?: (file: File) => void;
   externalAudioFile?: File | null;
+  activeTakeId?: string;
   embedded?: boolean;
 }
 
@@ -73,6 +75,7 @@ export function useAudioAnalyzerWorkflow({
   currentAudioUrl,
   onAudioFileSelected,
   externalAudioFile,
+  activeTakeId,
   embedded = false
 }: UseAudioAnalyzerWorkflowParams) {
   const [file, setFile] = useState<File | null>(null);
@@ -129,6 +132,9 @@ export function useAudioAnalyzerWorkflow({
   const [isAnalyzingBeats, setIsAnalyzingBeats] = useState<boolean>(false);
   const [currentTime, setCurrentTime] = useState<number>(0);
   const [duration, setDuration] = useState<number>(0);
+  const [leadingSilenceSec, setLeadingSilenceSec] = useState<number | undefined>(
+    savedAudioAnalysis?.leadingSilenceSec
+  );
 
   const {
     keyAnalysis,
@@ -362,11 +368,17 @@ export function useAudioAnalyzerWorkflow({
       ctx = audioContext;
       setDecodedAudioBuffer(audioBuffer);
       setDuration(audioBuffer.duration);
+      const detectedLeadingSilence = detectLeadingSilenceSeconds(audioBuffer);
+      setLeadingSilenceSec(detectedLeadingSilence);
 
       const minT = customMin ?? minTempo;
       const maxT = customMax ?? maxTempo;
 
-      const res = await analyzeTempo(audioBuffer, { minTempo: minT, maxTempo: maxT });
+      const rawRes = await analyzeTempo(audioBuffer, { minTempo: minT, maxTempo: maxT });
+      const res: TempoAnalysis =
+        rawRes.offset < detectedLeadingSilence
+          ? { ...rawRes, offset: detectedLeadingSilence }
+          : rawRes;
       setTempoAnalysis(res);
       setAnalysisResult((prev) =>
         prev
@@ -374,6 +386,7 @@ export function useAudioAnalyzerWorkflow({
               ...prev,
               tempo: res.bpm,
               tempoOffset: res.offset,
+              leadingSilenceSec: detectedLeadingSilence > 0 ? detectedLeadingSilence : undefined,
               rawTempo: res.tempo
             }
           : null
@@ -665,6 +678,7 @@ export function useAudioAnalyzerWorkflow({
     setActiveKpiEditor(null);
     resetKeyAnalysis();
     setCurrentTime(0);
+    setLeadingSilenceSec(undefined);
     setLoopStart(null);
     setLoopEnd(null);
     if (playerRef.current) {
@@ -743,6 +757,7 @@ export function useAudioAnalyzerWorkflow({
     setManualKeyOverride(null);
     setChordOverrides({});
     setActiveKpiEditor(null);
+    setLeadingSilenceSec(undefined);
     resetKeyAnalysis();
     if (audioRef.current) audioRef.current.pause();
   };
@@ -916,6 +931,11 @@ export function useAudioAnalyzerWorkflow({
       tempo: resolvedTempo,
       tempoConfidence: tempoArb?.confidence ?? (tempoAnalysis ? 0.95 : analysisResult?.tempoConfidence ?? savedAudioAnalysis?.tempoConfidence),
       tempoOffset: tempoAnalysis?.offset ?? analysisResult?.tempoOffset ?? savedAudioAnalysis?.tempoOffset,
+      leadingSilenceSec:
+        leadingSilenceSec ??
+        analysisResult?.leadingSilenceSec ??
+        savedAudioAnalysis?.leadingSilenceSec,
+      sourceTakeId: activeTakeId || savedAudioAnalysis?.sourceTakeId,
       rawTempo: tempoAnalysis?.tempo ?? analysisResult?.rawTempo ?? savedAudioAnalysis?.rawTempo,
       alternativeTempos: resolvedAlternativeTempos,
       beats: beatAnalysis?.beats ?? analysisResult?.beats ?? savedAudioAnalysis?.beats,

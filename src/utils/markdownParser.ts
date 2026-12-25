@@ -274,6 +274,9 @@ function sanitizeSerializableAudioTake(take: AudioTake): AudioTake {
     ...(typeof take.durationSeconds === 'number' && Number.isFinite(take.durationSeconds)
       ? { durationSeconds: Math.round(take.durationSeconds * 100) / 100 }
       : {}),
+    ...(typeof take.leadingSilenceSec === 'number' && Number.isFinite(take.leadingSilenceSec) && take.leadingSilenceSec >= 0
+      ? { leadingSilenceSec: Number(take.leadingSilenceSec.toFixed(3)) }
+      : {}),
     ...(take.notes ? { notes: take.notes } : {}),
     createdAt: take.createdAt || new Date().toISOString()
   };
@@ -404,6 +407,9 @@ export function songToMarkdown(song: Song): string {
     song?.notes ? `notes: ${quoteYamlString(song.notes)}` : null,
     song?.lrc ? `lrc: ${quoteYamlString(song.lrc)}` : null,
     song?.audioAnalysis ? `audioAnalysis: ${quoteYamlString(JSON.stringify(song.audioAnalysis))}` : null,
+    song?.takeSyncMap && Object.keys(song.takeSyncMap).length > 0
+      ? `takeSyncMap: ${quoteYamlString(JSON.stringify(song.takeSyncMap))}`
+      : null,
     song?.chordVoicings && Object.keys(song.chordVoicings).length > 0
       ? `chordVoicings: ${quoteYamlString(JSON.stringify(song.chordVoicings))}`
       : null,
@@ -508,6 +514,20 @@ export function markdownToSong(markdown: string, fallbackId?: string): Song {
     }
   }
 
+  let parsedTakeSyncMap: Song['takeSyncMap'] | undefined = undefined;
+  if (meta.takeSyncMap && typeof meta.takeSyncMap === 'object' && !Array.isArray(meta.takeSyncMap)) {
+    parsedTakeSyncMap = meta.takeSyncMap as Song['takeSyncMap'];
+  } else if (typeof meta.takeSyncMap === 'string' && meta.takeSyncMap.trim()) {
+    try {
+      const candidate = JSON.parse(meta.takeSyncMap);
+      if (candidate && typeof candidate === 'object' && !Array.isArray(candidate)) {
+        parsedTakeSyncMap = candidate as Song['takeSyncMap'];
+      }
+    } catch (e) {
+      console.warn('Failed to parse takeSyncMap from markdown frontmatter', e);
+    }
+  }
+
   let parsedChordVoicings: Song['chordVoicings'] | undefined = undefined;
   if (meta.chordVoicings && typeof meta.chordVoicings === 'object' && !Array.isArray(meta.chordVoicings)) {
     parsedChordVoicings = meta.chordVoicings as Song['chordVoicings'];
@@ -590,6 +610,7 @@ export function markdownToSong(markdown: string, fallbackId?: string): Song {
     notes: asOptionalString(meta.notes) || undefined,
     lrc: asOptionalString(meta.lrc) || undefined,
     audioAnalysis: parsedAudioAnalysis,
+    takeSyncMap: parsedTakeSyncMap && Object.keys(parsedTakeSyncMap).length > 0 ? parsedTakeSyncMap : undefined,
     chordVoicings: parsedChordVoicings && Object.keys(parsedChordVoicings).length > 0 ? parsedChordVoicings : undefined,
     tags: parsedTags && parsedTags.length > 0 ? parsedTags : undefined,
     lyrics: lyricsBody,

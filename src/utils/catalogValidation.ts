@@ -155,6 +155,29 @@ export function sanitizeRemoteSong(raw: unknown): Song | null {
         .slice(0, 30)
     : undefined;
 
+  let cleanTakeSyncMap: Song['takeSyncMap'] | undefined = undefined;
+  if (isPlainRecord(safeObj.takeSyncMap)) {
+    const rawMap = stripDangerousKeys(safeObj.takeSyncMap);
+    const out: Record<string, NonNullable<Song['takeSyncMap']>[string]> = {};
+    for (const [k, v] of Object.entries(rawMap)) {
+      if (!isPlainRecord(v)) continue;
+      const entry = stripDangerousKeys(v);
+      const offsetVal = typeof entry.offsetMs === 'number' && Number.isFinite(entry.offsetMs)
+        ? Math.round(entry.offsetMs)
+        : undefined;
+      const silenceVal = typeof entry.leadingSilenceSec === 'number' && Number.isFinite(entry.leadingSilenceSec) && entry.leadingSilenceSec >= 0
+        ? Number(entry.leadingSilenceSec.toFixed(3))
+        : undefined;
+      out[k.slice(0, 120)] = {
+        ...(typeof entry.lrc === 'string' ? { lrc: entry.lrc } : {}),
+        ...(isPlainRecord(entry.audioAnalysis) ? { audioAnalysis: stripDangerousKeys(entry.audioAnalysis) as unknown as Song['audioAnalysis'] } : {}),
+        ...(offsetVal !== undefined ? { offsetMs: offsetVal } : {}),
+        ...(silenceVal !== undefined ? { leadingSilenceSec: silenceVal } : {})
+      };
+    }
+    if (Object.keys(out).length > 0) cleanTakeSyncMap = out;
+  }
+
   const now = new Date().toISOString();
 
   return {
@@ -178,6 +201,7 @@ export function sanitizeRemoteSong(raw: unknown): Song | null {
     }),
     audioUrl: cleanAudioUrl,
     ...(cleanTakes && cleanTakes.length > 0 ? { audioTakes: cleanTakes } : { audioTakes: undefined }),
+    ...(cleanTakeSyncMap ? { takeSyncMap: cleanTakeSyncMap } : { takeSyncMap: undefined }),
     ...(tags && tags.length > 0 ? { tags } : { tags: undefined }),
     lyrics: typeof safeObj.lyrics === 'string' ? safeObj.lyrics : '',
     createdAt: sanitizeOptionalString(safeObj.createdAt, 64) || now,
