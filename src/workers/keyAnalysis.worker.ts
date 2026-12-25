@@ -36,6 +36,12 @@ import {
   applyHpssToSpectrogram,
   applyVocalPresenceAttenuationInPlace
 } from '../lib/audio/hpssVocalSuppression';
+import {
+  DetectedMode,
+  LocalKeySegment,
+  detectLocalKeysTimeline,
+  detectModeAndKeyFromChroma
+} from '../lib/audio/keyDetection';
 import { estimateDetuningCents } from '../lib/audio/tuning';
 import { resolveAppUrl } from '../utils/appUrl';
 
@@ -58,10 +64,12 @@ export interface ChordSegment {
 export interface KeyAnalysis {
   key: string;
   scale: 'major' | 'minor';
+  mode?: DetectedMode;
   confidence: number;
   chroma: number[];
   algorithm: string;
   chords?: ChordSegment[];
+  localKeys?: LocalKeySegment[];
   detuningCents?: number;
   referenceA4Hz?: number;
 }
@@ -531,7 +539,12 @@ function extractChordProgression(
   tempo?: number,
   downbeats?: number[],
   meter?: string
-): { chords: ChordSegment[]; usedContinuousHpcp: boolean; hpssApplied: boolean } {
+): {
+  chords: ChordSegment[];
+  usedContinuousHpcp: boolean;
+  hpssApplied: boolean;
+  localKeys: LocalKeySegment[];
+} {
   const hopSize = monoSignal.length > sampleRate * 90 ? 4096 : 2048;
   const frameSize = 4096;
   const hopDurationSec = hopSize / sampleRate;
@@ -557,7 +570,14 @@ function extractChordProgression(
         referenceA4Hz
       });
 
-  // PRIMARY PATH (Paso 7 + Paso 8): Extract continuous 36->12 HPCP vectors per frame
+  // Paso 10: Estimate time-varying local keys/modes across the ENTIRE song (20s window / 10s hop, 9s hysteresis)
+  let localKeys = detectLocalKeysTimeline(syncWindows, {
+    windowDurationSec: 20,
+    hopDurationSec: 10,
+    minSegmentDurationSec: 9
+  });
+
+  // PRIMARY PATH (Paso 7 + Paso 8 + Paso 10): Extract continuous 36->12 HPCP vectors per frame
   // over the HPSS + vocal-attenuated harmonic accompaniment signal, pool onto beat windows
   // weighted by harmonic clarity + RMS (attack-trimmed), and decode via recognizeChordsWithViterbi.
   if (syncWindows.length > 0) {
@@ -579,9 +599,22 @@ function extractChordProgression(
           hpcpWeight: 0.80
         });
 
+        // Re-estimate localKeys over the cleaner HPSS-pooled HPCP windows!
+        const hpcpLocalKeys = detectLocalKeysTimeline(pooled.windows, {
+          windowDurationSec: 20,
+          hopDurationSec: 10,
+          minSegmentDurationSec: 9
+        });
+        if (hpcpLocalKeys.length > 0) {
+          localKeys = hpcpLocalKeys;
+        }
+
         if (pooled.coveredWindows >= Math.min(2, syncWindows.length) && pooled.coverageRatio >= 0.45) {
           const decoded = recognizeChordsWithViterbi(pooled.windows, {
             keyContext,
+            localKeys: localKeys.length > 1 || (localKeys[0]?.mode && localKeys[0].mode !== keyContext?.scale)
+              ? localKeys
+              : undefined,
             minDurationSec: tempo ? undefined : 0.9,
             detectedTempo: tempo,
             beats,
@@ -594,7 +627,8 @@ function extractChordProgression(
             return {
               chords: mapAlignedToWorkerSegments(aligned),
               usedContinuousHpcp: true,
-              hpssApplied
+              hpssApplied,
+              localKeys
             };
           }
         }
@@ -635,7 +669,8 @@ function extractChordProgression(
       return {
         chords: mapAlignedToWorkerSegments(alignChordsToBeats(fallback, beats, undefined, downbeats)),
         usedContinuousHpcp: false,
-        hpssApplied: false
+        hpssApplied: false,
+        localKeys
       };
     }
 
@@ -671,9 +706,10 @@ function extractChordProgression(
       }
     }
 
-    // Contextual Key-Weighted & Metric-Aware Viterbi smoothing + slash chord stabilization
+    // Contextual Key-Weighted & Metric-Aware Viterbi smoothing + local key modulation curve
     const viterbiSegments = smoothChordsWithViterbi(rawFrames, {
       keyContext,
+      localKeys: localKeys.length > 1 ? localKeys : undefined,
       hopDurationSec: hasBeatGrid ? undefined : hopDurationSec,
       minDurationSec: tempo ? undefined : 0.9,
       detectedTempo: tempo,
@@ -687,13 +723,15 @@ function extractChordProgression(
     return {
       chords: mapAlignedToWorkerSegments(aligned),
       usedContinuousHpcp: false,
-      hpssApplied: false
+      hpssApplied: false,
+      localKeys
     };
   } catch (err) {
     console.warn('Essentia continuous chord detection warning:', err);
     if (syncWindows.length > 0) {
       const fallback = recognizeChordsWithViterbi(syncWindows, {
         keyContext,
+        localKeys: localKeys.length > 1 ? localKeys : undefined,
         minDurationSec: tempo ? undefined : 0.9,
         detectedTempo: tempo,
         beats,
@@ -704,10 +742,11 @@ function extractChordProgression(
       return {
         chords: mapAlignedToWorkerSegments(alignChordsToBeats(fallback, beats, undefined, downbeats)),
         usedContinuousHpcp: false,
-        hpssApplied: false
+        hpssApplied: false,
+        localKeys
       };
     }
-    return { chords: [], usedContinuousHpcp: false, hpssApplied: false };
+    return { chords: [], usedContinuousHpcp: false, hpssApplied: false, localKeys };
   } finally {
     if (tonalRes) {
       if (tonalRes.chords_progression?.delete) tonalRes.chords_progression.delete();
@@ -792,7 +831,7 @@ self.onmessage = async (e: MessageEvent<KeyWorkerRequest>) => {
       scale,
       confidence: keyConfidence
     };
-    const { chords, usedContinuousHpcp, hpssApplied } = extractChordProgression(
+    const { chords, usedContinuousHpcp, hpssApplied, localKeys } = extractChordProgression(
       essentia,
       channelData,
       harmonicSignal,
@@ -805,13 +844,19 @@ self.onmessage = async (e: MessageEvent<KeyWorkerRequest>) => {
       meter
     );
 
-    // 3. Compute averaged 12-bin chromagram profile with tuning compensation
+    // 3. Compute averaged 12-bin chromagram profile with tuning compensation & modal classification
     const chroma = computeAverageHpcp(essentia, processedSignal, sampleRate, essentiaTuningHz);
+    const modalEstimate = detectModeAndKeyFromChroma(chroma);
+    const detectedMode: DetectedMode =
+      modalEstimate.root === keyResult.key && modalEstimate.scale === scale
+        ? modalEstimate.mode
+        : scale;
 
     const tags = [
       'KeyExtractor',
       ...(hpssApplied ? ['HPSS'] : []),
       ...(sideSuppressionApplied ? ['Mid/Side'] : []),
+      ...(localKeys.length > 1 || detectedMode !== scale ? ['Modal/LocalKeys'] : []),
       usedContinuousHpcp ? 'Continuous 36→12 HPCP' : 'TonalExtractor Fallback',
       'Beat-Sync Metric Viterbi'
     ];
@@ -819,10 +864,12 @@ self.onmessage = async (e: MessageEvent<KeyWorkerRequest>) => {
     const result: KeyAnalysis = {
       key: keyResult.key,
       scale,
+      mode: detectedMode,
       confidence: keyConfidence,
       chroma,
       algorithm: `Essentia.js (${tags.join(' + ')})`,
       chords,
+      localKeys,
       detuningCents: detuning.cents,
       referenceA4Hz: calibratedA4
     };

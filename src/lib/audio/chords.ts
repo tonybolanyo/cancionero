@@ -7,6 +7,11 @@ import {
 } from './chroma';
 import { extractMonoChannelData } from './bufferUtils';
 import { insertChordsIntoSyllables, InsertChordsOptions } from '../lyrics/lyricsChordIntegration';
+import {
+  DetectedMode,
+  LocalKeySegment,
+  resolveLocalKeyAtTime
+} from './keyDetection';
 
 export type ChordInversion = 'root' | '1st' | '2nd' | '3rd' | 'slash';
 
@@ -166,12 +171,16 @@ export interface KeyContext {
   key: string;
   /** Scale mode */
   scale: 'major' | 'minor';
+  /** Specific musical mode (Paso 10: major, minor, harmonic_minor, dorian, mixolydian, phrygian) */
+  mode?: DetectedMode;
   /** Key detection confidence 0..1 */
   confidence?: number;
 }
 
 export interface ViterbiOptions {
   keyContext?: KeyContext;
+  /** Time-varying local keys/modes for tracks with modulations (Paso 10) */
+  localKeys?: LocalKeySegment[];
   /** Transition penalty when switching between different chords */
   switchPenalty?: number;
   /** Temperature scaling for cosine similarity softmax emissions (default: 10.0) */
@@ -261,6 +270,7 @@ export function normalizePitchClassIndex(note: string): number {
 export function parseKeyContext(keyContext?: KeyContext): {
   tonicIndex: number;
   scale: 'major' | 'minor';
+  mode?: DetectedMode;
   confidence: number;
 } | null {
   if (!keyContext || !keyContext.key) return null;
@@ -273,7 +283,12 @@ export function parseKeyContext(keyContext?: KeyContext): {
   const scale: 'major' | 'minor' =
     keyContext.scale === 'minor' || isMinorSuffix ? 'minor' : 'major';
   const confidence = Math.max(0, Math.min(1, keyContext.confidence ?? 0.75));
-  return { tonicIndex, scale, confidence };
+  return {
+    tonicIndex,
+    scale,
+    ...(keyContext.mode ? { mode: keyContext.mode } : {}),
+    confidence
+  };
 }
 
 /**
@@ -767,6 +782,50 @@ export function getKeyPriorLogProb(
     type === 'sus4' ||
     type === '7sus4' ||
     type === 'power';
+
+  const mode = parsedKey.mode ?? parsedKey.scale;
+
+  if (mode === 'mixolydian') {
+    // I, IV, bVII (primary major), ii, v, vi (minor), iii° (dim)
+    if (degree === 0 && isMajorFamily) return 0.85 * strength;
+    if ((degree === 5 || degree === 10) && isMajorFamily) return 0.65 * strength;
+    if ((degree === 7 || degree === 2 || degree === 9) && isMinorFamily) return 0.55 * strength;
+    if (degree === 4 && (type === 'dim' || type === 'm7b5')) return 0.15 * strength;
+    if (degree === 7 && isMajorFamily) return -0.10 * strength; // borrowed V major
+    return -1.25 * strength;
+  }
+
+  if (mode === 'dorian') {
+    // i, ii, v (minor), bIII, IV (signature Dorian major), bVII (major), vi° (dim)
+    if (degree === 0 && isMinorFamily) return 0.85 * strength;
+    if ((degree === 5 || degree === 3 || degree === 10) && isMajorFamily) return 0.65 * strength;
+    if ((degree === 2 || degree === 7) && isMinorFamily) return 0.50 * strength;
+    if (degree === 9 && (type === 'dim' || type === 'm7b5')) return 0.15 * strength;
+    if (degree === 7 && isMajorFamily) return -0.15 * strength; // V7 turnaround
+    return -1.25 * strength;
+  }
+
+  if (mode === 'phrygian') {
+    // i / I (Spanish Phrygian dominant major allowed!), bII, bIII, iv, bVI, bvii
+    if (degree === 0 && (isMinorFamily || isMajorFamily)) return 0.85 * strength;
+    if ((degree === 1 || degree === 3 || degree === 8) && isMajorFamily) return 0.65 * strength;
+    if ((degree === 5 || degree === 10) && isMinorFamily) return 0.60 * strength;
+    if (degree === 7 && (type === 'dim' || type === 'm7b5')) return 0.15 * strength;
+    if (degree === 7 && isMajorFamily) return 0.15 * strength;
+    return -1.25 * strength;
+  }
+
+  if (mode === 'harmonic_minor') {
+    // i, iv (minor), V / V7 (strong harmonic dominant major), bVI, bIII (major), ii°, vii°7
+    if (degree === 0 && isMinorFamily) return 0.85 * strength;
+    if (degree === 7 && isMajorFamily) return 0.72 * strength; // Harmonic V / V7
+    if ((degree === 5) && isMinorFamily) return 0.60 * strength;
+    if ((degree === 8 || degree === 10 || degree === 3) && isMajorFamily) return 0.60 * strength;
+    if (degree === 11 && (type === 'dim' || type === 'dim7' || type === 'm7b5')) return 0.25 * strength;
+    if (degree === 2 && (type === 'dim' || type === 'm7b5' || isMinorFamily)) return 0.25 * strength;
+    if (degree === 7 && isMinorFamily) return 0.20 * strength;
+    return -1.25 * strength;
+  }
 
   if (parsedKey.scale === 'major') {
     // I (Tonic)
@@ -1678,10 +1737,33 @@ export function smoothChordsWithViterbi(
   const frameCandidates: FrameCandidates[] = new Array(T);
   const combinedScores = new Float64Array(N);
 
+  // Cache per-key prior vectors when time-varying localKeys are supplied (Paso 10)
+  const hasLocalKeys = Boolean(options.localKeys && options.localKeys.length > 0);
+  const localPriorCache = new Map<string, Float64Array>();
+  const getFrameKeyPriors = (timeSec: number): Float64Array | null => {
+    if (!hasLocalKeys) return null;
+    const lk = resolveLocalKeyAtTime(options.localKeys, timeSec, options.keyContext);
+    if (!lk) return null;
+    const cacheKey = `${lk.key}:${lk.scale}:${lk.mode ?? lk.scale}:${(lk.confidence ?? 0.75).toFixed(2)}`;
+    let vec = localPriorCache.get(cacheKey);
+    if (!vec) {
+      vec = new Float64Array(N);
+      for (let s = 0; s < N; s++) {
+        const chord = stateMeta[s].chord;
+        vec[s] =
+          getKeyPriorLogProb(chord, lk, keyWeight) +
+          getChordQualityParsimonyPrior(chord, lk);
+      }
+      localPriorCache.set(cacheKey, vec);
+    }
+    return vec;
+  };
+
   // Initialization (t = 0)
   computeFrameLogEmission(rawFrames[0], frameEmission);
+  const initPriors = getFrameKeyPriors(rawFrames[0].startTime);
   for (let s = 0; s < N; s++) {
-    const score = frameEmission[s] + stateMeta[s].keyPrior;
+    const score = frameEmission[s] + (initPriors ? initPriors[s] : stateMeta[s].keyPrior);
     prevDp[s] = score;
     combinedScores[s] = score;
     backptr[s] = 0;
@@ -1695,6 +1777,7 @@ export function smoothChordsWithViterbi(
   // Forward pass
   for (let t = 1; t < T; t++) {
     computeFrameLogEmission(rawFrames[t], frameEmission);
+    const framePriors = getFrameKeyPriors(rawFrames[t].startTime);
     const rowOffset = t * N;
     const effectivePenalty = switchPenalty * (metricMultipliers ? metricMultipliers[t] : 1.0);
 
@@ -1709,7 +1792,7 @@ export function smoothChordsWithViterbi(
           bestPrev = i;
         }
       }
-      const localPrior = frameEmission[j] + stateMeta[j].keyPrior;
+      const localPrior = frameEmission[j] + (framePriors ? framePriors[j] : stateMeta[j].keyPrior);
       combinedScores[j] = localPrior;
       currDp[j] = bestVal + localPrior;
       backptr[rowOffset + j] = bestPrev;
@@ -1949,10 +2032,36 @@ export function recognizeChordsWithViterbi(
     return bass.pitchClass === rootIndex ? 0.55 * Math.min(1, bass.confidence) : 0;
   };
 
+  // Cache per-key prior vectors when time-varying localKeys are supplied (Paso 10)
+  const hasLocalKeys = Boolean(options.localKeys && options.localKeys.length > 0);
+  const localPriorCache = new Map<string, Float64Array>();
+  const getFrameKeyPriors = (timeSec: number): Float64Array | null => {
+    if (!hasLocalKeys) return null;
+    const lk = resolveLocalKeyAtTime(options.localKeys, timeSec, options.keyContext);
+    if (!lk) return null;
+    const cacheKey = `${lk.key}:${lk.scale}:${lk.mode ?? lk.scale}:${(lk.confidence ?? 0.75).toFixed(2)}`;
+    let vec = localPriorCache.get(cacheKey);
+    if (!vec) {
+      vec = new Float64Array(N);
+      for (let s = 0; s < N; s++) {
+        const chord = stateMeta[s].chord;
+        vec[s] =
+          getKeyPriorLogProb(chord, lk, keyWeight) +
+          getChordQualityParsimonyPrior(chord, lk);
+      }
+      localPriorCache.set(cacheKey, vec);
+    }
+    return vec;
+  };
+
   // Initialization (t = 0)
   computeEmissions(0);
+  const initPriors = getFrameKeyPriors(windowedChroma[0].startTime);
   for (let s = 0; s < N; s++) {
-    const score = logEmission[s] + stateMeta[s].keyPrior + getBassRootBonus(0, stateMeta[s].rootIndex);
+    const score =
+      logEmission[s] +
+      (initPriors ? initPriors[s] : stateMeta[s].keyPrior) +
+      getBassRootBonus(0, stateMeta[s].rootIndex);
     prevDp[s] = score;
     combinedScores[s] = score;
     backptr[s] = 0;
@@ -1966,6 +2075,7 @@ export function recognizeChordsWithViterbi(
   // Forward pass
   for (let t = 1; t < T; t++) {
     computeEmissions(t);
+    const framePriors = getFrameKeyPriors(windowedChroma[t].startTime);
     const rowOffset = t * N;
     const effectivePenalty = switchPenalty * (metricMultipliers ? metricMultipliers[t] : 1.0);
 
@@ -1980,7 +2090,10 @@ export function recognizeChordsWithViterbi(
           bestPrev = i;
         }
       }
-      const localPrior = logEmission[j] + stateMeta[j].keyPrior + getBassRootBonus(t, stateMeta[j].rootIndex);
+      const localPrior =
+        logEmission[j] +
+        (framePriors ? framePriors[j] : stateMeta[j].keyPrior) +
+        getBassRootBonus(t, stateMeta[j].rootIndex);
       combinedScores[j] = localPrior;
       currDp[j] = bestVal + localPrior;
       backptr[rowOffset + j] = bestPrev;
