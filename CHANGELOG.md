@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.50.0] - 2026-12-25
+
+### 🔄 Other Changes
+
+- feat ([9923d57](../../commit/9923d57)) - music): implement functional Viterbi and rhythm rules (Step 11) (Tony G. Bolaño
+
+---
+
 ## [2.49.0] - 2026-12-25
 
 ### 🔄 Other Changes
