@@ -17,14 +17,14 @@
 - [x] **Privacidad y Aligerado del Catálogo Público**: `public/catalog.public.json` (440 KB vs 3.27 MB de `catalog.json`, **−86.5 %**) + **99 archivos** `public/analysis/<id>.json` bajo demanda (`hasAudioAnalysis`, `referenceA4Hz`).
 
 ### B. Estado de los 21 Pasos de Precisión Musical
-- **Completados (10 — toda la Fase 1 + Pasos 7, 8, 9 y 10 de Fase 2):** Pasos **1, 2, 3, 4, 5, 6, 7, 8, 9 y 10** *(validados con `modalKeysAndModulations.test.ts` + `overtoneTemplatesAndChords.test.ts` + `hpssVocalSuppression.test.ts` + `hpcpPooling.test.ts` + `takeSyncAndSilence.test.ts` + `chordCandidatesAndConfidence.test.ts` + `tempoArbiterAndAnalysisMerge.test.ts` + `slashChordAndTuning.test.ts` + `keyAnalysis.test.ts` + `keyDetection.test.ts`)*.
+- **Completados (11 — toda la Fase 1 + Pasos 7, 8, 9, 10 y 11 de Fase 2):** Pasos **1, 2, 3, 4, 5, 6, 7, 8, 9, 10 y 11** *(validados con `functionalViterbiAndRhythm.test.ts` + `modalKeysAndModulations.test.ts` + `overtoneTemplatesAndChords.test.ts` + `hpssVocalSuppression.test.ts` + `hpcpPooling.test.ts` + `takeSyncAndSilence.test.ts` + `chordCandidatesAndConfidence.test.ts` + `tempoArbiterAndAnalysisMerge.test.ts` + `slashChordAndTuning.test.ts` + `keyAnalysis.test.ts` + `keyDetection.test.ts`)*.
 - **Muy avanzado (1):** Paso **12** *(falta sacar el JSON inline de `songs/*.md` → `analysis/<id>.json` en el repo para diffs limpios en Git)*.
 - **Parcial (3):** Pasos **14, 16 y 17** *(bases existentes en el código, faltan conexiones o campos clave)*.
-- **Pendiente (7):** Pasos **11, 13, 15, 18, 19, 20 y 21**.
+- **Pendiente (6):** Pasos **13, 15, 18, 19, 20 y 21**.
 
-### C. Siguientes pasos recomendados (Fase 2 — máximo ROI)
-1. **Paso 11** *(armonía funcional)*: matriz de transición Viterbi dirigida por progresiones funcionales y ritmo armónico adaptativo.
-2. **Cerrar Paso 12** *(diffs Git limpios)*: desacoplar el JSON inline de `songs/*.md` → `analysis/<id>.json` en el repo.
+### C. Siguientes pasos recomendados (Fase 2–3 — máximo ROI)
+1. **Cerrar Paso 12** *(diffs Git limpios)*: desacoplar el JSON inline de `songs/*.md` → `analysis/<id>.json` en el repo.
+2. **Paso 13** *(fusión híbrida IA + DSP)*: alinear los acordes semánticos de Gemini a la rejilla de beats/HPCP local.
 3. **Paso 17** *(cejilla y compases)*: persistir `capoFret` en `Song` y mostrar barras de compás `|` en la vista de letra/atril.
 
 ---
@@ -81,7 +81,7 @@ La auditoría directa del código y de salidas reales persistidas en `catalog.js
 | **8** | F2 | ✅ Hecho | Detección | Separación Armónico-Percusiva (HPSS Wiener 2D), atenuación vocal Mid/Side estéreo (>220 Hz, bajo mono intacto) y atenuación dinámica 800–2400 Hz *(`hpssVocalSuppression.ts`, 2 pasadas en `keyAnalysis.worker.ts`)* | **4/5** | **5/5** | Medio | `src/lib/audio/hpssVocalSuppression.ts`, `src/lib/audio/keyAnalysis.ts`, `src/workers/keyAnalysis.worker.ts` |
 | **9** | F2 | ✅ Hecho | Detección | Modelado de serie armónica (`h=1..6`, L2), penalización fuera de acorde y vocabulario acústico (`add9`, `madd9`, `7sus4`, `6`, `m6`, `m9`, `dim7`) + desempate por bajo real *(`Em7` vs `G6`, `Dsus4` vs `Gsus2`)* | **4/5** | **4/5** | Medio | `src/lib/audio/chords.ts` |
 | **10** | F2 | ✅ Hecho | Detección | Tonalidad multi-ventana (`localKeys`, 20s/10s, histéresis 9s), 6 perfiles modales (`major`, `minor`, `harmonic_minor`, `dorian`, `mixolydian`, `phrygian`) y prior dinámico por fotograma en Viterbi | **4/5** | **4/5** | Medio | `src/lib/audio/keyDetection.ts`, `src/lib/audio/chords.ts`, `src/workers/keyAnalysis.worker.ts` |
-| **11** | F2 | ⬜ Pendiente | Detección | Matriz de transición Viterbi dirigida por armonía funcional y ritmo armónico adaptativo | **3/5** | **5/5** | Medio | `src/lib/audio/chords.ts`, `src/lib/music/harmonyEngine.ts` |
+| **11** | F2 | ✅ Hecho | Detección | Matriz de transición Viterbi asimétrica por armonía funcional (`functionalTransitions.ts` compartido con `harmonyEngine.ts`) y ritmo armónico adaptativo (`estimateHarmonicRhythmFromChroma`) | **3/5** | **5/5** | Medio | `src/lib/music/functionalTransitions.ts`, `src/lib/audio/chords.ts`, `src/lib/music/harmonyEngine.ts` |
 | **12** | F2 | 🟡 Avanzado | Almacenamiento | Desacoplar análisis denso a `analysis/<id>.json` + `catalog.json` ligero *(hecho en build público: −86.5 % y 99 JSON en `public/analysis/`; falta desacoplar `songs/*.md` en el repo)* | **4/5** | **4/5** | Medio | `src/utils/markdownParser.ts`, `scripts/generate-catalog.mjs`, `src/services/storageService.ts` |
 | **13** | F3 | ⬜ Pendiente | Detección | Fusión Híbrida IA + DSP (semántica de Gemini alineada a la rejilla de beats/HPCP local) | **3/5** | **5/5** | Medio-Alto | `server.ts`, `src/services/audioAnalysisService.ts`, `src/hooks/useAudioAnalyzerWorkflow.ts` |
 | **14** | F3 | 🟡 Parcial | Sincronización | Enhanced LRC (`<mm:ss.xx>`), anclaje prosódico-rítmico de sílabas y modelo bidireccional `lyrics ↔ audio` *(existe `calculateSyllableTiming`; faltan `<mm:ss.xx>`, anacrusa y vínculo bidireccional)* | **3/5** | **5/5** | Medio-Alto | `src/lib/lyrics/lrcSyncGenerator.ts`, `src/lib/lyrics/lyricsChordIntegration.ts`, `src/lib/lyrics/parseLrc.ts` |

@@ -858,7 +858,7 @@ self.onmessage = async (e: MessageEvent<KeyWorkerRequest>) => {
       ...(sideSuppressionApplied ? ['Mid/Side'] : []),
       ...(localKeys.length > 1 || detectedMode !== scale ? ['Modal/LocalKeys'] : []),
       usedContinuousHpcp ? 'Continuous 36→12 HPCP' : 'TonalExtractor Fallback',
-      'Beat-Sync Metric Viterbi'
+      'Beat-Sync Functional Viterbi'
     ];
 
     const result: KeyAnalysis = {
