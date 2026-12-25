@@ -5,7 +5,8 @@
  * Completely client-side: 0 API keys required, works offline and on GitHub Pages!
  */
 
-import { analyzeTempo } from '../lib/audio/tempo';
+import { analyzeTempo, arbitrateTempoBpm } from '../lib/audio/tempo';
+import { CURRENT_ANALYSIS_SCHEMA_VERSION, DEFAULT_PIPELINE_TAG } from '../lib/audio/analysisMerge';
 import { decodeAudioArrayBufferWithFallback } from '../lib/audio/aiffDecoder';
 import {
   ChordSegment,
@@ -57,6 +58,11 @@ export interface AudioAnalysisResult {
   tempoConfidence?: number;
   tempoOffset?: number;
   rawTempo?: number;
+  alternativeTempos?: number[];
+  beats?: number[];
+  downbeats?: number[];
+  schemaVersion?: number;
+  pipelineTag?: string;
   key: string;
   scale: string;
   keyConfidence?: number;
@@ -190,13 +196,15 @@ export async function analyzeAudioBufferWithWebAudio(
   const duration = Math.round(audioBuffer.duration);
   const channelData = extractMonoChannelData(audioBuffer);
 
-  // Estimate beat & onset grid early so Essentia chord alignment and meter estimation share the same rhythmic grid
+  // Estimate beat & onset grid early so tempo arbitration, Essentia chord alignment, and meter share the same grid
   let detectedBeats: number[] = [];
   let detectedOnsets: number[] = [];
+  let beatTempo: number | undefined;
   try {
     const beatRes = await analyzeBeatsAndOnsets(audioBuffer, { minBpm: 60, maxBpm: 180 });
     detectedBeats = beatRes.beats;
     detectedOnsets = beatRes.onsets;
+    if (beatRes.tempo > 0) beatTempo = beatRes.tempo;
   } catch {
     const interval = 60 / Math.max(40, bpm);
     const startT = Math.max(0, tempoOffset);
@@ -204,6 +212,19 @@ export async function analyzeAudioBufferWithWebAudio(
       detectedBeats.push(t);
     }
   }
+
+  // Reconcile primary (tempo.ts) and secondary (onsets.ts) BPM across {0.5x, 1x, 2x} octave candidates
+  const tempoArbitration = arbitrateTempoBpm({
+    primaryBpm: bpm,
+    secondaryBpm: beatTempo,
+    onsets: detectedOnsets,
+    beats: detectedBeats,
+    minBpm: 55,
+    maxBpm: 175
+  });
+  bpm = tempoArbitration.bpm;
+  confidence = Math.max(confidence * 0.7 + tempoArbitration.confidence * 0.3, tempoArbitration.confidence);
+  const alternativeTempos = tempoArbitration.alternativeTempos;
 
   // Initial meter / downbeat estimation before chord decoding so Viterbi aligns to musical bars
   let preMeter: ReturnType<typeof estimateMeter> | null = null;
@@ -470,11 +491,22 @@ export async function analyzeAudioBufferWithWebAudio(
     ? 'Essentia HPCP + Viterbi + doble banda'
     : 'Cromagrama + Viterbi + doble banda';
 
+  const tempoAltNote = alternativeTempos.length > 0
+    ? ` (alternativas: ${alternativeTempos.slice(0, 2).join('/')} BPM)`
+    : '';
+
   return {
+    schemaVersion: CURRENT_ANALYSIS_SCHEMA_VERSION,
+    pipelineTag: DEFAULT_PIPELINE_TAG,
     tempo: bpm,
-    tempoConfidence: confidence,
+    tempoConfidence: Number(confidence.toFixed(2)),
     tempoOffset,
     rawTempo,
+    alternativeTempos: alternativeTempos.length > 0 ? alternativeTempos : undefined,
+    beats: detectedBeats.length > 0 ? detectedBeats.map(b => Number(b.toFixed(3))) : undefined,
+    downbeats: preMeter?.downbeats && preMeter.downbeats.length > 0
+      ? preMeter.downbeats.map(d => Number(d.toFixed(3)))
+      : undefined,
     key,
     scale,
     keyConfidence,
@@ -493,7 +525,7 @@ export async function analyzeAudioBufferWithWebAudio(
     chordProgression: progressionStr,
     chords: chordTimeline,
     sections: detectedSections.length > 0 ? detectedSections : undefined,
-    musicalNotes: `Análisis de audio procesado por DSP local (${dspEngineLabel}). Tonalidad detectada ${key} (${scale}), compás ${meterNote}, pulso rítmico estimado en ${bpm} BPM (offset 1er beat: ${tempoOffset.toFixed(3)}s). Progresión tonal detectada: ${progressionStr}.${inferredTuningNote}${tuningNote}${capoNote}${structureSummary}`,
+    musicalNotes: `Análisis de audio procesado por DSP local (${dspEngineLabel}). Tonalidad detectada ${key} (${scale}), compás ${meterNote}, pulso rítmico estimado en ${bpm} BPM${tempoAltNote} (offset 1er beat: ${tempoOffset.toFixed(3)}s). Progresión tonal detectada: ${progressionStr}.${inferredTuningNote}${tuningNote}${capoNote}${structureSummary}`,
     suggestedLyricsChords: suggestedLyricsBlocks.join('\n\n'),
     source: 'client_dsp'
   };

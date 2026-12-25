@@ -11,13 +11,51 @@ export function isPublicSongStatus(status?: SongStatus | string | null): boolean
 
 export type SongViewMode = 'grid' | 'expanded' | 'compact';
 
+export interface ChordCandidate {
+  chord: string;
+  score: number;
+}
+
+export interface SavedChordSegment {
+  startTime: number;
+  endTime: number;
+  chord: string;
+  confidence?: number;
+  strength?: number;
+  section?: string;
+  lowestMidi?: number;
+  centroidMidi?: number;
+  suggestedBaseFret?: number;
+  inversion?: 'root' | '1st' | '2nd' | '3rd' | 'slash';
+  locked?: boolean;
+  editedByUser?: boolean;
+  candidates?: ChordCandidate[];
+}
+
+export interface SavedMusicalSection {
+  id: string;
+  type: 'Intro' | 'Estrofa' | 'Estribillo' | 'Puente' | 'Instrumental' | 'Outro';
+  label: string;
+  startTime: number;
+  endTime: number;
+  confidence: number;
+  avgRms: number;
+  repetitionGroup?: number;
+  isVocal?: boolean;
+  locked?: boolean;
+  editedByUser?: boolean;
+}
+
 export interface SavedAudioAnalysis {
   analyzedAt: string;
+  schemaVersion?: number;
+  pipelineTag?: string;
   source?: 'gemini_ai' | 'client_dsp' | 'essentia_wasm';
   tempo?: number;
   tempoConfidence?: number;
   tempoOffset?: number;
   rawTempo?: number;
+  alternativeTempos?: number[];
   key?: string;
   scale?: string;
   timeSignature?: string;
@@ -26,29 +64,14 @@ export interface SavedAudioAnalysis {
   referenceA4Hz?: number;
   suggestedCapoFret?: number;
   suggestedCapoKey?: string;
+  leadingSilenceSec?: number;
+  beats?: number[];
+  downbeats?: number[];
+  beatSaliences?: number[];
   durationSeconds?: number;
   chordProgression?: string;
-  chords?: Array<{
-    startTime: number;
-    endTime: number;
-    chord: string;
-    confidence?: number;
-    lowestMidi?: number;
-    centroidMidi?: number;
-    suggestedBaseFret?: number;
-    inversion?: 'root' | '1st' | '2nd' | '3rd' | 'slash';
-  }>;
-  sections?: Array<{
-    id: string;
-    type: 'Intro' | 'Estrofa' | 'Estribillo' | 'Puente' | 'Instrumental' | 'Outro';
-    label: string;
-    startTime: number;
-    endTime: number;
-    confidence: number;
-    avgRms: number;
-    repetitionGroup?: number;
-    isVocal?: boolean;
-  }>;
+  chords?: SavedChordSegment[];
+  sections?: SavedMusicalSection[];
   musicalNotes?: string;
 }
 

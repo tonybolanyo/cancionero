@@ -2,7 +2,8 @@ import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { AudioAnalysisResult } from '../utils/webAudioAnalyzer';
 import { AudioAnalysisService } from '../services/audioAnalysisService';
 import { SavedAudioAnalysis } from '../types/song';
-import { TempoAnalysis, analyzeTempo, decodeAudioBuffer } from '../lib/audio/tempo';
+import { TempoAnalysis, analyzeTempo, arbitrateTempoBpm, decodeAudioBuffer } from '../lib/audio/tempo';
+import { buildVersionedAudioAnalysis } from '../lib/audio/analysisMerge';
 import { BeatAnalysis, analyzeBeatsAndOnsets } from '../lib/audio/onsets';
 import { useKeyAnalysis } from './useKeyAnalysis';
 import { ChordSegment, exportChordsToJSON, exportChordsToCSV, downloadChordExport } from '../lib/audio/chords';
@@ -834,17 +835,37 @@ export function useAudioAnalyzerWorkflow({
   const handleApplyAll = () => {
     if (!analysisResult && !tempoAnalysis && !keyAnalysis && !meterAnalysis && !savedAudioAnalysis) return;
 
-    const resolvedTempo: number = tempoAnalysis?.bpm || analysisResult?.tempo || savedAudioAnalysis?.tempo || 120;
+    const basePrimaryTempo: number =
+      tempoAnalysis?.bpm || analysisResult?.tempo || savedAudioAnalysis?.tempo || 120;
+    const tempoArb =
+      tempoAnalysis?.bpm && beatAnalysis?.tempo
+        ? arbitrateTempoBpm({
+            primaryBpm: tempoAnalysis.bpm,
+            secondaryBpm: beatAnalysis.tempo,
+            onsets: beatAnalysis.onsets,
+            beats: beatAnalysis.beats,
+            minBpm: 55,
+            maxBpm: 175
+          })
+        : null;
+    const resolvedTempo: number = tempoArb ? tempoArb.bpm : basePrimaryTempo;
+    const resolvedAlternativeTempos =
+      tempoArb?.alternativeTempos ??
+      analysisResult?.alternativeTempos ??
+      savedAudioAnalysis?.alternativeTempos;
     const resolvedKey: string = getEffectiveKey();
     const resolvedTimeSignature: string = meterAnalysis?.meter || analysisResult?.timeSignature || savedAudioAnalysis?.timeSignature || '4/4';
 
-    const completeAudioAnalysis: SavedAudioAnalysis = {
+    const rawNextAnalysis: SavedAudioAnalysis = {
       analyzedAt: new Date().toISOString(),
       source: analysisResult?.source || (keyAnalysis ? 'essentia_wasm' : savedAudioAnalysis?.source || 'client_dsp'),
       tempo: resolvedTempo,
-      tempoConfidence: tempoAnalysis ? 0.95 : analysisResult?.tempoConfidence ?? savedAudioAnalysis?.tempoConfidence,
+      tempoConfidence: tempoArb?.confidence ?? (tempoAnalysis ? 0.95 : analysisResult?.tempoConfidence ?? savedAudioAnalysis?.tempoConfidence),
       tempoOffset: tempoAnalysis?.offset ?? analysisResult?.tempoOffset ?? savedAudioAnalysis?.tempoOffset,
       rawTempo: tempoAnalysis?.tempo ?? analysisResult?.rawTempo ?? savedAudioAnalysis?.rawTempo,
+      alternativeTempos: resolvedAlternativeTempos,
+      beats: beatAnalysis?.beats ?? analysisResult?.beats ?? savedAudioAnalysis?.beats,
+      downbeats: meterAnalysis?.downbeats ?? analysisResult?.downbeats ?? savedAudioAnalysis?.downbeats,
       key: resolvedKey,
       scale: manualKeyOverride
         ? (manualKeyOverride.endsWith('m') ? 'Menor' : 'Mayor')
@@ -866,6 +887,8 @@ export function useAudioAnalyzerWorkflow({
       musicalNotes: analysisResult?.musicalNotes || savedAudioAnalysis?.musicalNotes || (keyAnalysis ? `Tonalidad ${resolvedKey} analizada con Essentia WASM.` : undefined)
     };
 
+    const completeAudioAnalysis = buildVersionedAudioAnalysis(rawNextAnalysis, savedAudioAnalysis);
+
     onApplyDetection({
       tempo: resolvedTempo,
       key: resolvedKey,
@@ -875,7 +898,18 @@ export function useAudioAnalyzerWorkflow({
       chordProgression: completeAudioAnalysis.chordProgression,
       suggestedLyricsChords: analysisResult?.suggestedLyricsChords,
       tempoOffset: completeAudioAnalysis.tempoOffset,
-      chords: effectiveChords.length > 0 ? effectiveChords : undefined,
+      chords: completeAudioAnalysis.chords && completeAudioAnalysis.chords.length > 0
+        ? completeAudioAnalysis.chords.map((c) => ({
+            startTime: c.startTime,
+            endTime: c.endTime,
+            chord: c.chord,
+            confidence: c.confidence ?? 0.75,
+            lowestMidi: c.lowestMidi,
+            centroidMidi: c.centroidMidi,
+            suggestedBaseFret: c.suggestedBaseFret,
+            inversion: c.inversion
+          }))
+        : undefined,
       audioAnalysis: completeAudioAnalysis
     });
 
