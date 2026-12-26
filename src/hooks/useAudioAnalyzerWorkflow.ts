@@ -26,7 +26,15 @@ import {
   TimeSignature,
   computeMedianBeatInterval
 } from '../lib/audio/meter';
-import type { MusicalSection, StructureAnalysisResult } from '../lib/audio/structure';
+import type { MusicalSection, MusicalSectionType, StructureAnalysisResult } from '../lib/audio/structure';
+import {
+  mergeChordWithNeighbor,
+  moveChordBoundary,
+  moveSectionBoundary,
+  renameChordSegment,
+  renameSectionSegment,
+  splitChordSegment
+} from '../lib/audio/timelineEditor';
 import { analyzeStructureWithWorker } from '../lib/audio/structureWorkerClient';
 import {
   buildTimedChordEventsFromSegments,
@@ -103,6 +111,11 @@ export function useAudioAnalyzerWorkflow({
   const [chordOverrides, setChordOverrides] = useState<
     Record<string, { chord?: string; locked?: boolean; editedByUser?: boolean }>
   >({});
+  const [editedChords, setEditedChords] = useState<ChordSegment[] | null>(null);
+  const [editedSections, setEditedSections] = useState<MusicalSection[] | null>(null);
+  const [timelineUndoStack, setTimelineUndoStack] = useState<
+    Array<{ chords: ChordSegment[] | null; sections: MusicalSection[] | null }>
+  >([]);
 
   const exportMenuRef = useRef<HTMLDivElement>(null);
   const timelineContainerRef = useRef<HTMLDivElement>(null);
@@ -494,6 +507,10 @@ export function useAudioAnalyzerWorkflow({
         };
       });
 
+    if (editedChords !== null) {
+      return editedChords;
+    }
+
     if (
       analysisResult?.source === 'hybrid_ai_dsp' &&
       analysisResult.chords &&
@@ -522,7 +539,40 @@ export function useAudioAnalyzerWorkflow({
         ...(ov.editedByUser !== undefined ? { editedByUser: ov.editedByUser } : {})
       };
     });
-  }, [keyAnalysis?.chords, analysisResult?.chords, savedAudioAnalysis?.chords, chordOverrides]);
+  }, [
+    editedChords,
+    keyAnalysis?.chords,
+    analysisResult?.source,
+    analysisResult?.chords,
+    savedAudioAnalysis?.chords,
+    chordOverrides
+  ]);
+
+  const effectiveSections = useMemo<MusicalSection[]>(() => {
+    if (editedSections !== null) {
+      return editedSections;
+    }
+    if (structureAnalysis?.sections && structureAnalysis.sections.length > 0) {
+      return structureAnalysis.sections;
+    }
+    if (analysisResult?.sections && analysisResult.sections.length > 0) {
+      return analysisResult.sections;
+    }
+    if (savedAudioAnalysis?.sections && savedAudioAnalysis.sections.length > 0) {
+      return savedAudioAnalysis.sections;
+    }
+    return [];
+  }, [editedSections, structureAnalysis?.sections, analysisResult?.sections, savedAudioAnalysis?.sections]);
+
+  const pushTimelineUndo = () => {
+    setTimelineUndoStack((prev) => [
+      ...prev.slice(-19),
+      {
+        chords: effectiveChords.length > 0 ? effectiveChords.map((c) => ({ ...c })) : null,
+        sections: effectiveSections.length > 0 ? effectiveSections.map((s) => ({ ...s })) : null
+      }
+    ]);
+  };
 
   const handleUpdateChordSegment = (
     index: number,
@@ -531,6 +581,11 @@ export function useAudioAnalyzerWorkflow({
   ) => {
     const seg = effectiveChords[index];
     if (!seg || !newChord.trim()) return;
+    if (editedChords !== null) {
+      pushTimelineUndo();
+      setEditedChords(renameChordSegment(effectiveChords, index, newChord, options));
+      return;
+    }
     const key = chordOverrideKey(seg);
     setChordOverrides((prev) => ({
       ...prev,
@@ -546,8 +601,17 @@ export function useAudioAnalyzerWorkflow({
   const handleToggleChordLock = (index: number) => {
     const seg = effectiveChords[index];
     if (!seg) return;
-    const key = chordOverrideKey(seg);
     const nextLocked = !(seg.locked === true);
+    if (editedChords !== null) {
+      pushTimelineUndo();
+      setEditedChords(
+        effectiveChords.map((item, idx) =>
+          idx === index ? { ...item, locked: nextLocked } : item
+        )
+      );
+      return;
+    }
+    const key = chordOverrideKey(seg);
     setChordOverrides((prev) => ({
       ...prev,
       [key]: {
@@ -557,18 +621,79 @@ export function useAudioAnalyzerWorkflow({
     }));
   };
 
-  const effectiveSections = useMemo<MusicalSection[]>(() => {
-    if (structureAnalysis?.sections && structureAnalysis.sections.length > 0) {
-      return structureAnalysis.sections;
+  const handleMoveChordBoundary = (
+    boundaryIndex: number,
+    targetTime: number,
+    options?: { snapEnabled?: boolean; commit?: boolean }
+  ) => {
+    if (effectiveChords.length < 2) return;
+    if (options?.commit) {
+      pushTimelineUndo();
     }
-    if (analysisResult?.sections && analysisResult.sections.length > 0) {
-      return analysisResult.sections;
+    const next = moveChordBoundary(effectiveChords, boundaryIndex, targetTime, {
+      enabled: options?.snapEnabled ?? true,
+      beats: beatAnalysis?.beats,
+      downbeats: meterAnalysis?.downbeats,
+      onsets: beatAnalysis?.onsets
+    });
+    setEditedChords(next);
+  };
+
+  const handleSplitChord = (
+    index: number,
+    splitTime?: number,
+    options?: { snapEnabled?: boolean }
+  ) => {
+    if (effectiveChords.length === 0) return;
+    pushTimelineUndo();
+    const next = splitChordSegment(effectiveChords, index, splitTime, {
+      enabled: options?.snapEnabled ?? true,
+      beats: beatAnalysis?.beats,
+      downbeats: meterAnalysis?.downbeats,
+      onsets: beatAnalysis?.onsets
+    });
+    setEditedChords(next);
+  };
+
+  const handleMergeChord = (index: number, direction: 'prev' | 'next') => {
+    if (effectiveChords.length < 2) return;
+    pushTimelineUndo();
+    setEditedChords(mergeChordWithNeighbor(effectiveChords, index, direction));
+  };
+
+  const handleMoveSectionBoundary = (
+    boundaryIndex: number,
+    targetTime: number,
+    options?: { snapEnabled?: boolean; commit?: boolean }
+  ) => {
+    if (effectiveSections.length < 2) return;
+    if (options?.commit) {
+      pushTimelineUndo();
     }
-    if (savedAudioAnalysis?.sections && savedAudioAnalysis.sections.length > 0) {
-      return savedAudioAnalysis.sections;
-    }
-    return [];
-  }, [structureAnalysis?.sections, analysisResult?.sections, savedAudioAnalysis?.sections]);
+    const next = moveSectionBoundary(effectiveSections, boundaryIndex, targetTime, {
+      enabled: options?.snapEnabled ?? true,
+      beats: beatAnalysis?.beats,
+      downbeats: meterAnalysis?.downbeats,
+      onsets: beatAnalysis?.onsets
+    });
+    setEditedSections(next);
+  };
+
+  const handleRenameSection = (index: number, label: string, type?: MusicalSectionType) => {
+    if (effectiveSections.length === 0) return;
+    pushTimelineUndo();
+    setEditedSections(renameSectionSegment(effectiveSections, index, label, type));
+  };
+
+  const handleUndoTimelineEdit = () => {
+    setTimelineUndoStack((prev) => {
+      if (prev.length === 0) return prev;
+      const last = prev[prev.length - 1];
+      setEditedChords(last.chords);
+      setEditedSections(last.sections);
+      return prev.slice(0, -1);
+    });
+  };
 
   const groupedChordSections = useMemo(() => {
     if (effectiveChords.length === 0) return [];
@@ -702,6 +827,9 @@ export function useAudioAnalyzerWorkflow({
     setIsAnalyzingStructure(false);
     setManualKeyOverride(null);
     setChordOverrides({});
+    setEditedChords(null);
+    setEditedSections(null);
+    setTimelineUndoStack([]);
     setActiveKpiEditor(null);
     resetKeyAnalysis();
     setCurrentTime(0);
@@ -783,6 +911,9 @@ export function useAudioAnalyzerWorkflow({
     setStructureAnalysis(null);
     setManualKeyOverride(null);
     setChordOverrides({});
+    setEditedChords(null);
+    setEditedSections(null);
+    setTimelineUndoStack([]);
     setActiveKpiEditor(null);
     setLeadingSilenceSec(undefined);
     resetKeyAnalysis();
@@ -1250,6 +1381,13 @@ export function useAudioAnalyzerWorkflow({
     handleApplyAll,
     handleUpdateChordSegment,
     handleToggleChordLock,
+    handleMoveChordBoundary,
+    handleSplitChord,
+    handleMergeChord,
+    handleMoveSectionBoundary,
+    handleRenameSection,
+    handleUndoTimelineEdit,
+    canUndoTimelineEdit: timelineUndoStack.length > 0,
     togglePlayback
   };
 }

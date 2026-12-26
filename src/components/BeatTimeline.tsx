@@ -10,13 +10,16 @@ import {
   ChevronLeft,
   ChevronRight,
   ZoomIn,
-  ArrowRight
+  ArrowRight,
+  Pencil,
+  Magnet,
+  Undo2
 } from 'lucide-react';
 import { BeatAnalysis } from '../lib/audio/onsets';
 import { ChordSegment } from '../lib/audio/chords';
 import { respellChord, AccidentalPreference } from '../utils/markdownParser';
 import { TimeSignature } from '../lib/audio/meter';
-import { MusicalSection } from '../lib/audio/structure';
+import { MusicalSection, MusicalSectionType } from '../lib/audio/structure';
 import type { AudioEqMode } from '../lib/audio/pitchShiftPlayer';
 import {
   computeDownsampledPeaks,
@@ -25,8 +28,10 @@ import {
   getTimelineHeight,
   renderBeatTimelineCanvas
 } from '../lib/audio/beatTimelineRenderer';
+import { hitTestTimelineTarget } from '../lib/audio/timelineEditor';
 import { BeatTimelineLayersMenu } from './audio/BeatTimelineLayersMenu';
 import { BeatTimelinePracticeDrawer } from './audio/BeatTimelinePracticeDrawer';
+import { BeatTimelineEditPopover } from './audio/BeatTimelineEditPopover';
 
 export interface BeatTimelineProps {
   audioBuffer?: AudioBuffer | null;
@@ -61,6 +66,24 @@ export interface BeatTimelineProps {
   onClearLoop?: () => void;
   eqMode?: AudioEqMode;
   onEqModeChange?: (mode: AudioEqMode) => void;
+  keyContext?: string;
+  onUpdateChord?: (index: number, nextChord: string, options?: { lock?: boolean }) => void;
+  onToggleChordLock?: (index: number) => void;
+  onMoveChordBoundary?: (
+    boundaryIndex: number,
+    targetTime: number,
+    options?: { snapEnabled?: boolean; commit?: boolean }
+  ) => void;
+  onSplitChord?: (index: number, splitTime?: number, options?: { snapEnabled?: boolean }) => void;
+  onMergeChord?: (index: number, direction: 'prev' | 'next') => void;
+  onMoveSectionBoundary?: (
+    boundaryIndex: number,
+    targetTime: number,
+    options?: { snapEnabled?: boolean; commit?: boolean }
+  ) => void;
+  onRenameSection?: (index: number, label: string, type?: MusicalSectionType) => void;
+  onUndoTimelineEdit?: () => void;
+  canUndoTimelineEdit?: boolean;
   className?: string;
 }
 
@@ -92,6 +115,16 @@ export const BeatTimeline: React.FC<BeatTimelineProps> = ({
   onClearLoop,
   eqMode = 'normal',
   onEqModeChange,
+  keyContext,
+  onUpdateChord,
+  onToggleChordLock,
+  onMoveChordBoundary,
+  onSplitChord,
+  onMergeChord,
+  onMoveSectionBoundary,
+  onRenameSection,
+  onUndoTimelineEdit,
+  canUndoTimelineEdit = false,
   className = ''
 }) => {
   const scrollContainerRef = useRef<HTMLDivElement>(null);
@@ -110,12 +143,59 @@ export const BeatTimeline: React.FC<BeatTimelineProps> = ({
   const [scrollRatio, setScrollRatio] = useState<number>(0);
   const [showLayersMenu, setShowLayersMenu] = useState<boolean>(false);
   const [showPracticeTools, setShowPracticeTools] = useState<boolean>(false);
+  const [editMode, setEditMode] = useState<boolean>(false);
+  const [snapEnabled, setSnapEnabled] = useState<boolean>(true);
+  const [showMusicalRuler, setShowMusicalRuler] = useState<boolean>(false);
+  const [selectedEditTarget, setSelectedEditTarget] = useState<{
+    mode: 'chord' | 'section';
+    index: number;
+  } | null>(null);
+  const [hoverBoundary, setHoverBoundary] = useState<{
+    lane: 'chord' | 'section';
+    boundaryIndex: number;
+  } | null>(null);
 
   const peaksRef = useRef<number[]>([]);
   const overviewBarRef = useRef<HTMLDivElement>(null);
   const isPanningOverviewRef = useRef<boolean>(false);
+  const draggingBoundaryRef = useRef<{
+    lane: 'chord' | 'section';
+    boundaryIndex: number;
+    snapshotSaved: boolean;
+  } | null>(null);
   const pinchStateRef = useRef<{ startDist: number; midRatio: number } | null>(null);
   const touchTapRef = useRef<{ startX: number; startY: number; moved: boolean; isPinch: boolean } | null>(null);
+
+  const supportsEditing = Boolean(
+    onUpdateChord ||
+      onMoveChordBoundary ||
+      onSplitChord ||
+      onMergeChord ||
+      onMoveSectionBoundary ||
+      onRenameSection
+  );
+
+  useEffect(() => {
+    if (!editMode && !selectedEditTarget) return;
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setSelectedEditTarget(null);
+      } else if (
+        (e.metaKey || e.ctrlKey) &&
+        e.key.toLowerCase() === 'z' &&
+        !e.shiftKey &&
+        onUndoTimelineEdit &&
+        canUndoTimelineEdit
+      ) {
+        const tag = (e.target as HTMLElement | null)?.tagName;
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+        e.preventDefault();
+        onUndoTimelineEdit();
+      }
+    };
+    window.addEventListener('keydown', handleKey);
+    return () => window.removeEventListener('keydown', handleKey);
+  }, [editMode, selectedEditTarget, onUndoTimelineEdit, canUndoTimelineEdit]);
 
   useEffect(() => {
     const handleOutside = (e: MouseEvent) => {
@@ -211,7 +291,13 @@ export const BeatTimeline: React.FC<BeatTimelineProps> = ({
       downbeats,
       loopStart,
       loopEnd,
-      zoomLevel
+      zoomLevel,
+      editMode,
+      showMusicalRuler,
+      selectedChordIndex: selectedEditTarget?.mode === 'chord' ? selectedEditTarget.index : null,
+      selectedSectionIndex:
+        selectedEditTarget?.mode === 'section' ? selectedEditTarget.index : null,
+      hoverBoundary
     });
   }, [
     audioBuffer,
@@ -231,7 +317,11 @@ export const BeatTimeline: React.FC<BeatTimelineProps> = ({
     downbeats,
     loopStart,
     loopEnd,
-    zoomLevel
+    zoomLevel,
+    editMode,
+    showMusicalRuler,
+    selectedEditTarget,
+    hoverBoundary
   ]);
 
   useEffect(() => {
@@ -269,9 +359,73 @@ export const BeatTimeline: React.FC<BeatTimelineProps> = ({
     onSeek((x / rect.width) * totalDuration);
   }, [audioBuffer, duration, onSeek]);
 
+  const getCanvasHit = useCallback(
+    (clientX: number, clientY: number) => {
+      const canvas = canvasRef.current;
+      if (!canvas) return { kind: 'none' as const };
+      const rect = canvas.getBoundingClientRect();
+      const totalDuration = duration > 0 ? duration : (audioBuffer?.duration || 1);
+      return hitTestTimelineTarget({
+        x: clientX - rect.left,
+        y: clientY - rect.top,
+        width: rect.width,
+        hasSections,
+        hasChords,
+        sections,
+        chords,
+        totalDuration
+      });
+    },
+    [audioBuffer, duration, hasSections, hasChords, sections, chords]
+  );
+
   const handleMouseDown = (e: React.MouseEvent<HTMLCanvasElement>) => {
+    if (editMode && supportsEditing) {
+      const hit = getCanvasHit(e.clientX, e.clientY);
+      if (hit.kind === 'chord-boundary' && onMoveChordBoundary) {
+        draggingBoundaryRef.current = {
+          lane: 'chord',
+          boundaryIndex: hit.boundaryIndex,
+          snapshotSaved: false
+        };
+        setHoverBoundary({ lane: 'chord', boundaryIndex: hit.boundaryIndex });
+        return;
+      }
+      if (hit.kind === 'section-boundary' && onMoveSectionBoundary) {
+        draggingBoundaryRef.current = {
+          lane: 'section',
+          boundaryIndex: hit.boundaryIndex,
+          snapshotSaved: false
+        };
+        setHoverBoundary({ lane: 'section', boundaryIndex: hit.boundaryIndex });
+        return;
+      }
+      if (hit.kind === 'chord-body') {
+        setSelectedEditTarget({ mode: 'chord', index: hit.index });
+        seekFromCoord(e.clientX);
+        return;
+      }
+      if (hit.kind === 'section-body') {
+        setSelectedEditTarget({ mode: 'section', index: hit.index });
+        seekFromCoord(e.clientX);
+        return;
+      }
+    }
+
     setIsDragging(true);
     seekFromCoord(e.clientX);
+  };
+
+  const handleDoubleClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
+    if (!supportsEditing) return;
+    const hit = getCanvasHit(e.clientX, e.clientY);
+    if (hit.kind === 'chord-body') {
+      setEditMode(true);
+      setSelectedEditTarget({ mode: 'chord', index: hit.index });
+    } else if (hit.kind === 'section-body') {
+      setEditMode(true);
+      setSelectedEditTarget({ mode: 'section', index: hit.index });
+    }
   };
 
   const handleMouseMove = (e: React.MouseEvent<HTMLCanvasElement>) => {
@@ -280,16 +434,54 @@ export const BeatTimeline: React.FC<BeatTimelineProps> = ({
     const rect = canvas.getBoundingClientRect();
     const x = Math.max(0, Math.min(e.clientX - rect.left, rect.width));
     const totalDuration = duration > 0 ? duration : (audioBuffer?.duration || 1);
-    setHoverTime((x / rect.width) * totalDuration);
+    const pointerTime = (x / rect.width) * totalDuration;
+    setHoverTime(pointerTime);
+
+    if (draggingBoundaryRef.current) {
+      const effectiveSnap = e.altKey ? !snapEnabled : snapEnabled;
+      const shouldCommit = !draggingBoundaryRef.current.snapshotSaved;
+      if (draggingBoundaryRef.current.lane === 'chord' && onMoveChordBoundary) {
+        onMoveChordBoundary(draggingBoundaryRef.current.boundaryIndex, pointerTime, {
+          snapEnabled: effectiveSnap,
+          commit: shouldCommit
+        });
+      } else if (draggingBoundaryRef.current.lane === 'section' && onMoveSectionBoundary) {
+        onMoveSectionBoundary(draggingBoundaryRef.current.boundaryIndex, pointerTime, {
+          snapEnabled: effectiveSnap,
+          commit: shouldCommit
+        });
+      }
+      draggingBoundaryRef.current.snapshotSaved = true;
+      return;
+    }
+
+    if (editMode && supportsEditing) {
+      const hit = getCanvasHit(e.clientX, e.clientY);
+      if (hit.kind === 'chord-boundary' && onMoveChordBoundary) {
+        setHoverBoundary({ lane: 'chord', boundaryIndex: hit.boundaryIndex });
+      } else if (hit.kind === 'section-boundary' && onMoveSectionBoundary) {
+        setHoverBoundary({ lane: 'section', boundaryIndex: hit.boundaryIndex });
+      } else {
+        setHoverBoundary(null);
+      }
+    } else if (hoverBoundary !== null) {
+      setHoverBoundary(null);
+    }
+
     if (isDragging) {
       seekFromCoord(e.clientX);
     }
   };
 
-  const handleMouseUp = () => setIsDragging(false);
+  const handleMouseUp = () => {
+    setIsDragging(false);
+    draggingBoundaryRef.current = null;
+  };
 
   const handleMouseLeave = () => {
     setIsDragging(false);
+    draggingBoundaryRef.current = null;
+    setHoverBoundary(null);
     setHoverTime(null);
   };
 
@@ -568,6 +760,32 @@ export const BeatTimeline: React.FC<BeatTimelineProps> = ({
             )}
           </div>
 
+          {supportsEditing && (
+            <button
+              type="button"
+              onClick={() => {
+                setEditMode((prev) => {
+                  const next = !prev;
+                  if (!next) {
+                    setSelectedEditTarget(null);
+                    setHoverBoundary(null);
+                  }
+                  return next;
+                });
+              }}
+              aria-pressed={editMode}
+              className={`min-h-[44px] sm:min-h-[32px] px-2.5 py-1 rounded-lg text-xs font-semibold border transition-colors cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${
+                editMode
+                  ? 'bg-amber-500 text-zinc-950 border-amber-400'
+                  : 'bg-[var(--bg-surface)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+              }`}
+              title="Activar edición directa de acordes y secciones en la línea de tiempo"
+            >
+              <Pencil className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">{editMode ? 'Editando' : 'Editar mapa'}</span>
+            </button>
+          )}
+
           {onRecalculate && (
             <button
               type="button"
@@ -583,6 +801,58 @@ export const BeatTimeline: React.FC<BeatTimelineProps> = ({
         </div>
       </div>
 
+      {/* Edit Mode Toolbar Strip */}
+      {editMode && supportsEditing && (
+        <div className="px-3.5 py-1.5 bg-amber-500/10 border-b border-amber-500/25 flex items-center justify-between gap-2 flex-wrap text-[11px]">
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <button
+              type="button"
+              onClick={() => setSnapEnabled((v) => !v)}
+              aria-pressed={snapEnabled}
+              className={`min-h-[30px] sm:min-h-[26px] px-2 rounded-md border font-medium inline-flex items-center gap-1 cursor-pointer ${
+                snapEnabled
+                  ? 'bg-emerald-600 text-white border-emerald-500'
+                  : 'bg-[var(--bg-surface)] text-[var(--text-secondary)] border-[var(--border-subtle)]'
+              }`}
+              title="Ajustar bordes automáticamente a compases, pulsos y ataques (mantén Alt para invertir)"
+            >
+              <Magnet className="w-3 h-3" />
+              <span>Imán a pulso</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setShowMusicalRuler((v) => !v)}
+              aria-pressed={showMusicalRuler}
+              className={`min-h-[30px] sm:min-h-[26px] px-2 rounded-md border font-mono font-medium cursor-pointer ${
+                showMusicalRuler || editMode
+                  ? 'bg-[var(--bg-modal)] text-[var(--text-primary)] border-[var(--border-subtle)]'
+                  : 'bg-[var(--bg-surface)] text-[var(--text-secondary)] border-[var(--border-subtle)]'
+              }`}
+              title="Mostrar regla de compases y tiempos (ej. 1 · 1.2 · 1.3)"
+            >
+              Compás:Tiempo
+            </button>
+
+            {onUndoTimelineEdit && canUndoTimelineEdit && (
+              <button
+                type="button"
+                onClick={onUndoTimelineEdit}
+                className="min-h-[30px] sm:min-h-[26px] px-2 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-modal)] text-[var(--text-primary)] hover:border-[var(--accent-border)] inline-flex items-center gap-1 font-medium cursor-pointer"
+                title="Deshacer último cambio en la línea de tiempo (Ctrl+Z)"
+              >
+                <Undo2 className="w-3 h-3" />
+                <span>Deshacer</span>
+              </button>
+            )}
+          </div>
+
+          <span className="text-[var(--text-secondary)] hidden md:inline">
+            Arrastra bordes · Clic en acorde o sección para editar · Alt invierte imán
+          </span>
+        </div>
+      )}
+
       {/* Interactive Zoomable Canvas Timeline */}
       <div
         ref={scrollContainerRef}
@@ -591,7 +861,9 @@ export const BeatTimeline: React.FC<BeatTimelineProps> = ({
       >
         <div
           ref={containerRef}
-          className={`relative select-none cursor-pointer ${zoomLevel === 1 ? 'touch-none' : 'touch-pan-x touch-pan-y'}`}
+          className={`relative select-none ${
+            hoverBoundary ? 'cursor-ew-resize' : 'cursor-pointer'
+          } ${zoomLevel === 1 ? 'touch-none' : 'touch-pan-x touch-pan-y'}`}
           style={{
             width: `${zoomLevel * 100}%`,
             minHeight: (hasChords ? (isTallWaveform ? 190 : 136) : (isTallWaveform ? 165 : 112)) + (hasSections ? 22 : 0)
@@ -600,6 +872,7 @@ export const BeatTimeline: React.FC<BeatTimelineProps> = ({
           <canvas
             ref={canvasRef}
             onMouseDown={handleMouseDown}
+            onDoubleClick={handleDoubleClick}
             onMouseMove={handleMouseMove}
             onMouseUp={handleMouseUp}
             onMouseLeave={handleMouseLeave}
@@ -618,6 +891,40 @@ export const BeatTimeline: React.FC<BeatTimelineProps> = ({
           )}
         </div>
       </div>
+
+      {/* Inline Chord / Section Edit Panel */}
+      {selectedEditTarget && supportsEditing && (
+        <BeatTimelineEditPopover
+          mode={selectedEditTarget.mode}
+          chordIndex={selectedEditTarget.mode === 'chord' ? selectedEditTarget.index : undefined}
+          chords={chords}
+          sectionIndex={
+            selectedEditTarget.mode === 'section' ? selectedEditTarget.index : undefined
+          }
+          sections={sections}
+          currentTime={currentTime}
+          accidentalPreference={accidentalPreference}
+          keyContext={keyContext}
+          onRenameChord={onUpdateChord}
+          onToggleChordLock={onToggleChordLock}
+          onSplitChord={
+            onSplitChord ? (idx, splitTime) => onSplitChord(idx, splitTime, { snapEnabled }) : undefined
+          }
+          onMergeChord={
+            onMergeChord
+              ? (idx, dir) => {
+                  onMergeChord(idx, dir);
+                  setSelectedEditTarget({
+                    mode: 'chord',
+                    index: dir === 'prev' ? Math.max(0, idx - 1) : idx
+                  });
+                }
+              : undefined
+          }
+          onRenameSection={onRenameSection}
+          onClose={() => setSelectedEditTarget(null)}
+        />
+      )}
 
       {/* Dedicated Overview Panner Bar when zoomed */}
       {zoomLevel > 1 && (

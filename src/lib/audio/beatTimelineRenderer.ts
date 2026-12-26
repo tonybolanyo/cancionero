@@ -3,6 +3,7 @@ import { ChordSegment } from './chords';
 import { respellChord, AccidentalPreference } from '../../utils/markdownParser';
 import { TimeSignature, getMeterBeatCount } from './meter';
 import { MusicalSection, MusicalSectionType } from './structure';
+import { buildBarBeatLabels } from './timelineEditor';
 
 export const SECTION_STYLE_MAP: Record<
   MusicalSectionType,
@@ -157,6 +158,11 @@ export interface RenderBeatTimelineParams {
   loopStart: number | null;
   loopEnd: number | null;
   zoomLevel: 1 | 2 | 4;
+  editMode?: boolean;
+  showMusicalRuler?: boolean;
+  selectedChordIndex?: number | null;
+  selectedSectionIndex?: number | null;
+  hoverBoundary?: { lane: 'chord' | 'section'; boundaryIndex: number } | null;
 }
 
 export function renderBeatTimelineCanvas({
@@ -180,7 +186,12 @@ export function renderBeatTimelineCanvas({
   downbeats,
   loopStart,
   loopEnd,
-  zoomLevel
+  zoomLevel,
+  editMode = false,
+  showMusicalRuler = false,
+  selectedChordIndex = null,
+  selectedSectionIndex = null,
+  hoverBoundary = null
 }: RenderBeatTimelineParams): void {
   const dpr = window.devicePixelRatio || 1;
   if (canvas.width !== width * dpr || canvas.height !== height * dpr) {
@@ -206,19 +217,20 @@ export function renderBeatTimelineCanvas({
     const secY = 14;
     const secH = 18;
 
-    sections.forEach((sec) => {
+    sections.forEach((sec, secIdx) => {
       if (sec.endTime < 0 || sec.startTime > totalDuration) return;
       const xStart = (Math.max(0, sec.startTime) / totalDuration) * width;
       const xEnd = (Math.min(totalDuration, sec.endTime) / totalDuration) * width;
       const segWidth = Math.max(1, xEnd - xStart);
       const isActive = currentTime >= sec.startTime && currentTime < sec.endTime;
+      const isSelected = editMode && selectedSectionIndex === secIdx;
       const style = SECTION_STYLE_MAP[sec.type] || SECTION_STYLE_MAP.Estrofa;
 
-      ctx.fillStyle = isActive ? style.activeBg : style.bg;
+      ctx.fillStyle = isSelected ? style.activeBg : isActive ? style.activeBg : style.bg;
       ctx.fillRect(xStart, secY, segWidth, secH);
 
-      ctx.strokeStyle = isActive ? style.activeBorder : style.border;
-      ctx.lineWidth = isActive ? 1.5 : 1;
+      ctx.strokeStyle = isSelected ? '#f8fafc' : isActive ? style.activeBorder : style.border;
+      ctx.lineWidth = isSelected ? 2 : isActive ? 1.5 : 1;
       ctx.strokeRect(xStart, secY, segWidth, secH);
 
       if (sec.startTime > 0.2) {
@@ -234,7 +246,7 @@ export function renderBeatTimelineCanvas({
       }
 
       if (segWidth > 28) {
-        ctx.fillStyle = isActive ? '#ffffff' : style.text;
+        ctx.fillStyle = isActive || isSelected ? '#ffffff' : style.text;
         ctx.font = `bold ${segWidth > 68 ? '10px' : '9px'} sans-serif`;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
@@ -246,6 +258,14 @@ export function renderBeatTimelineCanvas({
           : sec.label;
         ctx.fillText(displayLabel, textX, textY);
       }
+
+      // Edit-mode draggable right-edge handle between adjacent sections
+      if (editMode && secIdx < sections.length - 1) {
+        const isHoveredHandle =
+          hoverBoundary?.lane === 'section' && hoverBoundary.boundaryIndex === secIdx;
+        ctx.fillStyle = isHoveredHandle ? '#38bdf8' : 'rgba(255, 255, 255, 0.55)';
+        ctx.fillRect(xEnd - (isHoveredHandle ? 2 : 1), secY + 2, isHoveredHandle ? 4 : 2, secH - 4);
+      }
     });
   }
 
@@ -256,26 +276,30 @@ export function renderBeatTimelineCanvas({
     ctx.fillStyle = 'rgba(139, 92, 246, 0.05)';
     ctx.fillRect(0, chordsY, width, chordsH);
 
-    chords.forEach((c) => {
+    chords.forEach((c, chordIdx) => {
       if (c.endTime < 0 || c.startTime > totalDuration) return;
       const xStart = (Math.max(0, c.startTime) / totalDuration) * width;
       const xEnd = (Math.min(totalDuration, c.endTime) / totalDuration) * width;
       const segWidth = Math.max(1, xEnd - xStart);
       const isActive = currentTime >= c.startTime && currentTime < c.endTime;
+      const isSelected = editMode && selectedChordIndex === chordIdx;
       const isLocked = c.locked === true;
       const isLowConf = !isLocked && typeof c.confidence === 'number' && c.confidence < 0.55;
 
       if (isLocked) {
-        ctx.fillStyle = isActive ? 'rgba(16, 185, 129, 0.42)' : 'rgba(16, 185, 129, 0.16)';
+        ctx.fillStyle = isActive || isSelected ? 'rgba(16, 185, 129, 0.44)' : 'rgba(16, 185, 129, 0.16)';
       } else if (isLowConf) {
-        ctx.fillStyle = isActive ? 'rgba(245, 158, 11, 0.40)' : 'rgba(245, 158, 11, 0.16)';
+        ctx.fillStyle = isActive || isSelected ? 'rgba(245, 158, 11, 0.42)' : 'rgba(245, 158, 11, 0.16)';
       } else {
-        ctx.fillStyle = isActive ? 'rgba(168, 85, 247, 0.45)' : 'rgba(139, 92, 246, 0.16)';
+        ctx.fillStyle = isActive || isSelected ? 'rgba(168, 85, 247, 0.48)' : 'rgba(139, 92, 246, 0.16)';
       }
       ctx.fillRect(xStart, chordsY, segWidth, chordsH);
 
       ctx.save();
-      if (isLocked) {
+      if (isSelected) {
+        ctx.strokeStyle = '#f8fafc';
+        ctx.lineWidth = 2;
+      } else if (isLocked) {
         ctx.strokeStyle = isActive ? '#34d399' : 'rgba(16, 185, 129, 0.65)';
         ctx.lineWidth = isActive ? 1.5 : 1.2;
       } else if (isLowConf) {
@@ -302,17 +326,17 @@ export function renderBeatTimelineCanvas({
       if (isLocked && segWidth > 8) {
         ctx.fillStyle = '#34d399';
         ctx.beginPath();
-        ctx.arc(xEnd - 4, chordsY + 4, 2, 0, Math.PI * 2);
+        ctx.arc(xEnd - (editMode ? 6 : 4), chordsY + 4, 2, 0, Math.PI * 2);
         ctx.fill();
       } else if (isLowConf && segWidth > 8) {
         ctx.fillStyle = '#fbbf24';
         ctx.beginPath();
-        ctx.arc(xEnd - 4, chordsY + 4, 1.8, 0, Math.PI * 2);
+        ctx.arc(xEnd - (editMode ? 6 : 4), chordsY + 4, 1.8, 0, Math.PI * 2);
         ctx.fill();
       }
 
       if (segWidth > 16) {
-        ctx.fillStyle = isActive ? '#ffffff' : isLocked ? '#d1fae5' : isLowConf ? '#fef3c7' : '#e9d5ff';
+        ctx.fillStyle = isActive || isSelected ? '#ffffff' : isLocked ? '#d1fae5' : isLowConf ? '#fef3c7' : '#e9d5ff';
         ctx.font = `bold ${segWidth > 32 ? '11px' : '9px'} monospace`;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
@@ -320,6 +344,29 @@ export function renderBeatTimelineCanvas({
         const textY = chordsY + chordsH / 2;
         const displayedChord = accidentalPreference ? respellChord(c.chord, accidentalPreference) : c.chord;
         ctx.fillText(displayedChord, textX, textY);
+      }
+
+      // Edit-mode draggable right-edge handle between adjacent chord segments
+      if (editMode && chordIdx < chords.length - 1) {
+        const isHoveredHandle =
+          hoverBoundary?.lane === 'chord' && hoverBoundary.boundaryIndex === chordIdx;
+        ctx.fillStyle = isHoveredHandle ? '#f59e0b' : 'rgba(255, 255, 255, 0.55)';
+        ctx.fillRect(
+          xEnd - (isHoveredHandle ? 2 : 1),
+          chordsY + 2,
+          isHoveredHandle ? 4 : 2,
+          chordsH - 4
+        );
+        if (isHoveredHandle) {
+          ctx.save();
+          ctx.strokeStyle = 'rgba(245, 158, 11, 0.85)';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(xEnd, chordsY + chordsH);
+          ctx.lineTo(xEnd, height - 12);
+          ctx.stroke();
+          ctx.restore();
+        }
       }
     });
   }
@@ -402,20 +449,50 @@ export function renderBeatTimelineCanvas({
     });
   }
 
-  // 6. Time ruler ticks
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
-  ctx.font = '9px monospace';
-  ctx.textAlign = 'left';
-  ctx.textBaseline = 'alphabetic';
-  const intervalSec = zoomLevel >= 4 ? 5 : totalDuration > 120 ? 30 : totalDuration > 60 ? 15 : 5;
-  for (let t = 0; t <= totalDuration; t += intervalSec) {
-    const x = (t / totalDuration) * width;
-    const mins = Math.floor(t / 60);
-    const secs = Math.floor(t % 60);
-    const label = `${mins}:${secs < 10 ? '0' : ''}${secs}`;
-    ctx.fillRect(x, 0, 1, 6);
-    if (x < width - 24) {
-      ctx.fillText(label, x + 3, 9);
+  // 6. Time / Musical Bar:Beat ruler ticks
+  const rulerMarks =
+    showMusicalRuler || editMode
+      ? buildBarBeatLabels(downbeats, beatAnalysis?.beats, meter)
+      : [];
+
+  if (rulerMarks.length > 0) {
+    let lastLabelX = -100;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
+    rulerMarks.forEach((mark) => {
+      if (mark.time < 0 || mark.time > totalDuration) return;
+      const x = (mark.time / totalDuration) * width;
+      if (mark.isDownbeat) {
+        ctx.fillStyle = 'rgba(16, 185, 129, 0.85)';
+        ctx.fillRect(x, 0, 1.5, 7);
+        if (x - lastLabelX >= 28 && x < width - 18) {
+          ctx.font = 'bold 9px monospace';
+          ctx.fillText(mark.label, x + 3, 9);
+          lastLabelX = x;
+        }
+      } else if (zoomLevel >= 2 && x - lastLabelX >= 24 && x < width - 18) {
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.32)';
+        ctx.fillRect(x, 0, 1, 4);
+        ctx.font = '8px monospace';
+        ctx.fillText(mark.label, x + 2, 8.5);
+        lastLabelX = x;
+      }
+    });
+  } else {
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
+    ctx.font = '9px monospace';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
+    const intervalSec = zoomLevel >= 4 ? 5 : totalDuration > 120 ? 30 : totalDuration > 60 ? 15 : 5;
+    for (let t = 0; t <= totalDuration; t += intervalSec) {
+      const x = (t / totalDuration) * width;
+      const mins = Math.floor(t / 60);
+      const secs = Math.floor(t % 60);
+      const label = `${mins}:${secs < 10 ? '0' : ''}${secs}`;
+      ctx.fillRect(x, 0, 1, 6);
+      if (x < width - 24) {
+        ctx.fillText(label, x + 3, 9);
+      }
     }
   }
 

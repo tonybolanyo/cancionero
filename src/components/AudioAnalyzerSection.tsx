@@ -516,6 +516,16 @@ export const AudioAnalyzerSection: React.FC<AudioAnalyzerSectionProps> = ({
             onClearLoop={wf.handleClearLoop}
             eqMode={wf.eqMode}
             onEqModeChange={wf.handleEqModeChange}
+            keyContext={wf.displayKey || undefined}
+            onUpdateChord={wf.handleUpdateChordSegment}
+            onToggleChordLock={wf.handleToggleChordLock}
+            onMoveChordBoundary={wf.handleMoveChordBoundary}
+            onSplitChord={wf.handleSplitChord}
+            onMergeChord={wf.handleMergeChord}
+            onMoveSectionBoundary={wf.handleMoveSectionBoundary}
+            onRenameSection={wf.handleRenameSection}
+            onUndoTimelineEdit={wf.handleUndoTimelineEdit}
+            canUndoTimelineEdit={wf.canUndoTimelineEdit}
           />
         </div>
       )}
