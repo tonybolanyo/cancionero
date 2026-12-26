@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.54.0] - 2026-12-26
+
+### 🔄 Other Changes
+
+- feat ([8b9e20f](../../commit/8b9e20f)) - audio): add elastic beat tracking and tempo curves for rubato analysis (Tony G. Bolaño
+
+---
+
 ## [2.53.0] - 2026-12-26
 
 ### 🔄 Other Changes
