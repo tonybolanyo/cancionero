@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.51.0] - 2026-12-26
+
+### 🔄 Other Changes
+
+- feat ([9ee51a1](../../commit/9ee51a1)) - audio): implement Step 13 hybrid AI and local DSP alignment (Tony G. Bolaño
+- chore ([477f31c](../../commit/477f31c)) - analysis): update musical analysis JSON files (Tony G. Bolaño
+
+---
+
 ## [2.50.3] - 2026-12-26
 
 ### 🎉 Features
