@@ -142,8 +142,10 @@ export interface Song {
   lyrics: string; // Markdown formatted lyrics with [Chords] and section headers
   lrc?: string; // Optional synchronized lyrics in LRC format
   audioAnalysis?: SavedAudioAnalysis; // Persistent audio analysis results
-  hasAudioAnalysis?: boolean; // Lightweight marker emitted in catalog.public.json when analysis/<id>.json exists
+  hasAudioAnalysis?: boolean; // Lightweight marker emitted when analysis/<id>.json exists
   referenceA4Hz?: number; // Cached A4 reference Hz for tuner without downloading full audioAnalysis
+  analysisUpdatedAt?: string; // Lightweight timestamp summary from audioAnalysis.analyzedAt
+  analysisSource?: string; // Lightweight source summary from audioAnalysis.source
   chordVoicings?: Record<string, {
     frets: number[];
     baseFret: number;

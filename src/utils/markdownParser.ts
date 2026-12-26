@@ -356,10 +356,53 @@ export function syncSongPrimaryAudioFields(
   };
 }
 
+export interface SongToMarkdownOptions {
+  /**
+   * When true, omits heavy inline `audioAnalysis` and `takeSyncMap` JSON blobs from YAML
+   * frontmatter and writes lightweight summary metadata (`hasAudioAnalysis`, `referenceA4Hz`,
+   * `analysisUpdatedAt`, `analysisSource`) so dense DSP data can live in `analysis/<id>.json`.
+   */
+  detachAnalysis?: boolean;
+}
+
+export interface DetachedSongAnalysisFile extends Record<string, unknown> {
+  takeSyncMap?: Song['takeSyncMap'];
+}
+
 /**
- * Serialize a Song object to Markdown with YAML frontmatter
+ * Extracts the serializable payload for `analysis/<songId>.json` (pretty-printed in Git).
+ * Returns null if the song has neither `audioAnalysis` nor `takeSyncMap`.
  */
-export function songToMarkdown(song: Song): string {
+export function extractSongAnalysisPayload(song: Partial<Song> | null | undefined): DetachedSongAnalysisFile | null {
+  if (!song) return null;
+  const hasAnalysis = Boolean(song.audioAnalysis && typeof song.audioAnalysis === 'object' && !Array.isArray(song.audioAnalysis));
+  const hasTakeSync = Boolean(song.takeSyncMap && typeof song.takeSyncMap === 'object' && Object.keys(song.takeSyncMap).length > 0);
+  if (!hasAnalysis && !hasTakeSync) return null;
+
+  const base: DetachedSongAnalysisFile = hasAnalysis
+    ? { ...(song.audioAnalysis as unknown as Record<string, unknown>) }
+    : {};
+  if (hasTakeSync) {
+    base.takeSyncMap = song.takeSyncMap;
+  }
+  return base;
+}
+
+/**
+ * Serializes a song's detached analysis file as clean, 2-space-indented JSON for readable Git diffs.
+ */
+export function formatSongAnalysisJson(song: Partial<Song> | null | undefined): string | null {
+  const payload = extractSongAnalysisPayload(song);
+  if (!payload) return null;
+  return `${JSON.stringify(payload, null, 2)}\n`;
+}
+
+/**
+ * Serialize a Song object to Markdown with YAML frontmatter.
+ * Pass `{ detachAnalysis: true }` to keep `songs/*.md` lean when storing DSP data in `analysis/<id>.json`.
+ */
+export function songToMarkdown(song: Song, options?: SongToMarkdownOptions): string {
+  const detachAnalysis = Boolean(options?.detachAnalysis);
   const safeId = song?.id || '';
   const safeTitle = song?.title || 'Sin título';
   const safeStatus = song?.status || 'draft';
@@ -370,6 +413,17 @@ export function songToMarkdown(song: Song): string {
   const safeCreatedAt = song?.createdAt || new Date().toISOString();
   const safeUpdatedAt = song?.updatedAt || new Date().toISOString();
   const safeLyrics = (song?.lyrics || '').replace(/\r\n?/g, '\n').trim();
+
+  const hasDetachedPayload = Boolean(extractSongAnalysisPayload(song)) || Boolean(song?.hasAudioAnalysis);
+  const resolvedRefA4 =
+    typeof song?.audioAnalysis?.referenceA4Hz === 'number' && Number.isFinite(song.audioAnalysis.referenceA4Hz)
+      ? song.audioAnalysis.referenceA4Hz
+      : typeof song?.referenceA4Hz === 'number' && Number.isFinite(song.referenceA4Hz)
+        ? song.referenceA4Hz
+        : undefined;
+  const resolvedAnalysisUpdatedAt = song?.audioAnalysis?.analyzedAt || song?.analysisUpdatedAt;
+  const resolvedAnalysisSource =
+    (song?.audioAnalysis as { source?: string } | undefined)?.source || song?.analysisSource;
 
   const frontmatterLines = [
     '---',
@@ -406,10 +460,16 @@ export function songToMarkdown(song: Song): string {
     song?.coverImage ? `coverImage: ${quoteYamlString(song.coverImage)}` : null,
     song?.notes ? `notes: ${quoteYamlString(song.notes)}` : null,
     song?.lrc ? `lrc: ${quoteYamlString(song.lrc)}` : null,
-    song?.audioAnalysis ? `audioAnalysis: ${quoteYamlString(JSON.stringify(song.audioAnalysis))}` : null,
-    song?.takeSyncMap && Object.keys(song.takeSyncMap).length > 0
+    !detachAnalysis && song?.audioAnalysis
+      ? `audioAnalysis: ${quoteYamlString(JSON.stringify(song.audioAnalysis))}`
+      : null,
+    !detachAnalysis && song?.takeSyncMap && Object.keys(song.takeSyncMap).length > 0
       ? `takeSyncMap: ${quoteYamlString(JSON.stringify(song.takeSyncMap))}`
       : null,
+    detachAnalysis && hasDetachedPayload ? `hasAudioAnalysis: true` : null,
+    detachAnalysis && resolvedRefA4 !== undefined ? `referenceA4Hz: ${resolvedRefA4}` : null,
+    detachAnalysis && resolvedAnalysisUpdatedAt ? `analysisUpdatedAt: ${quoteYamlString(resolvedAnalysisUpdatedAt)}` : null,
+    detachAnalysis && resolvedAnalysisSource ? `analysisSource: ${quoteYamlString(resolvedAnalysisSource)}` : null,
     song?.chordVoicings && Object.keys(song.chordVoicings).length > 0
       ? `chordVoicings: ${quoteYamlString(JSON.stringify(song.chordVoicings))}`
       : null,
@@ -610,6 +670,18 @@ export function markdownToSong(markdown: string, fallbackId?: string): Song {
     notes: asOptionalString(meta.notes) || undefined,
     lrc: asOptionalString(meta.lrc) || undefined,
     audioAnalysis: parsedAudioAnalysis,
+    ...(meta.hasAudioAnalysis === true || meta.hasAudioAnalysis === 'true'
+      ? { hasAudioAnalysis: true }
+      : parsedAudioAnalysis
+        ? { hasAudioAnalysis: true }
+        : {}),
+    ...(typeof meta.referenceA4Hz === 'number' && Number.isFinite(meta.referenceA4Hz)
+      ? { referenceA4Hz: meta.referenceA4Hz }
+      : typeof meta.referenceA4Hz === 'string' && Number.isFinite(Number(meta.referenceA4Hz))
+        ? { referenceA4Hz: Number(meta.referenceA4Hz) }
+        : {}),
+    ...(asOptionalString(meta.analysisUpdatedAt) ? { analysisUpdatedAt: asOptionalString(meta.analysisUpdatedAt) } : {}),
+    ...(asOptionalString(meta.analysisSource) ? { analysisSource: asOptionalString(meta.analysisSource) } : {}),
     takeSyncMap: parsedTakeSyncMap && Object.keys(parsedTakeSyncMap).length > 0 ? parsedTakeSyncMap : undefined,
     chordVoicings: parsedChordVoicings && Object.keys(parsedChordVoicings).length > 0 ? parsedChordVoicings : undefined,
     tags: parsedTags && parsedTags.length > 0 ? parsedTags : undefined,
@@ -668,10 +740,15 @@ export async function generateGitRepositoryZip(
   // /.gitignore
 
   const songsFolder = zip.folder('songs');
+  const analysisFolder = zip.folder('analysis');
 
   songs.forEach(song => {
-    const markdown = songToMarkdown(song);
+    const markdown = songToMarkdown(song, { detachAnalysis: true });
     songsFolder?.file(`${song.id}.md`, markdown);
+    const analysisJson = formatSongAnalysisJson(song);
+    if (analysisJson) {
+      analysisFolder?.file(`${song.id}.json`, analysisJson);
+    }
   });
 
   // catalog.json, albums.json & setlists.json
@@ -688,7 +765,8 @@ Este repositorio contiene la colección de canciones originales compuestas por T
 Cada tema se almacena de forma independiente como archivo Markdown (.md) con cabecera YAML (frontmatter) y letra con acordes anotados en formato \`[Acorde]\`.
 
 ## Estructura del Repositorio
-- \`/songs/\`: Archivos individuales en Markdown para cada tema (publicados, borradores y privados).
+- \`/songs/\`: Archivos individuales en Markdown ligero para cada tema (publicados, borradores y privados).
+- \`/analysis/\`: Archivos JSON indentados (\`analysis/<id>.json\`) con datos densos de análisis de audio (acordes, secciones, beats, tonalidades locales y sincronización por toma) para diffs limpios en Git.
 - \`catalog.json\`: Catálogo serializado completo con metadatos musicales (tonalidad, tempo, compás, afinación y enlaces a Spotify, YouTube y SoundCloud).
 - \`albums.json\`: Discografía y álbumes vinculados a las canciones del catálogo.
 - \`setlists.json\`: Repertorios y listas de directo guardadas para el Modo Atril y Escenario.
@@ -697,10 +775,10 @@ Cada tema se almacena de forma independiente como archivo Markdown (.md) con cab
 Para versionar los cambios con Git local o GitHub:
 \`\`\`bash
 # 1. Añadir cambios
-git add songs/*.md catalog.json albums.json setlists.json
+git add songs/*.md analysis/*.json catalog.json albums.json setlists.json
 
 # 2. Registrar commit
-git commit -m "feat: actualización de letras, álbumes y repertorios"
+git commit -m "feat: actualización de letras, análisis, álbumes y repertorios"
 
 # 3. Subir a repositorio remoto
 git push origin main

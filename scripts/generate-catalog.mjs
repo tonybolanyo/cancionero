@@ -8,19 +8,32 @@ import * as yaml from 'js-yaml';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const projectRoot = path.resolve(__dirname, '..');
 const songsDir = path.join(projectRoot, 'songs');
+const repoAnalysisDir = path.join(projectRoot, 'analysis');
 const catalogPath = path.join(projectRoot, 'catalog.json');
 const publicDir = path.join(projectRoot, 'public');
 const publicCatalogPath = path.join(publicDir, 'catalog.json');
+const SAFE_SONG_ID_REGEX = /^[a-zA-Z0-9_-]+$/;
 
 function parseJsonFrontmatterField(raw) {
-  if (typeof raw !== 'string') return raw;
-  const trimmed = raw.trim();
-  if (!trimmed) return undefined;
-  try {
-    return JSON.parse(trimmed);
-  } catch {
-    return undefined;
+  let current = raw;
+  for (let depth = 0; depth < 5 && typeof current === 'string'; depth++) {
+    const trimmed = current.trim();
+    if (!trimmed) return undefined;
+    try {
+      current = JSON.parse(trimmed);
+    } catch {
+      if (trimmed.startsWith('{\\"') && trimmed.endsWith('}')) {
+        try {
+          current = JSON.parse(`"${trimmed}"`);
+          continue;
+        } catch {
+          return undefined;
+        }
+      }
+      return undefined;
+    }
   }
+  return current;
 }
 
 // Parse markdown frontmatter with js-yaml to preserve nested/array fields accurately
@@ -55,6 +68,40 @@ function parseMarkdownFile(filePath) {
     if (typeof metadata.audioAnalysis === 'string') {
       const parsedAnalysis = parseJsonFrontmatterField(metadata.audioAnalysis);
       if (parsedAnalysis) metadata.audioAnalysis = parsedAnalysis;
+    }
+
+    if (typeof metadata.takeSyncMap === 'string') {
+      const parsedTakeSync = parseJsonFrontmatterField(metadata.takeSyncMap);
+      if (parsedTakeSync && typeof parsedTakeSync === 'object' && !Array.isArray(parsedTakeSync)) {
+        metadata.takeSyncMap = parsedTakeSync;
+      }
+    }
+
+    // Paso 12: Load decoupled analysis/<id>.json when inline audioAnalysis is absent
+    const songId = typeof metadata.id === 'string' && metadata.id.trim()
+      ? metadata.id.trim()
+      : path.basename(filePath, '.md');
+    if (SAFE_SONG_ID_REGEX.test(songId)) {
+      const detachedPath = path.join(repoAnalysisDir, `${songId}.json`);
+      if (fs.existsSync(detachedPath)) {
+        try {
+          const detached = JSON.parse(fs.readFileSync(detachedPath, 'utf-8'));
+          if (detached && typeof detached === 'object' && !Array.isArray(detached)) {
+            const { takeSyncMap: detachedTakeSync, ...detachedAnalysis } = detached;
+            if (!metadata.audioAnalysis && Object.keys(detachedAnalysis).length > 0) {
+              metadata.audioAnalysis = detachedAnalysis;
+            }
+            if (!metadata.takeSyncMap && detachedTakeSync && typeof detachedTakeSync === 'object' && !Array.isArray(detachedTakeSync)) {
+              metadata.takeSyncMap = detachedTakeSync;
+            }
+            if (Object.keys(detachedAnalysis).length > 0) {
+              metadata.hasAudioAnalysis = true;
+            }
+          }
+        } catch (err) {
+          console.warn(`⚠️  Could not parse analysis/${songId}.json: ${err.message}`);
+        }
+      }
     }
 
     if (typeof metadata.audioTakes === 'string') {
@@ -151,6 +198,7 @@ function deriveDurationString(song) {
 function toPublicSongEntry(song) {
   const {
     audioAnalysis,
+    takeSyncMap: _omitTakeSyncMap,
     driveFileId,
     driveFileName,
     isPrivateDemo,
@@ -191,6 +239,12 @@ function toPublicSongEntry(song) {
     publicSong.hasAudioAnalysis = true;
     if (Number.isFinite(audioAnalysis.referenceA4Hz)) {
       publicSong.referenceA4Hz = audioAnalysis.referenceA4Hz;
+    }
+    if (typeof audioAnalysis.analyzedAt === 'string' && audioAnalysis.analyzedAt) {
+      publicSong.analysisUpdatedAt = audioAnalysis.analyzedAt;
+    }
+    if (typeof audioAnalysis.source === 'string' && audioAnalysis.source) {
+      publicSong.analysisSource = audioAnalysis.source;
     }
   }
 
@@ -269,9 +323,11 @@ function generateCatalog() {
       if (song.id && song.audioAnalysis && typeof song.audioAnalysis === 'object') {
         const safeId = String(song.id).replace(/[^a-zA-Z0-9_-]/g, '');
         if (safeId && safeId === song.id) {
+          // Never leak private takeSyncMap inside public static analysis JSONs
+          const { takeSyncMap: _omitTakeSync, ...publicAnalysis } = song.audioAnalysis;
           fs.writeFileSync(
             path.join(analysisDir, `${safeId}.json`),
-            JSON.stringify(song.audioAnalysis)
+            JSON.stringify(publicAnalysis)
           );
           analysisFilesCount++;
         }
