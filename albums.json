@@ -762,7 +762,8 @@
         "songId": "me-quedo",
         "title": "Me quedo",
         "order": 1,
-        "duration": "3:10"
+        "duration": "3:17",
+        "audioDuration": "3:23"
       },
       {
         "id": "track-7",
@@ -879,6 +880,6 @@
       }
     ],
     "createdAt": "2024-05-10T12:00:00.000Z",
-    "updatedAt": "2026-12-25T18:21:31.631Z"
+    "updatedAt": "2026-12-26T08:54:52.522Z"
   }
 ]
