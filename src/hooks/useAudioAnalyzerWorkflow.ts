@@ -6,6 +6,9 @@ import { TempoAnalysis, analyzeTempo, arbitrateTempoBpm, decodeAudioBuffer } fro
 import { buildVersionedAudioAnalysis } from '../lib/audio/analysisMerge';
 import { detectLeadingSilenceSeconds } from '../lib/audio/takeSync';
 import { BeatAnalysis, analyzeBeatsAndOnsets } from '../lib/audio/onsets';
+import { extractMonoChannelData } from '../lib/audio/bufferUtils';
+import { computeBeatSynchronousChromagrams, computeWindowedChromagrams } from '../lib/audio/chroma';
+import type { HybridDspAnchorContext } from '../lib/audio/hybridAlignment';
 import { useKeyAnalysis } from './useKeyAnalysis';
 import { ChordSegment, exportChordsToJSON, exportChordsToCSV, downloadChordExport } from '../lib/audio/chords';
 import { PitchShiftPlayer, AudioEqMode } from '../lib/audio/pitchShiftPlayer';
@@ -459,24 +462,48 @@ export function useAudioAnalyzerWorkflow({
 
   const effectiveChords = useMemo<ChordSegment[]>(() => {
     let base: ChordSegment[] = [];
-    if (keyAnalysis?.chords && keyAnalysis.chords.length > 0) {
-      base = keyAnalysis.chords;
-    } else if (analysisResult?.chords && analysisResult.chords.length > 0) {
-      base = analysisResult.chords.map((c, idx, arr) => {
-        const start = typeof c.seconds === 'number' ? c.seconds : idx * 3.0;
-        const nextStart = arr[idx + 1]?.seconds;
-        const end = typeof nextStart === 'number' ? nextStart : start + 3.0;
+    const mapResultChords = (list: NonNullable<AudioAnalysisResult['chords']>): ChordSegment[] =>
+      list.map((c, idx, arr) => {
+        const start = typeof c.startTime === 'number'
+          ? c.startTime
+          : typeof c.seconds === 'number'
+            ? c.seconds
+            : idx * 3.0;
+        const nextStart =
+          typeof arr[idx + 1]?.startTime === 'number'
+            ? arr[idx + 1]!.startTime
+            : arr[idx + 1]?.seconds;
+        const end =
+          typeof c.endTime === 'number'
+            ? c.endTime
+            : typeof nextStart === 'number'
+              ? nextStart
+              : start + 3.0;
         return {
           startTime: start,
           endTime: end,
           chord: c.chord,
           confidence: c.confidence ?? 0.9,
+          ...(c.strength !== undefined ? { strength: c.strength } : {}),
+          ...(c.section !== undefined ? { section: c.section } : {}),
           ...(c.lowestMidi !== undefined ? { lowestMidi: c.lowestMidi } : {}),
           ...(c.centroidMidi !== undefined ? { centroidMidi: c.centroidMidi } : {}),
           ...(c.suggestedBaseFret !== undefined ? { suggestedBaseFret: c.suggestedBaseFret } : {}),
-          ...(c.inversion !== undefined ? { inversion: c.inversion } : {})
+          ...(c.inversion !== undefined ? { inversion: c.inversion } : {}),
+          ...(c.candidates !== undefined ? { candidates: c.candidates } : {})
         };
       });
+
+    if (
+      analysisResult?.source === 'hybrid_ai_dsp' &&
+      analysisResult.chords &&
+      analysisResult.chords.length > 0
+    ) {
+      base = mapResultChords(analysisResult.chords);
+    } else if (keyAnalysis?.chords && keyAnalysis.chords.length > 0) {
+      base = keyAnalysis.chords;
+    } else if (analysisResult?.chords && analysisResult.chords.length > 0) {
+      base = mapResultChords(analysisResult.chords);
     } else if (savedAudioAnalysis?.chords && savedAudioAnalysis.chords.length > 0) {
       base = savedAudioAnalysis.chords;
     }
@@ -787,12 +814,72 @@ export function useAudioAnalyzerWorkflow({
     setProgressMessage('Preparando archivo...');
 
     try {
+      let dspAnchor: HybridDspAnchorContext | undefined;
+      if (decodedAudioBuffer) {
+        const channelData = extractMonoChannelData(decodedAudioBuffer);
+        const refA4 = keyAnalysis?.referenceA4Hz ?? analysisResult?.referenceA4Hz ?? savedAudioAnalysis?.referenceA4Hz ?? 440;
+        const beats = beatAnalysis?.beats && beatAnalysis.beats.length >= 2 ? beatAnalysis.beats : undefined;
+        const downbeats = meterAnalysis?.downbeats && meterAnalysis.downbeats.length > 0 ? meterAnalysis.downbeats : undefined;
+        const beatWindows = beats && beats.length >= 4
+          ? computeBeatSynchronousChromagrams(channelData, decodedAudioBuffer.sampleRate, beats, {
+              downbeats,
+              referenceA4Hz: refA4,
+              suppressOnsets: true,
+              onsetSilenceWindowMs: 70
+            })
+          : computeWindowedChromagrams(channelData, decodedAudioBuffer.sampleRate, {
+              windowDurationSec: 1.5,
+              hopDurationSec: 0.75,
+              dualBand: true,
+              tripleBand: true,
+              referenceA4Hz: refA4,
+              suppressOnsets: true,
+              onsetSilenceWindowMs: 80
+            });
+
+        dspAnchor = {
+          tempo: tempoAnalysis?.bpm ?? beatAnalysis?.tempo ?? savedAudioAnalysis?.tempo,
+          timeSignature: meterAnalysis?.meter ?? savedAudioAnalysis?.timeSignature,
+          key: keyAnalysis
+            ? (keyAnalysis.scale === 'minor'
+                ? (keyAnalysis.key.endsWith('m') ? keyAnalysis.key : `${keyAnalysis.key}m`)
+                : keyAnalysis.key.replace(/m$/, ''))
+            : savedAudioAnalysis?.key,
+          scale: keyAnalysis ? (keyAnalysis.scale === 'minor' ? 'Menor' : 'Mayor') : savedAudioAnalysis?.scale,
+          durationSeconds: decodedAudioBuffer.duration,
+          tempoOffset: tempoAnalysis?.offset ?? savedAudioAnalysis?.tempoOffset,
+          leadingSilenceSec: leadingSilenceSec ?? savedAudioAnalysis?.leadingSilenceSec,
+          tuning: currentTuning || savedAudioAnalysis?.tuning,
+          detuningCents: keyAnalysis?.detuningCents ?? savedAudioAnalysis?.detuningCents,
+          referenceA4Hz: refA4,
+          suggestedCapoFret: savedAudioAnalysis?.suggestedCapoFret,
+          suggestedCapoKey: savedAudioAnalysis?.suggestedCapoKey,
+          beats,
+          downbeats,
+          beatWindows: beatWindows.map((w) => ({
+            startTime: w.startTime,
+            endTime: w.endTime,
+            chroma: w.chroma,
+            bassChroma: w.bassChroma,
+            lowestMidi: w.lowestMidi,
+            centroidMidi: w.centroidMidi
+          })),
+          dspChords: keyAnalysis?.chords ?? savedAudioAnalysis?.chords,
+          sections: structureAnalysis?.sections ?? savedAudioAnalysis?.sections,
+          chroma: keyAnalysis?.chroma
+        };
+      }
+
       const result = await AudioAnalysisService.analyzeAudio(
         file,
         (_stage, msg) => {
           setProgressMessage(msg);
         },
-        { tuningHint: currentTuning || savedAudioAnalysis?.tuning }
+        {
+          useServerAi: true,
+          tuningHint: currentTuning || savedAudioAnalysis?.tuning,
+          dspAnchor
+        }
       );
 
       setAnalysisResult(result);
@@ -928,6 +1015,7 @@ export function useAudioAnalyzerWorkflow({
     const rawNextAnalysis: SavedAudioAnalysis = {
       analyzedAt: new Date().toISOString(),
       source: analysisResult?.source || (keyAnalysis ? 'essentia_wasm' : savedAudioAnalysis?.source || 'client_dsp'),
+      ...(analysisResult?.pipelineTag ? { pipelineTag: analysisResult.pipelineTag } : {}),
       tempo: resolvedTempo,
       tempoConfidence: tempoArb?.confidence ?? (tempoAnalysis ? 0.95 : analysisResult?.tempoConfidence ?? savedAudioAnalysis?.tempoConfidence),
       tempoOffset: tempoAnalysis?.offset ?? analysisResult?.tempoOffset ?? savedAudioAnalysis?.tempoOffset,

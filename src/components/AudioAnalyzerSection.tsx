@@ -174,9 +174,11 @@ export const AudioAnalyzerSection: React.FC<AudioAnalyzerSectionProps> = ({
           {wf.file ? (
             <>
               <span className="text-xs text-[var(--text-secondary)]">
-                {wf.analysisResult
-                  ? 'Análisis IA aplicado (afinación y notas musicales)'
-                  : 'Detección rápida lista · Opcional: refina afinación y notas con IA'}
+                {wf.analysisResult?.source === 'hybrid_ai_dsp'
+                  ? `Fusión IA + DSP lista (${wf.analysisResult.alignmentStats?.alignedCount ?? wf.effectiveChords.length} acordes alineados a pulsos)`
+                  : wf.analysisResult
+                    ? 'Análisis aplicado (afinación y notas musicales)'
+                    : 'Detección rápida lista · Opcional: fusiona acordes IA con pulsos locales'}
               </span>
               <div className="flex flex-wrap items-center gap-2">
                 <button
@@ -207,18 +209,18 @@ export const AudioAnalyzerSection: React.FC<AudioAnalyzerSectionProps> = ({
                   type="button"
                   onClick={wf.handleRunAnalysis}
                   disabled={wf.isAnalyzing}
-                  title="Opcional: analiza afinación, notas musicales y letra/acordes sugeridos con IA"
+                  title="Opcional: combina acordes semánticos de IA con la rejilla local de pulsos y cromagrama"
                   className="min-h-[44px] sm:min-h-[34px] px-3.5 py-1.5 rounded-lg bg-[var(--bg-modal)] border border-[var(--accent-border)] text-[var(--accent-primary)] hover:bg-[var(--accent-subtle)] font-semibold transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50 whitespace-nowrap"
                 >
                   {wf.isAnalyzing ? (
                     <>
                       <div className="w-3.5 h-3.5 border-2 border-[var(--accent-primary)] border-t-transparent rounded-full animate-spin" />
-                      <span>Refinando…</span>
+                      <span>Fusionando…</span>
                     </>
                   ) : (
                     <>
                       <Sparkles className="w-3.5 h-3.5" />
-                      <span>{wf.analysisResult ? 'Reanalizar con IA' : 'Refinar con IA'}</span>
+                      <span>{wf.analysisResult ? 'Reanalizar IA + DSP' : 'Fusión IA + DSP'}</span>
                     </>
                   )}
                 </button>

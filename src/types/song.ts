@@ -50,7 +50,7 @@ export interface SavedAudioAnalysis {
   analyzedAt: string;
   schemaVersion?: number;
   pipelineTag?: string;
-  source?: 'gemini_ai' | 'client_dsp' | 'essentia_wasm';
+  source?: 'gemini_ai' | 'client_dsp' | 'essentia_wasm' | 'hybrid_ai_dsp';
   tempo?: number;
   tempoConfidence?: number;
   tempoOffset?: number;

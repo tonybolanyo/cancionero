@@ -45,13 +45,17 @@ export { detectKey, detectKeyFromChroma, detectKeyFromWindowedChroma, getDiatoni
 export interface DetectedChord {
   timestamp: string;
   seconds?: number;
+  startTime?: number;
+  endTime?: number;
   chord: string;
   section?: string;
   confidence?: number;
+  strength?: number;
   lowestMidi?: number;
   centroidMidi?: number;
   suggestedBaseFret?: number;
   inversion?: 'root' | '1st' | '2nd' | '3rd' | 'slash';
+  candidates?: Array<{ chord: string; score: number }>;
 }
 
 export interface AudioAnalysisResult {
@@ -81,7 +85,15 @@ export interface AudioAnalysisResult {
   sections?: MusicalSection[];
   musicalNotes?: string;
   suggestedLyricsChords?: string;
-  source: 'gemini_ai' | 'client_dsp';
+  alignmentStats?: {
+    alignedCount: number;
+    meanShiftSec: number;
+    maxShiftSec: number;
+    downbeatSnapRatio: number;
+    dspAgreementRatio: number;
+    usedDtw: boolean;
+  };
+  source: 'gemini_ai' | 'client_dsp' | 'hybrid_ai_dsp';
 }
 
 /**

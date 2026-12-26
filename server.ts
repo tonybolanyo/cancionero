@@ -22,6 +22,10 @@ import {
   type PreparedGeminiAudioPart,
   type PreparedGeminiInteractionAudio
 } from './src/lib/server/geminiAudio';
+import {
+  buildHybridAnchorPromptSummary,
+  type HybridDspPromptHints
+} from './src/lib/audio/hybridAlignment';
 
 import {
   resolveServerAuthConfig,
@@ -1295,6 +1299,65 @@ async function startServer() {
       const model = resolveGeminiAudioModel();
       preparedAudio = await prepareGeminiAudioPart(ai, audioSource);
 
+      // Paso 13: Parse and strictly sanitize optional local DSP anchor hints
+      let dspHintsBlock = '';
+      if (req.body?.dspHints !== undefined && req.body?.dspHints !== null && req.body?.dspHints !== '') {
+        try {
+          const rawHintsStr = typeof req.body.dspHints === 'string'
+            ? req.body.dspHints
+            : JSON.stringify(req.body.dspHints);
+          if (rawHintsStr.length <= 4096) {
+            const rawHints = JSON.parse(rawHintsStr) as Record<string, unknown>;
+            if (rawHints && typeof rawHints === 'object' && !Array.isArray(rawHints)) {
+              const sanitized: HybridDspPromptHints = {};
+              const tempoNum = Number(rawHints.tempo);
+              if (Number.isFinite(tempoNum) && tempoNum >= 30 && tempoNum <= 260) {
+                sanitized.tempo = Math.round(tempoNum);
+              }
+              if (typeof rawHints.timeSignature === 'string' && /^[0-9]{1,2}\/[0-9]{1,2}$/.test(rawHints.timeSignature.trim())) {
+                sanitized.timeSignature = rawHints.timeSignature.trim();
+              }
+              if (typeof rawHints.key === 'string' && /^[A-G][#b]?m?$/.test(rawHints.key.trim())) {
+                sanitized.key = rawHints.key.trim();
+              }
+              if (typeof rawHints.scale === 'string' && rawHints.scale.trim()) {
+                sanitized.scale = rawHints.scale.trim().slice(0, 24);
+              }
+              if (typeof rawHints.tuning === 'string' && rawHints.tuning.trim()) {
+                sanitized.tuning = rawHints.tuning.trim().slice(0, 48);
+              }
+              const durNum = Number(rawHints.durationSeconds);
+              if (Number.isFinite(durNum) && durNum > 0 && durNum <= 3600) {
+                sanitized.durationSeconds = Number(durNum.toFixed(1));
+              }
+              const barNum = Number(rawHints.barCount);
+              if (Number.isInteger(barNum) && barNum > 0 && barNum <= 2000) {
+                sanitized.barCount = barNum;
+              }
+              const barSec = Number(rawHints.downbeatIntervalSec);
+              if (Number.isFinite(barSec) && barSec > 0.3 && barSec < 12) {
+                sanitized.downbeatIntervalSec = Number(barSec.toFixed(2));
+              }
+              if (Array.isArray(rawHints.sections)) {
+                sanitized.sections = rawHints.sections
+                  .slice(0, 20)
+                  .filter((s: unknown): s is Record<string, unknown> => Boolean(s && typeof s === 'object' && !Array.isArray(s)))
+                  .map((s) => ({
+                    label: String(s.label || 'Sección').replace(/[\r\n<>]/g, '').trim().slice(0, 32),
+                    startTime: Math.max(0, Math.min(3600, Number(s.startTime) || 0)),
+                    endTime: Math.max(0, Math.min(3600, Number(s.endTime) || 0))
+                  }))
+                  .filter((s) => s.label && s.endTime > s.startTime);
+              }
+              dspHintsBlock = buildHybridAnchorPromptSummary(sanitized);
+            }
+          }
+        } catch {
+          // Ignore malformed optional hints rather than failing audio analysis
+          dspHintsBlock = '';
+        }
+      }
+
       const response = await ai.models.generateContent({
         model,
         contents: {
@@ -1303,7 +1366,7 @@ async function startServer() {
             {
               text: `Actúa como un productor musical, guitarrista y transcriptor experto de canciones acústicas y de autor.
 Analiza con precisión este archivo de audio (${audioSource.filename || 'maqueta o grabación de audio'}).
-Detecta de forma rigurosa:
+${dspHintsBlock}Detecta de forma rigurosa:
 1. tempo: entero en BPM (pulsaciones por minuto, ej. 85, 96, 110, 128).
 2. key: tonalidad principal en notación estándar anglosajona (ej. 'Am', 'G', 'C', 'Em', 'D', 'Dm', 'F#m', 'E').
 3. scale: escala o modo musical (ej. 'Menor natural', 'Mayor', 'Menor armónica', 'Dórico').

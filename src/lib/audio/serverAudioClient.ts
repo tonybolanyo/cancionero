@@ -1,5 +1,6 @@
 import { resolveAppUrl } from '../../utils/appUrl';
 import { getAudioDurationSeconds } from './duration';
+import type { HybridDspPromptHints } from './hybridAlignment';
 
 export function buildAudioUploadFormData(file: File, mimeType: string): FormData {
   const formData = new FormData();
@@ -23,7 +24,8 @@ function buildServerAuthHeaders(token?: string | null): Record<string, string> {
 export async function requestServerAudioAnalysis(
   file: File,
   mimeType: string,
-  token?: string | null
+  token?: string | null,
+  dspHints?: HybridDspPromptHints | null
 ): Promise<{
   ok: boolean;
   status: number;
@@ -31,6 +33,9 @@ export async function requestServerAudioAnalysis(
   durationSeconds: number;
 }> {
   const formData = buildAudioUploadFormData(file, mimeType);
+  if (dspHints && typeof dspHints === 'object' && Object.keys(dspHints).length > 0) {
+    formData.append('dspHints', JSON.stringify(dspHints));
+  }
   const headers = buildServerAuthHeaders(token);
 
   const [response, durationSeconds] = await Promise.all([
