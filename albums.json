@@ -770,7 +770,8 @@
         "songId": "cinco-anos-y-un-faro",
         "title": "Cinco años y un faro",
         "order": 2,
-        "duration": "2:58"
+        "duration": "2:58",
+        "audioDuration": "3:15"
       },
       {
         "id": "track-1",
@@ -880,6 +881,6 @@
       }
     ],
     "createdAt": "2024-05-10T12:00:00.000Z",
-    "updatedAt": "2026-12-26T21:05:47.637Z"
+    "updatedAt": "2026-12-26T21:11:59.109Z"
   }
 ]
