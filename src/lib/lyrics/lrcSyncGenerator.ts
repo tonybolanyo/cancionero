@@ -3,7 +3,7 @@
  * Converts plain lyrics + detected chords into fully synced LRC format with syllable-level accuracy
  */
 
-import { SyncedLyricLine, LrcMetadata, formatLrcTimestamp } from '../../types/lyrics';
+import { EnhancedLrcToken, SyncedLyricLine, LrcMetadata, formatLrcTimestamp } from '../../types/lyrics';
 import { ChordSegment } from '../audio/chords';
 import {
   syllabifyLine,
@@ -250,12 +250,61 @@ export function mapChordsToSyllablesInWindow(
  * Output:
  * - LRC string with syllable-level timing and positioned chords
  */
+/**
+ * Builds Enhanced LRC word/syllable tokens for a single lyric line using prosodic/phonetic timing.
+ */
+export function buildEnhancedLrcTokensForLine(
+  lineText: string,
+  lineStartTime: number,
+  lineEndTime: number,
+  strategy: TimingDistributionStrategy = 'phonetic',
+  granularity: 'word' | 'syllable' = 'word'
+): EnhancedLrcToken[] {
+  const clean = (lineText || '').trim();
+  if (!clean) return [];
+
+  const duration = Math.max(0.2, lineEndTime - lineStartTime);
+  if (granularity === 'syllable') {
+    const syllabized = syllabifyLine(clean);
+    const timing = calculateSyllableTiming(syllabized.syllables, lineStartTime, lineStartTime + duration, strategy);
+    return syllabized.syllables.map((syl, idx) => {
+      const time = Number((timing.get(idx) ?? lineStartTime).toFixed(2));
+      return { time, text: syl.text, rawTime: formatLrcTimestamp(time) };
+    });
+  }
+
+  const words = clean.split(/\s+/).filter(Boolean);
+  if (words.length === 0) return [];
+  const pseudoSyllables: Syllable[] = words.map((word, index) => ({
+    text: word,
+    index,
+    startChar: 0,
+    endChar: word.length
+  }));
+  const timing = calculateSyllableTiming(pseudoSyllables, lineStartTime, lineStartTime + duration, strategy);
+  return words.map((word, idx) => {
+    const time = Number((timing.get(idx) ?? lineStartTime).toFixed(2));
+    return { time, text: word, rawTime: formatLrcTimestamp(time) };
+  });
+}
+
+/**
+ * Formats Enhanced LRC line string: `[mm:ss.xx] <mm:ss.xx>word1 <mm:ss.xx>word2 ...`
+ */
+export function formatEnhancedLrcLine(lineTime: number, tokens: EnhancedLrcToken[]): string {
+  const lineTs = `[${formatLrcTimestamp(lineTime)}]`;
+  if (!tokens || tokens.length === 0) return lineTs;
+  const body = tokens.map((tok) => `<${formatLrcTimestamp(tok.time)}>${tok.text}`).join(' ');
+  return `${lineTs} ${body}`;
+}
+
 export function generateLrcWithSyllableTiming(
   plainLyrics: string,
   lineTiming: Array<{ text: string; startTime: number; endTime: number }>,
   detectedChords: ChordSegment[] = [],
   metadata?: LrcMetadata,
-  timingStrategy: TimingDistributionStrategy = 'uniform'
+  timingStrategy: TimingDistributionStrategy = 'uniform',
+  options?: { enhanced?: boolean; granularity?: 'word' | 'syllable' }
 ): string {
   const outputLines: string[] = [];
 
@@ -274,8 +323,20 @@ export function generateLrcWithSyllableTiming(
     }
   }
 
-  // Generate syllable-level LRC lines
+  // Generate syllable-level LRC lines (optional Enhanced LRC <mm:ss.xx> output)
   for (const line of lineTiming) {
+    if (options?.enhanced) {
+      const tokens = buildEnhancedLrcTokensForLine(
+        line.text,
+        line.startTime,
+        line.endTime,
+        timingStrategy,
+        options.granularity ?? 'word'
+      );
+      outputLines.push(formatEnhancedLrcLine(line.startTime, tokens));
+      continue;
+    }
+
     // Find chords that fall within this line's time window
     const chordsInWindow = detectedChords.filter(
       c => c.startTime < line.endTime && c.endTime > line.startTime
@@ -293,6 +354,30 @@ export function generateLrcWithSyllableTiming(
   }
 
   return outputLines.join('\n');
+}
+
+/**
+ * Convenience wrapper generating Enhanced LRC (`<mm:ss.xx>`) directly from line timings.
+ */
+export function generateEnhancedLrcWithWordTiming(
+  lineTiming: Array<{ text: string; startTime: number; endTime: number }>,
+  metadata?: LrcMetadata,
+  options?: {
+    timingStrategy?: TimingDistributionStrategy;
+    granularity?: 'word' | 'syllable';
+  }
+): string {
+  return generateLrcWithSyllableTiming(
+    '',
+    lineTiming,
+    [],
+    metadata,
+    options?.timingStrategy ?? 'phonetic',
+    {
+      enhanced: true,
+      granularity: options?.granularity ?? 'word'
+    }
+  );
 }
 
 /**

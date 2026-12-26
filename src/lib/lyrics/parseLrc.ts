@@ -1,4 +1,4 @@
-import { LrcMetadata, ParsedLrc, SyncedLyricLine, formatLrcTimestamp } from '../../types/lyrics';
+import { EnhancedLrcToken, LrcMetadata, ParsedLrc, SyncedLyricLine, formatLrcTimestamp } from '../../types/lyrics';
 import { parsePerformanceCueLine, stripInlinePerformanceCues } from './performanceCues';
 import {
   isCompactTabLine,
@@ -17,6 +17,12 @@ const METADATA_REGEX = /^\[([a-zA-Z]+)\s*:\s*([^\]]*)\]$/;
  * [mm:ss.xx], [mm:ss.xxx], [mm:ss], [hh:mm:ss.xx], y marcas con signo negativo [-mm:ss.xx]
  */
 const TIMESTAMP_REGEX = /\[(-?\d{1,2}:[0-5]?\d(?::[0-5]?\d)?(?:\.\d{1,3})?)\]/g;
+
+/**
+ * Expresión regular para marcas Enhanced LRC por palabra/sílaba:
+ * <mm:ss.xx>, <mm:ss.xxx>, <mm:ss>, <hh:mm:ss.xx>
+ */
+export const ENHANCED_TIMESTAMP_REGEX = /<(-?\d{1,2}:[0-5]?\d(?::[0-5]?\d)?(?:\.\d{1,3})?)>/g;
 
 /**
  * Parsea una cadena de tiempo LRC (ej. "01:23.45", "74.2", "01:12") a segundos flotantes
@@ -68,6 +74,68 @@ export function cleanRawText(raw: string): string {
 export function isLrcContent(content: string): boolean {
   if (!content) return false;
   return /\[\d{1,2}:[0-5]?\d(?:\.\d{1,3})?\]/.test(content);
+}
+
+/**
+ * Detecta si una cadena de texto contiene marcas Enhanced LRC palabra/sílaba (<mm:ss.xx>)
+ */
+export function isEnhancedLrcContent(content: string): boolean {
+  if (!content) return false;
+  return /<-?\d{1,2}:[0-5]?\d(?::[0-5]?\d)?(?:\.\d{1,3})?>/.test(content);
+}
+
+/**
+ * Extrae tokens cronológicos de una línea Enhanced LRC (ej. "<00:16.35>No <00:16.72>soy")
+ * devolviendo el texto plano limpio y la lista de tokens con tiempos ajustados.
+ */
+export function parseEnhancedLrcTokens(
+  rawLyricText: string,
+  offsetSeconds: number = 0
+): { plainText: string; tokens: EnhancedLrcToken[]; hadNegative: boolean } {
+  if (!rawLyricText) return { plainText: '', tokens: [], hadNegative: false };
+
+  const matches = Array.from(rawLyricText.matchAll(ENHANCED_TIMESTAMP_REGEX));
+  if (matches.length === 0) {
+    return { plainText: rawLyricText.trim(), tokens: [], hadNegative: false };
+  }
+
+  const tokens: EnhancedLrcToken[] = [];
+  const plainParts: string[] = [];
+  let hadNegative = false;
+
+  // Texto previo a la primera marca <...> si existiera
+  const firstStart = matches[0].index ?? 0;
+  if (firstStart > 0) {
+    const prefix = rawLyricText.slice(0, firstStart).trim();
+    if (prefix) plainParts.push(prefix);
+  }
+
+  for (let i = 0; i < matches.length; i++) {
+    const match = matches[i];
+    const rawTime = match[1];
+    const { seconds, isNegative } = parseLrcTimeToSeconds(rawTime);
+    if (isNegative || seconds < 0) hadNegative = true;
+
+    const adjustedTime = Math.max(0, Math.round((seconds + offsetSeconds) * 100) / 100);
+    const segmentStart = (match.index ?? 0) + match[0].length;
+    const segmentEnd = i + 1 < matches.length ? (matches[i + 1].index ?? rawLyricText.length) : rawLyricText.length;
+    const tokenText = rawLyricText.slice(segmentStart, segmentEnd).trim();
+
+    if (tokenText) {
+      plainParts.push(tokenText);
+      tokens.push({
+        time: adjustedTime,
+        text: tokenText,
+        rawTime
+      });
+    }
+  }
+
+  return {
+    plainText: plainParts.join(' ').replace(/[ \t]{2,}/g, ' ').trim(),
+    tokens,
+    hadNegative
+  };
 }
 
 /**
@@ -194,12 +262,29 @@ export function parseLrc(rawContent: string): ParsedLrc {
   });
 
   // Asegurar que ningún tiempo sea negativo y crear los objetos SyncedLyricLine finales
-  const lines: SyncedLyricLine[] = extractedLines.map((item, idx) => ({
-    id: `lrc-line-${idx}-${Math.round(Math.max(0, item.time) * 100)}`,
-    time: Math.max(0, Math.round(item.time * 100) / 100),
-    text: item.text,
-    rawTime: item.rawTime
-  }));
+  let hasEnhancedTimestamps = false;
+  const lines: SyncedLyricLine[] = extractedLines.map((item, idx) => {
+    const enhanced = parseEnhancedLrcTokens(item.text, offsetSeconds);
+    if (enhanced.hadNegative) {
+      hadNegativeTime = true;
+    }
+    const lineHasEnhanced = enhanced.tokens.length > 0;
+    if (lineHasEnhanced) {
+      hasEnhancedTimestamps = true;
+    }
+    return {
+      id: `lrc-line-${idx}-${Math.round(Math.max(0, item.time) * 100)}`,
+      time: Math.max(0, Math.round(item.time * 100) / 100),
+      text: lineHasEnhanced ? enhanced.plainText : item.text,
+      rawTime: item.rawTime,
+      ...(lineHasEnhanced
+        ? {
+            tokens: enhanced.tokens,
+            enhancedText: item.text
+          }
+        : {})
+    };
+  });
 
   const hasTimestamps = lines.length > 0;
   if (!hasTimestamps && rawLines.length > 0) {
@@ -210,6 +295,7 @@ export function parseLrc(rawContent: string): ParsedLrc {
     metadata,
     lines,
     hasTimestamps,
+    hasEnhancedTimestamps,
     warnings,
     rawText
   };
@@ -217,9 +303,15 @@ export function parseLrc(rawContent: string): ParsedLrc {
 
 /**
  * Serializa líneas sincronizadas y metadatos a formato estándar LRC (.lrc)
+ * o Enhanced LRC (<mm:ss.xx>) cuando se indica `{ enhanced: true }`.
  */
-export function serializeToLrc(lines: SyncedLyricLine[], metadata?: LrcMetadata): string {
+export function serializeToLrc(
+  lines: SyncedLyricLine[],
+  metadata?: LrcMetadata,
+  options?: { enhanced?: boolean }
+): string {
   const output: string[] = [];
+  const useEnhanced = options?.enhanced === true;
 
   if (metadata) {
     if (metadata.title) output.push(`[ti:${metadata.title}]`);
@@ -236,17 +328,31 @@ export function serializeToLrc(lines: SyncedLyricLine[], metadata?: LrcMetadata)
 
   for (const line of lines) {
     const timestamp = `[${formatLrcTimestamp(line.time)}]`;
-    output.push(`${timestamp} ${line.text}`.trimEnd());
+    let body = line.text;
+    if (useEnhanced) {
+      if (line.tokens && line.tokens.length > 0) {
+        body = line.tokens
+          .map((tok) => `<${formatLrcTimestamp(tok.time)}>${tok.text}`)
+          .join(' ');
+      } else if (line.enhancedText && isEnhancedLrcContent(line.enhancedText)) {
+        body = line.enhancedText;
+      }
+    }
+    output.push(`${timestamp} ${body}`.trimEnd());
   }
 
   return output.join('\n');
 }
 
 /**
- * Crea un Blob en formato LRC listo para descarga
+ * Crea un Blob en formato LRC (o Enhanced LRC) listo para descarga
  */
-export function createLrcBlob(lines: SyncedLyricLine[], metadata?: LrcMetadata): Blob {
-  const lrcString = serializeToLrc(lines, metadata);
+export function createLrcBlob(
+  lines: SyncedLyricLine[],
+  metadata?: LrcMetadata,
+  options?: { enhanced?: boolean }
+): Blob {
+  const lrcString = serializeToLrc(lines, metadata, options);
   return new Blob([lrcString], { type: 'text/plain;charset=utf-8' });
 }
 

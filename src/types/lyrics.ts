@@ -13,17 +13,26 @@ export interface LrcMetadata {
   [key: string]: string | number | undefined;
 }
 
+export interface EnhancedLrcToken {
+  time: number; // Tiempo en segundos de inicio de palabra o sílaba
+  text: string; // Texto del token (palabra o sílaba)
+  rawTime?: string; // Marca original dentro de <...>
+}
+
 export interface SyncedLyricLine {
   id: string; // Identificador único de línea
   time: number; // Tiempo en segundos con decimales (ej. 14.25)
-  text: string; // Texto de la línea (puede incluir acordes o formato)
+  text: string; // Texto limpio de la línea (sin etiquetas <mm:ss.xx>; puede incluir acordes)
   rawTime?: string; // Marca de tiempo original (ej. "00:14.25")
+  tokens?: EnhancedLrcToken[]; // Marcas Enhanced LRC palabra/sílaba (<mm:ss.xx>)
+  enhancedText?: string; // Representación original con marcas <mm:ss.xx>
 }
 
 export interface ParsedLrc {
   metadata: LrcMetadata;
   lines: SyncedLyricLine[];
   hasTimestamps: boolean;
+  hasEnhancedTimestamps?: boolean;
   warnings: string[];
   rawText: string;
 }

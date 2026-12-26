@@ -6,7 +6,7 @@
 
 import type { ChordSegment } from '../audio/chords';
 import type { MusicalSection, MusicalSectionType } from '../audio/structure';
-import { ParsedLrc, SyncedLyricLine, LrcMetadata, formatLrcTimestamp } from '../../types/lyrics';
+import { EnhancedLrcToken, ParsedLrc, SyncedLyricLine, LrcMetadata, formatLrcTimestamp } from '../../types/lyrics';
 import { parseLrc, stripChordsFromText, stripLrcTimestamps } from './parseLrc';
 import {
   generateLrcWithSyllableTiming,
@@ -710,6 +710,152 @@ export function classifyChordsByPerformanceRole(
 }
 
 /**
+ * Maps real Enhanced LRC word/syllable timestamps (`<mm:ss.xx>`) onto the line's
+ * syllabized index map so intra-line chord changes align to actual vocal timing.
+ */
+function buildTimingMapFromEnhancedTokens(
+  syllabized: SyllableizedLine,
+  tokens: EnhancedLrcToken[],
+  fallbackMap: Map<number, number>
+): Map<number, number> {
+  if (!tokens.length || !syllabized.syllables.length) return fallbackMap;
+
+  const map = new Map<number, number>(fallbackMap);
+  const wordRegex = /[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)*/gu;
+  const wordStarts: Array<{ token: string; sylStart: number; sylCount: number }> = [];
+  let cursor = 0;
+
+  for (const match of syllabized.text.matchAll(wordRegex)) {
+    const startChar = match.index ?? 0;
+    const endChar = startChar + match[0].length;
+    while (cursor < syllabized.syllables.length && syllabized.syllables[cursor].endChar <= startChar) {
+      cursor++;
+    }
+    const sylStart = cursor;
+    let sylCount = 0;
+    while (
+      cursor < syllabized.syllables.length &&
+      syllabized.syllables[cursor].startChar < endChar
+    ) {
+      cursor++;
+      sylCount++;
+    }
+    if (sylCount > 0) {
+      wordStarts.push({ token: match[0], sylStart, sylCount });
+    }
+  }
+
+  // Direct syllable-count match (syllable-level Enhanced LRC)
+  if (tokens.length === syllabized.syllables.length) {
+    tokens.forEach((tok, idx) => map.set(idx, tok.time));
+    return map;
+  }
+
+  // Word-level Enhanced LRC: distribute each word's span across its constituent syllables
+  if (wordStarts.length === tokens.length) {
+    for (let w = 0; w < wordStarts.length; w++) {
+      const ws = wordStarts[w];
+      const startT = tokens[w].time;
+      const endT = w + 1 < tokens.length ? tokens[w + 1].time : startT + 0.45;
+      const step = Math.max(0.05, (endT - startT) / ws.sylCount);
+      for (let s = 0; s < ws.sylCount; s++) {
+        map.set(ws.sylStart + s, Number((startT + s * step).toFixed(3)));
+      }
+    }
+    return map;
+  }
+
+  // Approximate proportional fallback matching token stream against syllable array
+  const ratio = syllabized.syllables.length / tokens.length;
+  for (let i = 0; i < tokens.length; i++) {
+    const sylIdx = Math.min(syllabized.syllables.length - 1, Math.floor(i * ratio));
+    map.set(sylIdx, tokens[i].time);
+  }
+  return map;
+}
+
+/**
+ * Detects whether a sung line starts with a vocal pickup (anacrusis) 0.20–0.85s
+ * before the first downbeat / chord onset, returning the target syllable index
+ * (preferring stressed word starts over unstressed pickup function words like
+ * "Y", "es", "que", "el", "la", "de").
+ */
+export function detectAnacrusisAnchor(params: {
+  syllabized: SyllableizedLine;
+  prosody: ReturnType<typeof annotateLineSyllableProsody>;
+  syllableTimingMap: Map<number, number>;
+  lineStart: number;
+  chordStartTime: number;
+  downbeats?: number[];
+  beats?: number[];
+}): number {
+  const { syllabized, prosody, syllableTimingMap, lineStart, chordStartTime, downbeats, beats } = params;
+  const count = syllabized.syllables.length;
+  if (count < 3) return 0;
+
+  // Identify the earliest musical target (downbeat or chord onset) occurring 0.20–0.85s after lineStart
+  let targetTime: number | null = null;
+
+  const firstDownbeat = downbeats?.find((d) => d >= lineStart + 0.18 && d <= lineStart + 0.85);
+  if (firstDownbeat !== undefined) {
+    targetTime = firstDownbeat;
+  }
+
+  if (chordStartTime >= lineStart + 0.2 && chordStartTime <= lineStart + 0.85) {
+    if (targetTime === null || Math.abs(chordStartTime - targetTime) <= 0.35) {
+      targetTime = chordStartTime;
+    }
+  }
+
+  if (targetTime === null) {
+    return 0;
+  }
+
+  // Only shift off syllable 0 when the opening syllable(s) look like a pickup (unstressed or function word)
+  // OR when a chord strictly begins >= 0.30s after the sung line enters on a real beat/downbeat.
+  const firstOnBeat =
+    beats?.some((b) => Math.abs(b - targetTime!) <= 0.14) ||
+    downbeats?.some((d) => Math.abs(d - targetTime!) <= 0.14) ||
+    false;
+  const firstIsUnstressed = prosody[0] ? !prosody[0].isStressed : false;
+  if (!firstIsUnstressed && !(firstOnBeat && targetTime - lineStart >= 0.3)) {
+    return 0;
+  }
+
+  const pickupSpan = Math.max(0.05, targetTime - lineStart);
+  const maxPickupIdx = Math.max(1, Math.min(count - 2, Math.floor(count * 0.45)));
+  let bestIdx = 0;
+  let bestScore = Infinity;
+
+  for (let i = 1; i <= maxPickupIdx; i++) {
+    const t = syllableTimingMap.get(i);
+    if (t === undefined) continue;
+    const p = prosody[i];
+    const timeDiff = Math.abs(t - targetTime);
+    // Penalize unstressed function words (e.g. "que", "el", "de") and mid-word unstressed syllables
+    // so downbeat chord resolutions prefer stressed word starts rather than proclitics.
+    const prosodyBonus = p
+      ? (p.isStressed && p.isWordStart ? 0.32 : p.isStressed ? 0.2 : p.isWordStart ? -0.22 : -0.26)
+      : 0;
+    // Syllables occurring in the first 30% of the pickup window are still part of the anacrusis attack.
+    const earlyPickupPenalty = t - lineStart < pickupSpan * 0.3 ? 0.18 : 0;
+    const score = timeDiff + earlyPickupPenalty - prosodyBonus;
+    if (score < bestScore) {
+      bestScore = score;
+      bestIdx = i;
+    }
+  }
+
+  // Verify the chosen pickup target is genuinely close to the downbeat/chord onset
+  const chosenTime = syllableTimingMap.get(bestIdx);
+  if (bestIdx > 0 && chosenTime !== undefined && Math.abs(chosenTime - targetTime) <= 0.55) {
+    return bestIdx;
+  }
+
+  return 0;
+}
+
+/**
  * Automatically inserts detected musical chords into the corresponding syllables of the lyrics.
  * Uses syllable-level timing from LRC timestamps or audio analysis duration / BPM estimation,
  * and distinguishes between Introduction chords, Sung (Vocal) chords, and Instrumental/Outro chords
@@ -938,8 +1084,11 @@ export function insertChordsIntoSyllables(
     };
   });
 
-  // Extract parsed LRC line timings if available (only mapped onto sung lines!)
-  const lrcLineMap = new Map<number, { startTime: number; endTime: number; lrcIndex: number }>();
+  // Extract parsed LRC line timings (including Enhanced LRC word/syllable tokens) mapped onto sung lines
+  const lrcLineMap = new Map<
+    number,
+    { startTime: number; endTime: number; lrcIndex: number; tokens?: EnhancedLrcToken[] }
+  >();
   const lrcSource = options?.lrcText || options?.lrc;
   if (lrcSource && lrcSource.trim()) {
     try {
@@ -956,7 +1105,8 @@ export function insertChordsIntoSyllables(
             lrcLineMap.set(i, {
               startTime: currentLrc.time,
               endTime: currentLrc.time + dur,
-              lrcIndex: lrcIdx
+              lrcIndex: lrcIdx,
+              tokens: currentLrc.tokens
             });
             lrcIdx++;
           }
@@ -1168,12 +1318,17 @@ export function insertChordsIntoSyllables(
       sungEnd = lineEnd;
     }
 
-    const syllableTimingMap = calculateSyllableTiming(
+    // Prefer real Enhanced LRC word/syllable token timestamps when present, otherwise distribute prosodically
+    const baseTimingMap = calculateSyllableTiming(
       syllabized.syllables,
       lineStart,
       sungEnd,
       timingStrategy
     );
+    const syllableTimingMap =
+      fromLrc?.tokens && fromLrc.tokens.length > 0
+        ? buildTimingMapFromEnhancedTokens(syllabized, fromLrc.tokens, baseTimingMap)
+        : baseTimingMap;
 
     const chordMap = new Map<number, string>();
 
@@ -1202,13 +1357,24 @@ export function insertChordsIntoSyllables(
         startSegIdx = 1;
       }
 
-      const initialChord = chordsInWindow[startSegIdx].chord;
-      chordMap.set(0, initialChord);
-      lastPlacedChord = initialChord;
-      let lastPlacedTime = Math.max(lineStart, chordsInWindow[startSegIdx].startTime);
-      let lastPlacedSylIdx = 0;
-
       const prosody = annotateLineSyllableProsody(syllabized);
+      const initialSeg = chordsInWindow[startSegIdx];
+      const anacrusisIdx = detectAnacrusisAnchor({
+        syllabized,
+        prosody,
+        syllableTimingMap,
+        lineStart,
+        chordStartTime: initialSeg.startTime,
+        downbeats: options?.downbeats,
+        beats: options?.beats
+      });
+
+      const initialChord = initialSeg.chord;
+      chordMap.set(anacrusisIdx, initialChord);
+      lastPlacedChord = initialChord;
+      let lastPlacedTime = Math.max(lineStart, initialSeg.startTime);
+      let lastPlacedSylIdx = anacrusisIdx;
+
       const minSylGap = syllabized.syllables.length >= 5 ? 2 : 1;
 
       for (let segIdx = startSegIdx + 1; segIdx < chordsInWindow.length; segIdx++) {
