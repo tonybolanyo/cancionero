@@ -1,5 +1,7 @@
 import type { BeatWorkerRequest, BeatWorkerResponse } from './beatWorker';
 import { extractMonoChannelData } from './bufferUtils';
+import type { TempoCurveAnalysis } from './tempo';
+import type { BeatElasticityPreset } from './elasticBeatTracker';
 
 export { extractMonoChannelData };
 
@@ -7,15 +9,21 @@ export interface BeatAnalysis {
   onsets: number[];
   beats: number[];
   tempo: number;
+  tempoCurve?: TempoCurveAnalysis;
+  elasticity?: BeatElasticityPreset;
+  trackedBy?: 'ellis_dp' | 'audio_beat';
 }
 
 export interface BeatAnalysisOptions {
   minBpm?: number;
   maxBpm?: number;
+  targetBpm?: number;
+  elasticity?: BeatElasticityPreset;
 }
 
 /**
- * Executes onset detection and beat tracking with @audio/beat inside a Web Worker.
+ * Executes onset detection and beat tracking with @audio/beat + Ellis (2007)
+ * elastic dynamic programming inside a Web Worker.
  * Offloads heavy spectral flux / ODF calculations from the main thread.
  */
 export async function analyzeBeatsAndOnsets(
@@ -78,7 +86,9 @@ export async function analyzeBeatsAndOnsets(
         channelData,
         sampleRate: audioBuffer.sampleRate,
         minBpm: options?.minBpm,
-        maxBpm: options?.maxBpm
+        maxBpm: options?.maxBpm,
+        targetBpm: options?.targetBpm,
+        elasticity: options?.elasticity
       };
 
       // Transfer buffer for zero-copy memory efficiency

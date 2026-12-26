@@ -669,6 +669,14 @@ export const AudioAnalyzerSection: React.FC<AudioAnalyzerSectionProps> = ({
                 onMaxTempoChange={wf.setMaxTempo}
                 isCalculatingTempo={wf.isCalculatingTempo}
                 displayOffset={wf.displayOffset}
+                beatElasticity={wf.beatElasticity}
+                tempoCurve={wf.effectiveTempoCurve}
+                onElasticityChange={(preset) => {
+                  wf.setBeatElasticity(preset);
+                  if (wf.file) {
+                    void wf.handleCalculateTempo(wf.file, wf.minTempo, wf.maxTempo, preset);
+                  }
+                }}
                 onManualMeterChange={wf.handleManualMeterChange}
                 onRecalculateTempoRange={(targetFile, minT, maxT) =>
                   void wf.handleCalculateTempo(targetFile, minT, maxT)

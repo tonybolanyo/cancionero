@@ -2,7 +2,16 @@ import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { AudioAnalysisResult } from '../utils/webAudioAnalyzer';
 import { AudioAnalysisService } from '../services/audioAnalysisService';
 import { SavedAudioAnalysis } from '../types/song';
-import { TempoAnalysis, analyzeTempo, arbitrateTempoBpm, decodeAudioBuffer } from '../lib/audio/tempo';
+import {
+  TempoAnalysis,
+  analyzeTempo,
+  arbitrateTempoBpm,
+  computeLocalTempoCurve,
+  computeSectionTempoCurve,
+  decodeAudioBuffer,
+  type TempoCurveAnalysis
+} from '../lib/audio/tempo';
+import type { BeatElasticityPreset } from '../lib/audio/elasticBeatTracker';
 import { buildVersionedAudioAnalysis } from '../lib/audio/analysisMerge';
 import { detectLeadingSilenceSeconds } from '../lib/audio/takeSync';
 import { BeatAnalysis, analyzeBeatsAndOnsets } from '../lib/audio/onsets';
@@ -108,6 +117,9 @@ export function useAudioAnalyzerWorkflow({
   const [followActiveChord, setFollowActiveChord] = useState<boolean>(true);
   const [activeKpiEditor, setActiveKpiEditor] = useState<'key' | 'meter' | null>(null);
   const [manualKeyOverride, setManualKeyOverride] = useState<string | null>(null);
+  const [beatElasticity, setBeatElasticity] = useState<BeatElasticityPreset>(
+    savedAudioAnalysis?.beatElasticity ?? 'balanced'
+  );
   const [chordOverrides, setChordOverrides] = useState<
     Record<string, { chord?: string; locked?: boolean; editedByUser?: boolean }>
   >({});
@@ -370,9 +382,19 @@ export function useAudioAnalyzerWorkflow({
     playerRef.current?.clearLoop();
   };
 
-  const handleCalculateTempo = async (overrideFile?: File, customMin?: number, customMax?: number) => {
+  const handleCalculateTempo = async (
+    overrideFile?: File,
+    customMin?: number,
+    customMax?: number,
+    customElasticity?: BeatElasticityPreset
+  ) => {
     const targetFile = overrideFile || file;
     if (!targetFile) return;
+
+    const activeElasticity = customElasticity ?? beatElasticity;
+    if (customElasticity) {
+      setBeatElasticity(customElasticity);
+    }
 
     setIsCalculatingTempo(true);
     setIsAnalyzingBeats(true);
@@ -413,11 +435,24 @@ export function useAudioAnalyzerWorkflow({
       let detectedMeter: string | undefined;
       let resolvedTempo: number | undefined = res.bpm;
       try {
-        const beats = await analyzeBeatsAndOnsets(audioBuffer, { minBpm: minT, maxBpm: maxT });
+        const beats = await analyzeBeatsAndOnsets(audioBuffer, {
+          minBpm: minT,
+          maxBpm: maxT,
+          targetBpm: res.bpm,
+          elasticity: activeElasticity
+        });
         setBeatAnalysis(beats);
         detectedBeats = beats.beats;
         if (beats.tempo > 0) {
-          resolvedTempo = beats.tempo;
+          const arb = arbitrateTempoBpm({
+            primaryBpm: res.bpm,
+            secondaryBpm: beats.tempo,
+            onsets: beats.onsets,
+            beats: beats.beats,
+            minBpm: minT,
+            maxBpm: maxT
+          });
+          resolvedTempo = arb.bpm;
         }
 
         try {
@@ -425,7 +460,7 @@ export function useAudioAnalyzerWorkflow({
             beats: beats.beats,
             onsets: beats.onsets,
             audioBuffer,
-            bpm: beats.tempo
+            bpm: resolvedTempo ?? beats.tempo
           });
           setMeterAnalysis(estimatedMeter);
           detectedDownbeats = estimatedMeter.downbeats;
@@ -563,6 +598,52 @@ export function useAudioAnalyzerWorkflow({
     }
     return [];
   }, [editedSections, structureAnalysis?.sections, analysisResult?.sections, savedAudioAnalysis?.sections]);
+
+  const effectiveTempoCurve = useMemo<TempoCurveAnalysis | null>(() => {
+    const activeBeats = beatAnalysis?.beats ?? savedAudioAnalysis?.beats ?? [];
+    if (activeBeats.length >= 4 && effectiveSections.length > 0) {
+      const bySection = computeSectionTempoCurve(activeBeats, effectiveSections);
+      if (bySection.points.length >= 2) {
+        return bySection;
+      }
+    }
+    if (beatAnalysis?.tempoCurve && beatAnalysis.tempoCurve.points.length > 0) {
+      return beatAnalysis.tempoCurve;
+    }
+    if (activeBeats.length >= 4) {
+      const rolling = computeLocalTempoCurve(activeBeats);
+      return rolling.points.length > 0 ? rolling : null;
+    }
+    if (savedAudioAnalysis?.tempoCurve && savedAudioAnalysis.tempoCurve.length >= 2) {
+      const bpms = savedAudioAnalysis.tempoCurve.map((p) => p.bpm);
+      const minBpm = Math.min(...bpms);
+      const maxBpm = Math.max(...bpms);
+      const meanBpm = bpms.reduce((acc, b) => acc + b, 0) / bpms.length;
+      const stdBpm = Number(
+        Math.sqrt(bpms.reduce((acc, b) => acc + (b - meanBpm) ** 2, 0) / bpms.length).toFixed(2)
+      );
+      const driftBpm = savedAudioAnalysis.tempoDriftBpm ?? Number((bpms[bpms.length - 1] - bpms[0]).toFixed(1));
+      return {
+        points: savedAudioAnalysis.tempoCurve,
+        globalBpm: savedAudioAnalysis.tempo ?? Math.round(meanBpm),
+        minBpm,
+        maxBpm,
+        driftBpm,
+        stdBpm,
+        isRubato: savedAudioAnalysis.isRubato ?? (maxBpm - minBpm >= 6 || Math.abs(driftBpm) >= 4.5)
+      };
+    }
+    return null;
+  }, [
+    beatAnalysis?.beats,
+    beatAnalysis?.tempoCurve,
+    effectiveSections,
+    savedAudioAnalysis?.beats,
+    savedAudioAnalysis?.tempoCurve,
+    savedAudioAnalysis?.tempoDriftBpm,
+    savedAudioAnalysis?.isRubato,
+    savedAudioAnalysis?.tempo
+  ]);
 
   const pushTimelineUndo = () => {
     setTimelineUndoStack((prev) => [
@@ -1159,6 +1240,13 @@ export function useAudioAnalyzerWorkflow({
       alternativeTempos: resolvedAlternativeTempos,
       beats: beatAnalysis?.beats ?? analysisResult?.beats ?? savedAudioAnalysis?.beats,
       downbeats: meterAnalysis?.downbeats ?? analysisResult?.downbeats ?? savedAudioAnalysis?.downbeats,
+      tempoCurve:
+        effectiveTempoCurve && effectiveTempoCurve.points.length > 0
+          ? effectiveTempoCurve.points
+          : savedAudioAnalysis?.tempoCurve,
+      tempoDriftBpm: effectiveTempoCurve?.driftBpm ?? savedAudioAnalysis?.tempoDriftBpm,
+      isRubato: effectiveTempoCurve?.isRubato ?? savedAudioAnalysis?.isRubato,
+      beatElasticity,
       key: resolvedKey,
       scale: manualKeyOverride
         ? (manualKeyOverride.endsWith('m') ? 'Menor' : 'Mayor')
@@ -1386,6 +1474,9 @@ export function useAudioAnalyzerWorkflow({
     handleMergeChord,
     handleMoveSectionBoundary,
     handleRenameSection,
+    beatElasticity,
+    setBeatElasticity,
+    effectiveTempoCurve,
     handleUndoTimelineEdit,
     canUndoTimelineEdit: timelineUndoStack.length > 0,
     togglePlayback

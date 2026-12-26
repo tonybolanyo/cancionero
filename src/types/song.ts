@@ -69,6 +69,10 @@ export interface SavedAudioAnalysis {
   beats?: number[];
   downbeats?: number[];
   beatSaliences?: number[];
+  tempoCurve?: Array<{ time: number; endTime?: number; bpm: number; label?: string }>;
+  tempoDriftBpm?: number;
+  isRubato?: boolean;
+  beatElasticity?: 'strict' | 'balanced' | 'rubato';
   durationSeconds?: number;
   chordProgression?: string;
   chords?: SavedChordSegment[];
