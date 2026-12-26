@@ -687,6 +687,9 @@ export const AudioAnalyzerSection: React.FC<AudioAnalyzerSectionProps> = ({
             {wf.activeTab === 'advanced' && (
               <AnalyzerAdvancedTab
                 file={wf.file}
+                stemScopeId={activeTakeId || driveFileId || wf.file?.name || 'default'}
+                decodedAudioBuffer={wf.decodedAudioBuffer}
+                onAnalyzeWithStems={wf.handleAnalyzeWithStems}
                 isCalculatingTempo={wf.isCalculatingTempo}
                 isAnalyzingKey={wf.isAnalyzingKey}
                 onRecalculateTempo={() => wf.file && void wf.handleCalculateTempo(wf.file)}

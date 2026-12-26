@@ -18,6 +18,13 @@ import { BeatAnalysis, analyzeBeatsAndOnsets } from '../lib/audio/onsets';
 import { extractMonoChannelData } from '../lib/audio/bufferUtils';
 import { computeBeatSynchronousChromagrams, computeWindowedChromagrams } from '../lib/audio/chroma';
 import type { HybridDspAnchorContext } from '../lib/audio/hybridAlignment';
+import {
+  applyVocalActivityToSections,
+  computeVocalActivityFromStem,
+  routeAnalysisByStems,
+  type StemBuffers
+} from '../lib/audio/stemRouter';
+import { createAudioBufferFromMono } from '../lib/audio/stemStorage';
 import { useKeyAnalysis } from './useKeyAnalysis';
 import { ChordSegment, exportChordsToJSON, exportChordsToCSV, downloadChordExport } from '../lib/audio/chords';
 import { PitchShiftPlayer, AudioEqMode } from '../lib/audio/pitchShiftPlayer';
@@ -502,6 +509,85 @@ export function useAudioAnalyzerWorkflow({
       }
       setIsCalculatingTempo(false);
       setIsAnalyzingBeats(false);
+    }
+  };
+
+  /**
+   * Routes locally imported or ONNX-separated stems into the specialized DSP analyzers:
+   * - `drums`  -> beat tracking / onsets / meter
+   * - `other`  -> clean harmonic HPCP / key / chords
+   * - `vocals` -> RMS VAD section `isVocal` detection
+   */
+  const handleAnalyzeWithStems = async (stems: StemBuffers, sampleRate: number) => {
+    const mixMono = decodedAudioBuffer ? extractMonoChannelData(decodedAudioBuffer) : undefined;
+    const routing = routeAnalysisByStems(stems, { mixFallback: mixMono });
+
+    let nextBeats = beatAnalysis?.beats;
+    let nextDownbeats = meterAnalysis?.downbeats;
+    let nextMeter = meterAnalysis?.meter;
+    let resolvedTempo = tempoAnalysis?.bpm;
+
+    if (routing.rhythmSignal && routing.rhythmSignal.length > 0) {
+      setIsAnalyzingBeats(true);
+      try {
+        const rhythmBuf = stems.drums
+          ? createAudioBufferFromMono(stems.drums, sampleRate)
+          : decodedAudioBuffer;
+        if (rhythmBuf) {
+          const beats = await analyzeBeatsAndOnsets(rhythmBuf, {
+            minBpm: minTempo,
+            maxBpm: maxTempo,
+            targetBpm: tempoAnalysis?.bpm,
+            elasticity: beatElasticity
+          });
+          setBeatAnalysis(beats);
+          nextBeats = beats.beats;
+          if (beats.tempo > 0) resolvedTempo = beats.tempo;
+          try {
+            const estimatedMeter = estimateMeter({
+              beats: beats.beats,
+              onsets: beats.onsets,
+              audioBuffer: rhythmBuf,
+              bpm: resolvedTempo ?? beats.tempo
+            });
+            setMeterAnalysis(estimatedMeter);
+            nextDownbeats = estimatedMeter.downbeats;
+            nextMeter = estimatedMeter.meter;
+          } catch {
+            // keep previous meter estimate
+          }
+        }
+      } finally {
+        setIsAnalyzingBeats(false);
+      }
+    }
+
+    const harmonyBuf = stems.other
+      ? createAudioBufferFromMono(stems.other, sampleRate)
+      : decodedAudioBuffer;
+    if (harmonyBuf) {
+      await analyzeKey(harmonyBuf, nextBeats, {
+        tempo: resolvedTempo,
+        downbeats: nextDownbeats,
+        meter: nextMeter
+      });
+    }
+
+    if (stems.vocals && stems.vocals.length > 0 && structureAnalysis?.sections?.length) {
+      const vad = computeVocalActivityFromStem(
+        stems.vocals,
+        sampleRate,
+        structureAnalysis.sections
+      );
+      if (vad.length > 0) {
+        const updatedSections = applyVocalActivityToSections(
+          structureAnalysis.sections,
+          vad
+        );
+        setStructureAnalysis((prev) =>
+          prev ? { ...prev, sections: updatedSections } : prev
+        );
+      }
     }
   };
 
@@ -1479,6 +1565,7 @@ export function useAudioAnalyzerWorkflow({
     effectiveTempoCurve,
     handleUndoTimelineEdit,
     canUndoTimelineEdit: timelineUndoStack.length > 0,
+    handleAnalyzeWithStems,
     togglePlayback
   };
 }
