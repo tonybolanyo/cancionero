@@ -1,5 +1,6 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Square, Volume2 } from 'lucide-react';
+import { SavedChordSegment, SavedMusicalSection } from '../../types/song';
 import { SectionProgression } from '../../lib/music/midiExporter';
 import {
   areSegmentsChordOrCueOnly,
@@ -10,6 +11,11 @@ import {
   parsePerformanceCueLine,
   tokenizeLineWithChordsAndCues
 } from '../../lib/lyrics/performanceCues';
+import {
+  computeBarlineChordSlots,
+  findActiveAudioChord,
+  findActiveAudioSection
+} from '../../lib/lyrics/lyricBarlines';
 import {
   hasInlineTabTokens,
   parseLyricsDocumentBlocks,
@@ -27,6 +33,13 @@ export interface SongDetailLyricsRendererProps {
   timeSignature?: string;
   tuning?: string;
   capoFret?: number;
+  defaultCapoFret?: number;
+  onSaveDefaultCapo?: (capoFret: number) => void;
+  audioAnalysisChords?: SavedChordSegment[];
+  audioAnalysisSections?: SavedMusicalSection[];
+  currentTime?: number;
+  isPlayingAudio?: boolean;
+  hasActiveLrc?: boolean;
   sectionProgressions: SectionProgression[];
   playingProgressionId: string | null;
   activeProgressionStep: { id: string; index: number } | null;
@@ -44,6 +57,13 @@ export const SongDetailLyricsRenderer: React.FC<SongDetailLyricsRendererProps> =
   timeSignature = '4/4',
   tuning,
   capoFret = 0,
+  defaultCapoFret = 0,
+  onSaveDefaultCapo,
+  audioAnalysisChords,
+  audioAnalysisSections,
+  currentTime = 0,
+  isPlayingAudio = false,
+  hasActiveLrc = false,
   sectionProgressions,
   playingProgressionId,
   activeProgressionStep,
@@ -51,9 +71,20 @@ export const SongDetailLyricsRenderer: React.FC<SongDetailLyricsRendererProps> =
   onInlineChordClick,
   formatDisplayedChord
 }) => {
+  const [showBarlines, setShowBarlines] = useState<boolean>(false);
   const blocks = parseLyricsDocumentBlocks(transposedLyrics, tuning);
   let currentSecId = 'section-0';
   let chordIndexInSec = 0;
+
+  const hasChordsInSong = showChords && hasChordBrackets(transposedLyrics);
+  const activeAnalysisChord =
+    !hasActiveLrc && (isPlayingAudio || currentTime > 0)
+      ? findActiveAudioChord(audioAnalysisChords, currentTime)
+      : null;
+  const activeAnalysisSection =
+    !hasActiveLrc && (isPlayingAudio || currentTime > 0)
+      ? findActiveAudioSection(audioAnalysisSections, currentTime)
+      : null;
 
   const renderTextFragment = (textFragment: string, keyPrefix: string) => {
     const lineHasChords = hasChordBrackets(textFragment);
@@ -67,11 +98,22 @@ export const SongDetailLyricsRenderer: React.FC<SongDetailLyricsRendererProps> =
         const chordOnlyRow = areSegmentsChordOrCueOnly(segments);
 
         if (chordOnlyRow) {
+          const chordList = segments.filter((s) => s.chord).map((s) => s.chord!);
+          const barSlots =
+            showBarlines && chordList.length > 0
+              ? computeBarlineChordSlots(chordList, {
+                  meter: timeSignature,
+                  tempo
+                })
+              : null;
+          let slotPointer = 0;
+
           return segments.map((segment, sIdx) => {
             const chord = segment.chord;
             const cue = segment.cue;
             if (!chord && !cue) return null;
             const displayChord = chord ? formatDisplayedChord(chord) : '';
+            const slot = chord && barSlots ? barSlots[slotPointer++] : null;
             let isStepActive = false;
             if (chord) {
               const thisChordIdx = chordIndexInSec;
@@ -81,24 +123,45 @@ export const SongDetailLyricsRenderer: React.FC<SongDetailLyricsRendererProps> =
                 activeProgressionStep.id === currentSecId &&
                 activeProgressionStep.index === thisChordIdx;
             }
+            const isAudioActive =
+              Boolean(chord && activeAnalysisChord && activeAnalysisChord.chord === chord);
             return (
               <span
                 key={`${keyPrefix}-${sIdx}`}
-                className="inline-flex items-center gap-1 mr-2 my-0.5 min-h-5 select-none"
+                className="inline-flex items-center gap-1 mr-1.5 my-0.5 min-h-5 select-none"
               >
+                {slot?.startsBar && (
+                  <span className="font-mono text-xs text-[var(--text-muted)] mr-0.5" aria-hidden="true">
+                    |
+                  </span>
+                )}
                 {chord && (
                   <button
                     type="button"
                     onClick={() => onInlineChordClick(chord)}
                     className={`inline-flex items-center text-left text-xs font-bold hover:underline select-none h-5 cursor-pointer rounded px-0.5 transition-colors ${
-                      isStepActive
+                      isStepActive || isAudioActive
                         ? 'bg-[var(--accent-primary)] text-[var(--accent-text)]'
                         : 'text-[var(--accent-primary)]'
                     }`}
-                    title={`Oír y ver diagrama de ${chord}`}
+                    title={
+                      capoFret > 0 && displayChord !== chord
+                        ? `Postura tocada: ${displayChord} · Suena real: ${chord}`
+                        : `Oír y ver diagrama de ${chord}`
+                    }
                   >
                     {displayChord}
                   </button>
+                )}
+                {slot && (
+                  <span className="font-mono text-xs text-[var(--text-muted)] tracking-tight" aria-hidden="true">
+                    {'·'.repeat(Math.max(1, Math.min(4, slot.beats)))}
+                  </span>
+                )}
+                {slot?.endsBar && (
+                  <span className="font-mono text-xs text-[var(--text-muted)] ml-0.5" aria-hidden="true">
+                    |
+                  </span>
                 )}
                 {cue && (
                   <span className="inline-flex items-center px-1 rounded bg-[var(--state-warning-bg)] border border-[var(--state-warning-border)] text-[var(--state-warning-text)] font-sans italic font-medium text-[10px] leading-tight whitespace-nowrap">
@@ -226,6 +289,59 @@ export const SongDetailLyricsRenderer: React.FC<SongDetailLyricsRendererProps> =
 
   return (
     <div className="max-w-3xl">
+      {(hasChordsInSong || activeAnalysisChord || activeAnalysisSection || (onSaveDefaultCapo && capoFret !== defaultCapoFret)) && (
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-3 pb-2 border-b border-[var(--border-subtle)] text-[11px] font-mono text-[var(--text-muted)]">
+          <div className="flex flex-wrap items-center gap-2">
+            {hasChordsInSong && (
+              <button
+                type="button"
+                onClick={() => setShowBarlines((prev) => !prev)}
+                aria-pressed={showBarlines}
+                className={`px-2 py-0.5 rounded border transition-colors cursor-pointer ${
+                  showBarlines
+                    ? 'bg-[var(--accent-subtle)] border-[var(--accent-border)] text-[var(--accent-primary)] font-semibold'
+                    : 'bg-[var(--bg-surface-subtle)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                }`}
+                title="Mostrar barras de compás y duración estimada en líneas de acordes"
+              >
+                {showBarlines ? '| Compases: Sí |' : '| Compases |'}
+              </button>
+            )}
+            {capoFret > 0 && (
+              <span className="text-[var(--text-secondary)]">
+                Cejilla {capoFret}: se muestra postura tocada (pasa el cursor para ver el acorde real que suena)
+              </span>
+            )}
+            {onSaveDefaultCapo && capoFret !== defaultCapoFret && (
+              <button
+                type="button"
+                onClick={() => onSaveDefaultCapo(capoFret)}
+                className="px-2 py-0.5 rounded border border-[var(--accent-border)] bg-[var(--accent-subtle)] text-[var(--accent-primary)] hover:underline cursor-pointer"
+                title="Guardar la cejilla actual como valor por defecto en el archivo de la canción"
+              >
+                Guardar cejilla {capoFret}
+              </button>
+            )}
+          </div>
+
+          {(activeAnalysisSection || activeAnalysisChord) && (
+            <div className="inline-flex items-center gap-2 px-2 py-0.5 rounded bg-[var(--accent-subtle)] border border-[var(--accent-border)] text-[var(--accent-primary)]">
+              {activeAnalysisSection && (
+                <span className="uppercase tracking-wider">{activeAnalysisSection.label}</span>
+              )}
+              {activeAnalysisChord && (
+                <span className="font-bold">
+                  {formatDisplayedChord(activeAnalysisChord.chord)}
+                  {capoFret > 0 && formatDisplayedChord(activeAnalysisChord.chord) !== activeAnalysisChord.chord
+                    ? ` (suena ${activeAnalysisChord.chord})`
+                    : ''}
+                </span>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+
       {blocks.map((block, idx) => {
         if (block.type === 'heading') {
           const headingTitle = block.title;

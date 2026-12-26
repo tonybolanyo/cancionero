@@ -392,8 +392,10 @@ export const SongDetailPage: React.FC<SongDetailPageProps> = ({
       }
     }
 
+    const defaultTakeIdForCapo = song.primaryAudioTakeId || getSongAudioTakes(song)[0]?.id || null;
+    const takeCapo = defaultTakeIdForCapo ? song.takeSyncMap?.[defaultTakeIdForCapo]?.capoFret : undefined;
     setSemitones(urlSemitones ?? savedPref.semitones ?? 0);
-    setCapoFret(urlCapo ?? savedPref.capoFret ?? 0);
+    setCapoFret(urlCapo ?? savedPref.capoFret ?? takeCapo ?? song.capoFret ?? 0);
     setInstrument(urlInst ?? savedPref.instrument ?? 'guitar');
     setAccidentalPreference(savedPref.accidentalPreference ?? 'sharps');
     if (openStageFromUrl) {
@@ -881,6 +883,21 @@ export const SongDetailPage: React.FC<SongDetailPageProps> = ({
           ...(song.chordVoicings ?? {}),
           [soundingChord]: override
         },
+        updatedAt: new Date().toISOString()
+      };
+      StorageService.upsertSong(updatedSong);
+      onSaveSong?.(updatedSong);
+    },
+    [isAuthor, song, onSaveSong]
+  );
+
+  const handleSaveDefaultCapo = useCallback(
+    (nextCapo: number) => {
+      if (!isAuthor) return;
+      const clamped = Math.max(0, Math.min(9, Math.trunc(nextCapo)));
+      const updatedSong: Song = {
+        ...song,
+        capoFret: clamped > 0 ? clamped : undefined,
         updatedAt: new Date().toISOString()
       };
       StorageService.upsertSong(updatedSong);
@@ -1516,6 +1533,13 @@ export const SongDetailPage: React.FC<SongDetailPageProps> = ({
             timeSignature={song.timeSignature}
             tuning={song.tuning}
             capoFret={capoFret}
+            defaultCapoFret={song.capoFret ?? 0}
+            onSaveDefaultCapo={isAuthor ? handleSaveDefaultCapo : undefined}
+            audioAnalysisChords={effectiveAudioAnalysis?.chords}
+            audioAnalysisSections={effectiveAudioAnalysis?.sections}
+            currentTime={currentTime}
+            isPlayingAudio={isPlayingAudio}
+            hasActiveLrc={syncedLines.length > 0}
             sectionProgressions={sectionProgressions}
             playingProgressionId={playingProgressionId}
             activeProgressionStep={activeProgressionStep}
@@ -1538,6 +1562,7 @@ export const SongDetailPage: React.FC<SongDetailPageProps> = ({
               songTitle={song.title}
               showChords={showChords}
               fontSize={fontSize}
+              rawLyrics={song.lyrics}
               offsetMs={takeSyncContext.deltaOffsetMs}
               onSaveToSong={isAuthor ? handleSaveSyncedLyrics : undefined}
             />

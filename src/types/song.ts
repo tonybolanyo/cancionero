@@ -85,6 +85,7 @@ export interface TakeSyncEntry {
   audioAnalysis?: SavedAudioAnalysis;
   offsetMs?: number;
   leadingSilenceSec?: number;
+  capoFret?: number;
 }
 
 export type AudioTakeCategory =
@@ -123,6 +124,7 @@ export interface Song {
   tempo?: number; // BPM
   timeSignature?: string; // '4/4', '3/4', '6/8'
   tuning?: string; // 'Standard EADGBE', 'Drop D', 'DADGAD', etc.
+  capoFret?: number; // Default capo fret (0..9) persisted in frontmatter
   duration?: string; // '3:45'
   spotifyDuration?: string; // Duración obtenida desde Spotify
   soundcloudDuration?: string; // Duración obtenida desde SoundCloud

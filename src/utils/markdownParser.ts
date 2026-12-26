@@ -440,6 +440,9 @@ export function songToMarkdown(song: Song, options?: SongToMarkdownOptions): str
     typeof song?.trackNumber === 'number' && Number.isFinite(song.trackNumber) ? `trackNumber: ${song.trackNumber}` : null,
     song?.timeSignature ? `timeSignature: ${quoteYamlString(song.timeSignature)}` : null,
     song?.tuning ? `tuning: ${quoteYamlString(song.tuning)}` : null,
+    typeof song?.capoFret === 'number' && Number.isFinite(song.capoFret) && song.capoFret > 0
+      ? `capoFret: ${Math.max(0, Math.min(9, Math.trunc(song.capoFret)))}`
+      : null,
     song?.duration ? `duration: ${quoteYamlString(song.duration)}` : null,
     song?.spotifyDuration ? `spotifyDuration: ${quoteYamlString(song.spotifyDuration)}` : null,
     song?.soundcloudDuration ? `soundcloudDuration: ${quoteYamlString(song.soundcloudDuration)}` : null,
@@ -653,6 +656,12 @@ export function markdownToSong(markdown: string, fallbackId?: string): Song {
     tempo: parseOptionalInt(meta.tempo),
     timeSignature: asOptionalString(meta.timeSignature),
     tuning: asOptionalString(meta.tuning),
+    ...(() => {
+      const parsedCapo = parseOptionalInt(meta.capoFret);
+      return parsedCapo !== undefined && parsedCapo >= 0
+        ? { capoFret: Math.max(0, Math.min(9, parsedCapo)) }
+        : {};
+    })(),
     duration: asOptionalString(meta.duration),
     spotifyDuration: asOptionalString(meta.spotifyDuration) || undefined,
     soundcloudDuration: asOptionalString(meta.soundcloudDuration) || undefined,

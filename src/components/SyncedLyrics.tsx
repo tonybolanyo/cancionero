@@ -32,6 +32,7 @@ import {
 import { stripInlineTabTokens } from '../lib/music/tabNotation';
 import { LrcSyncAssistant } from './LrcSyncAssistant';
 import { LyricsTranscriptionService } from '../services/lyricsTranscriptionService';
+import { forceAlignReferenceLyrics } from '../lib/lyrics/forcedAlignment';
 import { LocalTranscriptionSupport, LyricsTranscriptionResult } from '../types/transcription';
 import { useAuth } from '../context/AuthContext';
 import { AccessibleModal } from './modals/AccessibleModal';
@@ -94,6 +95,7 @@ export const SyncedLyrics: React.FC<SyncedLyricsProps> = ({
   const [transcriptionNotice, setTranscriptionNotice] = useState<string | null>(null);
   const [backendConsent, setBackendConsent] = useState<boolean>(false);
   const [allowWasmFallback, setAllowWasmFallback] = useState<boolean>(false);
+  const [preserveAuthorLyrics, setPreserveAuthorLyrics] = useState<boolean>(Boolean(rawLyrics?.trim()));
   const [localSupport, setLocalSupport] = useState<LocalTranscriptionSupport | null>(null);
   const [editableLines, setEditableLines] = useState<SyncedLyricLine[]>(lines);
   const [isEditing, setIsEditing] = useState<boolean>(false);
@@ -239,8 +241,37 @@ export const SyncedLyrics: React.FC<SyncedLyricsProps> = ({
     event.target.value = '';
   };
 
-  const applyTranscriptionResult = (result: LyricsTranscriptionResult) => {
+  const applyTranscriptionResult = (result: LyricsTranscriptionResult, alignToAuthor = false) => {
     if (!onUpdateLyrics) return;
+    const canAlign = alignToAuthor && Boolean(rawLyrics?.trim()) && result.segments.length > 0;
+    if (canAlign && rawLyrics) {
+      const aligned = forceAlignReferenceLyrics(rawLyrics, result.segments, {
+        preserveChords: true,
+        durationSeconds: duration
+      });
+      if (aligned.lines.length > 0) {
+        const lrcMetadata: LrcMetadata = {
+          ...metadata,
+          title: metadata?.title || songTitle,
+          artist: metadata?.artist || songArtist,
+          by:
+            result.engine === 'local_whisper'
+              ? `Cancionero alineación forzada (${result.model || 'Whisper'})`
+              : 'Cancionero alineación forzada (backend)'
+        };
+        const lrcText = serializeToLrc(aligned.lines, lrcMetadata);
+        onUpdateLyrics(aligned.lines, lrcText, lrcMetadata);
+        const pct = Math.round(aligned.matchRate * 100);
+        const gapMsg =
+          aligned.instrumentalGaps.length > 0
+            ? ` · ${aligned.instrumentalGaps.length} pausa(s) instrumental(es)`
+            : '';
+        setTranscriptionNotice(
+          `Letra del autor conservada intacta (${pct}% de palabras ancladas${gapMsg}).`
+        );
+        return;
+      }
+    }
     const lrcMetadata: LrcMetadata = {
       ...metadata,
       title: metadata?.title || songTitle,
@@ -274,12 +305,15 @@ export const SyncedLyrics: React.FC<SyncedLyricsProps> = ({
       if (result.lines.length === 0) {
         throw new Error('No se detectó letra cantada utilizable para generar líneas sincronizadas.');
       }
-      applyTranscriptionResult(result);
-      setTranscriptionNotice(
-        result.device === 'webgpu'
-          ? 'Transcripción local completada con WebGPU.'
-          : 'Transcripción local completada en WASM (modo lento).'
-      );
+      const didAlign = preserveAuthorLyrics && Boolean(rawLyrics?.trim());
+      applyTranscriptionResult(result, didAlign);
+      if (!didAlign) {
+        setTranscriptionNotice(
+          result.device === 'webgpu'
+            ? 'Transcripción local completada con WebGPU.'
+            : 'Transcripción local completada en WASM (modo lento).'
+        );
+      }
       setIsEditing(true);
       setTranscriptionMode('manual');
     } catch (err) {
@@ -300,16 +334,21 @@ export const SyncedLyrics: React.FC<SyncedLyricsProps> = ({
     setTranscriptionError(null);
     setTranscriptionNotice(null);
     try {
+      const shouldAlign = preserveAuthorLyrics && Boolean(rawLyrics?.trim());
       const result = await LyricsTranscriptionService.transcribeWithBackendFromFile(
         transcriptionFile,
         backendConsent,
-        authorToken || undefined
+        authorToken || undefined,
+        undefined,
+        shouldAlign && rawLyrics ? { mode: 'align', referenceLyrics: rawLyrics } : undefined
       );
       if (result.lines.length === 0) {
         throw new Error('El backend no devolvió segmentos temporales utilizables.');
       }
-      applyTranscriptionResult(result);
-      setTranscriptionNotice('Transcripción backend aplicada. Revisa y corrige antes de guardar.');
+      applyTranscriptionResult(result, shouldAlign);
+      if (!shouldAlign) {
+        setTranscriptionNotice('Transcripción backend aplicada. Revisa y corrige antes de guardar.');
+      }
       setIsEditing(true);
       setTranscriptionMode('manual');
     } catch (err) {
@@ -610,6 +649,20 @@ export const SyncedLyrics: React.FC<SyncedLyricsProps> = ({
                   {transcriptionFile ? transcriptionFile.name : 'Sin archivo seleccionado'}
                 </span>
               </div>
+
+              {rawLyrics?.trim() && (
+                <label className="flex items-start gap-2 text-[11px] text-[var(--text-secondary)]">
+                  <input
+                    type="checkbox"
+                    checked={preserveAuthorLyrics}
+                    onChange={(event) => setPreserveAuthorLyrics(event.target.checked)}
+                    className="mt-0.5"
+                  />
+                  <span>
+                    <strong>Alinear mi letra:</strong> conserva tu letra y acordes intactos y transfiere únicamente las marcas de tiempo palabra por palabra (Enhanced LRC).
+                  </span>
+                </label>
+              )}
 
               {transcriptionMode === 'local' && (
                 <div className="space-y-2">

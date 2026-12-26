@@ -1510,13 +1510,33 @@ ${dspHintsBlock}Detecta de forma rigurosa:
       const model = resolveGeminiTranscribeModel();
       preparedAudio = await prepareGeminiAudioPart(ai, audioSource);
 
-      const response = await ai.models.generateContent({
-        model,
-        contents: {
-          parts: [
-            preparedAudio.part,
-            {
-              text: `Transcribe la letra cantada del audio (${audioSource.filename || 'canción'}) en idioma original.
+      const rawMode = typeof req.body?.mode === 'string' ? req.body.mode.trim().toLowerCase() : 'transcribe';
+      const rawRefLyrics =
+        typeof req.body?.referenceLyrics === 'string'
+          ? req.body.referenceLyrics.replace(/\r\n?/g, '\n').trim().slice(0, 20000)
+          : '';
+      const isAlignMode = rawMode === 'align' && rawRefLyrics.length > 0;
+
+      const promptText = isAlignMode
+        ? `Alinea temporalmente la siguiente letra de referencia con el audio (${audioSource.filename || 'canción'}).
+NO inventes, reescribas ni omitas versos: usa la letra exacta proporcionada como guía para detectar el instante en segundos en que se canta cada línea.
+Letra de referencia:
+"""
+${rawRefLyrics.replace(/\[[A-G][#b]?[^\]]*\]/g, '').trim()}
+"""
+
+Devuelve SOLO JSON con esta estructura:
+{
+  "text": "transcripción o letra alineada",
+  "segments": [
+    { "start": 0.0, "end": 3.2, "text": "línea cantada" }
+  ]
+}
+Reglas:
+- start y end en segundos (número decimal).
+- Mantén orden temporal estricto.
+- Si una línea no aparece cantada en el audio, omite ese segmento.`
+        : `Transcribe la letra cantada del audio (${audioSource.filename || 'canción'}) en idioma original.
 Devuelve SOLO JSON con esta estructura:
 {
   "text": "transcripción completa",
@@ -1528,8 +1548,14 @@ Reglas:
 - start y end en segundos (número decimal).
 - Mantén orden temporal.
 - Omite texto dudoso en lugar de inventarlo.
-- Si no hay voz cantada comprensible, devuelve text vacío y segments vacío.`
-            }
+- Si no hay voz cantada comprensible, devuelve text vacío y segments vacío.`;
+
+      const response = await ai.models.generateContent({
+        model,
+        contents: {
+          parts: [
+            preparedAudio.part,
+            { text: promptText }
           ]
         },
         config: {
@@ -1570,6 +1596,7 @@ Reglas:
       return res.json({
         success: true,
         source: 'gemini_ai',
+        mode: isAlignMode ? 'align' : 'transcribe',
         model,
         transport: preparedAudio.transport,
         transcription: {
@@ -1585,6 +1612,104 @@ Reglas:
       });
     } finally {
       await preparedAudio?.cleanup();
+      if (tempFilePath) {
+        await fs.promises.unlink(tempFilePath).catch(() => {});
+      }
+    }
+  });
+
+  // Paso 19: Optional external 4-stem separation proxy (Demucs / compatible microservice)
+  const resolveValidatedStemSeparatorUrl = (): string | null => {
+    const raw = process.env.STEM_SEPARATOR_URL?.trim();
+    if (!raw) return null;
+    try {
+      const parsed = new URL(raw);
+      if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null;
+      return parsed.toString().replace(/\/+$/, '');
+    } catch {
+      return null;
+    }
+  };
+
+  apiRouter.get('/separate-stems/status', (_req, res) => {
+    const configured = Boolean(resolveValidatedStemSeparatorUrl());
+    return res.json({
+      success: true,
+      configured,
+      available: configured,
+      stems: ['vocals', 'bass', 'drums', 'other']
+    });
+  });
+
+  apiRouter.post('/separate-stems', requireAuthorAuth, handleAudioUpload, async (req, res) => {
+    const tempFilePath = req.file?.path;
+    try {
+      const separatorBaseUrl = resolveValidatedStemSeparatorUrl();
+      if (!separatorBaseUrl) {
+        return res.status(501).json({
+          success: false,
+          available: false,
+          error:
+            'Separación por stems externa no configurada (define STEM_SEPARATOR_URL en el servidor para habilitar un backend Demucs compatible).'
+        });
+      }
+
+      if (!req.file || !tempFilePath) {
+        return res.status(400).json({
+          success: false,
+          error: 'No se recibió ningún archivo de audio para separar.'
+        });
+      }
+
+      const audioBuffer = await fs.promises.readFile(tempFilePath);
+      const upstreamForm = new FormData();
+      const mimeType = req.file.mimetype || 'audio/mpeg';
+      const safeFilename = path.basename(req.file.originalname || 'audio.mp3').replace(/[^a-zA-Z0-9._-]/g, '_');
+      upstreamForm.append('audio', new Blob([audioBuffer], { type: mimeType }), safeFilename);
+
+      const upstreamHeaders: Record<string, string> = {};
+      const stemToken = process.env.STEM_SEPARATOR_TOKEN?.trim();
+      if (stemToken) {
+        upstreamHeaders.Authorization = `Bearer ${stemToken}`;
+      }
+
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 180_000);
+      try {
+        const upstreamRes = await fetch(`${separatorBaseUrl}/separate`, {
+          method: 'POST',
+          headers: upstreamHeaders,
+          body: upstreamForm,
+          signal: controller.signal
+        });
+        const textBody = await upstreamRes.text();
+        if (!upstreamRes.ok) {
+          return res.status(502).json({
+            success: false,
+            error: `El servicio externo de stems respondió con estado ${upstreamRes.status}.`
+          });
+        }
+        try {
+          const parsed = JSON.parse(textBody);
+          return res.json({ success: true, available: true, ...parsed });
+        } catch {
+          return res.status(502).json({
+            success: false,
+            error: 'El servicio externo de stems devolvió una respuesta no JSON.'
+          });
+        }
+      } finally {
+        clearTimeout(timeout);
+      }
+    } catch (err: any) {
+      const isAbort = err?.name === 'AbortError';
+      return res.status(isAbort ? 504 : 502).json({
+        success: false,
+        error: isAbort
+          ? 'Tiempo de espera agotado al contactar el servicio externo de stems.'
+          : err?.message || 'Error al contactar el servicio externo de separación por stems.'
+      });
+    } finally {
       if (tempFilePath) {
         await fs.promises.unlink(tempFilePath).catch(() => {});
       }

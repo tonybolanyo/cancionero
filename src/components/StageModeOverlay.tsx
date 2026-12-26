@@ -33,6 +33,7 @@ import {
   parseLyricLineWithCues,
   parsePerformanceCueLine
 } from '../lib/lyrics/performanceCues';
+import { computeBarlineChordSlots } from '../lib/lyrics/lyricBarlines';
 import {
   InstrumentType,
   chordShapeWithCapo,
@@ -102,7 +103,10 @@ export const StageModeOverlay: React.FC<StageModeOverlayProps> = ({
     const seed: Record<string, { semitones: number; capoFret: number }> = {};
     items.forEach((item, idx) => {
       const s = idx === initialIndex ? initialSemitones : (item.semitones ?? 0);
-      const c = idx === initialIndex ? clampCapo(initialCapoFret) : clampCapo(item.capoFret ?? 0);
+      const c =
+        idx === initialIndex
+          ? clampCapo(initialCapoFret)
+          : clampCapo(item.capoFret ?? item.song.capoFret ?? 0);
       if (s !== 0 || c !== 0) {
         seed[item.song.id] = { semitones: s, capoFret: c };
       }
@@ -120,6 +124,7 @@ export const StageModeOverlay: React.FC<StageModeOverlayProps> = ({
   const [instrument] = useState<InstrumentType>(initialInstrument);
   const [notationView] = useState<HarmonicNotationView>(initialNotationView);
   const [showDiagrams, setShowDiagrams] = useState<boolean>(true);
+  const [showBarlines, setShowBarlines] = useState<boolean>(false);
   const [isAutoScrolling, setIsAutoScrolling] = useState<boolean>(false);
   const [scrollSpeedMultiplier, setScrollSpeedMultiplier] = useState<number>(1.0);
   const [fontScale, setFontScale] = useState<'md' | 'lg' | 'xl'>('lg');
@@ -547,7 +552,7 @@ export const StageModeOverlay: React.FC<StageModeOverlayProps> = ({
                   <>
                     <span aria-hidden="true">·</span>
                     <span className="text-[var(--accent-primary)] font-semibold">
-                      Cejilla {capoFret} ({chordShapeWithCapo(soundingKey, capoFret, accidentalPreference)})
+                      Cejilla {capoFret} · Postura {chordShapeWithCapo(soundingKey, capoFret, accidentalPreference)} (suena {soundingKey})
                     </span>
                   </>
                 )}
@@ -711,6 +716,20 @@ export const StageModeOverlay: React.FC<StageModeOverlayProps> = ({
           >
             <Guitar className="w-3.5 h-3.5" />
             <span>Diagramas</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setShowBarlines(v => !v)}
+            aria-pressed={showBarlines}
+            className={`min-h-[44px] px-3 rounded-lg border whitespace-nowrap font-mono cursor-pointer ${
+              showBarlines
+                ? 'bg-[var(--accent-subtle)] border-[var(--accent-border)] text-[var(--accent-primary)] font-semibold'
+                : 'bg-[var(--bg-surface-subtle)] border-[var(--border-subtle)] text-[var(--text-secondary)]'
+            }`}
+            title="Mostrar barras de compás y duración en líneas de acordes"
+          >
+            {showBarlines ? '| Compases |' : 'Compases'}
           </button>
 
           <div className="flex items-center bg-[var(--bg-surface-subtle)] p-0.5 rounded-lg border border-[var(--border-subtle)]">
@@ -989,13 +1008,28 @@ export const StageModeOverlay: React.FC<StageModeOverlayProps> = ({
               const segments = parseLyricLineWithCues(line, { includeChords: true });
               const chordOnlyLine = areSegmentsChordOrCueOnly(segments);
               if (chordOnlyLine) {
+                const chordList = segments.filter((s) => s.chord).map((s) => s.chord!);
+                const barSlots =
+                  showBarlines && chordList.length > 0
+                    ? computeBarlineChordSlots(chordList, {
+                        meter: song.timeSignature,
+                        tempo: song.tempo
+                      })
+                    : null;
+                let slotPointer = 0;
                 return (
-                  <div key={idx} className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 my-1.5">
+                  <div key={idx} className="flex flex-wrap items-center gap-x-2 gap-y-1.5 my-1.5">
                     {segments.map((seg, sIdx) => {
                       if (!seg.chord && !seg.cue) return null;
                       const displayChord = seg.chord ? formatChordForStage(seg.chord) : '';
+                      const slot = seg.chord && barSlots ? barSlots[slotPointer++] : null;
                       return (
                         <span key={sIdx} className="inline-flex items-center gap-1.5 select-none">
+                          {slot?.startsBar && (
+                            <span className={`font-mono text-[var(--text-muted)] ${chordSizeClass}`} aria-hidden="true">
+                              |
+                            </span>
+                          )}
                           {seg.chord && (
                             <button
                               type="button"
@@ -1010,9 +1044,24 @@ export const StageModeOverlay: React.FC<StageModeOverlayProps> = ({
                                 )
                               }
                               className={`inline-flex items-center text-left font-mono font-bold text-[var(--accent-primary)] select-none ${chordSizeClass} cursor-pointer hover:underline`}
+                              title={
+                                capoFret > 0 && displayChord !== seg.chord
+                                  ? `Postura: ${displayChord} · Suena: ${seg.chord}`
+                                  : seg.chord
+                              }
                             >
                               {displayChord}
                             </button>
+                          )}
+                          {slot && (
+                            <span className={`font-mono text-[var(--text-muted)] tracking-tight ${chordSizeClass}`} aria-hidden="true">
+                              {'·'.repeat(Math.max(1, Math.min(4, slot.beats)))}
+                            </span>
+                          )}
+                          {slot?.endsBar && (
+                            <span className={`font-mono text-[var(--text-muted)] ${chordSizeClass}`} aria-hidden="true">
+                              |
+                            </span>
                           )}
                           {seg.cue && (
                             <span className="inline-flex items-center px-1.5 py-0.5 rounded bg-[var(--state-warning-bg)] border border-[var(--state-warning-border)] text-[var(--state-warning-text)] font-sans italic font-medium text-xs leading-tight whitespace-nowrap">

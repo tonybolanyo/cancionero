@@ -57,17 +57,27 @@ export async function requestServerAudioAnalysis(
   };
 }
 
+export interface ServerLyricsTranscriptionOptions {
+  mode?: 'transcribe' | 'align';
+  referenceLyrics?: string;
+}
+
 export async function requestServerLyricsTranscription(
   file: File,
   mimeType: string,
   token?: string | null,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  options?: ServerLyricsTranscriptionOptions
 ): Promise<{
   ok: boolean;
   status: number;
   data: any;
 }> {
   const formData = buildAudioUploadFormData(file, mimeType);
+  if (options?.mode === 'align' && options.referenceLyrics?.trim()) {
+    formData.append('mode', 'align');
+    formData.append('referenceLyrics', options.referenceLyrics.slice(0, 20000));
+  }
   const headers = buildServerAuthHeaders(token);
 
   const response = await fetch(resolveAppUrl('api/transcribe-lyrics'), {
