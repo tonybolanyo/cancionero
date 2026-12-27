@@ -323,8 +323,8 @@ describe('Gemini guitar tab response normalizer & multipart client', () => {
     assert.equal(capturedBody.get('mode'), 'arpeggio');
     assert.equal(capturedBody.get('sourceKind'), 'fragment');
     assert.equal(capturedBody.get('tuning'), 'Drop D (DADGBE)');
-    assert.equal(capturedBody.get('startSec'), '12.50');
-    assert.equal(capturedBody.get('endSec'), '24.00');
+    assert.equal(capturedBody.get('startSec'), '12.500');
+    assert.equal(capturedBody.get('endSec'), '24.000');
     assert.equal(res.data?.success, true);
   });
 });

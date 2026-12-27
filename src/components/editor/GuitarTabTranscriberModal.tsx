@@ -6,8 +6,6 @@ import {
   FileAudio,
   Guitar,
   Music,
-  Pause,
-  Play,
   Scissors,
   SlidersHorizontal,
   Sparkles,
@@ -48,6 +46,13 @@ import { TabOutputFormat } from './TabBuilderModal';
 import { TabRhythmControls, TIME_SIGNATURE_OPTIONS } from './TabRhythmControls';
 import { TabInsertionLocationPicker } from './TabInsertionLocationPicker';
 import { TabInsertionTarget } from '../../utils/tabInsertion';
+import {
+  MIN_FRAGMENT_DURATION_SEC,
+  clampFragmentRange,
+  formatTimecodeMs,
+  roundToMs
+} from '../../lib/audio/timecode';
+import { PreviewPlayMode, WaveformFragmentSelector } from './WaveformFragmentSelector';
 
 export interface GuitarTabTranscriberModalProps {
   isOpen: boolean;
@@ -70,12 +75,7 @@ export interface GuitarTabTranscriberModalProps {
   onOpenInBuilder?: (tab: ParsedTabBlock) => void;
 }
 
-function formatClockSeconds(sec: number): string {
-  const safe = Math.max(0, sec);
-  const mins = Math.floor(safe / 60);
-  const rem = Math.floor(safe % 60);
-  return `${mins}:${rem.toString().padStart(2, '0')}`;
-}
+// Timecode formatting now uses formatTimecodeMs (MM:SS:mmm) from ../../lib/audio/timecode
 
 export const GuitarTabTranscriberModal: React.FC<GuitarTabTranscriberModalProps> = ({
   isOpen,
@@ -102,6 +102,12 @@ export const GuitarTabTranscriberModal: React.FC<GuitarTabTranscriberModalProps>
   const stemInputRef = useRef<HTMLInputElement | null>(null);
   const previewCtxRef = useRef<AudioContext | null>(null);
   const previewSourceRef = useRef<AudioBufferSourceNode | null>(null);
+  const previewRafRef = useRef<number | null>(null);
+  const previewPlayMetaRef = useRef<{
+    ctxStartTime: number;
+    bufferOffsetSec: number;
+    bufferEndSec: number;
+  } | null>(null);
 
   const hasSongAudio = Boolean(songAudioFile || songAudioUrl);
   const hasCursorContext = typeof cursorOffset === 'number';
@@ -112,14 +118,15 @@ export const GuitarTabTranscriberModal: React.FC<GuitarTabTranscriberModalProps>
   const [decodingError, setDecodingError] = useState<string | null>(null);
   const [isDecoding, setIsDecoding] = useState<boolean>(false);
 
-  const [useFragmentRange, setUseFragmentRange] = useState<boolean>(
-    Boolean(initialLoopStart !== null && initialLoopEnd !== null && initialLoopEnd > initialLoopStart)
-  );
+  const [useFragmentRange, setUseFragmentRange] = useState<boolean>(true);
   const [startSec, setStartSec] = useState<number>(
-    initialLoopStart !== null ? Number(initialLoopStart.toFixed(1)) : 0
+    initialLoopStart !== null ? roundToMs(initialLoopStart) : 0
   );
   const [endSec, setEndSec] = useState<number>(
-    initialLoopEnd !== null ? Number(initialLoopEnd.toFixed(1)) : 12
+    initialLoopEnd !== null ? roundToMs(initialLoopEnd) : 0
+  );
+  const [cursorSec, setCursorSec] = useState<number>(
+    initialLoopStart !== null ? roundToMs(initialLoopStart) : 0
   );
 
   const [mode, setMode] = useState<GuitarTabTranscriptionMode>('solo');
@@ -146,7 +153,7 @@ export const GuitarTabTranscriberModal: React.FC<GuitarTabTranscriberModalProps>
   const [isTranscribing, setIsTranscribing] = useState<boolean>(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [result, setResult] = useState<GuitarTabTranscriptionResult | null>(null);
-  const [isPreviewPlaying, setIsPreviewPlaying] = useState<boolean>(false);
+  const [playMode, setPlayMode] = useState<PreviewPlayMode>('none');
 
   // Sync defaults when modal opens
   useEffect(() => {
@@ -171,8 +178,11 @@ export const GuitarTabTranscriberModal: React.FC<GuitarTabTranscriberModalProps>
       initialLoopEnd > initialLoopStart
     ) {
       setUseFragmentRange(true);
-      setStartSec(Number(initialLoopStart.toFixed(1)));
-      setEndSec(Number(initialLoopEnd.toFixed(1)));
+      const s = roundToMs(initialLoopStart);
+      const e = roundToMs(initialLoopEnd);
+      setStartSec(s);
+      setEndSec(e);
+      setCursorSec(s);
     }
   }, [isOpen, hasSongAudio, hasCursorContext, tempo, timeSignature, initialLoopStart, initialLoopEnd, uploadedStemFile]);
 
@@ -186,8 +196,16 @@ export const GuitarTabTranscriberModal: React.FC<GuitarTabTranscriberModalProps>
   }, [mode]);
 
   const stopPreviewPlayback = () => {
+    if (previewRafRef.current !== null) {
+      cancelAnimationFrame(previewRafRef.current);
+      previewRafRef.current = null;
+    }
+    previewPlayMetaRef.current = null;
     try {
-      previewSourceRef.current?.stop();
+      if (previewSourceRef.current) {
+        previewSourceRef.current.onended = null;
+        previewSourceRef.current.stop();
+      }
     } catch {
       // ignore
     }
@@ -196,7 +214,7 @@ export const GuitarTabTranscriberModal: React.FC<GuitarTabTranscriberModalProps>
       void previewCtxRef.current.close().catch(() => {});
       previewCtxRef.current = null;
     }
-    setIsPreviewPlaying(false);
+    setPlayMode('none');
   };
 
   useEffect(() => {
@@ -221,17 +239,18 @@ export const GuitarTabTranscriberModal: React.FC<GuitarTabTranscriberModalProps>
           const buf = await decodeAudioFileToBuffer(targetFile);
           if (cancelled) return;
           setDecodedBuffer(buf);
-          setEndSec((prev) => {
-            if (
-              audioOrigin === 'song' &&
-              initialLoopStart !== null &&
-              initialLoopEnd !== null &&
-              initialLoopEnd > initialLoopStart
-            ) {
-              return Math.min(buf.duration, Number(initialLoopEnd.toFixed(1)));
-            }
-            return prev > 0 && prev <= buf.duration ? prev : Number(Math.min(buf.duration, 16).toFixed(1));
-          });
+          const hasAb =
+            audioOrigin === 'song' &&
+            initialLoopStart !== null &&
+            initialLoopEnd !== null &&
+            initialLoopEnd > initialLoopStart;
+          const nextRange = hasAb
+            ? clampFragmentRange(initialLoopStart!, initialLoopEnd!, buf.duration, MIN_FRAGMENT_DURATION_SEC)
+            : { startSec: 0, endSec: roundToMs(buf.duration) };
+          setStartSec(nextRange.startSec);
+          setEndSec(nextRange.endSec);
+          setCursorSec(nextRange.startSec);
+          setUseFragmentRange(true);
         } catch (err: any) {
           if (!cancelled) {
             setDecodedBuffer(null);
@@ -252,9 +271,17 @@ export const GuitarTabTranscriberModal: React.FC<GuitarTabTranscriberModalProps>
           const buf = await decodeAudioFileToBuffer(blob);
           if (cancelled) return;
           setDecodedBuffer(buf);
-          setEndSec((prev) =>
-            prev > 0 && prev <= buf.duration ? prev : Number(Math.min(buf.duration, 16).toFixed(1))
-          );
+          const hasAb =
+            initialLoopStart !== null &&
+            initialLoopEnd !== null &&
+            initialLoopEnd > initialLoopStart;
+          const nextRange = hasAb
+            ? clampFragmentRange(initialLoopStart!, initialLoopEnd!, buf.duration, MIN_FRAGMENT_DURATION_SEC)
+            : { startSec: 0, endSec: roundToMs(buf.duration) };
+          setStartSec(nextRange.startSec);
+          setEndSec(nextRange.endSec);
+          setCursorSec(nextRange.startSec);
+          setUseFragmentRange(true);
         } catch (err: any) {
           if (!cancelled) {
             setDecodedBuffer(null);
@@ -275,19 +302,19 @@ export const GuitarTabTranscriberModal: React.FC<GuitarTabTranscriberModalProps>
     };
   }, [isOpen, audioOrigin, uploadedStemFile, songAudioFile, songAudioUrl]);
 
-  const totalDuration = decodedBuffer?.duration ?? 0;
-  const effectiveStart = useFragmentRange ? Math.max(0, Math.min(totalDuration || 999, startSec)) : 0;
-  const effectiveEnd = useFragmentRange
-    ? Math.max(effectiveStart + 0.5, Math.min(totalDuration || effectiveStart + 30, endSec))
-    : totalDuration;
+  const totalDuration = decodedBuffer ? roundToMs(decodedBuffer.duration) : 0;
+  const clampedRange = useMemo(
+    () =>
+      decodedBuffer
+        ? clampFragmentRange(startSec, endSec > 0 ? endSec : totalDuration, totalDuration, MIN_FRAGMENT_DURATION_SEC)
+        : { startSec: 0, endSec: 0 },
+    [decodedBuffer, startSec, endSec, totalDuration]
+  );
+  const effectiveStart = useFragmentRange ? clampedRange.startSec : 0;
+  const effectiveEnd = useFragmentRange ? clampedRange.endSec : totalDuration;
 
-  const handleTogglePreviewFragment = async () => {
-    if (isPreviewPlaying) {
-      stopPreviewPlayback();
-      return;
-    }
+  const startPlaybackRange = (mode: Exclude<PreviewPlayMode, 'none'>, offsetSec: number, endLimitSec: number) => {
     if (!decodedBuffer) return;
-
     try {
       const AudioCtx =
         window.AudioContext ||
@@ -300,16 +327,80 @@ export const GuitarTabTranscriberModal: React.FC<GuitarTabTranscriberModalProps>
       const src = ctx.createBufferSource();
       src.buffer = decodedBuffer;
       src.connect(ctx.destination);
-      const offset = Math.max(0, Math.min(decodedBuffer.duration - 0.1, effectiveStart));
-      const dur = Math.max(0.2, Math.min(decodedBuffer.duration - offset, effectiveEnd - offset));
-      src.onended = () => {
-        setIsPreviewPlaying(false);
+
+      const safeOffset = Math.max(0, Math.min(Math.max(0, decodedBuffer.duration - 0.05), offsetSec));
+      const safeEnd = Math.max(safeOffset + 0.05, Math.min(decodedBuffer.duration, endLimitSec));
+      const dur = safeEnd - safeOffset;
+
+      previewPlayMetaRef.current = {
+        ctxStartTime: ctx.currentTime,
+        bufferOffsetSec: safeOffset,
+        bufferEndSec: safeEnd
       };
+      setCursorSec(roundToMs(safeOffset));
+
+      src.onended = () => {
+        if (previewRafRef.current !== null) {
+          cancelAnimationFrame(previewRafRef.current);
+          previewRafRef.current = null;
+        }
+        previewPlayMetaRef.current = null;
+        setPlayMode('none');
+      };
+
       previewSourceRef.current = src;
-      src.start(0, offset, dur);
-      setIsPreviewPlaying(true);
+      src.start(0, safeOffset, dur);
+      setPlayMode(mode);
+
+      const tick = () => {
+        const meta = previewPlayMetaRef.current;
+        const activeCtx = previewCtxRef.current;
+        if (!meta || !activeCtx) return;
+        const pos = Math.min(
+          meta.bufferEndSec,
+          meta.bufferOffsetSec + Math.max(0, activeCtx.currentTime - meta.ctxStartTime)
+        );
+        setCursorSec(roundToMs(pos));
+        if (pos < meta.bufferEndSec) {
+          previewRafRef.current = requestAnimationFrame(tick);
+        }
+      };
+      previewRafRef.current = requestAnimationFrame(tick);
     } catch {
-      setIsPreviewPlaying(false);
+      setPlayMode('none');
+    }
+  };
+
+  const handlePlayFragment = () => {
+    if (playMode === 'fragment') {
+      stopPreviewPlayback();
+      return;
+    }
+    startPlaybackRange('fragment', effectiveStart, effectiveEnd);
+  };
+
+  const handlePlayFromCursor = () => {
+    if (playMode === 'cursor') {
+      stopPreviewPlayback();
+      return;
+    }
+    const startAt = cursorSec >= totalDuration - 0.05 ? 0 : cursorSec;
+    startPlaybackRange('cursor', startAt, totalDuration);
+  };
+
+  const handleRangeChange = (nextStart: number, nextEnd: number) => {
+    setStartSec(nextStart);
+    setEndSec(nextEnd);
+    setUseFragmentRange(true);
+    if (playMode === 'fragment') {
+      stopPreviewPlayback();
+    }
+  };
+
+  const handleCursorChange = (nextCursor: number) => {
+    setCursorSec(nextCursor);
+    if (playMode !== 'none') {
+      stopPreviewPlayback();
     }
   };
 
@@ -491,7 +582,7 @@ export const GuitarTabTranscriberModal: React.FC<GuitarTabTranscriberModalProps>
       titleId={titleId}
       zIndexClass="z-50"
       backdropClassName="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/70 backdrop-blur-sm animate-fadeIn"
-      panelClassName="w-full max-w-4xl max-h-[92vh] flex flex-col rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-strong)] shadow-2xl overflow-hidden text-[var(--text-primary)]"
+      panelClassName="w-full max-w-5xl max-h-[92vh] flex flex-col rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-strong)] shadow-2xl overflow-hidden text-[var(--text-primary)]"
     >
       {/* Header */}
       <div className="px-5 py-3.5 border-b border-[var(--border-subtle)] bg-[var(--bg-surface-subtle)] flex items-center justify-between gap-3">
@@ -529,7 +620,7 @@ export const GuitarTabTranscriberModal: React.FC<GuitarTabTranscriberModalProps>
               </span>
               {totalDuration > 0 && (
                 <span className="text-[11px] font-mono text-[var(--text-muted)] tabular-nums">
-                  Duración: {formatClockSeconds(totalDuration)}
+                  {formatTimecodeMs(totalDuration)}
                 </span>
               )}
             </div>
@@ -602,79 +693,12 @@ export const GuitarTabTranscriberModal: React.FC<GuitarTabTranscriberModalProps>
               </div>
             )}
 
-            {/* Fragment Range Controls */}
             {decodedBuffer && (
-              <div className="pt-1 border-t border-[var(--border-subtle)] space-y-2">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <label className="inline-flex items-center gap-1.5 text-xs font-medium cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={useFragmentRange}
-                      onChange={(e) => setUseFragmentRange(e.target.checked)}
-                      className="accent-[var(--accent-primary)]"
-                    />
-                    <Scissors className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
-                    <span>Recortar fragmento específico</span>
-                  </label>
-
-                  <div className="flex items-center gap-1.5">
-                    {initialLoopStart !== null && initialLoopEnd !== null && initialLoopEnd > initialLoopStart && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setUseFragmentRange(true);
-                          setStartSec(Number(initialLoopStart.toFixed(1)));
-                          setEndSec(Number(initialLoopEnd.toFixed(1)));
-                        }}
-                        className="px-2 py-0.5 rounded bg-[var(--accent-subtle)] border border-[var(--accent-border)] text-[var(--accent-primary)] text-[10px] font-semibold cursor-pointer"
-                      >
-                        Usar bucle A-B ({formatClockSeconds(initialLoopStart)}–{formatClockSeconds(initialLoopEnd)})
-                      </button>
-                    )}
-
-                    <button
-                      type="button"
-                      onClick={() => void handleTogglePreviewFragment()}
-                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[var(--bg-surface)] border border-[var(--border-subtle)] hover:border-[var(--accent-primary)] text-[11px] font-medium cursor-pointer"
-                    >
-                      {isPreviewPlaying ? <Pause className="w-3 h-3" /> : <Play className="w-3 h-3" />}
-                      <span>{isPreviewPlaying ? 'Detener' : 'Oír corte'}</span>
-                    </button>
-                  </div>
-                </div>
-
-                {useFragmentRange && (
-                  <div className="grid grid-cols-2 gap-2 text-xs">
-                    <label className="space-y-0.5">
-                      <span className="text-[10px] text-[var(--text-muted)] block">
-                        Inicio (seg · {formatClockSeconds(startSec)})
-                      </span>
-                      <input
-                        type="number"
-                        min={0}
-                        max={Math.max(0, totalDuration - 0.5)}
-                        step={0.5}
-                        value={startSec}
-                        onChange={(e) => setStartSec(Math.max(0, parseFloat(e.target.value) || 0))}
-                        className="w-full px-2 py-1 rounded bg-[var(--bg-surface)] border border-[var(--border-subtle)] font-mono text-xs tabular-nums"
-                      />
-                    </label>
-                    <label className="space-y-0.5">
-                      <span className="text-[10px] text-[var(--text-muted)] block">
-                        Fin (seg · {formatClockSeconds(endSec)})
-                      </span>
-                      <input
-                        type="number"
-                        min={Math.min(totalDuration, startSec + 0.5)}
-                        max={totalDuration || 600}
-                        step={0.5}
-                        value={endSec}
-                        onChange={(e) => setEndSec(Math.max(startSec + 0.5, parseFloat(e.target.value) || 0))}
-                        className="w-full px-2 py-1 rounded bg-[var(--bg-surface)] border border-[var(--border-subtle)] font-mono text-xs tabular-nums"
-                      />
-                    </label>
-                  </div>
-                )}
+              <div className="pt-2 border-t border-[var(--border-subtle)] flex items-center justify-between gap-2 text-[11px] text-[var(--text-muted)]">
+                <span>Audio listo para seleccionar fragmento</span>
+                <span className="font-mono tabular-nums text-[var(--text-primary)]">
+                  {formatTimecodeMs(effectiveStart)} – {formatTimecodeMs(effectiveEnd)}
+                </span>
               </div>
             )}
 
@@ -869,6 +893,60 @@ export const GuitarTabTranscriberModal: React.FC<GuitarTabTranscriberModalProps>
           </div>
         </div>
 
+        {/* Full-Width Precision Fragment Selection Panel (MM:SS:mmm + Waveform) */}
+        {decodedBuffer && (
+          <div className="p-3.5 sm:p-4 rounded-xl bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)] space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Scissors className="w-3.5 h-3.5 text-[var(--accent-primary)] shrink-0" />
+                <span className="text-xs font-bold text-[var(--text-primary)]">
+                  Selección de fragmento a transcribir
+                </span>
+              </div>
+
+              <label className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[var(--text-secondary)] cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={useFragmentRange}
+                  onChange={(e) => setUseFragmentRange(e.target.checked)}
+                  className="accent-[var(--accent-primary)]"
+                />
+                <span>Aplicar recorte seleccionado</span>
+              </label>
+            </div>
+
+            {useFragmentRange ? (
+              <WaveformFragmentSelector
+                audioBuffer={decodedBuffer}
+                startSec={clampedRange.startSec}
+                endSec={clampedRange.endSec}
+                cursorSec={cursorSec}
+                playMode={playMode}
+                onChangeRange={handleRangeChange}
+                onChangeCursor={handleCursorChange}
+                onPlayFragment={handlePlayFragment}
+                onPlayFromCursor={handlePlayFromCursor}
+                onStopPlayback={stopPreviewPlayback}
+                initialLoopStart={initialLoopStart}
+                initialLoopEnd={initialLoopEnd}
+              />
+            ) : (
+              <div className="flex flex-wrap items-center justify-between gap-2 py-1 text-xs text-[var(--text-muted)]">
+                <span>
+                  Se transcribirá la pista completa ({formatTimecodeMs(0)} – {formatTimecodeMs(totalDuration)}).
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setUseFragmentRange(true)}
+                  className="px-2.5 py-1 rounded-md bg-[var(--bg-surface)] border border-[var(--border-subtle)] hover:border-[var(--accent-primary)] text-[11px] font-semibold text-[var(--accent-primary)] cursor-pointer"
+                >
+                  Abrir forma de onda
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+
         {errorMsg && (
           <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-600 dark:text-rose-400 text-xs flex items-center gap-2">
             <AlertCircle className="w-4 h-4 shrink-0" />
@@ -970,7 +1048,7 @@ export const GuitarTabTranscriberModal: React.FC<GuitarTabTranscriberModalProps>
                   canDetectTempoFromAudio={Boolean(decodedBuffer)}
                   hasFragmentAudio={Boolean(decodedBuffer)}
                   onStartFragmentAudio={() => {
-                    if (!isPreviewPlaying) void handleTogglePreviewFragment();
+                    if (playMode !== 'fragment') handlePlayFragment();
                   }}
                   onStopFragmentAudio={stopPreviewPlayback}
                 />

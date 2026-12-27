@@ -128,10 +128,10 @@ export async function requestServerGuitarTabTranscription(
   if (params.keyHint) formData.append('keyHint', params.keyHint);
   if (params.titleHint) formData.append('titleHint', params.titleHint);
   if (typeof params.startSec === 'number' && Number.isFinite(params.startSec)) {
-    formData.append('startSec', params.startSec.toFixed(2));
+    formData.append('startSec', params.startSec.toFixed(3));
   }
   if (typeof params.endSec === 'number' && Number.isFinite(params.endSec)) {
-    formData.append('endSec', params.endSec.toFixed(2));
+    formData.append('endSec', params.endSec.toFixed(3));
   }
 
   const headers = buildServerAuthHeaders(params.token);
