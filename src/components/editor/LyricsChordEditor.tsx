@@ -75,6 +75,7 @@ export interface LyricsChordEditorProps {
   onInsertTab: (snippet: string, target?: TabInsertionTarget) => void;
   cursorOffset?: number;
   onApplyTemplate: (templateId: string) => void;
+  onOpenLyricsGenerator?: () => void;
   hasDetectedChords: boolean;
   detectedChordsCount: number;
   onInsertDetectedChords: () => void;
@@ -145,6 +146,7 @@ export const LyricsChordEditor: React.FC<LyricsChordEditorProps> = ({
   onInsertTab,
   cursorOffset,
   onApplyTemplate,
+  onOpenLyricsGenerator,
   hasDetectedChords,
   detectedChordsCount,
   onInsertDetectedChords,
@@ -700,6 +702,18 @@ export const LyricsChordEditor: React.FC<LyricsChordEditorProps> = ({
                 </option>
               ))}
             </select>
+
+            {onOpenLyricsGenerator && (
+              <button
+                type="button"
+                onClick={onOpenLyricsGenerator}
+                className="px-2.5 py-0.5 text-[11px] font-semibold rounded bg-[var(--accent-subtle)] hover:bg-[var(--accent-primary)] text-[var(--accent-primary)] hover:text-[var(--accent-text)] border border-[var(--accent-border)] flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap"
+                title="Generar letra desde una descripción (Plantillas, modelo en navegador u Ollama local)"
+              >
+                <Sparkles className="w-3 h-3" />
+                <span>Generar letra</span>
+              </button>
+            )}
 
             {hasDetectedChords && (
               <button

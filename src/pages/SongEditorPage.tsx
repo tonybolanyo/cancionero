@@ -48,6 +48,7 @@ import {
   LyricsTranscriptionService,
   isTranscriptionCancelledError
 } from '../services/lyricsTranscriptionService';
+import { LyricsGenerationService } from '../services/lyricsGenerationService';
 import {
   LyricsTranscriptionResult,
   TranscriptionProgressInfo,
@@ -140,6 +141,9 @@ const Mp3MetadataComparisonModal = lazy(() =>
 );
 const ChromaticTunerModal = lazy(() =>
   retryDynamicImport(() => import('../components/ChromaticTunerModal').then((m) => ({ default: m.ChromaticTunerModal })))
+);
+const LyricsGeneratorModal = lazy(() =>
+  retryDynamicImport(() => import('../components/editor/LyricsGeneratorModal').then((m) => ({ default: m.LyricsGeneratorModal })))
 );
 
 interface SongEditorPageProps {
@@ -340,6 +344,7 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
   const [isSyncAssistantOpen, setIsSyncAssistantOpen] = useState<boolean>(false);
   const [isShortcutsModalOpen, setIsShortcutsModalOpen] = useState<boolean>(false);
   const [isUniversalImportOpen, setIsUniversalImportOpen] = useState<boolean>(false);
+  const [isLyricsGeneratorOpen, setIsLyricsGeneratorOpen] = useState<boolean>(false);
   const [pendingMp3Metadata, setPendingMp3Metadata] = useState<ExtractedMp3Metadata | null>(null);
   const [isMp3MetadataModalOpen, setIsMp3MetadataModalOpen] = useState<boolean>(false);
   const [mp3MetadataFileName, setMp3MetadataFileName] = useState<string>('');
@@ -1036,6 +1041,9 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
       }
       if (!LyricsTranscriptionService.hasPendingRequests()) {
         LyricsTranscriptionService.dispose();
+      }
+      if (!LyricsGenerationService.hasPendingRequests()) {
+        LyricsGenerationService.dispose();
       }
     };
   }, []);
@@ -1788,6 +1796,28 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
     }
 
     applyTemplate();
+  };
+
+  const handleApplyGeneratedLyrics = (
+    generatedLyrics: string,
+    mode: 'replace' | 'append',
+    options?: { suggestedTitle?: string; engineLabel?: string }
+  ) => {
+    if (lyrics.trim()) {
+      setLyricsUndoHistory(lyrics);
+    }
+    if (mode === 'append' && lyrics.trim()) {
+      setLyrics(`${lyrics.trimEnd()}\n\n${generatedLyrics.trim()}`);
+    } else {
+      setLyrics(generatedLyrics.trim());
+    }
+    if (options?.suggestedTitle && !title.trim()) {
+      setTitle(options.suggestedTitle);
+    }
+    setActiveTab('lyrics.md');
+    showFeedback(
+      `${mode === 'append' ? 'Letra añadida' : 'Letra generada'} con ${options?.engineLabel || 'motor local'}`
+    );
   };
 
   const handleTransposeLyrics = (delta: number) => {
@@ -2883,6 +2913,7 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
                 onInsertTab={handleInsertTab}
                 cursorOffset={cursorOffset}
                 onApplyTemplate={handleApplyTemplate}
+                onOpenLyricsGenerator={() => setIsLyricsGeneratorOpen(true)}
                 hasDetectedChords={hasDetectedChords}
                 detectedChordsCount={detectedChordsCount}
                 onInsertDetectedChords={() => handleInsertDetectedChords()}
@@ -3207,6 +3238,19 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
             initialTuning={tuning}
             initialA4Hz={savedAudioAnalysis?.referenceA4Hz || 440}
             onClose={() => setIsTunerOpen(false)}
+          />
+        )}
+
+        {isLyricsGeneratorOpen && (
+          <LyricsGeneratorModal
+            isOpen={isLyricsGeneratorOpen}
+            onClose={() => setIsLyricsGeneratorOpen(false)}
+            songTitle={title}
+            songGenre={genre}
+            keySignature={key}
+            tempo={tempo}
+            hasExistingLyrics={Boolean(lyrics.trim())}
+            onApply={handleApplyGeneratedLyrics}
           />
         )}
       </Suspense>
