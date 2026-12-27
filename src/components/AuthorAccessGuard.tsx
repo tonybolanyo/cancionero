@@ -40,12 +40,16 @@ export const AuthorAccessGuard: React.FC<AuthorAccessGuardProps> = ({
           <div className="font-semibold text-[var(--text-primary)] mb-1">
             Políticas de seguridad aplicadas:
           </div>
-          <div>
-            • Usuario de GitHub autorizado: <span className="font-mono font-semibold text-[var(--text-primary)]">@{AUTHORIZED_GITHUB_USER}</span>
-          </div>
-          <div>
-            • Correo propietario autorizado: <span className="font-mono font-semibold text-[var(--text-primary)]">{AUTHORIZED_AUTHOR_EMAIL}</span>
-          </div>
+          {AUTHORIZED_GITHUB_USER && (
+            <div>
+              • Usuario de GitHub autorizado: <span className="font-mono font-semibold text-[var(--text-primary)]">@{AUTHORIZED_GITHUB_USER}</span>
+            </div>
+          )}
+          {AUTHORIZED_AUTHOR_EMAIL && (
+            <div>
+              • Correo propietario autorizado: <span className="font-mono font-semibold text-[var(--text-primary)]">{AUTHORIZED_AUTHOR_EMAIL}</span>
+            </div>
+          )}
           <div>
             • Las operaciones de creación, edición, borrado, análisis de audio, acordes y vídeos requieren verificación criptográfica de identidad.
           </div>

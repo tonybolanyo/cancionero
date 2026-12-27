@@ -58,6 +58,9 @@ const DocsPage = lazy(() =>
 const AuthorGuidePage = lazy(() =>
   retryDynamicImport(() => import('../../pages/AuthorGuidePage').then((m) => ({ default: m.AuthorGuidePage })))
 );
+const SetupWizardPage = lazy(() =>
+  retryDynamicImport(() => import('../../pages/SetupWizardPage').then((m) => ({ default: m.SetupWizardPage })))
+);
 
 const RouteLoadingFallback: React.FC = () => (
   <div className="max-w-md mx-auto py-20 text-center space-y-3" role="status" aria-live="polite">
@@ -349,6 +352,9 @@ export const AppRouter: React.FC<AppRouterProps> = ({
             onOpenScaleDictionary={() => navigate({ name: 'scale-dictionary' })}
           />
         );
+
+      case 'setup-wizard':
+        return <SetupWizardPage onOpenAuthModal={onOpenAuthModal} />;
 
       case 'catalog':
       default:

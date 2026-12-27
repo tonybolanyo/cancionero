@@ -61,6 +61,18 @@ import {
   cleanupStaleTempAudioFiles,
   resolveClientIp
 } from './src/lib/server/requestSecurity';
+import {
+  buildEffectiveSetupConfig,
+  computeSetupPublicStatus,
+  isValidAuthorEmail,
+  isValidGitHubUsername,
+  loadFirebaseClientMeta,
+  loadPersistedSetupFile,
+  resolveConfiguredAuthorIdentity,
+  sanitizePlainText,
+  sanitizeSetupConfigPatch,
+  savePersistedSetupFile
+} from './src/lib/server/setupConfig';
 
 dotenv.config();
 
@@ -68,7 +80,20 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const isProdEnv = process.env.NODE_ENV === 'production';
-const serverAuthConfig: ServerAuthConfig = resolveServerAuthConfig(process.env, isProdEnv);
+let serverAuthConfig: ServerAuthConfig = resolveServerAuthConfig(process.env, isProdEnv);
+if (!serverAuthConfig.isGithubConfigured || !serverAuthConfig.isEmailConfigured) {
+  const claimedIdentity = resolveConfiguredAuthorIdentity(process.env, __dirname);
+  if (claimedIdentity.hasConfiguredUser && claimedIdentity.userSource === 'setup_claim') {
+    serverAuthConfig = {
+      ...serverAuthConfig,
+      authorizedGithubUser: serverAuthConfig.authorizedGithubUser || claimedIdentity.githubUser,
+      authorizedAuthorEmail: serverAuthConfig.authorizedAuthorEmail || claimedIdentity.authorEmail,
+      isGithubConfigured: Boolean(serverAuthConfig.authorizedGithubUser || claimedIdentity.githubUser),
+      isEmailConfigured: Boolean(serverAuthConfig.authorizedAuthorEmail || claimedIdentity.authorEmail),
+      usedDevFallback: false
+    };
+  }
+}
 const sessionSecretKey = resolveSessionSecretKey(process.env);
 
 if (isProdEnv && (!serverAuthConfig.isGithubConfigured || !serverAuthConfig.isEmailConfigured)) {
@@ -1876,6 +1901,161 @@ Reglas estrictas:
         await fs.promises.unlink(tempFilePath).catch(() => {});
       }
     }
+  });
+
+  // Setup Wizard: Public read-only status (boolean readiness flags only, no secrets or user identity)
+  apiRouter.get('/setup/status', (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+    const status = computeSetupPublicStatus(process.env, __dirname, resolveGeminiAudioModel());
+    return res.json({
+      success: true,
+      hasConfiguredUser: status.hasConfiguredUser,
+      isProduction: status.isProduction,
+      userSource: status.userSource,
+      hasFirebaseConfig: status.hasFirebaseConfig,
+      activeAudioModel: status.activeAudioModel,
+      features: status.features
+    });
+  });
+
+  // Setup Wizard: Non-secret configuration read (strictly author-only whenever a user is configured)
+  apiRouter.get('/setup/config', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+    const identity = resolveConfiguredAuthorIdentity(process.env, __dirname);
+    if (identity.hasConfiguredUser) {
+      const check = await verifyAuthorRequest(req);
+      if (!check.authorized) {
+        return res.status(403).json({
+          success: false,
+          error: 'Acceso denegado: inicia sesión en modo autor para ver la configuración.'
+        });
+      }
+    }
+
+    const config = buildEffectiveSetupConfig(process.env, __dirname);
+    const firebase = loadFirebaseClientMeta(__dirname);
+    const status = computeSetupPublicStatus(process.env, __dirname, resolveGeminiAudioModel());
+
+    return res.json({
+      success: true,
+      hasConfiguredUser: identity.hasConfiguredUser,
+      userSource: identity.userSource,
+      firebaseProjectId: identity.hasConfiguredUser ? firebase.projectId : undefined,
+      config,
+      status
+    });
+  });
+
+  // Setup Wizard: One-time first-run author bootstrap (locks permanently once a user is configured)
+  apiRouter.post('/setup/bootstrap-user', strictAuthRateLimiter, (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const csrf = verifyCsrfRequest(req);
+    if (!csrf.ok) {
+      return res.status(403).json({ success: false, error: csrf.reason });
+    }
+
+    const identity = resolveConfiguredAuthorIdentity(process.env, __dirname);
+    if (identity.hasConfiguredUser) {
+      return res.status(409).json({
+        success: false,
+        error: 'Ya existe un usuario autor configurado. Inicia sesión en modo autor para modificar la configuración.'
+      });
+    }
+
+    const rawGithubUser = sanitizePlainText(req.body?.githubUser, 39).toLowerCase();
+    const rawEmail = sanitizePlainText(req.body?.email, 160).toLowerCase();
+    if (!isValidGitHubUsername(rawGithubUser)) {
+      return res.status(400).json({
+        success: false,
+        error: 'Introduce un nombre de usuario de GitHub válido (letras, números y guiones).'
+      });
+    }
+    if (!isValidAuthorEmail(rawEmail)) {
+      return res.status(400).json({
+        success: false,
+        error: 'Introduce un correo electrónico de autor válido.'
+      });
+    }
+
+    const current = buildEffectiveSetupConfig(process.env, __dirname);
+    const nextConfig = sanitizeSetupConfigPatch(
+      {
+        ...current,
+        author: {
+          githubUser: rawGithubUser,
+          email: rawEmail,
+          displayName: req.body?.displayName ?? rawGithubUser,
+          fullName: req.body?.fullName ?? ''
+        },
+        completedSteps: Array.from(new Set([...(current.completedSteps || []), 'author']))
+      },
+      current,
+      { allowAuthorIdentityChange: true }
+    );
+
+    savePersistedSetupFile(
+      {
+        claimedAt: new Date().toISOString(),
+        config: nextConfig
+      },
+      __dirname
+    );
+
+    // Immediately enforce the newly claimed author identity in runtime auth checks
+    serverAuthConfig = {
+      ...serverAuthConfig,
+      authorizedGithubUser: rawGithubUser,
+      authorizedAuthorEmail: rawEmail,
+      isGithubConfigured: true,
+      isEmailConfigured: true,
+      usedDevFallback: false
+    };
+
+    return res.status(201).json({
+      success: true,
+      hasConfiguredUser: true,
+      userSource: 'setup_claim',
+      config: nextConfig
+    });
+  });
+
+  // Setup Wizard: Save non-secret configuration (always requires verified author session)
+  apiRouter.put('/setup/config', requireAuthorAuth, (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const identity = resolveConfiguredAuthorIdentity(process.env, __dirname);
+    const existingFile = loadPersistedSetupFile(__dirname);
+    const current = buildEffectiveSetupConfig(process.env, __dirname);
+    // Allow updating displayName/fullName freely; only allow githubUser/email edits if not overridden by env
+    const allowAuthorIdentityChange = identity.userSource !== 'env';
+    const nextConfig = sanitizeSetupConfigPatch(req.body?.config ?? req.body, current, {
+      allowAuthorIdentityChange
+    });
+
+    savePersistedSetupFile(
+      {
+        claimedAt: existingFile?.claimedAt,
+        config: nextConfig
+      },
+      __dirname
+    );
+
+    if (allowAuthorIdentityChange && nextConfig.author.githubUser && nextConfig.author.email) {
+      serverAuthConfig = {
+        ...serverAuthConfig,
+        authorizedGithubUser: nextConfig.author.githubUser.toLowerCase(),
+        authorizedAuthorEmail: nextConfig.author.email.toLowerCase(),
+        isGithubConfigured: true,
+        isEmailConfigured: true,
+        usedDevFallback: false
+      };
+    }
+
+    const status = computeSetupPublicStatus(process.env, __dirname, resolveGeminiAudioModel());
+    return res.json({
+      success: true,
+      config: nextConfig,
+      status
+    });
   });
 
   // Healthcheck endpoint
