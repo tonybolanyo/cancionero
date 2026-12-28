@@ -848,7 +848,8 @@
         "songId": "secreto-al-oido",
         "title": "Secreto al oído",
         "order": 13,
-        "duration": "3:38"
+        "duration": "2:51",
+        "audioDuration": "3:08"
       },
       {
         "id": "track-12",
@@ -881,6 +882,6 @@
       }
     ],
     "createdAt": "2024-05-10T12:00:00.000Z",
-    "updatedAt": "2026-12-26T21:11:59.109Z"
+    "updatedAt": "2026-12-28T20:19:12.015Z"
   }
 ]
