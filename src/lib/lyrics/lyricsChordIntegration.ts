@@ -1233,7 +1233,7 @@ export function insertChordsIntoSyllables(
   }
 
   const timingStrategy = options?.timingStrategy || 'phonetic';
-  const minIntraLineSpacingSec = Math.max(0.75, beatSec * 0.95);
+  const minIntraLineSpacingSec = Math.max(0.8, beatSec * 1.0);
 
   // Build ordered instrumental/outro chord buckets for any instrumental lines in the lyrics
   const midInstrumentalChords = classification.instrumental.filter(c => c.sectionType !== 'Outro');
@@ -1309,8 +1309,9 @@ export function insertChordsIntoSyllables(
     if (fromLrc) {
       lineStart = fromLrc.startTime;
       lineEnd = fromLrc.endTime;
-      const naturalDur = Math.max(1.8, syllabized.syllableCount * sylUnitSec + 0.6);
-      sungEnd = Math.min(lineEnd, lineStart + Math.max(naturalDur, (lineEnd - lineStart) * 0.72));
+      const lineGap = lineEnd - lineStart;
+      const naturalDur = Math.max(1.4, syllabized.syllableCount * sylUnitSec * 0.92 + 0.35);
+      sungEnd = Math.min(lineEnd, lineStart + Math.max(Math.min(lineGap, naturalDur), lineGap * 0.68));
     } else {
       const win = nonLrcLineWindows.get(lineIndex);
       lineStart = win ? win.startTime : vocalStartBase;
@@ -1344,15 +1345,18 @@ export function insertChordsIntoSyllables(
 
     if (chordsInWindow.length > 0) {
       const firstSeg = chordsInWindow[0];
-      const tinyTailThreshold = Math.min(0.38, Math.max(0.18, (sungEnd - lineStart) * 0.18));
+      const tinyTailThreshold = Math.min(
+        Math.max(0.45, beatSec * 0.65),
+        Math.max(0.18, (sungEnd - lineStart) * 0.24)
+      );
       let startSegIdx = 0;
 
-      // Avoid letting a tiny decaying tail from the previous phrase steal syllable 0 when the true chord enters right at lineStart
+      // Avoid letting a decaying tail from the previous phrase steal syllable 0 when the true chord enters right around lineStart
       if (
         firstSeg.startTime < lineStart &&
         firstSeg.endTime - lineStart < tinyTailThreshold &&
         chordsInWindow.length > 1 &&
-        chordsInWindow[1].startTime <= lineStart + 0.55
+        chordsInWindow[1].startTime <= lineStart + Math.max(0.55, beatSec * 0.72)
       ) {
         startSegIdx = 1;
       }
@@ -1379,9 +1383,10 @@ export function insertChordsIntoSyllables(
 
       for (let segIdx = startSegIdx + 1; segIdx < chordsInWindow.length; segIdx++) {
         const chordSeg = chordsInWindow[segIdx];
+        const latestAllowedStart = fromLrc ? sungEnd - 0.12 : sungEnd + 0.25;
         if (
           chordSeg.startTime > lineStart + 0.35 &&
-          chordSeg.startTime <= sungEnd + 0.25 &&
+          chordSeg.startTime <= latestAllowedStart &&
           chordSeg.chord !== lastPlacedChord &&
           chordSeg.startTime - lastPlacedTime >= minIntraLineSpacingSec
         ) {
@@ -1408,7 +1413,7 @@ export function insertChordsIntoSyllables(
 
             // Prosody tie-breaker: prefer stressed syllables and word starts when close in time
             const p = prosody[sylIdx];
-            const prosodyBonus = p ? (p.isStressed ? 0.18 : 0) + (p.isWordStart ? 0.12 : 0) : 0;
+            const prosodyBonus = p ? (p.isStressed ? 0.16 : 0) + (p.isWordStart ? 0.14 : 0) : 0;
             const score = timeDiff - prosodyBonus;
 
             if (score < bestScore) {

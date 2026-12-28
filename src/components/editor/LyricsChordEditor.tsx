@@ -9,6 +9,7 @@ import {
   Feather,
   Guitar,
   MessageSquareText,
+  MoveHorizontal,
   Music,
   Pause,
   Play,
@@ -55,6 +56,7 @@ import {
 import { TabDiagramBlock } from '../TabDiagramBlock';
 import { TabBuilderModal } from './TabBuilderModal';
 import { GuitarTabTranscriberModal } from './GuitarTabTranscriberModal';
+import { ChordSyllableMover } from './ChordSyllableMover';
 import { TabInsertionTarget } from '../../utils/tabInsertion';
 
 export interface LyricsChordEditorProps {
@@ -198,6 +200,7 @@ export const LyricsChordEditor: React.FC<LyricsChordEditorProps> = ({
   onBackendConsentChange
 }) => {
   const [rightPaneTab, setRightPaneTab] = useState<'stand' | 'tap-sync'>('tap-sync');
+  const [editorViewMode, setEditorViewMode] = useState<'text' | 'move-chords'>('text');
   const [customCueText, setCustomCueText] = useState('');
   const [customCueMode, setCustomCueMode] = useState<'inline' | 'block' | 'box'>('inline');
   const [isTabBuilderOpen, setIsTabBuilderOpen] = useState(false);
@@ -1098,11 +1101,36 @@ export const LyricsChordEditor: React.FC<LyricsChordEditorProps> = ({
           showStandPreview ? 'grid-cols-1 lg:grid-cols-2' : 'grid-cols-1'
         } divide-y lg:divide-y-0 lg:divide-x divide-[var(--border-subtle)] min-h-[460px]`}
       >
-        {/* Left: Code/Lyrics Editor */}
+        {/* Left: Code/Lyrics Editor or Mobile Chord-Syllable Mover */}
         <div className="flex flex-col relative bg-[var(--bg-surface)]">
-          <div className="px-4 py-2 bg-[var(--bg-surface-subtle)]/50 border-b border-[var(--border-subtle)] text-[11px] text-[var(--text-muted)] font-mono flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <span>Editor de Versos y Armonía</span>
+          <div className="px-3 sm:px-4 py-2 bg-[var(--bg-surface-subtle)]/50 border-b border-[var(--border-subtle)] text-[11px] text-[var(--text-muted)] font-mono flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="inline-flex items-center bg-[var(--bg-surface)] p-0.5 rounded-md border border-[var(--border-subtle)] font-sans">
+                <button
+                  type="button"
+                  onClick={() => setEditorViewMode('text')}
+                  className={`px-2 py-0.5 rounded text-[11px] cursor-pointer whitespace-nowrap transition-colors ${
+                    editorViewMode === 'text'
+                      ? 'bg-[var(--accent-subtle)] text-[var(--accent-primary)] font-semibold'
+                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  Texto
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setEditorViewMode('move-chords')}
+                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] cursor-pointer whitespace-nowrap transition-colors ${
+                    editorViewMode === 'move-chords'
+                      ? 'bg-[var(--accent-primary)] text-[var(--accent-text)] font-semibold'
+                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  }`}
+                  title="Mover, cambiar o borrar acordes tocando directamente sobre cada sílaba"
+                >
+                  <MoveHorizontal className="w-3 h-3" />
+                  <span>Mover acordes</span>
+                </button>
+              </div>
               {savedAudioAnalysis && (
                 <span className="text-[10px] px-1.5 py-0.5 rounded bg-purple-500/10 text-purple-700 dark:text-purple-300 border border-purple-500/20 font-sans">
                   Análisis guardado ({savedAudioAnalysis.key || keySignature} ·{' '}
@@ -1145,33 +1173,45 @@ export const LyricsChordEditor: React.FC<LyricsChordEditorProps> = ({
                 <span>Métrica y Rima</span>
               </button>
               <span className="hidden xl:inline">
-                Inserta <code>[Acorde]</code> justo antes de la sílaba acentuada
+                {editorViewMode === 'move-chords'
+                  ? 'Toca un acorde y luego la sílaba destino'
+                  : (
+                    <>Inserta <code>[Acorde]</code> justo antes de la sílaba acentuada</>
+                  )}
               </span>
             </div>
           </div>
 
-          <div className="flex-1 flex relative">
-            <div className="w-10 py-3 bg-[var(--bg-surface-subtle)]/30 border-r border-[var(--border-subtle)] select-none text-right pr-2 font-mono text-[11px] text-[var(--text-muted)]/60 leading-relaxed overflow-hidden">
-              {Array.from({ length: Math.max(linesCount, 18) }, (_, i) => (
-                <div key={i + 1}>{i + 1}</div>
-              ))}
-            </div>
-
-            <textarea
-              ref={lyricsTextareaRef}
-              value={lyrics}
-              onChange={(e) => {
-                onLyricsChange(e.target.value);
-                onUpdateCursorPosition();
-              }}
-              onKeyUp={onUpdateCursorPosition}
-              onClick={onUpdateCursorPosition}
-              onSelect={onUpdateCursorPosition}
-              placeholder="Escribe versos, acordes [Am], notas puntuales [*hablado] y notas de sección > Dinámica: pp"
-              className="flex-1 p-3 font-mono text-xs sm:text-sm bg-transparent text-[var(--text-primary)] leading-relaxed resize-none focus:outline-none"
-              spellCheck={false}
+          {editorViewMode === 'move-chords' ? (
+            <ChordSyllableMover
+              lyrics={lyrics}
+              onLyricsChange={onLyricsChange}
+              tuning={tuning}
             />
-          </div>
+          ) : (
+            <div className="flex-1 flex relative">
+              <div className="w-10 py-3 bg-[var(--bg-surface-subtle)]/30 border-r border-[var(--border-subtle)] select-none text-right pr-2 font-mono text-[11px] text-[var(--text-muted)]/60 leading-relaxed overflow-hidden">
+                {Array.from({ length: Math.max(linesCount, 18) }, (_, i) => (
+                  <div key={i + 1}>{i + 1}</div>
+                ))}
+              </div>
+
+              <textarea
+                ref={lyricsTextareaRef}
+                value={lyrics}
+                onChange={(e) => {
+                  onLyricsChange(e.target.value);
+                  onUpdateCursorPosition();
+                }}
+                onKeyUp={onUpdateCursorPosition}
+                onClick={onUpdateCursorPosition}
+                onSelect={onUpdateCursorPosition}
+                placeholder="Escribe versos, acordes [Am], notas puntuales [*hablado] y notas de sección > Dinámica: pp"
+                className="flex-1 p-3 font-mono text-xs sm:text-sm bg-transparent text-[var(--text-primary)] leading-relaxed resize-none focus:outline-none"
+                spellCheck={false}
+              />
+            </div>
+          )}
         </div>
 
         {/* Right: Live Stand Preview / Tap-to-Sync Guide */}

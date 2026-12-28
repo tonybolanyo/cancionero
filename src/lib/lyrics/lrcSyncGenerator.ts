@@ -61,19 +61,17 @@ export function calculateSyllableTiming(
     case 'exponential':
       // Later syllables get slightly more time (natural speech pattern)
       {
-        const timePoints = [];
+        const weights = Array.from(
+          { length: syllableCount },
+          (_, i) => 0.5 + (syllableCount > 1 ? (i / (syllableCount - 1)) * 1.0 : 0.5)
+        );
+        const totalWeight = weights.reduce((a, b) => a + b, 0);
         let cumulativeTime = startTime;
 
         for (let i = 0; i < syllableCount; i++) {
-          // Weight increases toward the end (0.5 to 1.5)
-          const weight = 0.5 + (i / syllableCount) * 1.0;
-          const baseDuration = lineDuration / syllableCount;
-          const syllableDuration = baseDuration * weight;
-          timePoints.push(Number(cumulativeTime.toFixed(3)));
-          cumulativeTime += syllableDuration;
+          timingMap.set(i, Number(cumulativeTime.toFixed(3)));
+          cumulativeTime += (weights[i] / totalWeight) * lineDuration;
         }
-
-        timePoints.forEach((time, idx) => timingMap.set(idx, time));
       }
       break;
 
