@@ -14,6 +14,7 @@ import {
   Pause,
   Play,
   Plus,
+  RotateCcw,
   ShieldCheck,
   SlidersHorizontal,
   Sparkles,
@@ -191,7 +192,16 @@ export const SongAudioToolsPanel: React.FC<SongAudioToolsPanelProps> = ({
   const [guitarTabLoopRange, setGuitarTabLoopRange] = useState<{ start: number; end: number } | null>(null);
   const [isBuilderFromAudioOpen, setIsBuilderFromAudioOpen] = useState(false);
   const [builderSeedTab, setBuilderSeedTab] = useState<ParsedTabBlock | null>(null);
+  const [reanalyzeRequest, setReanalyzeRequest] = useState<{ id: number; targetTakeId?: string } | null>(null);
   const parsedTempoValue = Number.isFinite(parseInt(tempo, 10)) && parseInt(tempo, 10) > 0 ? parseInt(tempo, 10) : 96;
+
+  const handleRequestReanalyzeTake = (takeId: string) => {
+    if (takeId !== activeTakeId) {
+      onSelectTake?.(takeId);
+    }
+    onAudioStudioModeChange('analyzer');
+    setReanalyzeRequest({ id: Date.now(), targetTakeId: takeId });
+  };
 
   if (mode === 'sync.lrc') {
     return (
@@ -476,7 +486,17 @@ export const SongAudioToolsPanel: React.FC<SongAudioToolsPanelProps> = ({
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-1.5 shrink-0 self-end sm:self-center">
+                    <div className="flex flex-wrap items-center gap-1.5 shrink-0 self-end sm:self-center">
+                      <button
+                        type="button"
+                        onClick={() => handleRequestReanalyzeTake(take.id)}
+                        className="px-2 py-1 rounded text-[11px] font-medium bg-[var(--bg-surface)] border border-[var(--border-subtle)] hover:border-[var(--accent-border)] text-[var(--text-secondary)] hover:text-[var(--accent-primary)] cursor-pointer flex items-center gap-1 whitespace-nowrap"
+                        title="Activar esta toma y recalcular manualmente sus acordes en local"
+                      >
+                        <RotateCcw className="w-3 h-3" />
+                        <span>Reanalizar</span>
+                      </button>
+
                       {!isPrimary && onSetPrimaryTake && (
                         <button
                           type="button"
@@ -705,6 +725,7 @@ export const SongAudioToolsPanel: React.FC<SongAudioToolsPanelProps> = ({
                 onAudioFileSelected={onAudioFileChosen}
                 externalAudioFile={activeAudioFile}
                 activeTakeId={activeTakeId || undefined}
+                reanalyzeRequest={reanalyzeRequest}
                 onOpenGuitarTabTranscriber={
                   onInsertTab
                     ? (loopRange) => {
@@ -1071,6 +1092,9 @@ export const SongAudioToolsPanel: React.FC<SongAudioToolsPanelProps> = ({
               driveFileName ||
               undefined
             }
+            availableTakes={audioTakes}
+            activeTakeId={activeTakeId}
+            onSelectTake={onSelectTake}
             initialLoopStart={guitarTabLoopRange?.start ?? null}
             initialLoopEnd={guitarTabLoopRange?.end ?? null}
             hasServerApiKey={hasServerApiKey}

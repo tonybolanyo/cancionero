@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { AccessibleModal } from '../modals/AccessibleModal';
 import { TabDiagramBlock } from '../TabDiagramBlock';
+import type { AudioTake } from '../../types/song';
 import {
   ParsedTabBlock,
   TabColumn,
@@ -66,6 +67,9 @@ export interface GuitarTabTranscriberModalProps {
   songAudioFile?: File | null;
   songAudioUrl?: string;
   songAudioLabel?: string;
+  availableTakes?: AudioTake[];
+  activeTakeId?: string | null;
+  onSelectTake?: (takeId: string) => void;
   initialLoopStart?: number | null;
   initialLoopEnd?: number | null;
   hasServerApiKey?: boolean | null;
@@ -89,6 +93,9 @@ export const GuitarTabTranscriberModal: React.FC<GuitarTabTranscriberModalProps>
   songAudioFile = null,
   songAudioUrl = '',
   songAudioLabel,
+  availableTakes = [],
+  activeTakeId = null,
+  onSelectTake,
   initialLoopStart = null,
   initialLoopEnd = null,
   hasServerApiKey = null,
@@ -109,7 +116,7 @@ export const GuitarTabTranscriberModal: React.FC<GuitarTabTranscriberModalProps>
     bufferEndSec: number;
   } | null>(null);
 
-  const hasSongAudio = Boolean(songAudioFile || songAudioUrl);
+  const hasSongAudio = Boolean(songAudioFile || songAudioUrl || availableTakes.length > 0);
   const hasCursorContext = typeof cursorOffset === 'number';
 
   const [audioOrigin, setAudioOrigin] = useState<'song' | 'upload'>(hasSongAudio ? 'song' : 'upload');
@@ -652,12 +659,36 @@ export const GuitarTabTranscriberModal: React.FC<GuitarTabTranscriberModalProps>
             </div>
 
             {audioOrigin === 'song' ? (
-              <div className="p-2.5 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-xs flex items-center justify-between gap-2">
-                <span className="truncate font-mono text-[11px] text-[var(--text-primary)]">
-                  {songAudioLabel || songAudioFile?.name || 'Maqueta activa de la canción'}
-                </span>
-                {isDecoding && (
-                  <span className="text-[11px] text-[var(--accent-primary)] shrink-0">Decodificando...</span>
+              <div className="space-y-1.5">
+                {availableTakes.length > 1 && onSelectTake ? (
+                  <div className="flex items-center gap-2">
+                    <select
+                      value={activeTakeId || availableTakes[0]?.id || ''}
+                      onChange={(e) => onSelectTake(e.target.value)}
+                      aria-label="Seleccionar toma existente de la canción"
+                      className="flex-1 min-w-0 px-2.5 py-2 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-xs font-medium text-[var(--text-primary)] cursor-pointer focus:outline-none focus:border-[var(--accent-primary)]"
+                    >
+                      {availableTakes.map((take) => (
+                        <option key={take.id} value={take.id}>
+                          {take.label}
+                          {take.category ? ` (${take.category})` : ''}
+                          {!take.driveFileId && take.localBlobKey ? ' · Local' : take.driveFileId ? ' · Drive' : ''}
+                        </option>
+                      ))}
+                    </select>
+                    {isDecoding && (
+                      <span className="text-[11px] text-[var(--accent-primary)] shrink-0">Decodificando...</span>
+                    )}
+                  </div>
+                ) : (
+                  <div className="p-2.5 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-xs flex items-center justify-between gap-2">
+                    <span className="truncate font-mono text-[11px] text-[var(--text-primary)]">
+                      {songAudioLabel || songAudioFile?.name || 'Maqueta activa de la canción'}
+                    </span>
+                    {isDecoding && (
+                      <span className="text-[11px] text-[var(--accent-primary)] shrink-0">Decodificando...</span>
+                    )}
+                  </div>
                 )}
               </div>
             ) : (

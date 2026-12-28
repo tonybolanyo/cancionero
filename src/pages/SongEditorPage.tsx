@@ -36,6 +36,7 @@ import { GoogleDriveService } from '../services/googleDriveService';
 import { IndexedDbStore } from '../services/indexedDbStore';
 import { ChordSegment } from '../lib/audio/chords';
 import { upsertTakeSyncEntry } from '../lib/audio/takeSync';
+import { useAvailableAudioTakes } from '../hooks/useAvailableAudioTakes';
 import type { MusicalSection } from '../lib/audio/structure';
 import { insertChordsIntoSyllables } from '../lib/lyrics/lyricsChordIntegration';
 import {
@@ -299,8 +300,13 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
   const [isPrivateDemo, setIsPrivateDemo] = useState<boolean>(song?.isPrivateDemo ?? true);
   const [activeAudioFile, setActiveAudioFile] = useState<File | null>(initialAudioFile || null);
   const [uploadingTakeId, setUploadingTakeId] = useState<string | null>(null);
+  const [inMemoryTakeIds, setInMemoryTakeIds] = useState<Set<string>>(() => new Set());
   const [driveFeedback, setDriveFeedback] = useState<{ type: 'success' | 'error' | 'info'; message: string } | null>(null);
   const takeMediaCacheRef = useRef<Map<string, { file?: File; objectUrl?: string }>>(new Map());
+  const { visibleTakes: visibleAudioTakes, isCheckingLocalTakes } = useAvailableAudioTakes(
+    audioTakes,
+    inMemoryTakeIds
+  );
 
   // Audio Playback
   const [isPlayingLocalAudio, setIsPlayingLocalAudio] = useState<boolean>(false);
@@ -582,10 +588,25 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
     };
   }, []);
 
+  // Switch active take automatically if the selected local-only take is absent on this device
+  useEffect(() => {
+    if (isCheckingLocalTakes) return;
+    if (activeTakeId && !visibleAudioTakes.some((t) => t.id === activeTakeId)) {
+      const nextTake = visibleAudioTakes[0] || null;
+      setActiveTakeId(nextTake?.id || null);
+      if (!nextTake) {
+        setActiveAudioFile(null);
+        setAudioUrl('');
+        setDriveFileId('');
+        setDriveFileName('');
+      }
+    }
+  }, [activeTakeId, isCheckingLocalTakes, visibleAudioTakes]);
+
   // Resolve active take playback source (Memory cache -> IndexedDB -> Drive -> Direct URL)
   useEffect(() => {
     let cancelled = false;
-    if (!activeTakeId) {
+    if (!activeTakeId || isCheckingLocalTakes) {
       return;
     }
 
@@ -666,7 +687,7 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [activeTakeId, audioTakes, isGoogleDriveConnected]);
+  }, [activeTakeId, audioTakes, isCheckingLocalTakes, isGoogleDriveConnected]);
 
   // Upload a specific take to Google Drive
   const uploadTakeToDrive = useCallback(
@@ -811,6 +832,11 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
       };
 
       const nextPrimaryId = primaryAudioTakeId || takeId;
+      setInMemoryTakeIds((prev) => {
+        const next = new Set(prev);
+        next.add(takeId);
+        return next;
+      });
       setAudioTakes((prev) => [...prev, newTake]);
       setPrimaryAudioTakeId(nextPrimaryId);
       setActiveTakeId(takeId);
@@ -3017,7 +3043,7 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
                 onCopyLyricsToLrc={handleCopyLyricsToLrc}
                 onCopyLrcToLyrics={handleCopyLrcToLyrics}
                 onOpenSyncAssistant={() => setIsSyncAssistantOpen(true)}
-                audioTakes={audioTakes}
+                audioTakes={visibleAudioTakes}
                 activeTakeId={activeTakeId}
                 primaryAudioTakeId={primaryAudioTakeId}
                 onSelectTake={handleSelectTake}

@@ -1,10 +1,11 @@
-import React, { Suspense, lazy } from 'react';
+import React, { Suspense, lazy, useEffect, useRef } from 'react';
 import {
   Activity,
   AlertCircle,
   FileAudio,
   Guitar,
   Music,
+  RotateCcw,
   SlidersHorizontal,
   Sparkles,
   Upload
@@ -61,6 +62,7 @@ export interface AudioAnalyzerSectionProps {
   embedded?: boolean;
   onRequestAudioUpload?: () => void;
   onOpenGuitarTabTranscriber?: (loopRange?: { start: number; end: number } | null) => void;
+  reanalyzeRequest?: { id: number; targetTakeId?: string } | null;
 }
 
 export const AudioAnalyzerSection: React.FC<AudioAnalyzerSectionProps> = ({
@@ -81,7 +83,8 @@ export const AudioAnalyzerSection: React.FC<AudioAnalyzerSectionProps> = ({
   activeTakeId,
   embedded = false,
   onRequestAudioUpload,
-  onOpenGuitarTabTranscriber
+  onOpenGuitarTabTranscriber,
+  reanalyzeRequest = null
 }) => {
   const wf = useAudioAnalyzerWorkflow({
     onApplyDetection,
@@ -94,6 +97,35 @@ export const AudioAnalyzerSection: React.FC<AudioAnalyzerSectionProps> = ({
     activeTakeId,
     embedded
   });
+
+  const lastHandledReanalyzeIdRef = useRef<number>(0);
+
+  const handleManualReanalyzeChords = () => {
+    if (wf.decodedAudioBuffer) {
+      void wf.analyzeKey(wf.decodedAudioBuffer, wf.beatAnalysis?.beats);
+    } else if (wf.file) {
+      void wf.handleCalculateTempo(wf.file);
+    }
+  };
+
+  useEffect(() => {
+    if (!reanalyzeRequest || reanalyzeRequest.id <= lastHandledReanalyzeIdRef.current) return;
+    if (reanalyzeRequest.targetTakeId && activeTakeId !== reanalyzeRequest.targetTakeId) return;
+    if (externalAudioFile && wf.file !== externalAudioFile) return;
+    if (!wf.file && !wf.decodedAudioBuffer) return;
+    if (wf.isAnalyzingKey || wf.isCalculatingTempo) return;
+
+    lastHandledReanalyzeIdRef.current = reanalyzeRequest.id;
+    handleManualReanalyzeChords();
+  }, [
+    reanalyzeRequest,
+    activeTakeId,
+    externalAudioFile,
+    wf.file,
+    wf.decodedAudioBuffer,
+    wf.isAnalyzingKey,
+    wf.isCalculatingTempo
+  ]);
 
   return (
     <div
@@ -205,6 +237,20 @@ export const AudioAnalyzerSection: React.FC<AudioAnalyzerSectionProps> = ({
                     <span>Sacar Solo / Arpegio</span>
                   </button>
                 )}
+                <button
+                  type="button"
+                  onClick={handleManualReanalyzeChords}
+                  disabled={wf.isAnalyzingKey || wf.isCalculatingTempo}
+                  title="Recalcular manualmente tonalidad y acordes en local (DSP) sobre la toma activa"
+                  className="min-h-[44px] sm:min-h-[34px] px-3 py-1.5 rounded-lg bg-[var(--bg-modal)] border border-[var(--border-subtle)] hover:border-[var(--accent-border)] text-[var(--text-primary)] text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50 whitespace-nowrap"
+                >
+                  <RotateCcw
+                    className={`w-3.5 h-3.5 text-[var(--accent-primary)] ${
+                      wf.isAnalyzingKey || wf.isCalculatingTempo ? 'animate-spin' : ''
+                    }`}
+                  />
+                  <span>{wf.isAnalyzingKey ? 'Analizando…' : 'Reanalizar acordes'}</span>
+                </button>
                 <button
                   type="button"
                   onClick={wf.handleRunAnalysis}

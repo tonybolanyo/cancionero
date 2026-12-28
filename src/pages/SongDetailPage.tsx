@@ -42,6 +42,7 @@ import { calculateSongCompleteness } from '../utils/songwriterHelper';
 import { PitchShiftPlayer, AudioEqMode } from '../lib/audio/pitchShiftPlayer';
 import { decodeAudioArrayBufferWithFallback } from '../lib/audio/aiffDecoder';
 import { resolveTakeSyncContext, upsertTakeSyncEntry } from '../lib/audio/takeSync';
+import { useAvailableAudioTakes } from '../hooks/useAvailableAudioTakes';
 import {
   InstrumentType,
   SavedChordVoicingOverride,
@@ -230,7 +231,8 @@ export const SongDetailPage: React.FC<SongDetailPageProps> = ({
     dspPlayerRef.current?.clearLoop();
   }, [song.id]);
 
-  const audioTakes = useMemo(() => getSongAudioTakes(song), [song]);
+  const rawAudioTakes = useMemo(() => getSongAudioTakes(song), [song]);
+  const { visibleTakes: audioTakes, isCheckingLocalTakes } = useAvailableAudioTakes(rawAudioTakes);
   const [selectedTakeId, setSelectedTakeId] = useState<string | null>(
     () => song.primaryAudioTakeId || getSongAudioTakes(song)[0]?.id || null
   );
@@ -246,6 +248,13 @@ export const SongDetailPage: React.FC<SongDetailPageProps> = ({
   useEffect(() => {
     setSelectedTakeId(song.primaryAudioTakeId || getSongAudioTakes(song)[0]?.id || null);
   }, [song.id, song.primaryAudioTakeId]);
+
+  useEffect(() => {
+    if (isCheckingLocalTakes) return;
+    if (selectedTakeId && !audioTakes.some((t) => t.id === selectedTakeId)) {
+      setSelectedTakeId(audioTakes[0]?.id || null);
+    }
+  }, [audioTakes, isCheckingLocalTakes, selectedTakeId]);
 
   const handleSelectTake = useCallback((takeId: string) => {
     dspPlayerRef.current?.pause();
@@ -271,13 +280,23 @@ export const SongDetailPage: React.FC<SongDetailPageProps> = ({
     let objectUrlToRevoke: string | null = null;
 
     const resolveAudio = async () => {
-      const takeAudioUrl = activeTake?.audioUrl ?? song.audioUrl;
+      if (isCheckingLocalTakes) {
+        return;
+      }
+
+      if (!activeTake && audioTakes.length === 0 && rawAudioTakes.length > 0) {
+        setResolvedAudioUrl('');
+        setDriveAudioError(null);
+        return;
+      }
+
+      const takeAudioUrl = activeTake?.audioUrl ?? (!rawAudioTakes.length ? song.audioUrl : undefined);
       const fileId =
         activeTake?.driveFileId ||
-        (!activeTake ? song.driveFileId : undefined) ||
+        (!rawAudioTakes.length ? song.driveFileId : undefined) ||
         (takeAudioUrl?.startsWith('gdrive://') ? takeAudioUrl.replace('gdrive://', '') : null);
       const localBlobKey = activeTake?.localBlobKey;
-      const isPrivate = activeTake?.isPrivateDemo ?? song.isPrivateDemo;
+      const isPrivate = activeTake?.isPrivateDemo ?? (!rawAudioTakes.length ? song.isPrivateDemo : false);
 
       if ((fileId || isPrivate || localBlobKey) && !isAuthor) {
         setResolvedAudioUrl('');
@@ -354,6 +373,9 @@ export const SongDetailPage: React.FC<SongDetailPageProps> = ({
     };
   }, [
     activeTake,
+    audioTakes.length,
+    rawAudioTakes.length,
+    isCheckingLocalTakes,
     song.driveFileId,
     song.audioUrl,
     song.isPrivateDemo,
