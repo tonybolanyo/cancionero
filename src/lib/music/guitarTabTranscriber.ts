@@ -13,7 +13,7 @@ import {
   serializeTabBlockToCompact
 } from './tabNotation';
 import { getChordVoicing, FrettedVoicing } from './chordDiagrams';
-import { PITCH_CLASSES, computeFrameChroma, detectOnsets } from '../audio/chroma';
+import { PITCH_CLASSES, computeFrameChroma } from '../audio/chroma';
 import { applyGuitarFocusBandFilter, extractAudioFragmentSamples } from '../audio/wavEncoder';
 
 export type GuitarTabTranscriptionMode = 'solo' | 'arpeggio' | 'auto';
@@ -356,104 +356,305 @@ function estimateYinPitchMidi(
   return { midi, confidence };
 }
 
+interface DetectedOnsetCandidate {
+  timeSec: number;
+  attackPeakRms: number;
+  preRms: number;
+  rmsJumpRatio: number;
+  hfJumpRatio: number;
+  bandFluxPeak: number;
+  isStartAnchor?: boolean;
+}
+
 /**
- * Refined onset detector combining broadband energy bursts & spectral high-frequency attack spikes
- * so fast legato/picked guitar notes (down to ~65ms apart) are separated cleanly.
+ * Refined onset detector combining broadband positive energy surges, high-frequency
+ * pick transients, and 4-band log-compressed positive spectral flux.
+ * Avoids false re-triggers inside sustained/decaying note tails while keeping
+ * genuine new plucks (even over ringing bass strings in arpeggios) cleanly separated.
  */
-function detectPluckedGuitarOnsets(samples: Float32Array, sampleRate: number): number[] {
+function detectPluckedGuitarOnsetsDetailed(
+  samples: Float32Array,
+  sampleRate: number
+): DetectedOnsetCandidate[] {
   if (samples.length < 512 || sampleRate <= 0) return [];
 
-  const hopSamples = Math.max(64, Math.floor(sampleRate * 0.012)); // 12ms frames
+  const hopSamples = Math.max(64, Math.floor(sampleRate * 0.01)); // 10ms hop
+  const winSamples = hopSamples * 2; // 20ms overlapping window
   const frameCount = Math.floor(samples.length / hopSamples);
-  if (frameCount < 3) return [0];
+  if (frameCount < 3) {
+    let sumSq = 0;
+    for (let i = 0; i < samples.length; i++) sumSq += samples[i] * samples[i];
+    const rms = Math.sqrt(sumSq / Math.max(1, samples.length));
+    return rms >= 0.008
+      ? [
+          {
+            timeSec: 0,
+            attackPeakRms: rms,
+            preRms: 0,
+            rmsJumpRatio: 10,
+            hfJumpRatio: 10,
+            bandFluxPeak: 2,
+            isStartAnchor: true
+          }
+        ]
+      : [];
+  }
+
+  // Lightweight 1-pole low-pass cascade to split guitar range into 4 pseudo-bands:
+  // [80-220 Hz], [220-480 Hz], [480-1050 Hz], [1050-2800 Hz]
+  const dt = 1 / sampleRate;
+  const alphaFor = (fc: number) => {
+    const rc = 1 / (2 * Math.PI * fc);
+    return dt / (rc + dt);
+  };
+  const a0 = alphaFor(80);
+  const a1 = alphaFor(220);
+  const a2 = alphaFor(480);
+  const a3 = alphaFor(1050);
+  const a4 = alphaFor(2800);
+
+  const b0Samples = new Float32Array(samples.length);
+  const b1Samples = new Float32Array(samples.length);
+  const b2Samples = new Float32Array(samples.length);
+  const b3Samples = new Float32Array(samples.length);
+
+  let lp0 = samples[0];
+  let lp1 = samples[0];
+  let lp2 = samples[0];
+  let lp3 = samples[0];
+  let lp4 = samples[0];
+
+  for (let i = 0; i < samples.length; i++) {
+    const x = samples[i];
+    lp0 += a0 * (x - lp0);
+    lp1 += a1 * (x - lp1);
+    lp2 += a2 * (x - lp2);
+    lp3 += a3 * (x - lp3);
+    lp4 += a4 * (x - lp4);
+    b0Samples[i] = lp1 - lp0;
+    b1Samples[i] = lp2 - lp1;
+    b2Samples[i] = lp3 - lp2;
+    b3Samples[i] = lp4 - lp3;
+  }
 
   const rmsEnv = new Float64Array(frameCount);
-  const fluxEnv = new Float64Array(frameCount);
+  const hfEnv = new Float64Array(frameCount);
+  const bandEnv: Float64Array[] = [
+    new Float64Array(frameCount),
+    new Float64Array(frameCount),
+    new Float64Array(frameCount),
+    new Float64Array(frameCount)
+  ];
 
   let maxRms = 0;
+  let maxHf = 0;
   for (let f = 0; f < frameCount; f++) {
     const start = f * hopSamples;
-    const end = Math.min(samples.length, start + hopSamples * 2);
+    const end = Math.min(samples.length, start + winSamples);
     let sumSq = 0;
-    let hfEnergy = 0;
+    let hfSq = 0;
+    let s0 = 0;
+    let s1 = 0;
+    let s2 = 0;
+    let s3 = 0;
     for (let i = start; i < end; i++) {
       const s = samples[i];
       sumSq += s * s;
       if (i > start) {
         const diff = s - samples[i - 1];
-        hfEnergy += diff * diff;
+        hfSq += diff * diff;
       }
+      const v0 = b0Samples[i];
+      const v1 = b1Samples[i];
+      const v2 = b2Samples[i];
+      const v3 = b3Samples[i];
+      s0 += v0 * v0;
+      s1 += v1 * v1;
+      s2 += v2 * v2;
+      s3 += v3 * v3;
     }
     const len = Math.max(1, end - start);
     const rms = Math.sqrt(sumSq / len);
+    const hf = Math.sqrt(hfSq / len);
     rmsEnv[f] = rms;
-    fluxEnv[f] = Math.sqrt(hfEnergy / len);
+    hfEnv[f] = hf;
+    bandEnv[0][f] = Math.sqrt(s0 / len);
+    bandEnv[1][f] = Math.sqrt(s1 / len);
+    bandEnv[2][f] = Math.sqrt(s2 / len);
+    bandEnv[3][f] = Math.sqrt(s3 / len);
     if (rms > maxRms) maxRms = rms;
+    if (hf > maxHf) maxHf = hf;
   }
 
   if (maxRms < 0.008) return [];
 
-  // Combine global librosa-like onset function (first-order positive energy derivative + HF flux)
-  const odf = new Float64Array(frameCount);
-  let meanOdf = 0;
+  // True positive onset novelty functions (no decay-inflating multiplier!)
+  const energyOdf = new Float64Array(frameCount);
+  const bandFluxOdf = new Float64Array(frameCount);
+  const combinedOdf = new Float64Array(frameCount);
+  const mu = 20 / Math.max(0.01, maxRms);
+
+  let meanEnergyOdf = 0;
+  let meanBandFlux = 0;
   for (let f = 1; f < frameCount; f++) {
-    const dRms = Math.max(0, rmsEnv[f] - rmsEnv[f - 1] * 0.92);
-    const dFlux = Math.max(0, fluxEnv[f] - fluxEnv[f - 1] * 0.85);
-    odf[f] = dRms + 0.65 * dFlux;
-    meanOdf += odf[f];
+    const prevRmsRef = Math.min(rmsEnv[f - 1], f >= 2 ? rmsEnv[f - 2] : rmsEnv[f - 1]);
+    const prevHfRef = Math.min(hfEnv[f - 1], f >= 2 ? hfEnv[f - 2] : hfEnv[f - 1]);
+    const dRms = Math.max(0, rmsEnv[f] - prevRmsRef);
+    const dHf = Math.max(0, hfEnv[f] - prevHfRef);
+    energyOdf[f] = dRms + 0.75 * dHf;
+
+    let flux = 0;
+    for (let b = 0; b < 4; b++) {
+      const prevB = Math.min(
+        bandEnv[b][f - 1],
+        f >= 2 ? bandEnv[b][f - 2] : bandEnv[b][f - 1]
+      );
+      const currLog = Math.log1p(mu * bandEnv[b][f]);
+      const prevLog = Math.log1p(mu * prevB);
+      if (currLog > prevLog) {
+        flux += currLog - prevLog;
+      }
+    }
+    bandFluxOdf[f] = flux;
+    combinedOdf[f] = energyOdf[f] / Math.max(1e-6, maxRms) + 0.35 * flux;
+    meanEnergyOdf += energyOdf[f];
+    meanBandFlux += flux;
   }
-  meanOdf /= Math.max(1, frameCount);
+  meanEnergyOdf /= Math.max(1, frameCount);
+  meanBandFlux /= Math.max(1, frameCount);
 
-  // Merge chroma's detectOnsets as backup for softer fingerpicked plucks
-  const coarseOnsets = detectOnsets(samples, sampleRate, {
-    hopSizeSamples: Math.floor(sampleRate * 0.018),
-    energyThreshold: 1.32
-  });
+  const minGapSec = 0.085;
+  const localHalfWin = 15; // ±150ms adaptive window
+  const preLookFrames = 4; // 40ms pre-attack floor window
+  const postPeakFrames = 4; // 40ms attack peak window
 
-  const minGapSec = 0.065;
-  const pickedTimes: number[] = [];
+  const picked: DetectedOnsetCandidate[] = [];
 
-  // Check if sample starts right on a note attack
+  // Check if fragment starts right on a real note attack (not a weak dying tail remnant)
   if (rmsEnv[0] > maxRms * 0.22 || rmsEnv[1] > maxRms * 0.25) {
-    pickedTimes.push(0);
+    const startPeak = Math.max(rmsEnv[0], rmsEnv[1], rmsEnv[2] ?? 0);
+    const tailProbeIdx = Math.min(frameCount - 1, 6); // ~60ms
+    const looksLikeDyingRemnant =
+      startPeak < maxRms * 0.72 &&
+      frameCount > 8 &&
+      rmsEnv[tailProbeIdx] < startPeak * 0.58 &&
+      rmsEnv[Math.min(frameCount - 1, 3)] < startPeak * 0.85 &&
+      rmsEnv[1] <= rmsEnv[0] * 1.02 &&
+      (rmsEnv[2] ?? rmsEnv[1]) <= rmsEnv[1] * 1.02;
+
+    if (!looksLikeDyingRemnant) {
+      picked.push({
+        timeSec: 0,
+        attackPeakRms: startPeak,
+        preRms: 0,
+        rmsJumpRatio: 10,
+        hfJumpRatio: 10,
+        bandFluxPeak: 2,
+        isStartAnchor: true
+      });
+    }
   }
 
   for (let f = 1; f < frameCount - 1; f++) {
-    const val = odf[f];
-    if (val <= odf[f - 1] || val < odf[f + 1]) continue;
-    if (val < Math.max(meanOdf * 1.45, maxRms * 0.06)) continue;
-    if (rmsEnv[f] < maxRms * 0.12 && rmsEnv[f + 1] < maxRms * 0.12) continue;
+    const score = combinedOdf[f];
+    if (score <= combinedOdf[f - 1] || score < combinedOdf[f + 1]) continue;
 
-    const t = (f * hopSamples) / sampleRate;
-    if (pickedTimes.length === 0 || t - pickedTimes[pickedTimes.length - 1] >= minGapSec) {
-      pickedTimes.push(Number(t.toFixed(3)));
+    // Require local peak within ±1 frame for both energy and band novelty
+    const eVal = energyOdf[f];
+    const bVal = bandFluxOdf[f];
+
+    // Local adaptive averages
+    const wStart = Math.max(1, f - localHalfWin);
+    const wEnd = Math.min(frameCount - 1, f + localHalfWin);
+    let localESum = 0;
+    let localBSum = 0;
+    for (let k = wStart; k <= wEnd; k++) {
+      localESum += energyOdf[k];
+      localBSum += bandFluxOdf[k];
+    }
+    const wLen = Math.max(1, wEnd - wStart + 1);
+    const localEMean = localESum / wLen;
+    const localBMean = localBSum / wLen;
+
+    // Pre-attack valley & post-onset attack peak
+    let preRms = Infinity;
+    let preHf = Infinity;
+    for (let k = Math.max(0, f - preLookFrames); k < f; k++) {
+      if (rmsEnv[k] < preRms) preRms = rmsEnv[k];
+      if (hfEnv[k] < preHf) preHf = hfEnv[k];
+    }
+    if (!Number.isFinite(preRms)) preRms = 0;
+    if (!Number.isFinite(preHf)) preHf = 0;
+
+    let attackPeakRms = rmsEnv[f];
+    let attackPeakHf = hfEnv[f];
+    const pEnd = Math.min(frameCount - 1, f + postPeakFrames);
+    for (let k = f + 1; k <= pEnd; k++) {
+      if (rmsEnv[k] > attackPeakRms) attackPeakRms = rmsEnv[k];
+      if (hfEnv[k] > attackPeakHf) attackPeakHf = hfEnv[k];
+    }
+
+    if (attackPeakRms < maxRms * 0.13) continue;
+
+    const rmsJumpRatio = attackPeakRms / Math.max(1e-5, preRms);
+    const hfJumpRatio = attackPeakHf / Math.max(1e-5, preHf);
+    const rmsDelta = attackPeakRms - preRms;
+    const hfDelta = attackPeakHf - preHf;
+
+    const passesBroadband =
+      eVal >= Math.max(meanEnergyOdf * 1.9, localEMean * 1.45, maxRms * 0.085) &&
+      attackPeakRms >= maxRms * 0.14 &&
+      rmsJumpRatio >= 1.28 &&
+      rmsDelta >= maxRms * 0.065;
+
+    const passesBandFlux =
+      bVal >= Math.max(meanBandFlux * 2.1, localBMean * 1.55, 0.78) &&
+      ((hfJumpRatio >= 1.38 && hfDelta >= maxHf * 0.06) ||
+        (bVal >= 1.25 && hfJumpRatio >= 1.25)) &&
+      (attackPeakRms >= preRms * 1.03 || bVal >= 1.35);
+
+    if (!passesBroadband && !passesBandFlux) continue;
+
+    const t = Number(((f * hopSamples) / sampleRate).toFixed(3));
+    const candidate: DetectedOnsetCandidate = {
+      timeSec: t,
+      attackPeakRms,
+      preRms,
+      rmsJumpRatio,
+      hfJumpRatio,
+      bandFluxPeak: bVal
+    };
+
+    const prev = picked[picked.length - 1];
+    if (!prev || t - prev.timeSec >= minGapSec) {
+      picked.push(candidate);
+    } else if (
+      !prev.isStartAnchor &&
+      candidate.attackPeakRms > prev.attackPeakRms * 1.15 &&
+      candidate.rmsJumpRatio >= prev.rmsJumpRatio * 0.9
+    ) {
+      // Replace weak pre-transient click inside refractory window with the stronger true attack
+      picked[picked.length - 1] = candidate;
     }
   }
 
-  // Merge coarse onsets if any distinct gap > 0.12s was missed
-  for (const ct of coarseOnsets) {
-    if (!pickedTimes.some((pt) => Math.abs(pt - ct) < 0.09)) {
-      const idx = Math.min(frameCount - 1, Math.floor((ct * sampleRate) / hopSamples));
-      if (rmsEnv[idx] >= maxRms * 0.15) {
-        pickedTimes.push(Number(ct.toFixed(3)));
-      }
-    }
+  if (picked.length === 0) {
+    picked.push({
+      timeSec: 0,
+      attackPeakRms: maxRms,
+      preRms: 0,
+      rmsJumpRatio: 10,
+      hfJumpRatio: 10,
+      bandFluxPeak: 2,
+      isStartAnchor: true
+    });
   }
 
-  pickedTimes.sort((a, b) => a - b);
+  return picked;
+}
 
-  // Deduplicate ultra-close entries
-  const clean: number[] = [];
-  for (const t of pickedTimes) {
-    if (clean.length === 0 || t - clean[clean.length - 1] >= minGapSec) {
-      clean.push(t);
-    }
-  }
-
-  if (clean.length === 0) {
-    clean.push(0);
-  }
-  return clean;
+function detectPluckedGuitarOnsets(samples: Float32Array, sampleRate: number): number[] {
+  return detectPluckedGuitarOnsetsDetailed(samples, sampleRate).map((o) => o.timeSec);
 }
 
 /**
@@ -1122,16 +1323,20 @@ export function transcribeAudioSamplesToGuitarTab(
   const profile = resolveTabProfile('guitar', tuning);
   const tempo = options.tempo && Number.isFinite(options.tempo) && options.tempo > 0 ? options.tempo : 96;
   const timeSignature = options.timeSignature || '4/4';
-  const maxNotes = options.maxNotes ?? 48;
+  const maxNotes =
+    typeof options.maxNotes === 'number' && Number.isFinite(options.maxNotes) && options.maxNotes > 0
+      ? Math.floor(options.maxNotes)
+      : null;
 
   const conditioned =
     sourceKind === 'fragment' ? applyGuitarFocusBandFilter(samples, sampleRate) : samples;
 
-  const onsetTimes = detectPluckedGuitarOnsets(conditioned, sampleRate);
+  const onsetCandidates = detectPluckedGuitarOnsetsDetailed(conditioned, sampleRate);
+  const onsetTimes = onsetCandidates.map((o) => o.timeSec);
   const totalSec = samples.length / Math.max(1, sampleRate);
   const warnings: string[] = [];
 
-  if (onsetTimes.length === 0) {
+  if (onsetCandidates.length === 0) {
     warnings.push('No se detectaron ataques claros de guitarra en el fragmento seleccionado.');
   }
 
@@ -1163,7 +1368,8 @@ export function transcribeAudioSamplesToGuitarTab(
     }
   }
 
-  const limitedOnsets = onsetTimes.slice(0, maxNotes);
+  const selectedCandidates =
+    maxNotes !== null ? onsetCandidates.slice(0, maxNotes) : onsetCandidates;
   const rawGroups: Array<{
     timeSec: number;
     durationSec: number;
@@ -1172,10 +1378,16 @@ export function transcribeAudioSamplesToGuitarTab(
   }> = [];
 
   const arpeggioWindowSec = Math.max(0.75, Math.min(4.0, barSec));
+  let prevAcceptedMeta: {
+    attackPeakRms: number;
+    midiNotes: number[];
+    timeSec: number;
+  } | null = null;
 
-  for (let i = 0; i < limitedOnsets.length; i++) {
-    const startSec = limitedOnsets[i];
-    const nextSec = i + 1 < limitedOnsets.length ? limitedOnsets[i + 1] : totalSec;
+  for (let i = 0; i < selectedCandidates.length; i++) {
+    const cand = selectedCandidates[i];
+    const startSec = cand.timeSec;
+    const nextSec = i + 1 < selectedCandidates.length ? selectedCandidates[i + 1].timeSec : totalSec;
     const soundingSec = estimateSegmentSoundingDurationSec(conditioned, sampleRate, startSec, nextSec);
     const durationSec = Math.max(0.08, Math.min(4.5, soundingSec));
 
@@ -1188,6 +1400,46 @@ export function transcribeAudioSamplesToGuitarTab(
     const midiNotes = analyzeSegmentPitches(seg, sampleRate, profile, resolvedMode);
     if (midiNotes.length === 0) continue;
 
+    // Suppress phantom re-triggers produced by the decaying tail ("cola") of the previous note
+    if (prevAcceptedMeta && rawGroups.length > 0 && !cand.isStartAnchor) {
+      const dt = startSec - prevAcceptedMeta.timeSec;
+      const isSamePitchSet =
+        midiNotes.length <= prevAcceptedMeta.midiNotes.length &&
+        midiNotes.every((m) => prevAcceptedMeta!.midiNotes.includes(m));
+      const isUpperHarmonicTail =
+        midiNotes.length === 1 &&
+        prevAcceptedMeta.midiNotes.some((pm) => {
+          const diff = midiNotes[0] - pm;
+          return diff === 12 || diff === 19 || diff === 24;
+        });
+
+      const weakReattack = cand.rmsJumpRatio < 1.38 && cand.hfJumpRatio < 1.55;
+      const tailSamePitch =
+        isSamePitchSet &&
+        cand.attackPeakRms <= prevAcceptedMeta.attackPeakRms * 0.88 &&
+        weakReattack;
+      const tailHarmonic =
+        isUpperHarmonicTail &&
+        dt <= 0.45 &&
+        cand.attackPeakRms < prevAcceptedMeta.attackPeakRms * 0.48 &&
+        cand.rmsJumpRatio < 1.45 &&
+        cand.hfJumpRatio < 1.55;
+      const tailBlip =
+        dt <= 0.14 &&
+        cand.attackPeakRms < prevAcceptedMeta.attackPeakRms * 0.35 &&
+        cand.rmsJumpRatio < 1.35 &&
+        cand.hfJumpRatio < 1.4;
+
+      if (tailSamePitch || tailHarmonic || tailBlip) {
+        const lastGrp = rawGroups[rawGroups.length - 1];
+        lastGrp.durationSec = Math.min(
+          4.5,
+          Math.max(lastGrp.durationSec, startSec - lastGrp.timeSec + durationSec)
+        );
+        continue;
+      }
+    }
+
     const barIdx = Math.floor((startSec + 0.03) / arpeggioWindowSec);
     const chordHint = resolvedMode === 'arpeggio' ? chordByBarIdx.get(barIdx) : undefined;
 
@@ -1197,9 +1449,14 @@ export function transcribeAudioSamplesToGuitarTab(
       midiNotes,
       chordHint
     });
+    prevAcceptedMeta = {
+      attackPeakRms: cand.attackPeakRms,
+      midiNotes,
+      timeSec: startSec
+    };
   }
 
-  if (onsetTimes.length > maxNotes) {
+  if (maxNotes !== null && onsetCandidates.length > maxNotes) {
     warnings.push(`Fragmento recortado a los primeros ${maxNotes} ataques para mantener una tablatura legible.`);
   }
 

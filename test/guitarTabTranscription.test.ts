@@ -10,7 +10,7 @@ import {
   normalizeGeminiGuitarTabResponse,
   transcribeAudioSamplesToGuitarTab
 } from '../src/lib/music/guitarTabTranscriber';
-import { parseCompactTabLine } from '../src/lib/music/tabNotation';
+import { computeTabVectorLayout, parseCompactTabLine } from '../src/lib/music/tabNotation';
 import { requestServerGuitarTabTranscription } from '../src/lib/audio/serverAudioClient';
 import { prepareGeminiInteractionAudioContent, type GeminiFilesClientLike } from '../src/lib/server/geminiAudio';
 
@@ -233,6 +233,118 @@ describe('Guitar Solo & Arpeggio DSP Transcriber', () => {
     ]);
     const estimated = estimateBpmFromAudioSamples(pulseSamples, sr);
     assert.ok(estimated !== null && estimated >= 90 && estimated <= 110, `Expected ~100 BPM, got ${estimated}`);
+  });
+
+  it('transcribes fragments with more than 48 attacks completely and wraps layout into multiple systems', () => {
+    const sr = 22050;
+    const scale = [64, 66, 67, 69, 71, 69, 67, 66];
+    const sixtyFourMidis = Array.from({ length: 64 }, (_, i) => scale[i % scale.length]);
+    const longPcm = concatSegments(
+      sixtyFourMidis.map((m) => synthPluckedNote(m, 0.24, sr)),
+      Math.floor(0.03 * sr)
+    );
+
+    const res = transcribeAudioSamplesToGuitarTab(longPcm, sr, {
+      mode: 'solo',
+      sourceKind: 'stem',
+      tuning: 'Estándar (EADGBE)',
+      tempo: 110,
+      title: 'Intro Completa'
+    });
+
+    assert.equal(res.events.length, 64, `Expected all 64 attacks, got ${res.events.length}`);
+    assert.ok(
+      !res.warnings.some((w) => w.toLowerCase().includes('recortado')),
+      `Unexpected truncation warning: ${res.warnings.join('; ')}`
+    );
+
+    // Narrow and desktop container widths must wrap cleanly into multiple systems without overflowing
+    const narrowLayout = computeTabVectorLayout(res.tabBlock, { maxWidth: 420 });
+    assert.ok(narrowLayout.systems.length >= 4, 'Expected narrow container to wrap into 4+ lines');
+    assert.ok(narrowLayout.totalWidth <= 420, `Expected totalWidth <= 420, got ${narrowLayout.totalWidth}`);
+
+    const desktopLayout = computeTabVectorLayout(res.tabBlock, { maxWidth: 780 });
+    assert.ok(desktopLayout.systems.length >= 2, 'Expected 64 notes to wrap across multiple lines on desktop');
+    assert.ok(desktopLayout.totalWidth <= 780, `Expected totalWidth <= 780, got ${desktopLayout.totalWidth}`);
+  });
+
+  it('does not generate phantom notes from slow decaying tails with beating/modulation', () => {
+    const sr = 22050;
+    const durationSec = 1.6;
+    const len = Math.floor(durationSec * sr);
+    const tailPcm = new Float32Array(len);
+    const freq = 440 * Math.pow(2, (57 - 69) / 12); // A3
+    for (let i = 0; i < len; i++) {
+      const t = i / sr;
+      const attack = Math.min(1, t / 0.008);
+      // Slow natural acoustic decay + mild harmonic beating (~6 Hz) mimicking ringing strings
+      const decay = Math.exp(-t * 1.6);
+      const beating = 1 + 0.14 * Math.sin(2 * Math.PI * 6 * t);
+      const wave =
+        0.65 * Math.sin(2 * Math.PI * freq * t) +
+        0.24 * Math.sin(2 * Math.PI * freq * 2 * t) +
+        0.12 * Math.sin(2 * Math.PI * freq * 3 * t);
+      tailPcm[i] = 0.65 * attack * decay * beating * wave;
+    }
+
+    const res = transcribeAudioSamplesToGuitarTab(tailPcm, sr, {
+      mode: 'solo',
+      sourceKind: 'stem',
+      tempo: 96,
+      title: 'Cola Larga'
+    });
+
+    assert.equal(res.events.length, 1, `Expected 1 sustained note without phantom tail notes, got ${res.events.length}`);
+  });
+
+  it('detects genuine overlapping arpeggio plucks while skipping a dying tail remnant at t=0', () => {
+    const sr = 22050;
+    const totalLen = Math.floor(2.0 * sr);
+    const mixed = new Float32Array(totalLen);
+
+    const addNoteAt = (midi: number, offsetSec: number, durSec: number, amp: number) => {
+      const seg = synthPluckedNote(midi, durSec, sr, amp);
+      const start = Math.floor(offsetSec * sr);
+      for (let i = 0; i < seg.length && start + i < totalLen; i++) {
+        mixed[start + i] += seg[i];
+      }
+    };
+
+    // Ringing bass A2 starting at 0s, overlapping with E3, A3, C4 plucked while A2 is still ringing
+    addNoteAt(45, 0.0, 1.8, 0.65);
+    addNoteAt(52, 0.35, 1.4, 0.55);
+    addNoteAt(57, 0.70, 1.1, 0.55);
+    addNoteAt(60, 1.05, 0.85, 0.55);
+
+    const arpRes = transcribeAudioSamplesToGuitarTab(mixed, sr, {
+      mode: 'arpeggio',
+      sourceKind: 'stem',
+      tempo: 100,
+      title: 'Arpegio Solapado'
+    });
+    assert.ok(arpRes.events.length >= 4, `Expected all 4 overlapping arpeggio notes, got ${arpRes.events.length}`);
+
+    // Fragment starting mid-tail of a previous note followed by 3 clean real notes
+    const remnantLen = Math.floor(0.28 * sr);
+    const remnant = new Float32Array(remnantLen);
+    const fRem = 440 * Math.pow(2, (52 - 69) / 12);
+    for (let i = 0; i < remnantLen; i++) {
+      const t = i / sr;
+      remnant[i] = 0.24 * Math.exp(-t * 14) * Math.sin(2 * Math.PI * fRem * t);
+    }
+    const afterRemnant = concatSegments([
+      remnant,
+      synthPluckedNote(64, 0.32, sr, 0.65),
+      synthPluckedNote(64, 0.32, sr, 0.65), // genuine repeated same-pitch pluck!
+      synthPluckedNote(67, 0.35, sr, 0.65)
+    ]);
+    const remRes = transcribeAudioSamplesToGuitarTab(afterRemnant, sr, {
+      mode: 'solo',
+      sourceKind: 'stem',
+      tempo: 110,
+      title: 'Sin Cola Inicial'
+    });
+    assert.equal(remRes.events.length, 3, `Expected 3 real notes (skipping dying tail remnant and keeping same-pitch re-pluck), got ${remRes.events.length}`);
   });
 });
 

@@ -145,7 +145,42 @@ export const TabDiagramBlock: React.FC<TabDiagramBlockProps> = ({
   className = ''
 }) => {
   const isInline = compact || tab.sourceFormat === 'inline';
-  const effectiveMaxWidth = maxWidth ?? (isInline ? 280 : 640);
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const [measuredWidth, setMeasuredWidth] = useState<number>(0);
+
+  useEffect(() => {
+    if (isInline || maxWidth !== undefined) return;
+    const el = containerRef.current;
+    if (!el) return;
+
+    const updateWidth = () => {
+      const next = Math.floor(el.clientWidth);
+      if (next > 0) {
+        setMeasuredWidth((prev) => (Math.abs(prev - next) >= 2 ? next : prev));
+      }
+    };
+
+    updateWidth();
+
+    if (typeof ResizeObserver === 'undefined') {
+      window.addEventListener('resize', updateWidth);
+      return () => window.removeEventListener('resize', updateWidth);
+    }
+
+    const observer = new ResizeObserver((entries) => {
+      for (const entry of entries) {
+        const next = Math.floor(entry.contentRect.width);
+        if (next > 0) {
+          setMeasuredWidth((prev) => (Math.abs(prev - next) >= 2 ? next : prev));
+        }
+      }
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [isInline, maxWidth]);
+
+  const effectiveMaxWidth =
+    maxWidth ?? (isInline ? 280 : measuredWidth > 0 ? Math.max(260, measuredWidth - 2) : 640);
   const effectiveTempo = tab.tempo ?? tempo;
   const effectiveTimeSig = tab.timeSignature ?? timeSignature;
 
@@ -530,7 +565,7 @@ export const TabDiagramBlock: React.FC<TabDiagramBlockProps> = ({
         </div>
       </div>
 
-      <div className="overflow-x-auto pb-0.5">{renderSvg()}</div>
+      <div ref={containerRef} className="overflow-x-auto pb-0.5">{renderSvg()}</div>
     </div>
   );
 };

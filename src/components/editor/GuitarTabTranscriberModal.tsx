@@ -458,8 +458,7 @@ export const GuitarTabTranscriberModal: React.FC<GuitarTabTranscriberModalProps>
           keyHint: keySignature,
           title: safeTitle,
           startSec: effectiveStart,
-          endSec: effectiveEnd,
-          maxNotes: 48
+          endSec: effectiveEnd
         });
         applyTranscriptionResult(localRes);
         return;
@@ -511,8 +510,7 @@ export const GuitarTabTranscriberModal: React.FC<GuitarTabTranscriberModalProps>
             keyHint: keySignature,
             title: safeTitle,
             startSec: effectiveStart,
-            endSec: effectiveEnd,
-            maxNotes: 48
+            endSec: effectiveEnd
           });
           fallbackRes.warnings.unshift(`${serverErr} Resultado generado automáticamente con DSP Local.`);
           applyTranscriptionResult(fallbackRes);
@@ -1054,7 +1052,6 @@ export const GuitarTabTranscriberModal: React.FC<GuitarTabTranscriberModalProps>
                   tab={editedTabBlock}
                   tempo={fragmentTempo}
                   timeSignature={fragmentTimeSig}
-                  maxWidth={780}
                 />
 
                 <TabRhythmControls
