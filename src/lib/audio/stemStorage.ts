@@ -3,19 +3,46 @@ import { IndexedDbStore } from '../../services/indexedDbStore';
 import { decodeAudioBuffer } from './tempo';
 import { extractMonoChannelData } from './bufferUtils';
 
-export const STEM_NAMES: readonly StemName[] = ['vocals', 'bass', 'drums', 'other'] as const;
+export const CORE_STEM_NAMES: readonly StemName[] = ['vocals', 'bass', 'drums', 'other'] as const;
+
+export const STEM_NAMES: readonly StemName[] = [
+  'vocals',
+  'bass',
+  'drums',
+  'other',
+  'guitar',
+  'piano'
+] as const;
 
 export const STEM_LABELS_ES: Record<StemName, string> = {
   vocals: 'Voz',
   bass: 'Bajo',
   drums: 'Batería',
-  other: 'Resto / Armonía'
+  other: 'Resto / Armonía',
+  guitar: 'Guitarra',
+  piano: 'Piano / Teclados'
 };
 
 export const STEM_MODEL_CACHE_NAME = 'cancionero-stem-models-v1';
 
 /** Standard Demucs 4-stem output tensor order along axis 1. */
 export const DEMUCS_OUTPUT_ORDER: readonly StemName[] = ['drums', 'bass', 'other', 'vocals'] as const;
+
+/** Standard HTDemucs 6-stem output tensor order along axis 1 (`htdemucs_6s`). */
+export const DEMUCS_6S_OUTPUT_ORDER: readonly StemName[] = [
+  'drums',
+  'bass',
+  'other',
+  'vocals',
+  'guitar',
+  'piano'
+] as const;
+
+/** Verified public ONNX mirrors for `htdemucs_6s` (downloaded on demand into Cache Storage). */
+export const HTDEMUCS_6S_MODEL_URLS = [
+  'https://huggingface.co/Acapellas/htdemucs-6s-onnx/resolve/main/htdemucs_6s.onnx',
+  'https://huggingface.co/StemSplitio/htdemucs-6s-onnx/resolve/main/htdemucs_6s.onnx'
+] as const;
 
 export interface StoredStemEntry {
   stem: StemName;
@@ -116,6 +143,31 @@ export async function loadLocalStemRecords(scopeId: string): Promise<Partial<Rec
   );
 
   return out;
+}
+
+/**
+ * Loads a single locally saved stem (e.g. isolated `guitar`) from IndexedDB.
+ */
+export async function loadLocalStemBlob(
+  scopeId: string,
+  stem: StemName
+): Promise<StoredStemEntry | null> {
+  if (!IndexedDbStore.isAvailable()) return null;
+  const storageKey = buildStemStorageKey(scopeId, stem);
+  try {
+    const rec = await IndexedDbStore.getAudioBlob(storageKey);
+    if (!rec?.blob) return null;
+    return {
+      stem,
+      storageKey,
+      blob: rec.blob,
+      mimeType: rec.mimeType,
+      fileName: rec.fileName,
+      createdAt: rec.createdAt
+    };
+  } catch {
+    return null;
+  }
 }
 
 export async function deleteLocalStem(scopeId: string, stem: StemName): Promise<void> {
@@ -329,44 +381,51 @@ export interface RawOnnxTensorLike {
   dims: readonly number[];
 }
 
-export type UnpackedStereoStems = Record<StemName, { left: Float32Array; right: Float32Array }>;
+export type UnpackedStereoStems = Partial<Record<StemName, { left: Float32Array; right: Float32Array }>>;
 
 /**
  * Unpacks ONNX stem separation outputs into stereo `{ left, right }` arrays per stem.
- * Supports:
- *  - Named 4-output models (`drums`, `bass`, `other`, `vocals`)
- *  - Combined Demucs 4D tensor `[1, 4, 2, samples]`
- *  - Combined Demucs 3D tensor `[4, 2, samples]` or mono `[1, 4, samples]`
+ * Supports both 4-stem (`htdemucs`) and 6-stem (`htdemucs_6s`) layouts:
+ *  - Named outputs (`drums`, `bass`, `other`, `vocals`, optional `guitar`, `piano`)
+ *  - Combined Demucs 4D tensor `[batch, 4|6, 2, samples]`
+ *  - Combined Demucs 3D tensor `[4|6, 2, samples]` or mono `[1, 4|6, samples]`
  */
 export function unpackOnnxStemOutput(
   outputs: Record<string, RawOnnxTensorLike>,
   expectedSamples: number
 ): UnpackedStereoStems {
-  const createEmpty = (): UnpackedStereoStems => ({
-    drums: { left: new Float32Array(expectedSamples), right: new Float32Array(expectedSamples) },
-    bass: { left: new Float32Array(expectedSamples), right: new Float32Array(expectedSamples) },
-    other: { left: new Float32Array(expectedSamples), right: new Float32Array(expectedSamples) },
-    vocals: { left: new Float32Array(expectedSamples), right: new Float32Array(expectedSamples) }
-  });
+  const createEmpty = (order: readonly StemName[]): UnpackedStereoStems => {
+    const map: UnpackedStereoStems = {};
+    for (const stem of order) {
+      map[stem] = {
+        left: new Float32Array(expectedSamples),
+        right: new Float32Array(expectedSamples)
+      };
+    }
+    return map;
+  };
 
   const keys = Object.keys(outputs);
   if (keys.length === 0) {
     throw new Error('El modelo ONNX no devolvió ningún tensor de salida.');
   }
 
-  // Case A: 4 separate named outputs matching Demucs stems
+  // Case A: separate named outputs matching 6-stem or 4-stem Demucs
   const lowerMap = new Map(keys.map((k) => [k.toLowerCase(), k]));
-  const hasAllNamed = DEMUCS_OUTPUT_ORDER.every((s) => lowerMap.has(s));
-  if (hasAllNamed) {
-    const out = createEmpty();
-    for (const stem of DEMUCS_OUTPUT_ORDER) {
+  const hasAll6Named = DEMUCS_6S_OUTPUT_ORDER.every((s) => lowerMap.has(s));
+  const hasAll4Named = DEMUCS_OUTPUT_ORDER.every((s) => lowerMap.has(s));
+  if (hasAll6Named || hasAll4Named) {
+    const order = hasAll6Named ? DEMUCS_6S_OUTPUT_ORDER : DEMUCS_OUTPUT_ORDER;
+    const out = createEmpty(order);
+    for (const stem of order) {
       const t = outputs[lowerMap.get(stem)!];
       const d = t.dims;
       const samples = Math.min(expectedSamples, d[d.length - 1] ?? expectedSamples);
-      const isStereo = (d.length >= 2 && d[d.length - 2] === 2);
+      const isStereo = d.length >= 2 && d[d.length - 2] === 2;
+      const dst = out[stem]!;
       for (let i = 0; i < samples; i++) {
-        out[stem].left[i] = t.data[i];
-        out[stem].right[i] = isStereo ? t.data[samples + i] : t.data[i];
+        dst.left[i] = t.data[i];
+        dst.right[i] = isStereo ? t.data[samples + i] : t.data[i];
       }
     }
     return out;
@@ -376,59 +435,70 @@ export function unpackOnnxStemOutput(
   const first = outputs[keys[0]];
   const dims = first.dims;
   const data = first.data;
-  const out = createEmpty();
 
-  // [batch, 4, 2, samples]
+  // [batch, 4|6, 2, samples]
   if (dims.length === 4 && dims[1] >= 4 && dims[2] >= 2) {
+    const stemCount = dims[1] >= 6 ? 6 : 4;
+    const order = stemCount === 6 ? DEMUCS_6S_OUTPUT_ORDER : DEMUCS_OUTPUT_ORDER;
+    const out = createEmpty(order);
     const ch = dims[2];
     const tSamples = dims[3];
     const copyLen = Math.min(expectedSamples, tSamples);
-    for (let sIdx = 0; sIdx < 4; sIdx++) {
-      const stem = DEMUCS_OUTPUT_ORDER[sIdx];
+    for (let sIdx = 0; sIdx < stemCount; sIdx++) {
+      const stem = order[sIdx];
+      const dst = out[stem]!;
       const leftOff = sIdx * ch * tSamples;
       const rightOff = leftOff + tSamples;
       for (let i = 0; i < copyLen; i++) {
-        out[stem].left[i] = data[leftOff + i];
-        out[stem].right[i] = data[rightOff + i];
+        dst.left[i] = data[leftOff + i];
+        dst.right[i] = data[rightOff + i];
       }
     }
     return out;
   }
 
-  // [4, 2, samples]
+  // [4|6, 2, samples]
   if (dims.length === 3 && dims[0] >= 4 && dims[1] >= 2) {
+    const stemCount = dims[0] >= 6 ? 6 : 4;
+    const order = stemCount === 6 ? DEMUCS_6S_OUTPUT_ORDER : DEMUCS_OUTPUT_ORDER;
+    const out = createEmpty(order);
     const ch = dims[1];
     const tSamples = dims[2];
     const copyLen = Math.min(expectedSamples, tSamples);
-    for (let sIdx = 0; sIdx < 4; sIdx++) {
-      const stem = DEMUCS_OUTPUT_ORDER[sIdx];
+    for (let sIdx = 0; sIdx < stemCount; sIdx++) {
+      const stem = order[sIdx];
+      const dst = out[stem]!;
       const leftOff = sIdx * ch * tSamples;
       const rightOff = leftOff + tSamples;
       for (let i = 0; i < copyLen; i++) {
-        out[stem].left[i] = data[leftOff + i];
-        out[stem].right[i] = data[rightOff + i];
+        dst.left[i] = data[leftOff + i];
+        dst.right[i] = data[rightOff + i];
       }
     }
     return out;
   }
 
-  // [1, 4, samples] (mono per stem)
+  // [1, 4|6, samples] (mono per stem)
   if (dims.length === 3 && dims[0] === 1 && dims[1] >= 4) {
+    const stemCount = dims[1] >= 6 ? 6 : 4;
+    const order = stemCount === 6 ? DEMUCS_6S_OUTPUT_ORDER : DEMUCS_OUTPUT_ORDER;
+    const out = createEmpty(order);
     const tSamples = dims[2];
     const copyLen = Math.min(expectedSamples, tSamples);
-    for (let sIdx = 0; sIdx < 4; sIdx++) {
-      const stem = DEMUCS_OUTPUT_ORDER[sIdx];
+    for (let sIdx = 0; sIdx < stemCount; sIdx++) {
+      const stem = order[sIdx];
+      const dst = out[stem]!;
       const off = sIdx * tSamples;
       for (let i = 0; i < copyLen; i++) {
         const v = data[off + i];
-        out[stem].left[i] = v;
-        out[stem].right[i] = v;
+        dst.left[i] = v;
+        dst.right[i] = v;
       }
     }
     return out;
   }
 
   throw new Error(
-    `Forma de salida ONNX no compatible: [${dims.join(', ')}]. Se esperaba [1, 4, 2, muestras], [4, 2, muestras], [1, 4, muestras] o 4 salidas llamadas drums/bass/other/vocals.`
+    `Forma de salida ONNX no compatible: [${dims.join(', ')}]. Se esperaba [1, 4|6, 2, muestras], [4|6, 2, muestras], [1, 4|6, muestras] o salidas nombradas drums/bass/other/vocals(/guitar/piano).`
   );
 }

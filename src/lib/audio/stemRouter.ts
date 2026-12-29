@@ -1,13 +1,15 @@
 import type { SavedMusicalSection } from '../../types/song';
 import { resolveAppUrl } from '../../utils/appUrl';
 
-export type StemName = 'vocals' | 'bass' | 'drums' | 'other';
+export type StemName = 'vocals' | 'bass' | 'drums' | 'other' | 'guitar' | 'piano';
 
 export interface StemBuffers {
   vocals?: Float32Array;
   bass?: Float32Array;
   drums?: Float32Array;
   other?: Float32Array;
+  guitar?: Float32Array;
+  piano?: Float32Array;
 }
 
 export interface StemSeparationAvailability {
@@ -28,8 +30,12 @@ export interface StemRoutingResult {
   mode: 'full_stems' | 'pseudo_mid_side' | 'mix_fallback';
   /** Signal routed for bass pitch / lowestMidi / inversion estimation. */
   bassSignal?: Float32Array;
-  /** Signal routed for clean harmonic HPCP & chord recognition. */
+  /** Signal routed for clean harmonic HPCP & chord recognition (prefers guitar+piano+other). */
   harmonySignal?: Float32Array;
+  /** Dedicated guitar stem signal when available (falls back to other or mix). */
+  guitarSignal?: Float32Array;
+  /** Dedicated piano/keys stem signal when available (falls back to other or mix). */
+  pianoSignal?: Float32Array;
   /** Signal routed for percussive onset / beat tracking. */
   rhythmSignal?: Float32Array;
   /** Signal routed for RMS VAD vocal presence detection. */
@@ -38,8 +44,17 @@ export interface StemRoutingResult {
   notes: string[];
 }
 
+const ALL_STEM_ORDER: readonly StemName[] = [
+  'vocals',
+  'bass',
+  'drums',
+  'other',
+  'guitar',
+  'piano'
+] as const;
+
 /**
- * Checks whether an optional external 4-stem backend (e.g. Demucs via STEM_SEPARATOR_URL)
+ * Checks whether an optional external stem backend (e.g. Demucs via STEM_SEPARATOR_URL)
  * is configured on the server.
  */
 export async function probeStemSeparatorAvailability(
@@ -73,6 +88,35 @@ export async function probeStemSeparatorAvailability(
       reason: err instanceof Error ? err.message : 'Error consultando disponibilidad de stems.'
     };
   }
+}
+
+/**
+ * Sums the available harmonic stems (`guitar`, `piano`, `other`) into a single
+ * clean mono signal (free of vocals, drums, and bass) for chord/key recognition.
+ * Returns the original array directly when only one harmonic stem is present.
+ */
+export function mixHarmonicStems(stems: StemBuffers): Float32Array | undefined {
+  const candidates: Float32Array[] = [];
+  if (stems.guitar && stems.guitar.length > 0) candidates.push(stems.guitar);
+  if (stems.piano && stems.piano.length > 0) candidates.push(stems.piano);
+  if (stems.other && stems.other.length > 0) candidates.push(stems.other);
+
+  if (candidates.length === 0) return undefined;
+  if (candidates.length === 1) return candidates[0];
+
+  const maxLen = candidates.reduce((m, arr) => Math.max(m, arr.length), 0);
+  const out = new Float32Array(maxLen);
+  const scale = 1 / Math.sqrt(candidates.length);
+  for (let i = 0; i < maxLen; i++) {
+    let sum = 0;
+    for (let k = 0; k < candidates.length; k++) {
+      const arr = candidates[k];
+      if (i < arr.length) sum += arr[i];
+    }
+    const v = sum * scale;
+    out[i] = v > 1 ? 1 : v < -1 ? -1 : v;
+  }
+  return out;
 }
 
 /**
@@ -192,16 +236,18 @@ export function extractStereoMidSidePseudoStems(
 
 /**
  * Routes each downstream MIR analysis task to the cleanest available stem:
- * - `bass`   -> bass pitch / lowestMidi / inversion filter
- * - `other`  -> clean harmonic HPCP & chord recognition
- * - `drums`  -> onset strength & beat tracking
- * - `vocals` -> RMS VAD section `isVocal` detection
+ * - `bass`                  -> bass pitch / lowestMidi / inversion filter
+ * - `guitar+piano+other`    -> clean harmonic HPCP & chord recognition (BTC-170 / Viterbi)
+ * - `guitar`                -> solo/arpeggio tab transcription (falls back to `other` or mix)
+ * - `piano`                 -> dedicated keyboard reference signal
+ * - `drums`                 -> onset strength & beat tracking
+ * - `vocals`                -> RMS VAD section `isVocal` detection
  */
 export function routeAnalysisByStems(
   stems: StemBuffers,
   options?: { mixFallback?: Float32Array; isPseudoSeparation?: boolean }
 ): StemRoutingResult {
-  const availableStems: StemName[] = (['vocals', 'bass', 'drums', 'other'] as StemName[]).filter(
+  const availableStems: StemName[] = ALL_STEM_ORDER.filter(
     (name) => Boolean(stems[name] && stems[name]!.length > 0)
   );
   const mix = options?.mixFallback;
@@ -212,6 +258,8 @@ export function routeAnalysisByStems(
       mode: 'mix_fallback',
       bassSignal: mix,
       harmonySignal: mix,
+      guitarSignal: mix,
+      pianoSignal: mix,
       rhythmSignal: mix,
       vocalSignal: mix,
       availableStems: [],
@@ -223,13 +271,29 @@ export function routeAnalysisByStems(
     ? 'pseudo_mid_side'
     : 'full_stems';
 
+  const mixedHarmony = mixHarmonicStems(stems);
   const bassSignal = stems.bass ?? mix;
-  const harmonySignal = stems.other ?? mix;
+  const harmonySignal = mixedHarmony ?? mix;
+  const guitarSignal = stems.guitar ?? stems.other ?? mix;
+  const pianoSignal = stems.piano ?? stems.other ?? mix;
   const rhythmSignal = stems.drums ?? mix;
   const vocalSignal = stems.vocals ?? mix;
 
   if (stems.bass) notes.push('Bajo (lowestMidi/inversiones) enrutado al stem `bass`.');
-  if (stems.other) notes.push('HPCP/acordes enrutados al stem `other` (sin voz ni batería).');
+  if (stems.guitar || stems.piano) {
+    const harmonicParts = [
+      stems.guitar ? 'guitar' : null,
+      stems.piano ? 'piano' : null,
+      stems.other ? 'other' : null
+    ]
+      .filter(Boolean)
+      .join(' + ');
+    notes.push(`Armonía/acordes (HPCP y BTC-170) enrutados a ${harmonicParts}.`);
+  } else if (stems.other) {
+    notes.push('HPCP/acordes enrutados al stem `other` (sin voz ni batería).');
+  }
+  if (stems.guitar) notes.push('Transcripción de solos/arpegios lista con stem `guitar` aislado.');
+  if (stems.piano) notes.push('Stem `piano` disponible como referencia armónica adicional.');
   if (stems.drums) notes.push('Onsets/beats enrutados al stem `drums`.');
   if (stems.vocals) notes.push('VAD de secciones (`isVocal`) enrutado al stem `vocals`.');
 
@@ -237,6 +301,8 @@ export function routeAnalysisByStems(
     mode,
     bassSignal,
     harmonySignal,
+    guitarSignal,
+    pianoSignal,
     rhythmSignal,
     vocalSignal,
     availableStems,

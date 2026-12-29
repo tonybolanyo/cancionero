@@ -38,8 +38,10 @@ export interface LocalStemSeparationOptions {
 export interface LocalStemSeparationResult {
   device: StemSeparationDevice;
   sampleRate: number;
-  blobs: Record<StemName, Blob>;
-  mono: Record<StemName, Float32Array>;
+  stemCount: 4 | 6;
+  stemNames: StemName[];
+  blobs: Partial<Record<StemName, Blob>>;
+  mono: Partial<Record<StemName, Float32Array>>;
 }
 
 interface PendingStemRequest {
@@ -305,13 +307,14 @@ export class StemSeparationService {
       throw new Error('Respuesta inesperada del worker de separación.');
     }
 
-    const { stems, sampleRate, device } = res.result;
-    const names: StemName[] = ['vocals', 'bass', 'drums', 'other'];
-    const blobs = {} as Record<StemName, Blob>;
-    const mono = {} as Record<StemName, Float32Array>;
+    const { stems, sampleRate, device, stemCount } = res.result;
+    const stemNames = Object.keys(stems) as StemName[];
+    const blobs: Partial<Record<StemName, Blob>> = {};
+    const mono: Partial<Record<StemName, Float32Array>> = {};
 
-    for (const stem of names) {
+    for (const stem of stemNames) {
       const pair = stems[stem];
+      if (!pair) continue;
       blobs[stem] = encodeAudioToWavBlob(pair.left, pair.right, sampleRate);
       const m = new Float32Array(pair.left.length);
       for (let i = 0; i < pair.left.length; i++) {
@@ -320,6 +323,6 @@ export class StemSeparationService {
       mono[stem] = m;
     }
 
-    return { device, sampleRate, blobs, mono };
+    return { device, sampleRate, stemCount, stemNames, blobs, mono };
   }
 }

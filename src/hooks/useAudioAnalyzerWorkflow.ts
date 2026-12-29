@@ -150,6 +150,11 @@ export function useAudioAnalyzerWorkflow({
   const playerRef = useRef<PitchShiftPlayer | null>(null);
   const ownedObjectUrlRef = useRef<string | null>(null);
   const analysisAbortRef = useRef<AbortController | null>(null);
+  const lastHarmonyStemRef = useRef<{
+    mono: Float32Array;
+    sampleRate: number;
+    label: string;
+  } | null>(null);
 
   const revokeOwnedObjectUrl = () => {
     if (ownedObjectUrlRef.current && ownedObjectUrlRef.current.startsWith('blob:')) {
@@ -203,6 +208,10 @@ export function useAudioAnalyzerWorkflow({
   const [neuralChordStatus, setNeuralChordStatus] = useState<string>('');
   const [neuralChordError, setNeuralChordError] = useState<string | null>(null);
   const [neuralChordCached, setNeuralChordCached] = useState<boolean>(false);
+
+  useEffect(() => {
+    lastHarmonyStemRef.current = null;
+  }, [decodedAudioBuffer]);
 
   useEffect(() => {
     let active = true;
@@ -584,9 +593,29 @@ export function useAudioAnalyzerWorkflow({
       }
     }
 
-    const harmonyBuf = stems.other
-      ? createAudioBufferFromMono(stems.other, sampleRate)
-      : decodedAudioBuffer;
+    const harmonySource = routing.harmonySignal ?? stems.other;
+    const hasIsolatedHarmony = Boolean(stems.guitar || stems.piano || stems.other);
+    if (hasIsolatedHarmony && harmonySource && harmonySource.length > 0) {
+      const label = [
+        stems.guitar ? 'guitarra' : null,
+        stems.piano ? 'piano' : null,
+        stems.other ? 'other' : null
+      ]
+        .filter(Boolean)
+        .join(' + ');
+      lastHarmonyStemRef.current = {
+        mono: harmonySource,
+        sampleRate,
+        label
+      };
+    } else {
+      lastHarmonyStemRef.current = null;
+    }
+
+    const harmonyBuf =
+      hasIsolatedHarmony && harmonySource && harmonySource.length > 0
+        ? createAudioBufferFromMono(harmonySource, sampleRate)
+        : decodedAudioBuffer;
     if (harmonyBuf) {
       await analyzeKey(harmonyBuf, nextBeats, {
         tempo: resolvedTempo,
@@ -770,8 +799,10 @@ export function useAudioAnalyzerWorkflow({
     setNeuralChordStatus('Preparando inferencia neuronal BTC-170…');
 
     try {
-      const mono = extractMonoChannelData(decodedAudioBuffer);
-      const res = await runNeuralChordOnnxInference(mono, decodedAudioBuffer.sampleRate, {
+      const stemHarmony = lastHarmonyStemRef.current;
+      const mono = stemHarmony ? stemHarmony.mono : extractMonoChannelData(decodedAudioBuffer);
+      const sampleRate = stemHarmony ? stemHarmony.sampleRate : decodedAudioBuffer.sampleRate;
+      const res = await runNeuralChordOnnxInference(mono, sampleRate, {
         onProgress: (evt) => setNeuralChordStatus(evt.message)
       });
 
@@ -825,8 +856,9 @@ export function useAudioAnalyzerWorkflow({
       pushTimelineUndo();
       setEditedChords(mappedChords);
       setNeuralChordCached(true);
+      const stemHint = lastHarmonyStemRef.current ? ` · ${lastHarmonyStemRef.current.label}` : '';
       setNeuralChordStatus(
-        `${mappedChords.length} acordes (${res.device === 'webgpu' ? 'WebGPU' : 'WASM'})`
+        `${mappedChords.length} acordes (${res.device === 'webgpu' ? 'WebGPU' : 'WASM'}${stemHint})`
       );
     } catch (err) {
       setNeuralChordError(

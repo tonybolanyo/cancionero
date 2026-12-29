@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import type { StemBuffers, StemName } from '../../lib/audio/stemRouter';
 import {
+  HTDEMUCS_6S_MODEL_URLS,
   STEM_LABELS_ES,
   STEM_NAMES,
   clearLocalStems,
@@ -38,8 +39,7 @@ export interface AnalyzerStemsPanelProps {
   isAnalyzing?: boolean;
 }
 
-const DEFAULT_MODEL_PLACEHOLDER =
-  'https://huggingface.co/<usuario>/<modelo-demucs-onnx>/resolve/main/htdemucs.onnx';
+const DEFAULT_MODEL_PLACEHOLDER = HTDEMUCS_6S_MODEL_URLS[0];
 
 export const AnalyzerStemsPanel: React.FC<AnalyzerStemsPanelProps> = ({
   scopeId,
@@ -218,8 +218,10 @@ export const AnalyzerStemsPanel: React.FC<AnalyzerStemsPanelProps> = ({
       );
 
       const savedMap: Partial<Record<StemName, StoredStemEntry>> = {};
-      for (const stem of STEM_NAMES) {
-        savedMap[stem] = await saveLocalStemBlob(scopeId, stem, result.blobs[stem], {
+      for (const stem of result.stemNames) {
+        const blob = result.blobs[stem];
+        if (!blob) continue;
+        savedMap[stem] = await saveLocalStemBlob(scopeId, stem, blob, {
           mimeType: 'audio/wav',
           fileName: `${stem}.wav`
         });
@@ -230,7 +232,7 @@ export const AnalyzerStemsPanel: React.FC<AnalyzerStemsPanelProps> = ({
         setIsModelCached(true);
       }
       setNotice(
-        `4 stems separados localmente con ${result.device.toUpperCase()} y guardados en IndexedDB.`
+        `${result.stemCount} stems separados localmente con ${result.device.toUpperCase()} y guardados en IndexedDB.`
       );
     } catch (err) {
       if (err instanceof Error && err.name === 'AbortError') {
@@ -262,7 +264,18 @@ export const AnalyzerStemsPanel: React.FC<AnalyzerStemsPanelProps> = ({
       await onAnalyzeWithStems(decoded.buffers, decoded.sampleRate);
       const used: string[] = [];
       if (decoded.buffers.drums) used.push('batería → pulsos');
-      if (decoded.buffers.other) used.push('armonía → acordes');
+      if (decoded.buffers.guitar || decoded.buffers.piano) {
+        const parts = [
+          decoded.buffers.guitar ? 'guitarra' : null,
+          decoded.buffers.piano ? 'piano' : null,
+          decoded.buffers.other ? 'other' : null
+        ]
+          .filter(Boolean)
+          .join('+');
+        used.push(`${parts} → acordes/BTC-170`);
+      } else if (decoded.buffers.other) {
+        used.push('armonía → acordes');
+      }
       if (decoded.buffers.vocals) used.push('voz → secciones');
       setNotice(`Reanálisis completado usando stems locales (${used.join(', ') || 'disponibles'}).`);
     } catch (err) {
@@ -436,6 +449,23 @@ export const AnalyzerStemsPanel: React.FC<AnalyzerStemsPanelProps> = ({
             </div>
           ) : (
             <div className="space-y-1.5">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-[10px] text-[var(--text-muted)]">Presets:</span>
+                <button
+                  type="button"
+                  onClick={() => setModelUrl(HTDEMUCS_6S_MODEL_URLS[0])}
+                  className="px-2 py-0.5 rounded border border-[var(--accent-border)] bg-[var(--accent-subtle)] text-[var(--accent-primary)] text-[10px] font-semibold cursor-pointer hover:opacity-90"
+                >
+                  HTDemucs 6 stems (guitarra + piano)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setModelUrl(HTDEMUCS_6S_MODEL_URLS[1])}
+                  className="px-2 py-0.5 rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] text-[10px] cursor-pointer hover:text-[var(--text-primary)]"
+                >
+                  Mirror alternativo
+                </button>
+              </div>
               <input
                 type="url"
                 value={modelUrl}
@@ -447,7 +477,7 @@ export const AnalyzerStemsPanel: React.FC<AnalyzerStemsPanelProps> = ({
                 <span>
                   {isModelCached
                     ? 'Modelo guardado en caché local del navegador (sin red en próximas ejecuciones).'
-                    : 'Compatible con modelos Demucs-ONNX de 4 pistas ([1, 4, 2, muestras] o salidas drums/bass/other/vocals).'}
+                    : 'Compatible con Demucs-ONNX de 4 o 6 pistas (`htdemucs` y `htdemucs_6s` con guitarra y piano).'}
                 </span>
                 {isModelCached && (
                   <button
@@ -498,7 +528,7 @@ export const AnalyzerStemsPanel: React.FC<AnalyzerStemsPanelProps> = ({
               ) : (
                 <Layers className="w-3.5 h-3.5" />
               )}
-              <span>{isSeparating ? 'Separando…' : 'Separar en 4 stems'}</span>
+              <span>{isSeparating ? 'Separando…' : 'Separar stems (4/6)'}</span>
             </button>
 
             {isSeparating && (
@@ -518,7 +548,7 @@ export const AnalyzerStemsPanel: React.FC<AnalyzerStemsPanelProps> = ({
       {activeStemCount > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
           <span className="text-[var(--text-secondary)] font-mono">
-            {activeStemCount}/4 stems listos en IndexedDB
+            {activeStemCount}/{STEM_NAMES.length} stems listos en IndexedDB
           </span>
           <div className="flex flex-wrap items-center gap-2">
             {onAnalyzeWithStems && (

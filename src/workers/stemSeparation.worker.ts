@@ -1,5 +1,4 @@
 import {
-  DEMUCS_OUTPUT_ORDER,
   STEM_MODEL_CACHE_NAME,
   buildStemChunkPlan,
   createTriangularWindow,
@@ -83,7 +82,8 @@ export interface StemWorkerSuccessResponse {
   result?: {
     device: StemSeparationDevice;
     sampleRate: number;
-    stems: Record<StemName, { left: Float32Array; right: Float32Array }>;
+    stemCount: 4 | 6;
+    stems: Partial<Record<StemName, { left: Float32Array; right: Float32Array }>>;
   };
 }
 
@@ -415,12 +415,8 @@ self.addEventListener('message', async (event: MessageEvent<StemSeparationWorker
       const chunks = buildStemChunkPlan(totalSamples, chunkSamples, overlapSamples);
       const win = createTriangularWindow(chunkSamples);
 
-      const acc: Record<StemName, { left: Float32Array; right: Float32Array }> = {
-        drums: { left: new Float32Array(totalSamples), right: new Float32Array(totalSamples) },
-        bass: { left: new Float32Array(totalSamples), right: new Float32Array(totalSamples) },
-        other: { left: new Float32Array(totalSamples), right: new Float32Array(totalSamples) },
-        vocals: { left: new Float32Array(totalSamples), right: new Float32Array(totalSamples) }
-      };
+      const acc: Partial<Record<StemName, { left: Float32Array; right: Float32Array }>> = {};
+      let detectedStems: StemName[] = [];
       const weightSum = new Float32Array(totalSamples);
       const chunkBuf = new Float32Array(2 * chunkSamples);
 
@@ -433,7 +429,7 @@ self.addEventListener('message', async (event: MessageEvent<StemSeparationWorker
           chunkBuf[chunkSamples + i] = resRight[srcIdx];
         }
 
-        const pct = Math.round(((cIdx) / Math.max(1, chunks.length)) * 100);
+        const pct = Math.round((cIdx / Math.max(1, chunks.length)) * 100);
         emitProgress(
           req.id,
           'separating',
@@ -454,46 +450,57 @@ self.addEventListener('message', async (event: MessageEvent<StemSeparationWorker
         }
 
         const unpacked = unpackOnnxStemOutput(normalizedOutputs, chunkSamples);
+        const chunkStems = Object.keys(unpacked) as StemName[];
+        if (detectedStems.length === 0) {
+          detectedStems = chunkStems;
+        }
+        for (const stem of chunkStems) {
+          if (!acc[stem]) {
+            acc[stem] = {
+              left: new Float32Array(totalSamples),
+              right: new Float32Array(totalSamples)
+            };
+          }
+        }
 
         for (let i = 0; i < plan.validLength; i++) {
           const dst = plan.startSample + i;
           const w = win[i];
           weightSum[dst] += w;
-          for (const stem of DEMUCS_OUTPUT_ORDER) {
-            acc[stem].left[dst] += unpacked[stem].left[i] * w;
-            acc[stem].right[dst] += unpacked[stem].right[i] * w;
+          for (const stem of chunkStems) {
+            const u = unpacked[stem];
+            const target = acc[stem];
+            if (!u || !target) continue;
+            target.left[dst] += u.left[i] * w;
+            target.right[dst] += u.right[i] * w;
           }
         }
       }
 
-      emitProgress(req.id, 'packing', 'Empaquetando las 4 pistas separadas…', {
+      const stemCount: 4 | 6 = detectedStems.length >= 6 ? 6 : 4;
+      emitProgress(req.id, 'packing', `Empaquetando las ${detectedStems.length} pistas separadas…`, {
         progress: 98,
         chunksCompleted: chunks.length,
         totalChunks: chunks.length
       });
 
-      const finalStems: Record<StemName, { left: Float32Array; right: Float32Array }> = {
-        drums: { left: new Float32Array(totalSamples), right: new Float32Array(totalSamples) },
-        bass: { left: new Float32Array(totalSamples), right: new Float32Array(totalSamples) },
-        other: { left: new Float32Array(totalSamples), right: new Float32Array(totalSamples) },
-        vocals: { left: new Float32Array(totalSamples), right: new Float32Array(totalSamples) }
-      };
-
+      const finalStems: Partial<Record<StemName, { left: Float32Array; right: Float32Array }>> = {};
       const transferables: Transferable[] = [];
-      for (const stem of DEMUCS_OUTPUT_ORDER) {
-        const outL = finalStems[stem].left;
-        const outR = finalStems[stem].right;
-        const srcL = acc[stem].left;
-        const srcR = acc[stem].right;
+      for (const stem of detectedStems) {
+        const src = acc[stem];
+        if (!src) continue;
+        const outL = new Float32Array(totalSamples);
+        const outR = new Float32Array(totalSamples);
         for (let i = 0; i < totalSamples; i++) {
           const w = weightSum[i] > 1e-6 ? 1 / weightSum[i] : 1;
-          outL[i] = Math.max(-1, Math.min(1, srcL[i] * w));
-          outR[i] = Math.max(-1, Math.min(1, srcR[i] * w));
+          outL[i] = Math.max(-1, Math.min(1, src.left[i] * w));
+          outR[i] = Math.max(-1, Math.min(1, src.right[i] * w));
         }
+        finalStems[stem] = { left: outL, right: outR };
         transferables.push(outL.buffer, outR.buffer);
       }
 
-      emitProgress(req.id, 'done', 'Separación completada en el navegador.', {
+      emitProgress(req.id, 'done', `Separación completada (${detectedStems.length} pistas).`, {
         progress: 100,
         chunksCompleted: chunks.length,
         totalChunks: chunks.length
@@ -506,6 +513,7 @@ self.addEventListener('message', async (event: MessageEvent<StemSeparationWorker
         result: {
           device,
           sampleRate: targetSampleRate,
+          stemCount,
           stems: finalStems
         }
       };

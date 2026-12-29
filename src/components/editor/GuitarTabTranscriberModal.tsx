@@ -36,6 +36,7 @@ import {
 } from '../../lib/music/guitarTabTranscriber';
 import { isBasicPitchModelCached } from '../../lib/audio/basicPitch';
 import { isSwiftF0ModelCached } from '../../lib/audio/swiftF0';
+import { loadLocalStemBlob, type StoredStemEntry } from '../../lib/audio/stemStorage';
 import {
   decodeAudioFileToBuffer,
   extractAudioFragmentSamples,
@@ -126,6 +127,8 @@ export const GuitarTabTranscriberModal: React.FC<GuitarTabTranscriberModalProps>
 
   const [audioOrigin, setAudioOrigin] = useState<'song' | 'upload'>(hasSongAudio ? 'song' : 'upload');
   const [uploadedStemFile, setUploadedStemFile] = useState<File | null>(null);
+  const [isolatedGuitarStem, setIsolatedGuitarStem] = useState<StoredStemEntry | null>(null);
+  const [useIsolatedGuitarStem, setUseIsolatedGuitarStem] = useState<boolean>(false);
   const [decodedBuffer, setDecodedBuffer] = useState<AudioBuffer | null>(null);
   const [decodingError, setDecodingError] = useState<string | null>(null);
   const [isDecoding, setIsDecoding] = useState<boolean>(false);
@@ -242,13 +245,54 @@ export const GuitarTabTranscriberModal: React.FC<GuitarTabTranscriberModalProps>
     return () => stopPreviewPlayback();
   }, [isOpen]);
 
-  // Decode selected source file or URL into AudioBuffer
+  useEffect(() => {
+    if (!isOpen) return;
+    let cancelled = false;
+    const scope = activeTakeId || songAudioFile?.name || 'default';
+    void loadLocalStemBlob(scope, 'guitar').then((entry) => {
+      if (cancelled) return;
+      setIsolatedGuitarStem(entry);
+      if (!entry) setUseIsolatedGuitarStem(false);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, activeTakeId, songAudioFile?.name]);
+
+  // Decode selected source file, isolated guitar stem, or URL into AudioBuffer
   useEffect(() => {
     if (!isOpen) return;
     let cancelled = false;
 
     const loadAudio = async () => {
       setDecodingError(null);
+      if (audioOrigin === 'song' && useIsolatedGuitarStem && isolatedGuitarStem?.blob) {
+        setIsDecoding(true);
+        try {
+          const buf = await decodeAudioFileToBuffer(isolatedGuitarStem.blob);
+          if (cancelled) return;
+          setDecodedBuffer(buf);
+          const hasAb =
+            initialLoopStart !== null &&
+            initialLoopEnd !== null &&
+            initialLoopEnd > initialLoopStart;
+          const nextRange = hasAb
+            ? clampFragmentRange(initialLoopStart!, initialLoopEnd!, buf.duration, MIN_FRAGMENT_DURATION_SEC)
+            : { startSec: 0, endSec: roundToMs(buf.duration) };
+          setStartSec(nextRange.startSec);
+          setEndSec(nextRange.endSec);
+          setCursorSec(nextRange.startSec);
+          setUseFragmentRange(true);
+        } catch (err: any) {
+          if (!cancelled) {
+            setDecodingError(err?.message || 'No se pudo decodificar el stem de guitarra aislado.');
+          }
+        } finally {
+          if (!cancelled) setIsDecoding(false);
+        }
+        return;
+      }
+
       const targetFile = audioOrigin === 'upload' ? uploadedStemFile : songAudioFile;
 
       if (targetFile) {
@@ -318,7 +362,7 @@ export const GuitarTabTranscriberModal: React.FC<GuitarTabTranscriberModalProps>
     return () => {
       cancelled = true;
     };
-  }, [isOpen, audioOrigin, uploadedStemFile, songAudioFile, songAudioUrl]);
+  }, [isOpen, audioOrigin, uploadedStemFile, songAudioFile, songAudioUrl, useIsolatedGuitarStem, isolatedGuitarStem]);
 
   const totalDuration = decodedBuffer ? roundToMs(decodedBuffer.duration) : 0;
   const clampedRange = useMemo(
@@ -781,6 +825,33 @@ export const GuitarTabTranscriberModal: React.FC<GuitarTabTranscriberModalProps>
                       <span className="text-[11px] text-[var(--accent-primary)] shrink-0">Decodificando...</span>
                     )}
                   </div>
+                )}
+                {isolatedGuitarStem && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const next = !useIsolatedGuitarStem;
+                      setUseIsolatedGuitarStem(next);
+                      setSourceKind(next ? 'stem' : 'fragment');
+                    }}
+                    className={`w-full px-2.5 py-1.5 rounded-lg border text-[11px] font-semibold flex items-center justify-between gap-2 cursor-pointer transition-colors ${
+                      useIsolatedGuitarStem
+                        ? 'bg-emerald-500/15 border-emerald-500/50 text-emerald-700 dark:text-emerald-300'
+                        : 'bg-[var(--bg-surface)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:border-emerald-500/40'
+                    }`}
+                  >
+                    <span className="inline-flex items-center gap-1.5 truncate">
+                      <Guitar className="w-3.5 h-3.5 shrink-0" />
+                      <span className="truncate">
+                        {useIsolatedGuitarStem
+                          ? 'Usando stem de guitarra aislado (HTDemucs 6s)'
+                          : 'Usar stem de guitarra aislado disponible'}
+                      </span>
+                    </span>
+                    <span className="text-[10px] font-mono shrink-0">
+                      {useIsolatedGuitarStem ? 'Activo' : 'Activar'}
+                    </span>
+                  </button>
                 )}
               </div>
             ) : (
