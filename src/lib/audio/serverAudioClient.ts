@@ -1,6 +1,7 @@
 import { resolveAppUrl } from '../../utils/appUrl';
 import { getAudioDurationSeconds } from './duration';
 import type { HybridDspPromptHints } from './hybridAlignment';
+import type { GuitarTabDspHints } from './guitarDspHints';
 
 export function buildAudioUploadFormData(file: File, mimeType: string): FormData {
   const formData = new FormData();
@@ -108,6 +109,7 @@ export interface ServerGuitarTabTranscriptionParams {
   titleHint?: string;
   startSec?: number;
   endSec?: number;
+  dspHints?: GuitarTabDspHints | null;
   token?: string | null;
   signal?: AbortSignal;
 }
@@ -132,6 +134,9 @@ export async function requestServerGuitarTabTranscription(
   }
   if (typeof params.endSec === 'number' && Number.isFinite(params.endSec)) {
     formData.append('endSec', params.endSec.toFixed(3));
+  }
+  if (params.dspHints && params.dspHints.steps.length > 0) {
+    formData.append('dspHints', JSON.stringify(params.dspHints));
   }
 
   const headers = buildServerAuthHeaders(params.token);

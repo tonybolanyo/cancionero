@@ -36,6 +36,7 @@ import {
 } from '../../lib/music/guitarTabTranscriber';
 import { isBasicPitchModelCached } from '../../lib/audio/basicPitch';
 import { isSwiftF0ModelCached } from '../../lib/audio/swiftF0';
+import { buildGuitarTabDspHintsFromResult } from '../../lib/audio/guitarDspHints';
 import { loadLocalStemBlob, type StoredStemEntry } from '../../lib/audio/stemStorage';
 import {
   decodeAudioFileToBuffer,
@@ -153,6 +154,7 @@ export const GuitarTabTranscriberModal: React.FC<GuitarTabTranscriberModalProps>
   const [swiftF0Cached, setSwiftF0Cached] = useState<boolean>(false);
   const [transcribeStatus, setTranscribeStatus] = useState<string>('');
   const [localConsent, setLocalConsent] = useState<boolean>(true);
+  const [sendDspHintsToGemini, setSendDspHintsToGemini] = useState<boolean>(true);
   const effectiveConsent = externalConsent !== undefined ? externalConsent : localConsent;
 
   const [customTitle, setCustomTitle] = useState<string>('Solo');
@@ -615,6 +617,47 @@ export const GuitarTabTranscriberModal: React.FC<GuitarTabTranscriberModalProps>
         filename: `${safeTitle.toLowerCase().replace(/\s+/g, '-')}.wav`
       });
 
+      let dspHints = null;
+      if (sendDspHintsToGemini) {
+        if (
+          result &&
+          (result.engine === 'swiftf0_onnx' ||
+            result.engine === 'basic_pitch_onnx' ||
+            result.engine === 'local_dsp') &&
+          (mode === 'auto' || result.mode === mode)
+        ) {
+          dspHints = buildGuitarTabDspHintsFromResult(result);
+          setTranscribeStatus(`Enviando audio y pistas previas (${result.engine}) a Gemini…`);
+        } else {
+          setTranscribeStatus('Preparando pistas acústicas previas (DSP local)…');
+          try {
+            const preRes = transcribeAudioBufferToGuitarTab(decodedBuffer, {
+              mode,
+              sourceKind,
+              tuning,
+              tempo: fragmentTempo,
+              timeSignature: fragmentTimeSig,
+              rhythmQuantize,
+              explicitRhythmMeta,
+              keyHint: keySignature,
+              title: safeTitle,
+              startSec: effectiveStart,
+              endSec: effectiveEnd
+            });
+            dspHints = buildGuitarTabDspHintsFromResult(preRes);
+          } catch {
+            dspHints = null;
+          }
+          setTranscribeStatus(
+            dspHints
+              ? `Enviando audio y ${dspHints.steps.length} pistas previas a Gemini…`
+              : 'Enviando audio a Gemini…'
+          );
+        }
+      } else {
+        setTranscribeStatus('Enviando audio a Gemini…');
+      }
+
       const response = await requestServerGuitarTabTranscription({
         file: sliced.file,
         mimeType: 'audio/wav',
@@ -627,6 +670,7 @@ export const GuitarTabTranscriberModal: React.FC<GuitarTabTranscriberModalProps>
         titleHint: safeTitle,
         startSec: sliced.startSec,
         endSec: sliced.endSec,
+        dspHints,
         token
       });
 
@@ -1044,6 +1088,24 @@ export const GuitarTabTranscriberModal: React.FC<GuitarTabTranscriberModalProps>
                 </div>
               </button>
             </div>
+
+            {engine === 'backend_gemini' && (
+              <label className="flex items-start gap-2 px-2.5 py-2 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[11px] text-[var(--text-secondary)] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={sendDspHintsToGemini}
+                  onChange={(e) => setSendDspHintsToGemini(e.target.checked)}
+                  className="mt-0.5"
+                />
+                <span>
+                  Enviar pistas previas locales (<span className="font-mono">dspHints</span>) para que Gemini refine digitación, ritmo y técnicas
+                  {result &&
+                  (result.engine === 'swiftf0_onnx' || result.engine === 'basic_pitch_onnx')
+                    ? ` (reutilizará ${result.engine === 'swiftf0_onnx' ? 'SwiftF0' : 'Basic Pitch'}).`
+                    : ' (preanálisis rápido DSP local).'}
+                </span>
+              </label>
+            )}
 
             {/* Tempo, Compás & Quantize before transcription */}
             <div className="grid grid-cols-3 gap-1.5 items-center pt-1 border-t border-[var(--border-subtle)]">

@@ -26,6 +26,10 @@ import {
   buildHybridAnchorPromptSummary,
   type HybridDspPromptHints
 } from './src/lib/audio/hybridAlignment';
+import {
+  formatGuitarTabDspHintsForPrompt,
+  sanitizeGuitarTabDspHints
+} from './src/lib/audio/guitarDspHints';
 
 import {
   resolveServerAuthConfig,
@@ -1773,6 +1777,10 @@ Reglas:
       const timeSignature = typeof req.body?.timeSignature === 'string' && req.body.timeSignature.trim() ? req.body.timeSignature.trim() : '4/4';
       const keyHint = typeof req.body?.keyHint === 'string' ? req.body.keyHint.trim() : '';
       const titleHint = typeof req.body?.titleHint === 'string' ? req.body.titleHint.trim() : '';
+      const sanitizedDspHints = sanitizeGuitarTabDspHints(req.body?.dspHints);
+      const dspHintsBlock = sanitizedDspHints
+        ? formatGuitarTabDspHintsForPrompt(sanitizedDspHints)
+        : '';
 
       const ai = new GoogleGenAI({
         apiKey,
@@ -1794,7 +1802,7 @@ Parámetros de referencia de la canción:
 - Tempo aproximado: ${tempo} BPM (${timeSignature})
 ${keyHint ? `- Tonalidad orientativa: ${keyHint}` : ''}
 ${titleHint ? `- Título sugerido: ${titleHint}` : ''}
-
+${dspHintsBlock}
 Convierte lo que toca la guitarra en notación de tablatura exacta de 6 cuerdas (stringIndex 0=cuerda 1 aguda 'e', 1='B', 2='G', 3='D', 4='A', 5=cuerda 6 grave 'E'; trastes 0..24).
 Reglas estrictas:
 - En modo SOLO: transcribe fraseo melódico fiel, posiciones cómodas en el mástil, ligados reales ('h', 'p', '/', '\\', 'b') y vibrato ('~') cuando se perciban.
@@ -1871,6 +1879,7 @@ Reglas estrictas:
         source: 'gemini_ai',
         model,
         transport: preparedAudio.transport,
+        dspHintsUsed: Boolean(sanitizedDspHints),
         transcription: parsed
       });
     } catch (err: any) {
