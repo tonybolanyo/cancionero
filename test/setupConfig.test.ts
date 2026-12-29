@@ -132,12 +132,16 @@ describe('Setup Wizard: validation, sanitization, and persistence', () => {
         stems: {
           separatorUrl: 'https://demucs.example.com/'
         },
+        guitarTranscriber: {
+          url: 'https://fretnet.example.com/',
+          model: 'yourmt3'
+        },
         analyticsDeploy: {
           googleAnalyticsId: 'G-ABC12345',
           deployTarget: 'github-pages',
           basePath: 'cancionero/'
         },
-        completedSteps: ['author', 'invalid-step', 'r2-storage'],
+        completedSteps: ['author', 'invalid-step', 'r2-storage', 'guitar-transcriber'],
         skippedSteps: ['spotify-api', 'nope']
       },
       base,
@@ -154,11 +158,25 @@ describe('Setup Wizard: validation, sanitization, and persistence', () => {
     assert.equal(patched.r2.publicBaseUrl, '');
     assert.equal(patched.r2.defaultVisibility, 'private');
     assert.equal(patched.stems.separatorUrl, 'https://demucs.example.com');
+    assert.equal(patched.guitarTranscriber.url, 'https://fretnet.example.com');
+    assert.equal(patched.guitarTranscriber.model, 'yourmt3');
     assert.equal(patched.analyticsDeploy.googleAnalyticsId, 'G-ABC12345');
     assert.equal(patched.analyticsDeploy.deployTarget, 'github-pages');
     assert.equal(patched.analyticsDeploy.basePath, '/cancionero');
-    assert.deepEqual(patched.completedSteps, ['author', 'r2-storage']);
+    assert.deepEqual(patched.completedSteps, ['author', 'r2-storage', 'guitar-transcriber']);
     assert.deepEqual(patched.skippedSteps, ['spotify-api']);
+
+    const sanitizedInvalid = sanitizeSetupConfigPatch(
+      {
+        guitarTranscriber: {
+          url: 'javascript:alert(1)',
+          model: 'arbitrary-model'
+        }
+      },
+      base
+    );
+    assert.equal(sanitizedInvalid.guitarTranscriber.url, '');
+    assert.equal(sanitizedInvalid.guitarTranscriber.model, 'fretnet');
   });
 
   it('persists and loads setup state atomically in temp directory', () => {
@@ -182,12 +200,15 @@ describe('Setup Wizard: validation, sanitization, and persistence', () => {
       const secretSpotify = 'super-secret-spotify-token';
       const secretGemini = 'super-secret-gemini-key';
       const secretSession = 'super-secret-session-value';
+      const secretGuitar = 'super-secret-guitar-token';
       const status = computeSetupPublicStatus(
         {
           SPOTIFY_CLIENT_ID: 'client-id',
           SPOTIFY_CLIENT_SECRET: secretSpotify,
           GEMINI_API_KEY: secretGemini,
           AUTH_SESSION_SECRET: secretSession,
+          GUITAR_TRANSCRIBER_URL: 'https://fretnet.example.com',
+          GUITAR_TRANSCRIBER_TOKEN: secretGuitar,
           NODE_ENV: 'production'
         },
         dir,
@@ -198,11 +219,13 @@ describe('Setup Wizard: validation, sanitization, and persistence', () => {
       assert.equal(status.features.spotifyApi, true);
       assert.equal(status.features.geminiApi, true);
       assert.equal(status.features.sessionSecret, true);
+      assert.equal(status.features.guitarTranscriber, true);
       assert.equal(status.features.r2Storage, false);
       const serialized = JSON.stringify(status);
       assert.equal(serialized.includes(secretSpotify), false);
       assert.equal(serialized.includes(secretGemini), false);
       assert.equal(serialized.includes(secretSession), false);
+      assert.equal(serialized.includes(secretGuitar), false);
     });
   });
 });
@@ -214,6 +237,8 @@ describe('Setup Wizard: export snippets & progress status', () => {
     cfg.author.email = 'maria@ejemplo.com';
     cfg.r2.bucketName = 'maria-audios';
     cfg.r2.publicBaseUrl = 'https://audio.ejemplo.com';
+    cfg.guitarTranscriber.url = 'https://fretnet.ejemplo.com';
+    cfg.guitarTranscriber.model = 'yourmt3';
     cfg.analyticsDeploy.domain = 'ejemplo.com';
     cfg.analyticsDeploy.basePath = '/canciones';
     cfg.analyticsDeploy.googleAnalyticsId = 'G-TEST9999';
@@ -225,6 +250,9 @@ describe('Setup Wizard: export snippets & progress status', () => {
     assert.ok(envSnippet.includes('SPOTIFY_CLIENT_SECRET=""'));
     assert.ok(envSnippet.includes('AUTH_SESSION_SECRET=""'));
     assert.ok(envSnippet.includes('STEM_SEPARATOR_TOKEN=""'));
+    assert.ok(envSnippet.includes('GUITAR_TRANSCRIBER_URL="https://fretnet.ejemplo.com"'));
+    assert.ok(envSnippet.includes('GUITAR_TRANSCRIBER_MODEL="yourmt3"'));
+    assert.ok(envSnippet.includes('GUITAR_TRANSCRIBER_TOKEN=""'));
 
     const jsonCfg = JSON.parse(buildCancioneroConfigJson(cfg));
     assert.equal(jsonCfg.author.githubUser, 'maria-voz');
@@ -259,6 +287,7 @@ describe('Setup Wizard: export snippets & progress status', () => {
         spotifyApi: true,
         geminiApi: false,
         stemSeparator: false,
+        guitarTranscriber: false,
         analytics: false
       }
     };
@@ -282,6 +311,15 @@ describe('Setup Wizard: export snippets & progress status', () => {
     assert.equal(
       getStepProgressStatus('gemini-ai', cfg, status, { isAuthor: true, isGoogleDriveConnected: false }),
       'optional'
+    );
+    assert.equal(
+      getStepProgressStatus('guitar-transcriber', cfg, status, { isAuthor: true, isGoogleDriveConnected: false }),
+      'optional'
+    );
+    cfg.guitarTranscriber.url = 'https://fretnet.ejemplo.com';
+    assert.equal(
+      getStepProgressStatus('guitar-transcriber', cfg, status, { isAuthor: true, isGoogleDriveConnected: false }),
+      'configured'
     );
   });
 });

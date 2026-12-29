@@ -3,6 +3,7 @@ import path from 'path';
 import type {
   SetupConfigState,
   SetupFeatureReadiness,
+  SetupGuitarTranscriberModel,
   SetupPublicStatus,
   SetupStepId,
   SetupUserSource
@@ -27,6 +28,7 @@ const VALID_STEP_IDS = new Set<SetupStepId>([
   'gemini-ai',
   'ollama-local',
   'stem-separator',
+  'guitar-transcriber',
   'site-features',
   'analytics-deploy',
   'summary'
@@ -74,6 +76,14 @@ export function isValidAuthorEmail(value: unknown): value is string {
   return typeof value === 'string' && EMAIL_REGEX.test(value.trim());
 }
 
+export function normalizeGuitarTranscriberModel(value: unknown): SetupGuitarTranscriberModel {
+  if (typeof value !== 'string') return 'fretnet';
+  const lower = value.trim().toLowerCase();
+  if (lower === 'yourmt3' || lower === 'yourmt3+') return 'yourmt3';
+  if (lower === 'generic') return 'generic';
+  return 'fretnet';
+}
+
 export function createEmptySetupConfig(env: NodeJS.ProcessEnv = process.env): SetupConfigState {
   const envGithubUser = (env.AUTHORIZED_GITHUB_USER || env.VITE_GITHUB_ALLOWED_USER || '')
     .trim()
@@ -109,6 +119,10 @@ export function createEmptySetupConfig(env: NodeJS.ProcessEnv = process.env): Se
     },
     stems: {
       separatorUrl: sanitizeHttpUrl(env.STEM_SEPARATOR_URL || '')
+    },
+    guitarTranscriber: {
+      url: sanitizeHttpUrl(env.GUITAR_TRANSCRIBER_URL || ''),
+      model: normalizeGuitarTranscriberModel(env.GUITAR_TRANSCRIBER_MODEL)
     },
     site: {
       name: 'Cancionero de versos perdidos',
@@ -324,6 +338,10 @@ export function buildEffectiveSetupConfig(
       ...base.stems,
       ...(persisted.stems || {})
     },
+    guitarTranscriber: {
+      ...base.guitarTranscriber,
+      ...(persisted.guitarTranscriber || {})
+    },
     site: {
       ...base.site,
       ...(persisted.site || {}),
@@ -358,6 +376,8 @@ export function sanitizeSetupConfigPatch(
   const rawGemini = input.gemini && typeof input.gemini === 'object' ? input.gemini : {};
   const rawOllama = input.ollama && typeof input.ollama === 'object' ? input.ollama : {};
   const rawStems = input.stems && typeof input.stems === 'object' ? input.stems : {};
+  const rawGuitarTranscriber =
+    input.guitarTranscriber && typeof input.guitarTranscriber === 'object' ? input.guitarTranscriber : {};
   const rawSite = input.site && typeof input.site === 'object' ? input.site : {};
   const rawFeatures = rawSite.features && typeof rawSite.features === 'object' ? rawSite.features : {};
   const rawAD = input.analyticsDeploy && typeof input.analyticsDeploy === 'object' ? input.analyticsDeploy : {};
@@ -428,6 +448,16 @@ export function sanitizeSetupConfigPatch(
     stems: {
       separatorUrl: rawStems.separatorUrl !== undefined ? sanitizeHttpUrl(rawStems.separatorUrl) : current.stems.separatorUrl
     },
+    guitarTranscriber: {
+      url:
+        rawGuitarTranscriber.url !== undefined
+          ? sanitizeHttpUrl(rawGuitarTranscriber.url)
+          : current.guitarTranscriber.url,
+      model:
+        rawGuitarTranscriber.model !== undefined
+          ? normalizeGuitarTranscriberModel(rawGuitarTranscriber.model)
+          : current.guitarTranscriber.model
+    },
     site: {
       name: rawSite.name !== undefined ? sanitizePlainText(rawSite.name, 120) || current.site.name : current.site.name,
       subtitle: rawSite.subtitle !== undefined ? sanitizePlainText(rawSite.subtitle, 180) : current.site.subtitle,
@@ -487,6 +517,7 @@ export function computeSetupPublicStatus(
     spotifyApi: Boolean(env.SPOTIFY_CLIENT_ID?.trim() && env.SPOTIFY_CLIENT_SECRET?.trim()),
     geminiApi: Boolean(env.GEMINI_API_KEY?.trim()),
     stemSeparator: Boolean(sanitizeHttpUrl(env.STEM_SEPARATOR_URL || '')),
+    guitarTranscriber: Boolean(sanitizeHttpUrl(env.GUITAR_TRANSCRIBER_URL || '')),
     analytics: Boolean(
       (env.VITE_GOOGLE_ANALYTICS_ID || env.GOOGLE_ANALYTICS_ID || effective.analyticsDeploy.googleAnalyticsId || '').trim()
     )

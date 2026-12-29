@@ -1,5 +1,6 @@
 import type {
   SetupConfigState,
+  SetupGuitarTranscriberModel,
   SetupPublicStatus,
   SetupStepId
 } from '../types/setup';
@@ -39,6 +40,10 @@ export function buildDefaultClientSetupConfig(): SetupConfigState {
     },
     stems: {
       separatorUrl: ''
+    },
+    guitarTranscriber: {
+      url: '',
+      model: 'fretnet'
     },
     site: {
       name: siteConfig.site.name,
@@ -82,6 +87,7 @@ export function loadLocalSetupConfig(): SetupConfigState {
       gemini: { ...defaults.gemini, ...(parsed.gemini || {}) },
       ollama: { ...defaults.ollama, ...(parsed.ollama || {}) },
       stems: { ...defaults.stems, ...(parsed.stems || {}) },
+      guitarTranscriber: { ...defaults.guitarTranscriber, ...(parsed.guitarTranscriber || {}) },
       site: {
         ...defaults.site,
         ...(parsed.site || {}),
@@ -151,6 +157,7 @@ export async function fetchSetupPublicStatus(): Promise<SetupPublicStatus | null
         spotifyApi: Boolean(data.features?.spotifyApi),
         geminiApi: Boolean(data.features?.geminiApi),
         stemSeparator: Boolean(data.features?.stemSeparator),
+        guitarTranscriber: Boolean(data.features?.guitarTranscriber),
         analytics: Boolean(data.features?.analytics)
       }
     };
@@ -298,6 +305,38 @@ export async function checkStemSeparatorStatus(): Promise<{
   }
 }
 
+export async function checkGuitarTranscriberStatus(): Promise<{
+  available: boolean;
+  configured: boolean;
+  model: SetupGuitarTranscriberModel;
+  supportsFretboard: boolean;
+} | null> {
+  try {
+    const res = await fetch(resolveAppUrl('api/transcribe-guitar-tab/external/status'), {
+      method: 'GET',
+      cache: 'no-store'
+    });
+    if (!res.ok) return null;
+    const data = await res.json();
+    const rawModel = String(data?.model || '').trim().toLowerCase();
+    const model: SetupGuitarTranscriberModel =
+      rawModel.includes('yourmt3') || rawModel.includes('mt3')
+        ? 'yourmt3'
+        : rawModel.includes('fretnet')
+        ? 'fretnet'
+        : 'generic';
+    return {
+      available: Boolean(data?.available),
+      configured: Boolean(data?.configured),
+      model,
+      supportsFretboard:
+        typeof data?.supportsFretboard === 'boolean' ? data.supportsFretboard : model === 'fretnet'
+    };
+  } catch {
+    return null;
+  }
+}
+
 export function buildEnvExportSnippet(config: SetupConfigState): string {
   const ghUser = config.author.githubUser || 'tu_usuario_github';
   const email = config.author.email || 'tu_correo@gmail.com';
@@ -337,7 +376,12 @@ export function buildEnvExportSnippet(config: SetupConfigState): string {
     `STEM_SEPARATOR_URL="${config.stems.separatorUrl || ''}"`,
     'STEM_SEPARATOR_TOKEN=""',
     '',
-    '# 7. Google Analytics 4 (Opcional)',
+    '# 7. Transcriptor externo de guitarra FretNet / YourMT3+ (Opcional)',
+    `GUITAR_TRANSCRIBER_URL="${config.guitarTranscriber.url || ''}"`,
+    `GUITAR_TRANSCRIBER_MODEL="${config.guitarTranscriber.model || 'fretnet'}"`,
+    'GUITAR_TRANSCRIBER_TOKEN=""',
+    '',
+    '# 8. Google Analytics 4 (Opcional)',
     `VITE_GOOGLE_ANALYTICS_ID="${config.analyticsDeploy.googleAnalyticsId || ''}"`,
     `VITE_ANALYTICS_EVENTS_ENABLED=${config.analyticsDeploy.analyticsEventsEnabled ? 'true' : 'false'}`
   ];
@@ -467,6 +511,12 @@ export function getStepProgressStatus(
       return config.completedSteps.includes('ollama-local') ? 'configured' : 'optional';
     case 'stem-separator':
       return status?.features.stemSeparator || config.stems.separatorUrl.trim() || config.completedSteps.includes('stem-separator')
+        ? 'configured'
+        : 'optional';
+    case 'guitar-transcriber':
+      return status?.features.guitarTranscriber ||
+        config.guitarTranscriber.url.trim() ||
+        config.completedSteps.includes('guitar-transcriber')
         ? 'configured'
         : 'optional';
     case 'site-features':

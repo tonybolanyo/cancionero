@@ -16,11 +16,16 @@ import {
   KeyRound,
   Lock
 } from 'lucide-react';
-import type { SetupConfigState, SetupPublicStatus, SetupStepStatus } from '../../types/setup';
+import type {
+  SetupConfigState,
+  SetupGuitarTranscriberModel,
+  SetupPublicStatus,
+  SetupStepStatus
+} from '../../types/setup';
 import type { SetupStepDefinition } from '../../data/setupSteps';
 import type { GoogleAuthUser, GoogleDriveTokenStatus } from '../../types/auth';
 import { listOllamaModels } from '../../services/ollamaLyricsService';
-import { checkStemSeparatorStatus } from '../../services/setupService';
+import { checkGuitarTranscriberStatus, checkStemSeparatorStatus } from '../../services/setupService';
 
 export interface SetupStepPanelProps {
   step: SetupStepDefinition;
@@ -121,6 +126,17 @@ export const SetupStepPanel: React.FC<SetupStepPanelProps> = ({
     error?: string;
   }>({ loading: false });
 
+  const [guitarProbe, setGuitarProbe] = useState<{
+    loading: boolean;
+    result?: {
+      available: boolean;
+      configured: boolean;
+      model: SetupGuitarTranscriberModel;
+      supportsFretboard: boolean;
+    } | null;
+    error?: string;
+  }>({ loading: false });
+
   const [driveAction, setDriveAction] = useState<{
     loading: boolean;
     message?: { type: 'success' | 'error'; text: string };
@@ -131,6 +147,7 @@ export const SetupStepPanel: React.FC<SetupStepPanelProps> = ({
     setCopiedExample(false);
     setOllamaProbe({ loading: false });
     setStemProbe({ loading: false });
+    setGuitarProbe({ loading: false });
     setDriveAction({ loading: false });
   }, [step.id]);
 
@@ -177,6 +194,19 @@ export const SetupStepPanel: React.FC<SetupStepPanelProps> = ({
       setStemProbe({
         loading: false,
         error: 'No se pudo consultar el estado del separador de pistas.'
+      });
+    }
+  };
+
+  const handleCheckGuitarTranscriber = async () => {
+    setGuitarProbe({ loading: true });
+    try {
+      const result = await checkGuitarTranscriberStatus();
+      setGuitarProbe({ loading: false, result });
+    } catch {
+      setGuitarProbe({
+        loading: false,
+        error: 'No se pudo consultar el estado del transcriptor externo de guitarra.'
       });
     }
   };
@@ -897,6 +927,110 @@ export const SetupStepPanel: React.FC<SetupStepPanelProps> = ({
 
               {stemProbe.error && (
                 <span className="text-xs text-red-600 dark:text-red-400">{stemProbe.error}</span>
+              )}
+            </div>
+          </div>
+        );
+
+      case 'guitar-transcriber':
+        return (
+          <div className="space-y-5">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div className="sm:col-span-2">
+                <label htmlFor="setup-guitar-transcriber-url" className={LABEL_CLASS}>
+                  URL del servicio FretNet / YourMT3+ (plantilla .env)
+                </label>
+                <input
+                  id="setup-guitar-transcriber-url"
+                  type="url"
+                  spellCheck={false}
+                  value={config.guitarTranscriber.url}
+                  onChange={(e) =>
+                    onChangeConfig((prev) => ({
+                      ...prev,
+                      guitarTranscriber: {
+                        ...prev.guitarTranscriber,
+                        url: e.target.value.trim()
+                      }
+                    }))
+                  }
+                  placeholder="https://tu-fretnet.ejemplo.com"
+                  className={`${INPUT_CLASS} font-mono`}
+                />
+              </div>
+
+              <div>
+                <label htmlFor="setup-guitar-transcriber-model" className={LABEL_CLASS}>
+                  Motor externo
+                </label>
+                <select
+                  id="setup-guitar-transcriber-model"
+                  value={config.guitarTranscriber.model}
+                  onChange={(e) =>
+                    onChangeConfig((prev) => ({
+                      ...prev,
+                      guitarTranscriber: {
+                        ...prev.guitarTranscriber,
+                        model: e.target.value as SetupGuitarTranscriberModel
+                      }
+                    }))
+                  }
+                  className={INPUT_CLASS}
+                >
+                  <option value="fretnet">FretNet (cuerda y traste nativos)</option>
+                  <option value="yourmt3">YourMT3+ (MIDI polifónico)</option>
+                  <option value="generic">Compatible genérico</option>
+                </select>
+              </div>
+            </div>
+
+            <p className={HINT_CLASS}>
+              Estos valores no sensibles se incluyen al exportar tu plantilla{' '}
+              <code className="font-mono">.env</code>. Si el microservicio requiere token Bearer,
+              defínelo únicamente en el servidor como{' '}
+              <code className="font-mono">GUITAR_TRANSCRIBER_TOKEN</code> (nunca en el navegador ni
+              en JSON).
+            </p>
+
+            <div className="flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                onClick={handleCheckGuitarTranscriber}
+                disabled={guitarProbe.loading}
+                className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-[var(--text-primary)] bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)] hover:border-[var(--accent-primary)] rounded-lg transition-colors cursor-pointer disabled:opacity-50"
+              >
+                {guitarProbe.loading ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <RefreshCw className="w-3.5 h-3.5" />
+                )}
+                <span>Comprobar estado</span>
+              </button>
+
+              {guitarProbe.result && (
+                <span
+                  className={`text-xs ${
+                    guitarProbe.result.configured
+                      ? 'text-emerald-700 dark:text-emerald-400'
+                      : 'text-[var(--text-muted)]'
+                  }`}
+                >
+                  {guitarProbe.result.configured
+                    ? `Backend activo (${guitarProbe.result.model}${
+                        guitarProbe.result.supportsFretboard ? ' · cuerda/traste nativo' : ' · MIDI'
+                      }).`
+                    : 'El servidor no tiene GUITAR_TRANSCRIBER_URL configurado actualmente.'}
+                </span>
+              )}
+
+              {guitarProbe.result === null && !guitarProbe.loading && !guitarProbe.error && (
+                <span className="text-xs text-[var(--text-muted)]">
+                  Sin respuesta de /api/transcribe-guitar-tab/external/status (modo estático o servidor inactivo).
+                </span>
+              )}
+
+              {guitarProbe.error && (
+                <span className="text-xs text-red-600 dark:text-red-400">{guitarProbe.error}</span>
               )}
             </div>
           </div>

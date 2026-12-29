@@ -7,6 +7,7 @@ export type SetupStepId =
   | 'gemini-ai'
   | 'ollama-local'
   | 'stem-separator'
+  | 'guitar-transcriber'
   | 'site-features'
   | 'analytics-deploy'
   | 'summary';
@@ -48,6 +49,13 @@ export interface SetupStemConfig {
   separatorUrl: string;
 }
 
+export type SetupGuitarTranscriberModel = 'fretnet' | 'yourmt3' | 'generic';
+
+export interface SetupGuitarTranscriberConfig {
+  url: string;
+  model: SetupGuitarTranscriberModel;
+}
+
 export interface SetupSiteConfig {
   name: string;
   subtitle: string;
@@ -74,7 +82,8 @@ export interface SetupAnalyticsDeployConfig {
 /**
  * Strictly non-secret configuration managed by the Setup Wizard.
  * Private secrets (PAT, SPOTIFY_CLIENT_SECRET, GEMINI_API_KEY, AUTH_SESSION_SECRET,
- * STEM_SEPARATOR_TOKEN) are NEVER stored in browser storage, JSON files, or API responses.
+ * STEM_SEPARATOR_TOKEN, GUITAR_TRANSCRIBER_TOKEN) are NEVER stored in browser storage,
+ * JSON files, or API responses.
  */
 export interface SetupConfigState {
   author: SetupAuthorConfig;
@@ -83,6 +92,7 @@ export interface SetupConfigState {
   gemini: SetupGeminiConfig;
   ollama: SetupOllamaConfig;
   stems: SetupStemConfig;
+  guitarTranscriber: SetupGuitarTranscriberConfig;
   site: SetupSiteConfig;
   analyticsDeploy: SetupAnalyticsDeployConfig;
   skippedSteps: SetupStepId[];
@@ -98,6 +108,7 @@ export interface SetupFeatureReadiness {
   spotifyApi: boolean;
   geminiApi: boolean;
   stemSeparator: boolean;
+  guitarTranscriber: boolean;
   analytics: boolean;
 }
 

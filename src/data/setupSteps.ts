@@ -275,8 +275,34 @@ export const SETUP_STEPS: SetupStepDefinition[] = [
     ]
   },
   {
-    id: 'site-features',
+    id: 'guitar-transcriber',
     number: '09',
+    shortTitle: 'FretNet / MT3',
+    title: 'Transcripción de guitarra externa (FretNet / YourMT3+)',
+    optional: true,
+    purpose:
+      'Conecta un microservicio externo opcional de transcripción polifónica de guitarra (FretNet con cuerda y traste nativos, YourMT3+ con MIDI polifónico o un backend compatible) para alimentar el transcriptor de solos y arpegios.',
+    ifSkipped:
+      'El transcriptor de guitarra seguirá funcionando en local con SwiftF0 ONNX, Basic Pitch ONNX, DSP local y Gemini si está configurado. Si alguien invoca /api/transcribe-guitar-tab/external, el servidor responderá de forma controlada avisando que el servicio no está configurado.',
+    buildExample: (cfg) => ({
+      label: 'Ejemplo en .env del servidor',
+      code: [
+        `GUITAR_TRANSCRIBER_URL="${cfg.guitarTranscriber.url || 'https://tu-fretnet.ejemplo.com'}"`,
+        `GUITAR_TRANSCRIBER_MODEL="${cfg.guitarTranscriber.model || 'fretnet'}"`,
+        'GUITAR_TRANSCRIBER_TOKEN="token_bearer_opcional_del_servicio"'
+      ].join('\n')
+    }),
+    instructions: [
+      'Despliega un microservicio HTTP compatible (FretNet, YourMT3+ o genérico) que acepte POST /transcribe con campo multipart "audio" y devuelva JSON con los eventos detectados.',
+      'Guarda la URL base (sin barra final) en GUITAR_TRANSCRIBER_URL y el tipo de motor en GUITAR_TRANSCRIBER_MODEL (fretnet, yourmt3 o generic) en el servidor.',
+      'Si tu servicio exige autenticación Bearer, define el token únicamente en GUITAR_TRANSCRIBER_TOKEN como variable de entorno del servidor (nunca en el navegador ni en Git).',
+      'Pulsa "Comprobar estado" en este paso para confirmar si el servidor actual detecta el backend configurado.'
+    ],
+    links: []
+  },
+  {
+    id: 'site-features',
+    number: '10',
     shortTitle: 'Sitio y funciones',
     title: 'Identidad del cancionero y módulos activos',
     optional: true,
@@ -309,7 +335,7 @@ export const SETUP_STEPS: SetupStepDefinition[] = [
   },
   {
     id: 'analytics-deploy',
-    number: '10',
+    number: '11',
     shortTitle: 'Analítica y deploy',
     title: 'Google Analytics 4, dominio y despliegue',
     optional: true,
@@ -339,7 +365,7 @@ export const SETUP_STEPS: SetupStepDefinition[] = [
   },
   {
     id: 'summary',
-    number: '11',
+    number: '12',
     shortTitle: 'Resumen y export',
     title: 'Resumen y exportación de archivos',
     purpose:
