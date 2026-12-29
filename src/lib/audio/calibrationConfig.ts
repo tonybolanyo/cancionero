@@ -69,6 +69,10 @@ export interface GoldenSetFilePayload extends SongBenchmarkInput {
   beats?: number[];
   tempo?: number;
   chords?: Array<{ startTime: number; endTime: number; chord: string; locked?: boolean }>;
+  durationSeconds?: number;
+  keyContext?: FunctionalKeyContext | null;
+  vocabulary?: string[];
+  frames?: Array<{ time: number; probs: number[] }>;
 }
 
 export interface Btc170GridSearchCandidate {
@@ -212,6 +216,12 @@ export function buildGoldenSetEntryFromAnalysis(params: {
   beats?: number[];
   bpm?: number | null;
   lrcTimes?: number[];
+  durationSeconds?: number;
+  keyContext?: FunctionalKeyContext | null;
+  neuralFrames?: {
+    frames: NeuralChordFrameProb[];
+    vocabulary: string[];
+  } | null;
 }): GoldenSetFilePayload {
   const cleanId = params.id
     .trim()
@@ -253,6 +263,19 @@ export function buildGoldenSetEntryFromAnalysis(params: {
     .filter((b) => Number.isFinite(b) && b >= 0)
     .map((b) => Number(b.toFixed(3)));
 
+  const compactNeural =
+    params.neuralFrames &&
+    params.neuralFrames.frames.length > 0 &&
+    params.neuralFrames.vocabulary.length > 0
+      ? {
+          vocabulary: [...params.neuralFrames.vocabulary],
+          frames: params.neuralFrames.frames.map((f) => ({
+            time: Number(f.time.toFixed(3)),
+            probs: Array.from(f.probs, (p) => Number(Number(p).toFixed(3)))
+          }))
+        }
+      : null;
+
   return {
     id: cleanId,
     referenceChords,
@@ -263,7 +286,12 @@ export function buildGoldenSetEntryFromAnalysis(params: {
       : {}),
     ...(params.lrcTimes && params.lrcTimes.length > 0
       ? { referenceLrcTimes: params.lrcTimes, predictedLrcTimes: params.lrcTimes }
-      : {})
+      : {}),
+    ...(typeof params.durationSeconds === 'number' && Number.isFinite(params.durationSeconds)
+      ? { durationSeconds: Number(params.durationSeconds.toFixed(3)) }
+      : {}),
+    ...(params.keyContext ? { keyContext: params.keyContext } : {}),
+    ...(compactNeural ? compactNeural : {})
   };
 }
 
@@ -475,6 +503,7 @@ export function buildCalibrationCodeSnippet(profile: AudioCalibrationProfile): s
     '',
     '# Comandos para validar fuera de la app',
     'node scripts/benchmark-analysis.mjs --dir ./benchmark/golden',
+    'npx tsx scripts/grid-search-btc170.ts --dir ./benchmark/golden --out ./benchmark/calibracion-audio.json',
     'npx tsx --test test/functionalViterbiAndRhythm.test.ts test/neuralChordEngine.test.ts test/chordCandidatesAndConfidence.test.ts test/basicPitchTranscription.test.ts test/swiftF0Transcription.test.ts test/guitarDspHints.test.ts test/externalGuitarTranscriber.test.ts test/calibrationConfig.test.ts'
   ].join('\n');
 }

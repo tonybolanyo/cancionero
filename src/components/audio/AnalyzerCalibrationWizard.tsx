@@ -49,6 +49,8 @@ const STEPS: Array<{ id: CalibrationStepId; index: string; label: string; title:
 ];
 
 const BENCHMARK_CLI_CMD = 'node scripts/benchmark-analysis.mjs --dir ./benchmark/golden';
+const GRID_SEARCH_CLI_CMD =
+  'npx tsx scripts/grid-search-btc170.ts --dir ./benchmark/golden --out ./benchmark/calibracion-audio.json';
 const VERIFY_TESTS_CMD =
   'npx tsx --test test/functionalViterbiAndRhythm.test.ts test/neuralChordEngine.test.ts test/chordCandidatesAndConfidence.test.ts test/basicPitchTranscription.test.ts test/swiftF0Transcription.test.ts test/guitarDspHints.test.ts test/externalGuitarTranscriber.test.ts test/calibrationConfig.test.ts';
 
@@ -121,6 +123,7 @@ export const AnalyzerCalibrationWizard: React.FC<AnalyzerCalibrationWizardProps>
   );
   const [gridResults, setGridResults] = useState<Btc170GridSearchCandidate[]>([]);
   const [isSearchingGrid, setIsSearchingGrid] = useState(false);
+  const [includeFramesInExport, setIncludeFramesInExport] = useState(true);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -207,11 +210,23 @@ export const AnalyzerCalibrationWizard: React.FC<AnalyzerCalibrationWizardProps>
       setError('Analiza primero una canción para poder exportarla como referencia.');
       return;
     }
+    const cached = includeFramesInExport ? getCachedNeuralResult() : null;
+    const keyContext: FunctionalKeyContext | null = keyAnalysis
+      ? {
+          key: keyAnalysis.key,
+          scale: keyAnalysis.scale,
+          ...(keyAnalysis.mode ? { mode: keyAnalysis.mode } : {}),
+          confidence: keyAnalysis.confidence
+        }
+      : null;
     const payload = buildGoldenSetEntryFromAnalysis({
       id: songName || 'cancion-referencia',
       chords: effectiveChords,
       beats,
-      bpm
+      bpm,
+      durationSeconds: cached?.durationSeconds,
+      keyContext,
+      neuralFrames: cached ? { frames: cached.frames, vocabulary: cached.vocabulary } : null
     });
     downloadChordExport(
       JSON.stringify(payload, null, 2),
@@ -223,8 +238,9 @@ export const AnalyzerCalibrationWizard: React.FC<AnalyzerCalibrationWizardProps>
       next.push(payload);
       return next;
     });
+    const framesInfo = cached ? ` · con ${cached.frames.length} frames BTC-170` : '';
     flashNotice(
-      `Exportado ${payload.id}.golden.json y añadido a la lista local (${lockedChordCount > 0 ? `${lockedChordCount} acordes fijados como referencia` : 'usa todos los acordes actuales'}).`
+      `Exportado ${payload.id}.golden.json y añadido a la lista local (${lockedChordCount > 0 ? `${lockedChordCount} acordes fijados` : 'todos los acordes actuales'}${framesInfo}).`
     );
   };
 
@@ -514,6 +530,20 @@ export const AnalyzerCalibrationWizard: React.FC<AnalyzerCalibrationWizardProps>
               </button>
             </div>
 
+            {hasCachedNeuralFrames && (
+              <label className="flex items-center gap-2 text-xs text-[var(--text-secondary)] cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={includeFramesInExport}
+                  onChange={(e) => setIncludeFramesInExport(e.target.checked)}
+                  className="accent-[var(--accent-primary)] cursor-pointer"
+                />
+                <span>
+                  Incluir frames BTC-170 al exportar (necesario para ejecutar el barrido CLI multi-canción)
+                </span>
+              </label>
+            )}
+
             {lockedSamples.length > 0 && (
               <p className="text-xs text-[var(--text-muted)]">
                 La toma actual tiene {lockedSamples.length} muestra(s) verificadas por usuario (
@@ -652,6 +682,22 @@ export const AnalyzerCalibrationWizard: React.FC<AnalyzerCalibrationWizardProps>
               </div>
               <pre className="p-3 rounded-lg bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)] font-mono text-[11px] text-[var(--text-secondary)] overflow-x-auto">
                 {BENCHMARK_CLI_CMD}
+              </pre>
+              <div className="flex items-center justify-between gap-2 pt-2">
+                <span className="text-xs font-semibold text-[var(--text-primary)]">
+                  Barrido automático multi-canción (genera perfil importable)
+                </span>
+                <button
+                  type="button"
+                  onClick={() => void copyText(GRID_SEARCH_CLI_CMD, 'cli-grid')}
+                  className={BUTTON_SECONDARY}
+                >
+                  {copiedId === 'cli-grid' ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                  <span>{copiedId === 'cli-grid' ? 'Copiado' : 'Copiar comando'}</span>
+                </button>
+              </div>
+              <pre className="p-3 rounded-lg bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)] font-mono text-[11px] text-[var(--text-secondary)] overflow-x-auto">
+                {GRID_SEARCH_CLI_CMD}
               </pre>
             </div>
           </div>
