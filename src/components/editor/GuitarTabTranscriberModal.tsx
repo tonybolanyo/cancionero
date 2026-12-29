@@ -1,5 +1,6 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
+  Activity,
   AlertCircle,
   Cloud,
   Cpu,
@@ -30,9 +31,11 @@ import {
   estimateBpmFromAudioSamples,
   normalizeGeminiGuitarTabResponse,
   transcribeAudioBufferToGuitarTab,
-  transcribeAudioBufferWithBasicPitch
+  transcribeAudioBufferWithBasicPitch,
+  transcribeAudioBufferWithSwiftF0
 } from '../../lib/music/guitarTabTranscriber';
 import { isBasicPitchModelCached } from '../../lib/audio/basicPitch';
+import { isSwiftF0ModelCached } from '../../lib/audio/swiftF0';
 import {
   decodeAudioFileToBuffer,
   extractAudioFragmentSamples,
@@ -142,8 +145,9 @@ export const GuitarTabTranscriberModal: React.FC<GuitarTabTranscriberModalProps>
   const [sourceKind, setSourceKind] = useState<GuitarTabAudioSourceKind>(
     hasSongAudio ? 'fragment' : 'stem'
   );
-  const [engine, setEngine] = useState<'local_dsp' | 'basic_pitch_onnx' | 'backend_gemini'>('local_dsp');
+  const [engine, setEngine] = useState<'local_dsp' | 'basic_pitch_onnx' | 'swiftf0_onnx' | 'backend_gemini'>('local_dsp');
   const [basicPitchCached, setBasicPitchCached] = useState<boolean>(false);
+  const [swiftF0Cached, setSwiftF0Cached] = useState<boolean>(false);
   const [transcribeStatus, setTranscribeStatus] = useState<string>('');
   const [localConsent, setLocalConsent] = useState<boolean>(true);
   const effectiveConsent = externalConsent !== undefined ? externalConsent : localConsent;
@@ -172,6 +176,7 @@ export const GuitarTabTranscriberModal: React.FC<GuitarTabTranscriberModalProps>
     setErrorMsg(null);
     setTranscribeStatus('');
     void isBasicPitchModelCached().then(setBasicPitchCached).catch(() => {});
+    void isSwiftF0ModelCached().then(setSwiftF0Cached).catch(() => {});
     setFragmentTempo(tempo || 96);
     setFragmentTimeSig(timeSignature || '4/4');
     setInsertionTarget((prev) => {
@@ -512,8 +517,49 @@ export const GuitarTabTranscriberModal: React.FC<GuitarTabTranscriberModalProps>
         }
       }
 
+      if (engine === 'swiftf0_onnx') {
+        try {
+          const sfRes = await transcribeAudioBufferWithSwiftF0(decodedBuffer, {
+            mode: 'solo',
+            sourceKind,
+            tuning,
+            tempo: fragmentTempo,
+            timeSignature: fragmentTimeSig,
+            rhythmQuantize,
+            explicitRhythmMeta,
+            keyHint: keySignature,
+            title: safeTitle,
+            startSec: effectiveStart,
+            endSec: effectiveEnd,
+            onProgress: (evt) => setTranscribeStatus(evt.message)
+          });
+          setSwiftF0Cached(true);
+          applyTranscriptionResult(sfRes);
+          return;
+        } catch (sfErr: any) {
+          const fallbackRes = transcribeAudioBufferToGuitarTab(decodedBuffer, {
+            mode: 'solo',
+            sourceKind,
+            tuning,
+            tempo: fragmentTempo,
+            timeSignature: fragmentTimeSig,
+            rhythmQuantize,
+            explicitRhythmMeta,
+            keyHint: keySignature,
+            title: safeTitle,
+            startSec: effectiveStart,
+            endSec: effectiveEnd
+          });
+          fallbackRes.warnings.unshift(
+            `SwiftF0 ONNX no disponible (${sfErr?.message || 'error'}). Resultado generado con DSP Local.`
+          );
+          applyTranscriptionResult(fallbackRes);
+          return;
+        }
+      }
+
       if (!effectiveConsent) {
-        setErrorMsg('Autoriza el procesamiento en el servidor o usa un motor local (DSP / Basic Pitch).');
+        setErrorMsg('Autoriza el procesamiento en el servidor o usa un motor local (DSP / Basic Pitch / SwiftF0).');
         return;
       }
 
@@ -849,7 +895,7 @@ export const GuitarTabTranscriberModal: React.FC<GuitarTabTranscriberModalProps>
             </div>
 
             {/* Engine Selection */}
-            <div className="grid grid-cols-3 gap-1.5">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
               <button
                 type="button"
                 onClick={() => setEngine('local_dsp')}
@@ -883,7 +929,29 @@ export const GuitarTabTranscriberModal: React.FC<GuitarTabTranscriberModalProps>
                   <span className="truncate">Basic Pitch</span>
                 </div>
                 <div className="text-[10px] text-[var(--text-muted)] font-normal mt-0.5 leading-tight">
-                  {basicPitchCached ? 'ONNX en caché · 6 voces' : 'ONNX ~230 KB · 6 voces'}
+                  {basicPitchCached ? 'En caché · 6 voces' : '~230 KB · Arpegios'}
+                </div>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setEngine('swiftf0_onnx');
+                  setMode('solo');
+                }}
+                className={`p-2 rounded-lg border text-left cursor-pointer transition-colors ${
+                  engine === 'swiftf0_onnx'
+                    ? 'bg-[var(--bg-surface)] border-violet-500/60 text-[var(--text-primary)] font-bold'
+                    : 'bg-[var(--bg-surface)]/40 border-[var(--border-subtle)] text-[var(--text-secondary)]'
+                }`}
+                title="Curva continua f0(t) SwiftF0 (~400 KB, WASM local) para bends, slides, ligados y vibrato en solos"
+              >
+                <div className="flex items-center gap-1 text-[11px]">
+                  <Activity className="w-3.5 h-3.5 text-violet-500 shrink-0" />
+                  <span className="truncate">SwiftF0</span>
+                </div>
+                <div className="text-[10px] text-[var(--text-muted)] font-normal mt-0.5 leading-tight">
+                  {swiftF0Cached ? 'En caché · Solos' : '~400 KB · Bends/Vib.'}
                 </div>
               </button>
 
@@ -1176,6 +1244,8 @@ export const GuitarTabTranscriberModal: React.FC<GuitarTabTranscriberModalProps>
                         ? 'Gemini AI'
                         : result.engine === 'basic_pitch_onnx'
                         ? 'Basic Pitch ONNX'
+                        : result.engine === 'swiftf0_onnx'
+                        ? 'SwiftF0 ONNX'
                         : 'DSP Local'}
                     </span>
                   </div>

@@ -21,6 +21,13 @@ import {
   groupBasicPitchNotesToChordSteps,
   runBasicPitchOnnxInference
 } from '../audio/basicPitch';
+import {
+  type SwiftF0Contour,
+  type SwiftF0InferenceOptions,
+  type SwiftF0SegmentOptions,
+  runSwiftF0OnnxInference,
+  segmentSwiftF0ContourToSoloNotes
+} from '../audio/swiftF0';
 
 export type GuitarTabTranscriptionMode = 'solo' | 'arpeggio' | 'auto';
 export type GuitarTabAudioSourceKind = 'stem' | 'fragment';
@@ -37,7 +44,7 @@ export interface TranscribedTabEvent {
 
 export interface GuitarTabTranscriptionResult {
   mode: 'solo' | 'arpeggio';
-  engine: 'local_dsp' | 'basic_pitch_onnx' | 'gemini_ai';
+  engine: 'local_dsp' | 'basic_pitch_onnx' | 'swiftf0_onnx' | 'gemini_ai';
   sourceKind: GuitarTabAudioSourceKind;
   title: string;
   detectedKey?: string;
@@ -859,7 +866,8 @@ function solveGuitarFingeringSequence(
   }>,
   profile: TabTuningProfile,
   mode: 'solo' | 'arpeggio',
-  tuningLabel: string
+  tuningLabel: string,
+  options?: { skipHeuristicTechniques?: boolean }
 ): TabNoteEvent[][] {
   if (noteGroups.length === 0) return [];
 
@@ -1140,8 +1148,8 @@ function solveGuitarFingeringSequence(
     curIdx = dpPrev[i][curIdx];
   }
 
-  // Infer solo legato techniques (hammer-on, pull-off, slide, vibrato)
-  if (mode === 'solo') {
+  // Infer solo legato techniques (hammer-on, pull-off, slide, vibrato) when no f0 contour overrides them
+  if (mode === 'solo' && !options?.skipHeuristicTechniques) {
     for (let i = 0; i < chosen.length - 1; i++) {
       const curGroup = chosen[i];
       const nextGroup = chosen[i + 1];
@@ -1238,7 +1246,7 @@ function classifySoloVsArpeggio(
  */
 export function buildGuitarTabTranscriptionResult(params: {
   mode: 'solo' | 'arpeggio';
-  engine: 'local_dsp' | 'basic_pitch_onnx' | 'gemini_ai';
+  engine: 'local_dsp' | 'basic_pitch_onnx' | 'swiftf0_onnx' | 'gemini_ai';
   sourceKind: GuitarTabAudioSourceKind;
   title?: string;
   detectedKey?: string;
@@ -1817,6 +1825,177 @@ export async function transcribeAudioBufferWithBasicPitch(
     ...options,
     audioSamples: conditioned,
     sampleRate
+  });
+}
+
+/**
+ * Converts a continuous SwiftF0 `f0(t)` pitch contour into an expressive solo guitar tab,
+ * applying contour-measured bends (`b`), vibrato (`~`), slides (`/` `\`), and legato (`h` `p`).
+ */
+export function transcribeSwiftF0ContourToGuitarTab(
+  contour: SwiftF0Contour,
+  options: LocalGuitarTabTranscribeOptions & SwiftF0SegmentOptions & { warnings?: string[] } = {}
+): GuitarTabTranscriptionResult {
+  const sourceKind: GuitarTabAudioSourceKind = options.sourceKind || 'stem';
+  const tuning = options.tuning || 'Estándar (EADGBE)';
+  const profile = resolveTabProfile('guitar', tuning);
+  const tempo =
+    options.tempo && Number.isFinite(options.tempo) && options.tempo > 0 ? options.tempo : 96;
+  const timeSignature = options.timeSignature || '4/4';
+  const minMidi = Math.min(...profile.openMidi);
+  const maxMidi = Math.max(...profile.openMidi) + 22;
+  const warnings = [...(options.warnings || [])];
+
+  const allNotes = segmentSwiftF0ContourToSoloNotes(contour, {
+    minConfidence: options.minConfidence,
+    minMidi: options.minMidi ?? minMidi,
+    maxMidi: options.maxMidi ?? maxMidi,
+    minNoteDurationSec: options.minNoteDurationSec,
+    externalOnsetsSec: options.externalOnsetsSec
+  });
+
+  if (allNotes.length === 0) {
+    warnings.push('SwiftF0 no detectó una melodía monofónica clara en el fragmento seleccionado.');
+  }
+
+  const maxNotes =
+    typeof options.maxNotes === 'number' && Number.isFinite(options.maxNotes) && options.maxNotes > 0
+      ? Math.floor(options.maxNotes)
+      : null;
+  const soloNotes = maxNotes !== null ? allNotes.slice(0, maxNotes) : allNotes;
+  if (maxNotes !== null && allNotes.length > maxNotes) {
+    warnings.push(
+      `Fragmento recortado a las primeras ${maxNotes} notas para mantener una tablatura legible.`
+    );
+  }
+
+  const solverGroups = soloNotes.map((n) => ({
+    timeSec: n.startTimeSec,
+    durationSec: n.durationSec,
+    midiNotes: [n.midi]
+  }));
+
+  const solvedNotes = solveGuitarFingeringSequence(solverGroups, profile, 'solo', tuning, {
+    skipHeuristicTechniques: true
+  });
+
+  // Keep slides/legato pairs on the same string whenever physically playable
+  for (let i = 0; i < soloNotes.length - 1; i++) {
+    const tech = soloNotes[i].transitionToNext;
+    if (!tech) continue;
+    const curArr = solvedNotes[i];
+    const nextArr = solvedNotes[i + 1];
+    if (!curArr || !nextArr || curArr.length !== 1 || nextArr.length !== 1) continue;
+
+    const curNote = curArr[0];
+    const nextNote = nextArr[0];
+    if (curNote.stringIndex !== nextNote.stringIndex) {
+      const targetMidi = soloNotes[i + 1].midi;
+      const sameStrFret = targetMidi - profile.openMidi[curNote.stringIndex];
+      if (sameStrFret >= 0 && sameStrFret <= 22) {
+        nextNote.stringIndex = curNote.stringIndex;
+        nextNote.fret = sameStrFret;
+      } else {
+        const curOnNextFret = soloNotes[i].midi - profile.openMidi[nextNote.stringIndex];
+        if (curOnNextFret >= 0 && curOnNextFret <= 22) {
+          curNote.stringIndex = nextNote.stringIndex;
+          curNote.fret = curOnNextFret;
+        }
+      }
+    }
+  }
+
+  let bendCount = 0;
+  let vibratoCount = 0;
+  let slideCount = 0;
+  let legatoCount = 0;
+
+  const events: TranscribedTabEvent[] = soloNotes.map((note, idx) => {
+    const stringNotes = (solvedNotes[idx] || []).map((sn) => ({ ...sn }));
+    if (stringNotes.length === 1 && typeof stringNotes[0].fret === 'number') {
+      const sn = stringNotes[0];
+      const fretNum = sn.fret as number;
+      if (note.hasBend && fretNum > 0) {
+        sn.ornament = 'b';
+        bendCount++;
+      } else if (note.hasVibrato && fretNum > 0) {
+        sn.ornament = '~';
+        vibratoCount++;
+      }
+
+      const nextSn = solvedNotes[idx + 1]?.[0];
+      if (
+        note.transitionToNext &&
+        nextSn &&
+        nextSn.stringIndex === sn.stringIndex &&
+        typeof nextSn.fret === 'number' &&
+        nextSn.fret !== sn.fret
+      ) {
+        sn.linkToNext = note.transitionToNext;
+        if (note.transitionToNext === '/' || note.transitionToNext === '\\') {
+          slideCount++;
+        } else {
+          legatoCount++;
+        }
+      }
+    }
+
+    return {
+      timeSec: note.startTimeSec,
+      durationSec: note.durationSec,
+      midiNotes: [note.midi],
+      stringNotes
+    };
+  });
+
+  const techParts: string[] = [];
+  if (bendCount > 0) techParts.push(`${bendCount} bend${bendCount > 1 ? 's' : ''}`);
+  if (slideCount > 0) techParts.push(`${slideCount} slide${slideCount > 1 ? 's' : ''}`);
+  if (legatoCount > 0) techParts.push(`${legatoCount} ligado${legatoCount > 1 ? 's' : ''}`);
+  if (vibratoCount > 0) techParts.push(`${vibratoCount} vibrato${vibratoCount > 1 ? 's' : ''}`);
+  const techSummary = techParts.length > 0 ? ` (${techParts.join(', ')})` : '';
+
+  return buildGuitarTabTranscriptionResult({
+    mode: 'solo',
+    engine: 'swiftf0_onnx',
+    sourceKind,
+    title: options.title,
+    detectedKey: options.keyHint,
+    tempo,
+    timeSignature,
+    rhythmQuantize: options.rhythmQuantize,
+    explicitRhythmMeta: options.explicitRhythmMeta,
+    tuning,
+    events,
+    notesSummary: `${events.length} notas de solo${techSummary} extraídas con SwiftF0 ONNX.`,
+    warnings
+  });
+}
+
+/**
+ * Browser convenience wrapper running SwiftF0 (ONNX/WASM) on an AudioBuffer fragment
+ * and mapping the continuous `f0(t)` pitch trajectory into an expressive solo tab.
+ */
+export async function transcribeAudioBufferWithSwiftF0(
+  audioBuffer: Pick<AudioBuffer, 'numberOfChannels' | 'length' | 'sampleRate' | 'getChannelData'>,
+  options: LocalGuitarTabTranscribeOptions & SwiftF0InferenceOptions & SwiftF0SegmentOptions = {}
+): Promise<GuitarTabTranscriptionResult> {
+  const sourceKind: GuitarTabAudioSourceKind = options.sourceKind || 'stem';
+  const { samples, sampleRate } = extractAudioFragmentSamples(audioBuffer, {
+    startSec: options.startSec,
+    endSec: options.endSec,
+    targetSampleRate: 22050
+  });
+  const conditioned =
+    sourceKind === 'fragment' ? applyGuitarFocusBandFilter(samples, sampleRate) : samples;
+
+  // Use local plucked guitar onsets to cleanly split repeated same-pitch notes
+  const detectedOnsets = detectPluckedGuitarOnsets(conditioned, sampleRate);
+
+  const contour = await runSwiftF0OnnxInference(conditioned, sampleRate, options);
+  return transcribeSwiftF0ContourToGuitarTab(contour, {
+    ...options,
+    externalOnsetsSec: options.externalOnsetsSec ?? detectedOnsets
   });
 }
 
