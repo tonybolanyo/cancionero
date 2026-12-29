@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.70.0] - 2026-12-29
+
+### 🔄 Other Changes
+
+- feat ([141e53a](../../commit/141e53a)) - audio): add audio calibration wizard and profile settings (Tony G. Bolaño
+
+---
+
 ## [2.69.0] - 2026-12-29
 
 ### 🔄 Other Changes
