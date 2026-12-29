@@ -98,6 +98,21 @@ Versionado semántico, releases y historial de cambios.
 Gestión de contenido, metadatos y estructura de canciones.
 * [README.md](content/README.md) - Guía de contenido
 
+#### 🚀 [Deployment](deployment/)
+Despliegue en GitHub Pages, Cloudflare, SEO y servicios de transcripción.
+* [README_DEPLOYMENT.md](deployment/README_DEPLOYMENT.md) - Guía completa de despliegue
+* [GITHUB_PAGES_CLOUDFLARE_SETUP.md](deployment/GITHUB_PAGES_CLOUDFLARE_SETUP.md) - Integración Cloudflare
+* [SEO_QUICKSTART.md](deployment/SEO_QUICKSTART.md) - Inicio rápido SEO
+* [SEO_IMPLEMENTATION.md](deployment/SEO_IMPLEMENTATION.md) - Implementación completa SEO
+* **Transcripción:**
+  * [TRANSCRIPTION_SERVICES_GUIDE.md](deployment/TRANSCRIPTION_SERVICES_GUIDE.md) - Comparativa FretNet vs YourMT3+
+  * [TRANSCRIPTION_FRETNET.md](deployment/TRANSCRIPTION_FRETNET.md) - FretNet configuración completa
+  * [TRANSCRIPTION_YOURMT3.md](deployment/TRANSCRIPTION_YOURMT3.md) - YourMT3+ configuración completa
+  * [TRANSCRIPTION_LOCAL_LAN.md](deployment/TRANSCRIPTION_LOCAL_LAN.md) - Servicio en red local
+  * [TRANSCRIPTION_CLOUDFLARE.md](deployment/TRANSCRIPTION_CLOUDFLARE.md) - Cloudflare Workers
+  * [TRANSCRIPTION_DOCKER.md](deployment/TRANSCRIPTION_DOCKER.md) - Docker Compose
+  * [TRANSCRIPTION_PRICING.md](deployment/TRANSCRIPTION_PRICING.md) - Análisis de costos y opciones gratuitas
+
 ---
 
 ## ❓ No Sé Por Dónde Empezar
@@ -116,6 +131,9 @@ Gestión de contenido, metadatos y estructura de canciones.
 
 **¿Voy a desplegar?**
 → Sigue [Deployment / README_DEPLOYMENT.md](deployment/README_DEPLOYMENT.md)
+
+**¿Quiero agregar un servicio de transcripción (FretNet, YourMT3+)?**
+→ Comienza en [Deployment / TRANSCRIPTION_SERVICES_GUIDE.md](deployment/TRANSCRIPTION_SERVICES_GUIDE.md), consulta [opciones gratuitas](deployment/TRANSCRIPTION_PRICING.md) y sigue la guía específica para tu escenario
 
 **¿Soy desarrollador?**
 → Comienza en [Development / README.md](development/README.md)
