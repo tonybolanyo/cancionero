@@ -85,6 +85,61 @@ El servidor estará en `http://localhost:3000`.
 
 ---
 
+## 🎸 Servicios Externos Opcionales de Transcripción (FretNet / YourMT3+)
+
+El transcriptor de solos y arpegios funciona en local sin configuración adicional (DSP local, Basic Pitch ONNX, SwiftF0 ONNX y Gemini opcional). Si además quieres acoplar un microservicio dedicado de transcripción polifónica en tu **red local** o en un **servidor/cloud externo**, el proxy del backend soporta los siguientes proyectos:
+
+* **FretNet** *(cuerda y traste nativos — 0 = `e` aguda .. 5 = `E` grave)*: [cwitkowitz/guitar-transcription-continuous](https://github.com/cwitkowitz/guitar-transcription-continuous)
+* **YourMT3+** *(transcripción multitarea/polifónica MIDI)*: [mimbres/YourMT3](https://github.com/mimbres/YourMT3) · checkpoints en [Hugging Face (`mimbres/YourMT3`)](https://huggingface.co/mimbres/YourMT3)
+
+### 1. Variables de entorno en el servidor
+
+Puedes preparar la URL y el modelo desde el **Asistente de Setup → FretNet / MT3** y añadir el token únicamente en el `.env` del servidor (nunca en el navegador ni en Git):
+
+```env
+# Ejemplo en red local (LAN)
+GUITAR_TRANSCRIBER_URL="http://192.168.1.50:8000"
+# O en servidor / cloud externo con HTTPS
+# GUITAR_TRANSCRIBER_URL="https://tu-transcriptor.ejemplo.com"
+
+GUITAR_TRANSCRIBER_MODEL="fretnet"   # fretnet | yourmt3 | generic
+GUITAR_TRANSCRIBER_TOKEN=""          # Opcional: token Bearer enviado en Authorization
+```
+
+* **Red local (LAN)**: levanta el servicio escuchando en `0.0.0.0:<puerto>` en una máquina con GPU/CPU dedicada y asegúrate de que el proceso Node del cancionero (`server.ts`) pueda alcanzar esa IP (las URLs `http://` de LAN están permitidas; los endpoints de metadatos cloud se bloquean por seguridad).
+* **Servidor / cloud externo**: despliega el contenedor en tu servidor con GPU o plataforma cloud detrás de **HTTPS** y configura `GUITAR_TRANSCRIBER_TOKEN` para exigir `Authorization: Bearer <token>`.
+
+### 2. Contrato HTTP esperado por el proxy (`/transcribe`)
+
+El backend del cancionero expone `GET /api/transcribe-guitar-tab/external/status` y `POST /api/transcribe-guitar-tab/external`, reenviando la petición a:
+
+* **Endpoint**: `POST ${GUITAR_TRANSCRIBER_URL}/transcribe`
+* **Cabecera opcional**: `Authorization: Bearer ${GUITAR_TRANSCRIBER_TOKEN}`
+* **Cuerpo `multipart/form-data`**: `audio` (archivo), `mode` (`auto` | `arpeggio` | `solo`), `tuning`, `tempo`, `timeSignature`, `model`
+* **Respuesta JSON**: admite tanto `steps[]` agrupados por instante como una lista plana de notas con `stringIndex`/`string` (0–5) + `fret` (0–24) para FretNet, o `midi`/`pitch`/`midiNote` (28–96) para YourMT3+:
+
+```json
+{
+  "model": "fretnet",
+  "mode": "solo",
+  "steps": [
+    {
+      "timeSec": 0.5,
+      "durationSec": 0.25,
+      "notes": [{ "stringIndex": 2, "fret": 7, "technique": "bend" }]
+    }
+  ]
+}
+```
+
+### 3. Comprobación rápida
+
+```bash
+curl http://localhost:3000/api/transcribe-guitar-tab/external/status
+```
+
+---
+
 ## 🔐 Autenticación del Autor
 
 * El repositorio es 100% público y seguro sin guardar credenciales.
