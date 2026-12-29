@@ -27,6 +27,12 @@ import {
 import { createAudioBufferFromMono } from '../lib/audio/stemStorage';
 import { useKeyAnalysis } from './useKeyAnalysis';
 import { ChordSegment, exportChordsToJSON, exportChordsToCSV, downloadChordExport } from '../lib/audio/chords';
+import {
+  isNeuralChordModelCached,
+  runNeuralChordOnnxInference
+} from '../lib/audio/neuralChordEngine';
+import { decodeNeuralProbsWithFunctionalViterbi } from '../lib/audio/neuralChordAdapter';
+import type { FunctionalKeyContext } from '../lib/music/functionalTransitions';
 import { PitchShiftPlayer, AudioEqMode } from '../lib/audio/pitchShiftPlayer';
 import { AccidentalPreference, respellChord, isValidPlayableAudioUrl } from '../utils/markdownParser';
 import {
@@ -191,6 +197,22 @@ export function useAudioAnalyzerWorkflow({
   const [meterAnalysis, setMeterAnalysis] = useState<MeterAnalysis | null>(null);
   const [structureAnalysis, setStructureAnalysis] = useState<StructureAnalysisResult | null>(null);
   const [isAnalyzingStructure, setIsAnalyzingStructure] = useState<boolean>(false);
+
+  // Neural Chord Recognition (ChordMini / BTC-170 ONNX) states
+  const [isAnalyzingNeuralChords, setIsAnalyzingNeuralChords] = useState<boolean>(false);
+  const [neuralChordStatus, setNeuralChordStatus] = useState<string>('');
+  const [neuralChordError, setNeuralChordError] = useState<string | null>(null);
+  const [neuralChordCached, setNeuralChordCached] = useState<boolean>(false);
+
+  useEffect(() => {
+    let active = true;
+    void isNeuralChordModelCached().then((cached) => {
+      if (active) setNeuralChordCached(cached);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     return () => {
@@ -739,6 +761,83 @@ export function useAudioAnalyzerWorkflow({
         sections: effectiveSections.length > 0 ? effectiveSections.map((s) => ({ ...s })) : null
       }
     ]);
+  };
+
+  const handleAnalyzeChordsWithNeuralOnnx = async () => {
+    if (!decodedAudioBuffer || isAnalyzingNeuralChords) return;
+    setIsAnalyzingNeuralChords(true);
+    setNeuralChordError(null);
+    setNeuralChordStatus('Preparando inferencia neuronal BTC-170…');
+
+    try {
+      const mono = extractMonoChannelData(decodedAudioBuffer);
+      const res = await runNeuralChordOnnxInference(mono, decodedAudioBuffer.sampleRate, {
+        onProgress: (evt) => setNeuralChordStatus(evt.message)
+      });
+
+      const keyContext: FunctionalKeyContext | null = keyAnalysis
+        ? {
+            key: keyAnalysis.key,
+            scale: keyAnalysis.scale,
+            ...(keyAnalysis.mode ? { mode: keyAnalysis.mode } : {}),
+            confidence: keyAnalysis.confidence
+          }
+        : null;
+
+      const lockedChords = effectiveChords
+        .filter((c) => c.locked === true)
+        .map((c) => ({ ...c }));
+
+      const decoded = decodeNeuralProbsWithFunctionalViterbi(
+        res.frames,
+        beatAnalysis?.beats ?? [],
+        res.vocabulary,
+        {
+          durationSeconds: decodedAudioBuffer.duration,
+          keyContext,
+          lockedChords
+        }
+      );
+
+      if (decoded.length === 0) {
+        setNeuralChordError(
+          'El modelo BTC-170 no detectó acordes con confianza suficiente en este audio.'
+        );
+        return;
+      }
+
+      const mappedChords: ChordSegment[] = decoded.map((seg) => ({
+        startTime: seg.startTime,
+        endTime: seg.endTime,
+        chord: seg.chord,
+        confidence: seg.confidence ?? 0.75,
+        ...(seg.strength !== undefined ? { strength: seg.strength } : {}),
+        ...(seg.section !== undefined ? { section: seg.section } : {}),
+        ...(seg.lowestMidi !== undefined ? { lowestMidi: seg.lowestMidi } : {}),
+        ...(seg.centroidMidi !== undefined ? { centroidMidi: seg.centroidMidi } : {}),
+        ...(seg.suggestedBaseFret !== undefined ? { suggestedBaseFret: seg.suggestedBaseFret } : {}),
+        ...(seg.inversion !== undefined ? { inversion: seg.inversion } : {}),
+        ...(seg.locked !== undefined ? { locked: seg.locked } : {}),
+        ...(seg.editedByUser !== undefined ? { editedByUser: seg.editedByUser } : {}),
+        ...(seg.candidates !== undefined ? { candidates: seg.candidates } : {})
+      }));
+
+      pushTimelineUndo();
+      setEditedChords(mappedChords);
+      setNeuralChordCached(true);
+      setNeuralChordStatus(
+        `${mappedChords.length} acordes (${res.device === 'webgpu' ? 'WebGPU' : 'WASM'})`
+      );
+    } catch (err) {
+      setNeuralChordError(
+        err instanceof Error
+          ? err.message
+          : 'No se pudo ejecutar el reconocimiento neuronal de acordes BTC-170.'
+      );
+      setNeuralChordStatus('');
+    } finally {
+      setIsAnalyzingNeuralChords(false);
+    }
   };
 
   const handleUpdateChordSegment = (
@@ -1418,7 +1517,12 @@ export function useAudioAnalyzerWorkflow({
     : (analysisResult?.scale || savedAudioAnalysis?.scale || null);
   const progressionSummary = getChordProgressionSummary();
 
-  const isAnyLocalAnalyzing = isCalculatingTempo || isAnalyzingBeats || isAnalyzingKey || isAnalyzingStructure;
+  const isAnyLocalAnalyzing =
+    isCalculatingTempo ||
+    isAnalyzingBeats ||
+    isAnalyzingKey ||
+    isAnalyzingStructure ||
+    isAnalyzingNeuralChords;
   const hasAnyAnalysisData = Boolean(
     tempoAnalysis ||
     meterAnalysis ||
@@ -1566,6 +1670,12 @@ export function useAudioAnalyzerWorkflow({
     handleUndoTimelineEdit,
     canUndoTimelineEdit: timelineUndoStack.length > 0,
     handleAnalyzeWithStems,
+    isAnalyzingNeuralChords,
+    neuralChordStatus,
+    neuralChordError,
+    neuralChordCached,
+    canAnalyzeNeuralChords: Boolean(decodedAudioBuffer),
+    handleAnalyzeChordsWithNeuralOnnx,
     togglePlayback
   };
 }

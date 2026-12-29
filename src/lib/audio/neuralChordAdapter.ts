@@ -1,4 +1,8 @@
 import type { ChordCandidate, SavedChordSegment } from '../../types/song';
+import {
+  type FunctionalKeyContext,
+  scoreFunctionalChordTransition
+} from '../music/functionalTransitions';
 import { mergeLockedChords } from './analysisMerge';
 
 export type ChordEngineMode = 'hpcp_viterbi' | 'onnx_webgpu';
@@ -238,6 +242,233 @@ export function decodeNeuralProbsToBeatChords(
       candidates
     });
   }
+
+  let output = rawSegments;
+  if (mergeAdjacent && rawSegments.length > 1) {
+    const merged: SavedChordSegment[] = [];
+    for (const seg of rawSegments) {
+      const prev = merged[merged.length - 1];
+      if (prev && prev.chord === seg.chord && Math.abs(seg.startTime - prev.endTime) < 0.08) {
+        const prevDur = Math.max(0.01, prev.endTime - prev.startTime);
+        const segDur = Math.max(0.01, seg.endTime - seg.startTime);
+        const totalDur = prevDur + segDur;
+        prev.endTime = seg.endTime;
+        if (typeof prev.confidence === 'number' && typeof seg.confidence === 'number') {
+          prev.confidence = Number(
+            ((prev.confidence * prevDur + seg.confidence * segDur) / totalDur).toFixed(3)
+          );
+        }
+      } else {
+        merged.push({ ...seg });
+      }
+    }
+    output = merged;
+  }
+
+  return mergeLockedChords(output, options.lockedChords) ?? output;
+}
+
+export interface NeuralFunctionalViterbiOptions extends NeuralChordDecodeOptions {
+  /** Key/mode context used to score functional chord transitions (e.g. V7 -> I). */
+  keyContext?: FunctionalKeyContext | null;
+  /** Weight of the directed functional transition score relative to log-probability. Default 0.55. */
+  transitionWeight?: number;
+  /** Penalty incurred when changing to a different chord on consecutive beat windows. Default 0.38. */
+  switchPenalty?: number;
+  /** Number of top candidate chords per beat considered in Viterbi DP. Default 8. */
+  beamWidth?: number;
+}
+
+/**
+ * Decodes neural frame-level chord probabilities onto beat windows using a
+ * lightweight beam Viterbi pass guided by `scoreFunctionalChordTransition`.
+ * Resolves ambiguous harmonies (e.g. relative minors, dom7/dim7, sus4) while
+ * keeping Top-K candidates, confidence, and all `locked: true` human edits.
+ */
+export function decodeNeuralProbsWithFunctionalViterbi(
+  frames: NeuralChordFrameProb[],
+  beats: number[],
+  vocabulary: string[],
+  options: NeuralFunctionalViterbiOptions = {}
+): SavedChordSegment[] {
+  if (frames.length === 0 || vocabulary.length === 0) {
+    return mergeLockedChords([], options.lockedChords) ?? [];
+  }
+
+  const minProb = options.minChordProbability ?? 0.12;
+  const topK = Math.max(1, Math.min(5, options.topK ?? 3));
+  const mergeAdjacent = options.mergeAdjacentSameChord ?? true;
+  const beamWidth = Math.max(3, Math.min(16, options.beamWidth ?? 8));
+  const transitionWeight = options.transitionWeight ?? 0.55;
+  const switchPenalty = options.switchPenalty ?? 0.38;
+  const keyContext = options.keyContext ?? null;
+  const vocabSize = vocabulary.length;
+
+  const sortedFrames = [...frames]
+    .filter((f) => f && Number.isFinite(f.time) && f.probs.length > 0)
+    .sort((a, b) => a.time - b.time);
+
+  if (sortedFrames.length === 0) {
+    return mergeLockedChords([], options.lockedChords) ?? [];
+  }
+
+  const maxFrameTime = sortedFrames[sortedFrames.length - 1].time;
+  const inferredEnd =
+    options.durationSeconds && options.durationSeconds > 0
+      ? options.durationSeconds
+      : maxFrameTime + 0.25;
+
+  const cleanBeats = beats
+    .filter((b) => Number.isFinite(b) && b >= 0)
+    .sort((a, b) => a - b);
+
+  const windows: Array<{ start: number; end: number }> = [];
+  if (cleanBeats.length >= 2) {
+    if (cleanBeats[0] > 0.2) windows.push({ start: 0, end: cleanBeats[0] });
+    for (let i = 0; i < cleanBeats.length - 1; i++) {
+      if (cleanBeats[i + 1] > cleanBeats[i]) {
+        windows.push({ start: cleanBeats[i], end: cleanBeats[i + 1] });
+      }
+    }
+    const lastBeat = cleanBeats[cleanBeats.length - 1];
+    if (inferredEnd > lastBeat + 0.05) windows.push({ start: lastBeat, end: inferredEnd });
+  } else {
+    for (let t = 0; t < inferredEnd; t += 0.5) {
+      windows.push({ start: t, end: Math.min(inferredEnd, t + 0.5) });
+    }
+  }
+
+  interface BeatBeam {
+    start: number;
+    end: number;
+    candidates: Array<{ label: string; prob: number; logProb: number }>;
+    topDisplayCandidates: ChordCandidate[];
+  }
+
+  const acc = new Float64Array(vocabSize);
+  const beatBeams: BeatBeam[] = [];
+
+  for (const win of windows) {
+    acc.fill(0);
+    let count = 0;
+
+    for (let i = 0; i < sortedFrames.length; i++) {
+      const f = sortedFrames[i];
+      if (f.time >= win.start && f.time < win.end) {
+        const len = Math.min(vocabSize, f.probs.length);
+        for (let c = 0; c < len; c++) {
+          const p = f.probs[c];
+          if (Number.isFinite(p) && p > 0) acc[c] += p;
+        }
+        count++;
+      }
+    }
+
+    if (count === 0) {
+      const mid = 0.5 * (win.start + win.end);
+      let bestFrame = sortedFrames[0];
+      let bestDist = Math.abs(bestFrame.time - mid);
+      for (let i = 1; i < sortedFrames.length; i++) {
+        const d = Math.abs(sortedFrames[i].time - mid);
+        if (d < bestDist) {
+          bestDist = d;
+          bestFrame = sortedFrames[i];
+        }
+      }
+      const len = Math.min(vocabSize, bestFrame.probs.length);
+      for (let c = 0; c < len; c++) {
+        const p = bestFrame.probs[c];
+        if (Number.isFinite(p) && p > 0) acc[c] = p;
+      }
+      count = 1;
+    }
+
+    const ranked: Array<{ label: string; prob: number }> = [];
+    for (let c = 0; c < vocabSize; c++) {
+      const label = vocabulary[c];
+      if (!label || label === 'N' || label === 'X') continue;
+      ranked.push({ label, prob: acc[c] / count });
+    }
+    ranked.sort((a, b) => b.prob - a.prob);
+
+    if (ranked.length === 0 || ranked[0].prob < minProb) continue;
+
+    const candidates = ranked.slice(0, beamWidth).map((r) => ({
+      label: r.label,
+      prob: r.prob,
+      logProb: Math.log(Math.max(1e-5, r.prob))
+    }));
+
+    const topDisplayCandidates: ChordCandidate[] = ranked.slice(0, topK).map((r) => ({
+      chord: r.label,
+      score: Number(r.prob.toFixed(4))
+    }));
+
+    beatBeams.push({ start: win.start, end: win.end, candidates, topDisplayCandidates });
+  }
+
+  if (beatBeams.length === 0) {
+    return mergeLockedChords([], options.lockedChords) ?? [];
+  }
+
+  // Forward DP with functional transition scoring
+  const dpScore: number[][] = beatBeams.map((b) => b.candidates.map(() => -Infinity));
+  const dpPrev: number[][] = beatBeams.map((b) => b.candidates.map(() => -1));
+
+  for (let k = 0; k < beatBeams[0].candidates.length; k++) {
+    dpScore[0][k] = beatBeams[0].candidates[k].logProb;
+  }
+
+  for (let i = 1; i < beatBeams.length; i++) {
+    const prevCands = beatBeams[i - 1].candidates;
+    const currCands = beatBeams[i].candidates;
+
+    for (let cIdx = 0; cIdx < currCands.length; cIdx++) {
+      const curr = currCands[cIdx];
+      let best = -Infinity;
+      let bestPrev = 0;
+
+      for (let pIdx = 0; pIdx < prevCands.length; pIdx++) {
+        const prev = prevCands[pIdx];
+        const stayOrSwitch =
+          prev.label === curr.label
+            ? 0
+            : -switchPenalty + transitionWeight * scoreFunctionalChordTransition(prev.label, curr.label, keyContext);
+        const total = dpScore[i - 1][pIdx] + stayOrSwitch + curr.logProb;
+        if (total > best) {
+          best = total;
+          bestPrev = pIdx;
+        }
+      }
+
+      dpScore[i][cIdx] = best;
+      dpPrev[i][cIdx] = bestPrev;
+    }
+  }
+
+  // Backtrack optimal sequence
+  const chosenIdx = new Array<number>(beatBeams.length).fill(0);
+  let lastBest = -Infinity;
+  for (let k = 0; k < dpScore[beatBeams.length - 1].length; k++) {
+    if (dpScore[beatBeams.length - 1][k] > lastBest) {
+      lastBest = dpScore[beatBeams.length - 1][k];
+      chosenIdx[beatBeams.length - 1] = k;
+    }
+  }
+  for (let i = beatBeams.length - 1; i > 0; i--) {
+    chosenIdx[i - 1] = dpPrev[i][chosenIdx[i]];
+  }
+
+  const rawSegments: SavedChordSegment[] = beatBeams.map((beam, i) => {
+    const chosen = beam.candidates[chosenIdx[i]];
+    return {
+      startTime: Number(beam.start.toFixed(3)),
+      endTime: Number(beam.end.toFixed(3)),
+      chord: chosen.label,
+      confidence: Number(Math.max(0, Math.min(1, chosen.prob)).toFixed(3)),
+      candidates: beam.topDisplayCandidates
+    };
+  });
 
   let output = rawSegments;
   if (mergeAdjacent && rawSegments.length > 1) {

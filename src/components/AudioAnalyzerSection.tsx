@@ -701,6 +701,12 @@ export const AudioAnalyzerSection: React.FC<AudioAnalyzerSectionProps> = ({
                 onToggleChordLock={wf.handleToggleChordLock}
                 showChromaChart={wf.showChromaChart}
                 onToggleChromaChart={() => wf.setShowChromaChart((prev) => !prev)}
+                canAnalyzeNeuralChords={wf.canAnalyzeNeuralChords}
+                isAnalyzingNeuralChords={wf.isAnalyzingNeuralChords}
+                neuralChordStatus={wf.neuralChordStatus}
+                neuralChordError={wf.neuralChordError}
+                neuralChordCached={wf.neuralChordCached}
+                onAnalyzeChordsWithNeuralOnnx={() => void wf.handleAnalyzeChordsWithNeuralOnnx()}
               />
             )}
 

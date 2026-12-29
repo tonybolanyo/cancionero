@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { BarChart3, ChevronDown, ChevronUp, Lock, Unlock, X } from 'lucide-react';
+import { BarChart3, ChevronDown, ChevronUp, Loader2, Lock, Sparkles, Unlock, X } from 'lucide-react';
 import { ChordSegment, getChordConfidenceTier } from '../../lib/audio/chords';
 import { MusicalSection } from '../../lib/audio/structure';
 import { KeyAnalysis } from '../../lib/audio/keyAnalysis';
@@ -39,6 +39,12 @@ export interface AnalyzerChordsTabProps {
   onToggleChordLock?: (index: number) => void;
   showChromaChart: boolean;
   onToggleChromaChart: () => void;
+  canAnalyzeNeuralChords?: boolean;
+  isAnalyzingNeuralChords?: boolean;
+  neuralChordStatus?: string;
+  neuralChordError?: string | null;
+  neuralChordCached?: boolean;
+  onAnalyzeChordsWithNeuralOnnx?: () => void;
 }
 
 export const AnalyzerChordsTab: React.FC<AnalyzerChordsTabProps> = ({
@@ -60,7 +66,13 @@ export const AnalyzerChordsTab: React.FC<AnalyzerChordsTabProps> = ({
   onUpdateChord,
   onToggleChordLock,
   showChromaChart,
-  onToggleChromaChart
+  onToggleChromaChart,
+  canAnalyzeNeuralChords = false,
+  isAnalyzingNeuralChords = false,
+  neuralChordStatus = '',
+  neuralChordError = null,
+  neuralChordCached = false,
+  onAnalyzeChordsWithNeuralOnnx
 }) => {
   const [selectedChordIdx, setSelectedChordIdx] = useState<number | null>(null);
 
@@ -167,7 +179,31 @@ export const AnalyzerChordsTab: React.FC<AnalyzerChordsTabProps> = ({
                 </span>
               )}
             </div>
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-1.5 flex-wrap">
+              {onAnalyzeChordsWithNeuralOnnx && canAnalyzeNeuralChords && (
+                <button
+                  type="button"
+                  onClick={onAnalyzeChordsWithNeuralOnnx}
+                  disabled={isAnalyzingNeuralChords}
+                  className={`min-h-[40px] sm:min-h-[28px] px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors cursor-pointer whitespace-nowrap inline-flex items-center gap-1.5 disabled:opacity-60 disabled:cursor-not-allowed ${
+                    isAnalyzingNeuralChords
+                      ? 'bg-purple-600/20 border-purple-500/50 text-purple-700 dark:text-purple-300'
+                      : 'bg-[var(--bg-surface-subtle)] border-purple-500/40 text-purple-700 dark:text-purple-300 hover:bg-purple-600/10'
+                  }`}
+                  title={
+                    neuralChordCached
+                      ? 'Refinar acordes con ChordMini / BTC-170 (pesos en caché local, conserva acordes fijados)'
+                      : 'Descargar (~12 MB) y refinar acordes con ChordMini / BTC-170 ONNX (conserva acordes fijados)'
+                  }
+                >
+                  {isAnalyzingNeuralChords ? (
+                    <Loader2 className="w-3 h-3 animate-spin shrink-0" />
+                  ) : (
+                    <Sparkles className="w-3 h-3 shrink-0" />
+                  )}
+                  <span>{isAnalyzingNeuralChords ? 'Analizando…' : 'BTC-170 ONNX'}</span>
+                </button>
+              )}
               <button
                 type="button"
                 onClick={onToggleFollowActiveChord}
@@ -190,6 +226,22 @@ export const AnalyzerChordsTab: React.FC<AnalyzerChordsTabProps> = ({
               </button>
             </div>
           </div>
+
+          {(isAnalyzingNeuralChords || neuralChordStatus || neuralChordError) && (
+            <div className="space-y-1.5">
+              {neuralChordError ? (
+                <div className="px-3 py-2 rounded-lg text-[11px] bg-amber-500/10 border border-amber-500/40 text-amber-700 dark:text-amber-300">
+                  {neuralChordError}
+                </div>
+              ) : (
+                neuralChordStatus && (
+                  <p className="text-[11px] font-mono text-[var(--text-muted)]">
+                    {neuralChordStatus}
+                  </p>
+                )
+              )}
+            </div>
+          )}
 
           <div className="space-y-3">
             {groupedChordSections.map((group) => {
