@@ -15,6 +15,12 @@ import {
 import { getChordVoicing, FrettedVoicing } from './chordDiagrams';
 import { PITCH_CLASSES, computeFrameChroma } from '../audio/chroma';
 import { applyGuitarFocusBandFilter, extractAudioFragmentSamples } from '../audio/wavEncoder';
+import {
+  type BasicPitchInferenceOptions,
+  type BasicPitchNoteEvent,
+  groupBasicPitchNotesToChordSteps,
+  runBasicPitchOnnxInference
+} from '../audio/basicPitch';
 
 export type GuitarTabTranscriptionMode = 'solo' | 'arpeggio' | 'auto';
 export type GuitarTabAudioSourceKind = 'stem' | 'fragment';
@@ -31,7 +37,7 @@ export interface TranscribedTabEvent {
 
 export interface GuitarTabTranscriptionResult {
   mode: 'solo' | 'arpeggio';
-  engine: 'local_dsp' | 'gemini_ai';
+  engine: 'local_dsp' | 'basic_pitch_onnx' | 'gemini_ai';
   sourceKind: GuitarTabAudioSourceKind;
   title: string;
   detectedKey?: string;
@@ -936,49 +942,110 @@ function solveGuitarFingeringSequence(
       });
     }
 
-    // Simultaneous 2-note combo
-    const sortedMidi = [...group.midiNotes].sort((a, b) => a - b); // lowest to highest
-    const lowCands = getGuitarCandidatesForMidi(sortedMidi[0], profile, 17);
-    const highCands = getGuitarCandidatesForMidi(sortedMidi[sortedMidi.length - 1], profile, 19);
-    const combos: StepCandidateSet[] = [];
-
-    for (const lc of lowCands) {
-      for (const hc of highCands) {
-        if (lc.stringIndex === hc.stringIndex) continue;
-        // Prefer lower pitch on higher stringIndex (thicker string)
-        if (lc.stringIndex < hc.stringIndex) continue;
-        const fretSpan = lc.fret > 0 && hc.fret > 0 ? Math.abs(lc.fret - hc.fret) : 0;
-        if (fretSpan > 5) continue;
-
-        let cost = fretSpan * 0.7;
-        if (gripMap) {
-          if (gripMap.get(lc.stringIndex) === lc.fret) cost -= 4.0;
-          if (gripMap.get(hc.stringIndex) === hc.fret) cost -= 4.0;
+    // Simultaneous 2..6-note polyphonic combo (distinct strings, low-to-high pitch order, ergonomic span)
+    const sortedMidi = [...group.midiNotes]
+      .sort((a, b) => a - b)
+      .slice(0, profile.openMidi.length);
+    const maxFretCap = mode === 'arpeggio' ? 15 : 19;
+    const perNoteCands = sortedMidi.map((m, idx) => {
+      const cands = getGuitarCandidatesForMidi(
+        m,
+        profile,
+        idx === sortedMidi.length - 1 ? 19 : maxFretCap
+      );
+      if (cands.length > 0) return cands;
+      const fallbackStr = idx === 0 ? profile.openMidi.length - 1 : Math.max(0, profile.openMidi.length - 1 - idx);
+      return [
+        {
+          stringIndex: fallbackStr,
+          fret: Math.max(0, Math.min(22, m - profile.openMidi[fallbackStr]))
         }
+      ];
+    });
 
-        const notes: TabNoteEvent[] = [
-          { stringIndex: hc.stringIndex, fret: hc.fret },
-          { stringIndex: lc.stringIndex, fret: lc.fret }
-        ].sort((a, b) => a.stringIndex - b.stringIndex);
+    const combos: StepCandidateSet[] = [];
+    const maxSpan = sortedMidi.length <= 2 ? 5 : 4;
+    const maxCombos = 48;
 
+    const picked: FretCandidate[] = [];
+    const usedStrings = new Set<number>();
+
+    const buildCombos = (noteIdx: number, minFret: number, maxFret: number) => {
+      if (combos.length >= maxCombos) return;
+      if (noteIdx === perNoteCands.length) {
+        const fretSpan = minFret <= maxFret ? maxFret - minFret : 0;
+        let cost = fretSpan * 0.7;
+        for (const p of picked) {
+          if (mode === 'arpeggio' && p.fret === 0) cost -= 1.0;
+          if (mode === 'arpeggio' && p.fret > 7) cost += (p.fret - 7) * 0.65;
+          if (gripMap && gripMap.get(p.stringIndex) === p.fret) cost -= 4.0;
+        }
+        const notes: TabNoteEvent[] = picked
+          .map((p) => ({ stringIndex: p.stringIndex, fret: p.fret }))
+          .sort((a, b) => a.stringIndex - b.stringIndex);
         const nonZeroFrets = notes.map((n) => n.fret as number).filter((f) => f > 0);
-        const anchor = nonZeroFrets.length > 0 ? nonZeroFrets.reduce((a, b) => a + b, 0) / nonZeroFrets.length : 0;
+        const anchor =
+          nonZeroFrets.length > 0
+            ? nonZeroFrets.reduce((a, b) => a + b, 0) / nonZeroFrets.length
+            : 0;
         combos.push({ notes, anchorFret: anchor, baseCost: cost });
+        return;
       }
-    }
+
+      const prevPicked = picked.length > 0 ? picked[picked.length - 1] : null;
+      const orderedCands = [...perNoteCands[noteIdx]].sort((a, b) => {
+        const ga = gripMap && gripMap.get(a.stringIndex) === a.fret ? -1 : 0;
+        const gb = gripMap && gripMap.get(b.stringIndex) === b.fret ? -1 : 0;
+        if (ga !== gb) return ga - gb;
+        return a.fret - b.fret;
+      });
+
+      for (const cand of orderedCands) {
+        if (usedStrings.has(cand.stringIndex)) continue;
+        // Keep lower pitch on thicker string (higher stringIndex)
+        if (prevPicked && cand.stringIndex > prevPicked.stringIndex) continue;
+
+        const nextMin = cand.fret > 0 ? Math.min(minFret, cand.fret) : minFret;
+        const nextMax = cand.fret > 0 ? Math.max(maxFret, cand.fret) : maxFret;
+        if (nextMin <= nextMax && nextMax - nextMin > maxSpan) continue;
+
+        usedStrings.add(cand.stringIndex);
+        picked.push(cand);
+        buildCombos(noteIdx + 1, nextMin, nextMax);
+        picked.pop();
+        usedStrings.delete(cand.stringIndex);
+      }
+    };
+
+    buildCombos(0, Infinity, -Infinity);
 
     if (combos.length === 0) {
-      // Safe fallback placing lowest on bass, highest on treble
-      const sLow = profile.openMidi.length - 1;
-      const sHigh = 0;
-      const fLow = Math.max(0, Math.min(20, sortedMidi[0] - profile.openMidi[sLow]));
-      const fHigh = Math.max(0, Math.min(20, sortedMidi[sortedMidi.length - 1] - profile.openMidi[sHigh]));
+      // Safe fallback assigning distinct strings from bass to treble
+      const usedFallback = new Set<number>();
+      const fallbackNotes: TabNoteEvent[] = [];
+      for (let idx = 0; idx < sortedMidi.length; idx++) {
+        const m = sortedMidi[idx];
+        const cands = getGuitarCandidatesForMidi(m, profile, 22).filter(
+          (c) => !usedFallback.has(c.stringIndex)
+        );
+        if (cands.length > 0) {
+          cands.sort((a, b) => a.fret - b.fret);
+          usedFallback.add(cands[0].stringIndex);
+          fallbackNotes.push({ stringIndex: cands[0].stringIndex, fret: cands[0].fret });
+        }
+      }
+      if (fallbackNotes.length === 0) {
+        const sLow = profile.openMidi.length - 1;
+        fallbackNotes.push({
+          stringIndex: sLow,
+          fret: Math.max(0, Math.min(22, sortedMidi[0] - profile.openMidi[sLow]))
+        });
+      }
+      fallbackNotes.sort((a, b) => a.stringIndex - b.stringIndex);
+      const nonZero = fallbackNotes.map((n) => n.fret as number).filter((f) => f > 0);
       combos.push({
-        notes: [
-          { stringIndex: sHigh, fret: fHigh },
-          { stringIndex: sLow, fret: fLow }
-        ],
-        anchorFret: fHigh,
+        notes: fallbackNotes,
+        anchorFret: nonZero.length > 0 ? nonZero[0] : 0,
         baseCost: 5
       });
     }
@@ -1171,7 +1238,7 @@ function classifySoloVsArpeggio(
  */
 export function buildGuitarTabTranscriptionResult(params: {
   mode: 'solo' | 'arpeggio';
-  engine: 'local_dsp' | 'gemini_ai';
+  engine: 'local_dsp' | 'basic_pitch_onnx' | 'gemini_ai';
   sourceKind: GuitarTabAudioSourceKind;
   title?: string;
   detectedKey?: string;
@@ -1499,6 +1566,258 @@ export function transcribeAudioBufferToGuitarTab(
     targetSampleRate: 22050
   });
   return transcribeAudioSamplesToGuitarTab(samples, sampleRate, options);
+}
+
+/**
+ * Classifies Basic Pitch polyphonic note events as a melodic solo or polyphonic arpeggio.
+ */
+function classifyBasicPitchSoloVsArpeggio(notes: BasicPitchNoteEvent[]): 'solo' | 'arpeggio' {
+  if (notes.length < 2) return 'solo';
+  const sorted = [...notes].sort((a, b) => a.startTimeSec - b.startTimeSec);
+  let overlappingPairs = 0;
+  let simultaneousClusters = 0;
+
+  for (let i = 0; i < sorted.length; i++) {
+    const a = sorted[i];
+    const aEnd = a.startTimeSec + a.durationSec;
+    let overlaps = 0;
+    let simCount = 0;
+    for (let j = i + 1; j < sorted.length; j++) {
+      const b = sorted[j];
+      if (b.startTimeSec >= aEnd - 0.03) break;
+      overlaps++;
+      if (b.startTimeSec - a.startTimeSec <= 0.06) simCount++;
+    }
+    if (overlaps > 0) overlappingPairs++;
+    if (simCount >= 1) simultaneousClusters++;
+  }
+
+  const overlapRatio = overlappingPairs / Math.max(1, sorted.length);
+  return overlapRatio >= 0.35 || simultaneousClusters >= 2 ? 'arpeggio' : 'solo';
+}
+
+/**
+ * Converts polyphonic Basic Pitch MIDI note events into ergonomic guitar tablature
+ * using the Viterbi fretboard fingering solver and optional PCM chroma chord matching.
+ */
+export function transcribeBasicPitchNotesToGuitarTab(
+  notes: BasicPitchNoteEvent[],
+  options: LocalGuitarTabTranscribeOptions & {
+    audioSamples?: Float32Array;
+    sampleRate?: number;
+    warnings?: string[];
+  } = {}
+): GuitarTabTranscriptionResult {
+  const sourceKind: GuitarTabAudioSourceKind = options.sourceKind || 'stem';
+  const tuning = options.tuning || 'Estándar (EADGBE)';
+  const profile = resolveTabProfile('guitar', tuning);
+  const tempo =
+    options.tempo && Number.isFinite(options.tempo) && options.tempo > 0 ? options.tempo : 96;
+  const timeSignature = options.timeSignature || '4/4';
+  const minMidi = Math.min(...profile.openMidi);
+  const maxMidi = Math.max(...profile.openMidi) + 22;
+  const warnings = [...(options.warnings || [])];
+
+  const maxNotes =
+    typeof options.maxNotes === 'number' && Number.isFinite(options.maxNotes) && options.maxNotes > 0
+      ? Math.floor(options.maxNotes)
+      : null;
+
+  const guitarNotes = notes.filter((n) => n.midi >= minMidi && n.midi <= maxMidi);
+  const resolvedMode: 'solo' | 'arpeggio' =
+    options.mode === 'solo' || options.mode === 'arpeggio'
+      ? options.mode
+      : classifyBasicPitchSoloVsArpeggio(guitarNotes);
+
+  const groupedAll = groupBasicPitchNotesToChordSteps(guitarNotes, {
+    mode: resolvedMode,
+    minMidi,
+    maxMidi,
+    maxVoices: resolvedMode === 'arpeggio' ? 6 : 2
+  });
+
+  if (groupedAll.length === 0) {
+    warnings.push('Basic Pitch no detectó notas claras dentro del registro de la guitarra.');
+  }
+
+  const grouped = maxNotes !== null ? groupedAll.slice(0, maxNotes) : groupedAll;
+  if (maxNotes !== null && groupedAll.length > maxNotes) {
+    warnings.push(
+      `Fragmento recortado a los primeros ${maxNotes} pasos para mantener una tablatura legible.`
+    );
+  }
+
+  // Optional measure-window chord detection from PCM chroma (fallback to pitch-class union of notes)
+  const beatsPerBar = parseBeatsPerMeasureFromTimeSig(timeSignature);
+  const barSec = (60 / tempo) * beatsPerBar;
+  const arpeggioWindowSec = Math.max(0.75, Math.min(4.0, barSec));
+  const chordByBarIdx = new Map<number, string>();
+  const detectedChordsOrdered: string[] = [];
+
+  if (resolvedMode === 'arpeggio') {
+    const audioSamples = options.audioSamples;
+    const sampleRate = options.sampleRate || 22050;
+    const totalSec =
+      audioSamples && audioSamples.length > 0
+        ? audioSamples.length / sampleRate
+        : grouped.length > 0
+        ? grouped[grouped.length - 1].timeSec + grouped[grouped.length - 1].durationSec
+        : 0;
+
+    if (audioSamples && audioSamples.length > 0) {
+      for (let t = 0; t < totalSec - 0.15; t += arpeggioWindowSec) {
+        const sIdx = Math.floor(t * sampleRate);
+        const eIdx = Math.min(audioSamples.length, Math.floor((t + arpeggioWindowSec) * sampleRate));
+        const match = matchGuitarChordFromChroma(
+          audioSamples.subarray(sIdx, eIdx),
+          sampleRate,
+          options.keyHint
+        );
+        if (match) {
+          const barIdx = Math.floor(t / arpeggioWindowSec);
+          chordByBarIdx.set(barIdx, match.chord);
+          if (detectedChordsOrdered[detectedChordsOrdered.length - 1] !== match.chord) {
+            detectedChordsOrdered.push(match.chord);
+          }
+        }
+      }
+    }
+
+    // Fallback: match chord from MIDI pitch classes present in each bar window
+    if (detectedChordsOrdered.length === 0 && grouped.length > 0) {
+      const notesByBar = new Map<number, number[]>();
+      for (const grp of grouped) {
+        const barIdx = Math.floor((grp.timeSec + 0.03) / arpeggioWindowSec);
+        const list = notesByBar.get(barIdx) || [];
+        list.push(...grp.midiNotes);
+        notesByBar.set(barIdx, list);
+      }
+      const keyRootPc = options.keyHint
+        ? (PITCH_CLASSES as readonly string[]).indexOf(options.keyHint.replace(/m.*$/i, '').trim())
+        : -1;
+      for (const [barIdx, midis] of Array.from(notesByBar.entries()).sort((a, b) => a[0] - b[0])) {
+        const chroma = new Float64Array(12);
+        for (const m of midis) chroma[m % 12] += 1;
+        let normSq = 0;
+        for (let i = 0; i < 12; i++) normSq += chroma[i] * chroma[i];
+        const norm = Math.sqrt(normSq);
+        if (norm < 1e-6) continue;
+        let bestChord = '';
+        let bestScore = -1;
+        for (let root = 0; root < 12; root++) {
+          for (const tpl of GUITAR_CHORD_TEMPLATES) {
+            let dot = 0;
+            for (const iv of tpl.intervals) dot += chroma[(root + iv) % 12];
+            let score = dot / (norm * Math.sqrt(tpl.intervals.length));
+            if (tpl.suffix === '' || tpl.suffix === 'm') score += 0.03;
+            if (keyRootPc >= 0 && root === keyRootPc) score += 0.02;
+            if (score > bestScore) {
+              bestScore = score;
+              bestChord = `${PITCH_CLASSES[root]}${tpl.suffix}`;
+            }
+          }
+        }
+        if (bestChord && bestScore >= 0.45) {
+          chordByBarIdx.set(barIdx, bestChord);
+          if (detectedChordsOrdered[detectedChordsOrdered.length - 1] !== bestChord) {
+            detectedChordsOrdered.push(bestChord);
+          }
+        }
+      }
+    }
+  }
+
+  const solverGroups = grouped.map((grp) => {
+    const barIdx = Math.floor((grp.timeSec + 0.03) / arpeggioWindowSec);
+    return {
+      timeSec: grp.timeSec,
+      durationSec: grp.durationSec,
+      midiNotes: grp.midiNotes,
+      chordHint: resolvedMode === 'arpeggio' ? chordByBarIdx.get(barIdx) : undefined
+    };
+  });
+
+  const solvedNotes = solveGuitarFingeringSequence(solverGroups, profile, resolvedMode, tuning);
+  const events: TranscribedTabEvent[] = grouped.map((grp, idx) => {
+    const stringNotes = (solvedNotes[idx] || []).map((n) => ({ ...n }));
+    // Apply real pitch-bend ornament inferred from Basic Pitch's contour output
+    if (
+      resolvedMode === 'solo' &&
+      grp.hasBend &&
+      stringNotes.length === 1 &&
+      typeof stringNotes[0].fret === 'number' &&
+      stringNotes[0].fret > 0
+    ) {
+      stringNotes[0].ornament = 'b';
+    }
+    return {
+      timeSec: grp.timeSec,
+      durationSec: grp.durationSec,
+      midiNotes: grp.midiNotes,
+      stringNotes,
+      chordSymbol: solverGroups[idx]?.chordHint
+    };
+  });
+
+  const maxVoicesSeen = events.reduce((m, e) => Math.max(m, e.midiNotes.length), 0);
+  const polyLabel =
+    resolvedMode === 'arpeggio' && maxVoicesSeen >= 3
+      ? ` (hasta ${maxVoicesSeen} voces simultáneas)`
+      : '';
+
+  return buildGuitarTabTranscriptionResult({
+    mode: resolvedMode,
+    engine: 'basic_pitch_onnx',
+    sourceKind,
+    title: options.title,
+    detectedKey: options.keyHint,
+    tempo,
+    timeSignature,
+    rhythmQuantize: options.rhythmQuantize,
+    explicitRhythmMeta: options.explicitRhythmMeta,
+    tuning,
+    events,
+    chordsUsed: detectedChordsOrdered,
+    notesSummary: `${events.length} pasos polifónicos${polyLabel} transcritos con Basic Pitch ONNX.`,
+    warnings
+  });
+}
+
+/**
+ * Browser convenience wrapper running Spotify Basic Pitch (ONNX/WASM) on an AudioBuffer
+ * fragment and mapping the resulting polyphonic MIDI notes onto guitar tablature.
+ */
+export async function transcribeAudioBufferWithBasicPitch(
+  audioBuffer: Pick<AudioBuffer, 'numberOfChannels' | 'length' | 'sampleRate' | 'getChannelData'>,
+  options: LocalGuitarTabTranscribeOptions & BasicPitchInferenceOptions = {}
+): Promise<GuitarTabTranscriptionResult> {
+  const sourceKind: GuitarTabAudioSourceKind = options.sourceKind || 'stem';
+  const { samples, sampleRate } = extractAudioFragmentSamples(audioBuffer, {
+    startSec: options.startSec,
+    endSec: options.endSec,
+    targetSampleRate: 22050
+  });
+  const conditioned =
+    sourceKind === 'fragment' ? applyGuitarFocusBandFilter(samples, sampleRate) : samples;
+
+  const profile = resolveTabProfile('guitar', options.tuning || 'Estándar (EADGBE)');
+  const minMidi = Math.min(...profile.openMidi);
+  const maxMidi = Math.max(...profile.openMidi) + 22;
+
+  const inference = await runBasicPitchOnnxInference(conditioned, sampleRate, {
+    ...options,
+    minFreqHz: options.minFreqHz ?? midiToHz(minMidi - 1),
+    maxFreqHz: options.maxFreqHz ?? midiToHz(maxMidi + 1),
+    onsetThreshold: options.onsetThreshold ?? (options.mode === 'arpeggio' ? 0.42 : 0.48),
+    frameThreshold: options.frameThreshold ?? (options.mode === 'arpeggio' ? 0.25 : 0.3),
+    includePitchBends: options.includePitchBends ?? true
+  });
+
+  return transcribeBasicPitchNotesToGuitarTab(inference.notes, {
+    ...options,
+    audioSamples: conditioned,
+    sampleRate
+  });
 }
 
 export interface GeminiGuitarTabStepPayload {

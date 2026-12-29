@@ -29,8 +29,10 @@ import {
   RhythmQuantizeGrid,
   estimateBpmFromAudioSamples,
   normalizeGeminiGuitarTabResponse,
-  transcribeAudioBufferToGuitarTab
+  transcribeAudioBufferToGuitarTab,
+  transcribeAudioBufferWithBasicPitch
 } from '../../lib/music/guitarTabTranscriber';
+import { isBasicPitchModelCached } from '../../lib/audio/basicPitch';
 import {
   decodeAudioFileToBuffer,
   extractAudioFragmentSamples,
@@ -140,7 +142,9 @@ export const GuitarTabTranscriberModal: React.FC<GuitarTabTranscriberModalProps>
   const [sourceKind, setSourceKind] = useState<GuitarTabAudioSourceKind>(
     hasSongAudio ? 'fragment' : 'stem'
   );
-  const [engine, setEngine] = useState<'local_dsp' | 'backend_gemini'>('local_dsp');
+  const [engine, setEngine] = useState<'local_dsp' | 'basic_pitch_onnx' | 'backend_gemini'>('local_dsp');
+  const [basicPitchCached, setBasicPitchCached] = useState<boolean>(false);
+  const [transcribeStatus, setTranscribeStatus] = useState<string>('');
   const [localConsent, setLocalConsent] = useState<boolean>(true);
   const effectiveConsent = externalConsent !== undefined ? externalConsent : localConsent;
 
@@ -166,6 +170,8 @@ export const GuitarTabTranscriberModal: React.FC<GuitarTabTranscriberModalProps>
   useEffect(() => {
     if (!isOpen) return;
     setErrorMsg(null);
+    setTranscribeStatus('');
+    void isBasicPitchModelCached().then(setBasicPitchCached).catch(() => {});
     setFragmentTempo(tempo || 96);
     setFragmentTimeSig(timeSignature || '4/4');
     setInsertionTarget((prev) => {
@@ -441,6 +447,7 @@ export const GuitarTabTranscriberModal: React.FC<GuitarTabTranscriberModalProps>
     }
 
     setErrorMsg(null);
+    setTranscribeStatus('');
     setIsTranscribing(true);
 
     try {
@@ -464,8 +471,49 @@ export const GuitarTabTranscriberModal: React.FC<GuitarTabTranscriberModalProps>
         return;
       }
 
+      if (engine === 'basic_pitch_onnx') {
+        try {
+          const bpRes = await transcribeAudioBufferWithBasicPitch(decodedBuffer, {
+            mode,
+            sourceKind,
+            tuning,
+            tempo: fragmentTempo,
+            timeSignature: fragmentTimeSig,
+            rhythmQuantize,
+            explicitRhythmMeta,
+            keyHint: keySignature,
+            title: safeTitle,
+            startSec: effectiveStart,
+            endSec: effectiveEnd,
+            onProgress: (evt) => setTranscribeStatus(evt.message)
+          });
+          setBasicPitchCached(true);
+          applyTranscriptionResult(bpRes);
+          return;
+        } catch (bpErr: any) {
+          const fallbackRes = transcribeAudioBufferToGuitarTab(decodedBuffer, {
+            mode,
+            sourceKind,
+            tuning,
+            tempo: fragmentTempo,
+            timeSignature: fragmentTimeSig,
+            rhythmQuantize,
+            explicitRhythmMeta,
+            keyHint: keySignature,
+            title: safeTitle,
+            startSec: effectiveStart,
+            endSec: effectiveEnd
+          });
+          fallbackRes.warnings.unshift(
+            `Basic Pitch ONNX no disponible (${bpErr?.message || 'error'}). Resultado generado con DSP Local.`
+          );
+          applyTranscriptionResult(fallbackRes);
+          return;
+        }
+      }
+
       if (!effectiveConsent) {
-        setErrorMsg('Autoriza el procesamiento en el servidor o usa el motor DSP Local.');
+        setErrorMsg('Autoriza el procesamiento en el servidor o usa un motor local (DSP / Basic Pitch).');
         return;
       }
 
@@ -801,7 +849,7 @@ export const GuitarTabTranscriberModal: React.FC<GuitarTabTranscriberModalProps>
             </div>
 
             {/* Engine Selection */}
-            <div className="grid grid-cols-2 gap-1.5">
+            <div className="grid grid-cols-3 gap-1.5">
               <button
                 type="button"
                 onClick={() => setEngine('local_dsp')}
@@ -811,12 +859,31 @@ export const GuitarTabTranscriberModal: React.FC<GuitarTabTranscriberModalProps>
                     : 'bg-[var(--bg-surface)]/40 border-[var(--border-subtle)] text-[var(--text-secondary)]'
                 }`}
               >
-                <div className="flex items-center gap-1.5 text-xs">
-                  <Cpu className="w-3.5 h-3.5 text-emerald-500" />
-                  <span>DSP Local</span>
+                <div className="flex items-center gap-1 text-[11px]">
+                  <Cpu className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                  <span className="truncate">DSP Local</span>
                 </div>
-                <div className="text-[10px] text-[var(--text-muted)] font-normal mt-0.5">
-                  Instantáneo · Offline · Sin API
+                <div className="text-[10px] text-[var(--text-muted)] font-normal mt-0.5 leading-tight">
+                  Instantáneo · Offline
+                </div>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setEngine('basic_pitch_onnx')}
+                className={`p-2 rounded-lg border text-left cursor-pointer transition-colors ${
+                  engine === 'basic_pitch_onnx'
+                    ? 'bg-[var(--bg-surface)] border-sky-500/60 text-[var(--text-primary)] font-bold'
+                    : 'bg-[var(--bg-surface)]/40 border-[var(--border-subtle)] text-[var(--text-secondary)]'
+                }`}
+                title="Red neuronal polifónica Spotify Basic Pitch (~230 KB, WASM local, sin API)"
+              >
+                <div className="flex items-center gap-1 text-[11px]">
+                  <Sparkles className="w-3.5 h-3.5 text-sky-500 shrink-0" />
+                  <span className="truncate">Basic Pitch</span>
+                </div>
+                <div className="text-[10px] text-[var(--text-muted)] font-normal mt-0.5 leading-tight">
+                  {basicPitchCached ? 'ONNX en caché · 6 voces' : 'ONNX ~230 KB · 6 voces'}
                 </div>
               </button>
 
@@ -829,12 +896,12 @@ export const GuitarTabTranscriberModal: React.FC<GuitarTabTranscriberModalProps>
                     : 'bg-[var(--bg-surface)]/40 border-[var(--border-subtle)] text-[var(--text-secondary)]'
                 }`}
               >
-                <div className="flex items-center gap-1.5 text-xs">
-                  <Cloud className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
-                  <span>Gemini AI</span>
+                <div className="flex items-center gap-1 text-[11px]">
+                  <Cloud className="w-3.5 h-3.5 text-[var(--accent-primary)] shrink-0" />
+                  <span className="truncate">Gemini AI</span>
                 </div>
-                <div className="text-[10px] text-[var(--text-muted)] font-normal mt-0.5">
-                  {hasServerApiKey === false ? 'Clave no detectada en servidor' : 'Polifonía y fraseo avanzado'}
+                <div className="text-[10px] text-[var(--text-muted)] font-normal mt-0.5 leading-tight">
+                  {hasServerApiKey === false ? 'Sin clave servidor' : 'Nube · Fraseo'}
                 </div>
               </button>
             </div>
@@ -910,7 +977,7 @@ export const GuitarTabTranscriberModal: React.FC<GuitarTabTranscriberModalProps>
               {isTranscribing ? (
                 <>
                   <div className="w-3.5 h-3.5 border-2 border-[var(--accent-text)] border-t-transparent rounded-full animate-spin" />
-                  <span>Transcribiendo notas y trastes…</span>
+                  <span>{transcribeStatus || 'Transcribiendo notas y trastes…'}</span>
                 </>
               ) : (
                 <>
@@ -1104,7 +1171,12 @@ export const GuitarTabTranscriberModal: React.FC<GuitarTabTranscriberModalProps>
                   <div className="flex items-center justify-between text-[11px] text-[var(--text-muted)]">
                     <span>{result.notesSummary}</span>
                     <span className="font-mono">
-                      {fragmentTempo} BPM · {fragmentTimeSig} · {result.engine === 'gemini_ai' ? 'Gemini AI' : 'DSP Local'}
+                      {fragmentTempo} BPM · {fragmentTimeSig} ·{' '}
+                      {result.engine === 'gemini_ai'
+                        ? 'Gemini AI'
+                        : result.engine === 'basic_pitch_onnx'
+                        ? 'Basic Pitch ONNX'
+                        : 'DSP Local'}
                     </span>
                   </div>
                   <pre className="p-2.5 rounded-lg bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)] font-mono text-[11px] text-[var(--text-primary)] overflow-x-auto whitespace-pre-wrap">
