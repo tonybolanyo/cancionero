@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.69.0] - 2026-12-29
+
+### 🔄 Other Changes
+
+- feat ([7be4621](../../commit/7be4621)) - setup): add external guitar transcriber configuration step (Tony G. Bolaño
+
+---
+
 ## [2.68.0] - 2026-12-29
 
 ### 🔄 Other Changes
