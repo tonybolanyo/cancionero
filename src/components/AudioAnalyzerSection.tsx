@@ -3,6 +3,7 @@ import {
   Activity,
   AlertCircle,
   FileAudio,
+  Gauge,
   Guitar,
   Music,
   RotateCcw,
@@ -24,6 +25,7 @@ import { AnalyzerSummaryGrid } from './audio/AnalyzerSummaryGrid';
 import { AnalyzerChordsTab } from './audio/AnalyzerChordsTab';
 import { AnalyzerRhythmTab } from './audio/AnalyzerRhythmTab';
 import { AnalyzerAdvancedTab } from './audio/AnalyzerAdvancedTab';
+import { AnalyzerCalibrationWizard } from './audio/AnalyzerCalibrationWizard';
 import { AnalyzerMobileMiniPlayer } from './audio/AnalyzerMobileMiniPlayer';
 
 import { retryDynamicImport } from '../utils/lazyWithRetry';
@@ -631,7 +633,7 @@ export const AudioAnalyzerSection: React.FC<AudioAnalyzerSectionProps> = ({
           <div
             role="tablist"
             aria-label="Detalles del análisis de audio"
-            className="grid grid-cols-3 border-b border-[var(--border-subtle)] bg-[var(--bg-surface-subtle)] p-1 gap-1"
+            className="grid grid-cols-2 sm:grid-cols-4 border-b border-[var(--border-subtle)] bg-[var(--bg-surface-subtle)] p-1 gap-1"
           >
             <button
               type="button"
@@ -676,6 +678,21 @@ export const AudioAnalyzerSection: React.FC<AudioAnalyzerSectionProps> = ({
             >
               <SlidersHorizontal className="w-3.5 h-3.5 text-[var(--accent-primary)] shrink-0" />
               <span>Ajustes</span>
+            </button>
+
+            <button
+              type="button"
+              role="tab"
+              aria-selected={wf.activeTab === 'calibration'}
+              onClick={() => wf.setActiveTab('calibration')}
+              className={`min-h-[44px] sm:min-h-[36px] px-2 sm:px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap ${
+                wf.activeTab === 'calibration'
+                  ? 'bg-[var(--bg-modal)] text-[var(--text-primary)] shadow-xs border border-[var(--border-subtle)]'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+              }`}
+            >
+              <Gauge className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
+              <span>Calibrar</span>
             </button>
           </div>
 
@@ -756,6 +773,26 @@ export const AudioAnalyzerSection: React.FC<AudioAnalyzerSectionProps> = ({
                 meterAnalysis={wf.meterAnalysis}
                 analysisResult={wf.analysisResult}
                 savedAudioAnalysis={savedAudioAnalysis}
+              />
+            )}
+
+            {wf.activeTab === 'calibration' && (
+              <AnalyzerCalibrationWizard
+                songName={wf.file?.name || activeTakeId || 'cancion-referencia'}
+                effectiveChords={wf.effectiveChords}
+                beats={wf.beatAnalysis?.beats ?? []}
+                bpm={wf.displayTempo ?? null}
+                keyAnalysis={wf.keyAnalysis}
+                lastHarmonyStemLabel={wf.lastHarmonyStemLabel}
+                hasAudioLoaded={Boolean(wf.decodedAudioBuffer)}
+                isAnalyzingNeuralChords={wf.isAnalyzingNeuralChords}
+                neuralChordCached={wf.neuralChordCached}
+                hasCachedNeuralFrames={wf.hasCachedNeuralFrames}
+                neuralChordStatus={wf.neuralChordStatus}
+                getCachedNeuralResult={wf.getCachedNeuralResult}
+                onRunNeuralChords={() => void wf.handleAnalyzeChordsWithNeuralOnnx()}
+                onRedecodeNeuralChords={(override) => wf.handleRedecodeNeuralChords(override)}
+                onOpenTab={(tab) => wf.setActiveTab(tab)}
               />
             )}
           </div>

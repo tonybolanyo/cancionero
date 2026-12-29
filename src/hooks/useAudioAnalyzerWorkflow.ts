@@ -31,7 +31,14 @@ import {
   isNeuralChordModelCached,
   runNeuralChordOnnxInference
 } from '../lib/audio/neuralChordEngine';
-import { decodeNeuralProbsWithFunctionalViterbi } from '../lib/audio/neuralChordAdapter';
+import {
+  decodeNeuralProbsWithFunctionalViterbi,
+  type NeuralChordFrameProb
+} from '../lib/audio/neuralChordAdapter';
+import {
+  loadCalibrationProfile,
+  type Btc170CalibrationParams
+} from '../lib/audio/calibrationConfig';
 import type { FunctionalKeyContext } from '../lib/music/functionalTransitions';
 import { PitchShiftPlayer, AudioEqMode } from '../lib/audio/pitchShiftPlayer';
 import { AccidentalPreference, respellChord, isValidPlayableAudioUrl } from '../utils/markdownParser';
@@ -67,7 +74,7 @@ import {
 export const CHROMATIC_NOTES_SHARPS = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 export const CHROMATIC_NOTES_FLATS = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
 
-export type AnalyzerTab = 'chords' | 'rhythm' | 'advanced';
+export type AnalyzerTab = 'chords' | 'rhythm' | 'advanced' | 'calibration';
 
 export function formatAnalyzerClock(seconds: number): string {
   const mins = Math.floor(seconds / 60);
@@ -155,6 +162,13 @@ export function useAudioAnalyzerWorkflow({
     sampleRate: number;
     label: string;
   } | null>(null);
+  const lastNeuralResultRef = useRef<{
+    frames: NeuralChordFrameProb[];
+    vocabulary: string[];
+    durationSeconds: number;
+    device: 'webgpu' | 'wasm';
+    stemLabel?: string;
+  } | null>(null);
 
   const revokeOwnedObjectUrl = () => {
     if (ownedObjectUrlRef.current && ownedObjectUrlRef.current.startsWith('blob:')) {
@@ -208,9 +222,14 @@ export function useAudioAnalyzerWorkflow({
   const [neuralChordStatus, setNeuralChordStatus] = useState<string>('');
   const [neuralChordError, setNeuralChordError] = useState<string | null>(null);
   const [neuralChordCached, setNeuralChordCached] = useState<boolean>(false);
+  const [hasCachedNeuralFrames, setHasCachedNeuralFrames] = useState<boolean>(false);
+  const [lastHarmonyStemLabel, setLastHarmonyStemLabel] = useState<string | null>(null);
 
   useEffect(() => {
     lastHarmonyStemRef.current = null;
+    lastNeuralResultRef.current = null;
+    setLastHarmonyStemLabel(null);
+    setHasCachedNeuralFrames(false);
   }, [decodedAudioBuffer]);
 
   useEffect(() => {
@@ -608,8 +627,10 @@ export function useAudioAnalyzerWorkflow({
         sampleRate,
         label
       };
+      setLastHarmonyStemLabel(label);
     } else {
       lastHarmonyStemRef.current = null;
+      setLastHarmonyStemLabel(null);
     }
 
     const harmonyBuf =
@@ -819,6 +840,17 @@ export function useAudioAnalyzerWorkflow({
         .filter((c) => c.locked === true)
         .map((c) => ({ ...c }));
 
+      const btcCalibration = loadCalibrationProfile().btc170;
+
+      lastNeuralResultRef.current = {
+        frames: res.frames,
+        vocabulary: res.vocabulary,
+        durationSeconds: decodedAudioBuffer.duration,
+        device: res.device,
+        ...(lastHarmonyStemRef.current ? { stemLabel: lastHarmonyStemRef.current.label } : {})
+      };
+      setHasCachedNeuralFrames(true);
+
       const decoded = decodeNeuralProbsWithFunctionalViterbi(
         res.frames,
         beatAnalysis?.beats ?? [],
@@ -826,7 +858,11 @@ export function useAudioAnalyzerWorkflow({
         {
           durationSeconds: decodedAudioBuffer.duration,
           keyContext,
-          lockedChords
+          lockedChords,
+          switchPenalty: btcCalibration.switchPenalty,
+          transitionWeight: btcCalibration.transitionWeight,
+          minChordProbability: btcCalibration.minChordProbability,
+          beamWidth: btcCalibration.beamWidth
         }
       );
 
@@ -1708,6 +1744,65 @@ export function useAudioAnalyzerWorkflow({
     neuralChordCached,
     canAnalyzeNeuralChords: Boolean(decodedAudioBuffer),
     handleAnalyzeChordsWithNeuralOnnx,
+    hasCachedNeuralFrames,
+    lastHarmonyStemLabel,
+    getCachedNeuralResult: () => lastNeuralResultRef.current,
+    handleRedecodeNeuralChords: (override?: Partial<Btc170CalibrationParams>): number => {
+      const cached = lastNeuralResultRef.current;
+      if (!cached) return 0;
+      const btcCalibration = {
+        ...loadCalibrationProfile().btc170,
+        ...(override || {})
+      };
+      const keyContext: FunctionalKeyContext | null = keyAnalysis
+        ? {
+            key: keyAnalysis.key,
+            scale: keyAnalysis.scale,
+            ...(keyAnalysis.mode ? { mode: keyAnalysis.mode } : {}),
+            confidence: keyAnalysis.confidence
+          }
+        : null;
+      const lockedChords = effectiveChords
+        .filter((c) => c.locked === true)
+        .map((c) => ({ ...c }));
+      const decoded = decodeNeuralProbsWithFunctionalViterbi(
+        cached.frames,
+        beatAnalysis?.beats ?? [],
+        cached.vocabulary,
+        {
+          durationSeconds: cached.durationSeconds,
+          keyContext,
+          lockedChords,
+          switchPenalty: btcCalibration.switchPenalty,
+          transitionWeight: btcCalibration.transitionWeight,
+          minChordProbability: btcCalibration.minChordProbability,
+          beamWidth: btcCalibration.beamWidth
+        }
+      );
+      if (decoded.length === 0) return 0;
+      const mappedChords: ChordSegment[] = decoded.map((seg) => ({
+        startTime: seg.startTime,
+        endTime: seg.endTime,
+        chord: seg.chord,
+        confidence: seg.confidence ?? 0.75,
+        ...(seg.strength !== undefined ? { strength: seg.strength } : {}),
+        ...(seg.section !== undefined ? { section: seg.section } : {}),
+        ...(seg.lowestMidi !== undefined ? { lowestMidi: seg.lowestMidi } : {}),
+        ...(seg.centroidMidi !== undefined ? { centroidMidi: seg.centroidMidi } : {}),
+        ...(seg.suggestedBaseFret !== undefined ? { suggestedBaseFret: seg.suggestedBaseFret } : {}),
+        ...(seg.inversion !== undefined ? { inversion: seg.inversion } : {}),
+        ...(seg.locked !== undefined ? { locked: seg.locked } : {}),
+        ...(seg.editedByUser !== undefined ? { editedByUser: seg.editedByUser } : {}),
+        ...(seg.candidates !== undefined ? { candidates: seg.candidates } : {})
+      }));
+      pushTimelineUndo();
+      setEditedChords(mappedChords);
+      const stemHint = cached.stemLabel ? ` · ${cached.stemLabel}` : '';
+      setNeuralChordStatus(
+        `${mappedChords.length} acordes recalibrados (${cached.device === 'webgpu' ? 'WebGPU' : 'WASM'}${stemHint})`
+      );
+      return mappedChords.length;
+    },
     togglePlayback
   };
 }

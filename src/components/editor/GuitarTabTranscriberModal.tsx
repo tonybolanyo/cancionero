@@ -42,6 +42,7 @@ import {
   probeExternalGuitarTranscriberAvailability
 } from '../../lib/audio/externalGuitarTranscriber';
 import { buildGuitarTabDspHintsFromResult } from '../../lib/audio/guitarDspHints';
+import { loadCalibrationProfile } from '../../lib/audio/calibrationConfig';
 import { loadLocalStemBlob, type StoredStemEntry } from '../../lib/audio/stemStorage';
 import {
   decodeAudioFileToBuffer,
@@ -534,6 +535,7 @@ export const GuitarTabTranscriberModal: React.FC<GuitarTabTranscriberModalProps>
 
       if (engine === 'basic_pitch_onnx') {
         try {
+          const bpCal = loadCalibrationProfile().basicPitch;
           const bpRes = await transcribeAudioBufferWithBasicPitch(decodedBuffer, {
             mode,
             sourceKind,
@@ -546,6 +548,11 @@ export const GuitarTabTranscriberModal: React.FC<GuitarTabTranscriberModalProps>
             title: safeTitle,
             startSec: effectiveStart,
             endSec: effectiveEnd,
+            onsetThreshold:
+              mode === 'arpeggio' ? bpCal.arpeggioOnsetThreshold : bpCal.soloOnsetThreshold,
+            frameThreshold:
+              mode === 'arpeggio' ? bpCal.arpeggioFrameThreshold : bpCal.soloFrameThreshold,
+            minNoteLengthSec: bpCal.minNoteLengthSec,
             onProgress: (evt) => setTranscribeStatus(evt.message)
           });
           setBasicPitchCached(true);
@@ -575,6 +582,7 @@ export const GuitarTabTranscriberModal: React.FC<GuitarTabTranscriberModalProps>
 
       if (engine === 'swiftf0_onnx') {
         try {
+          const sfCal = loadCalibrationProfile().swiftF0;
           const sfRes = await transcribeAudioBufferWithSwiftF0(decodedBuffer, {
             mode: 'solo',
             sourceKind,
@@ -587,6 +595,8 @@ export const GuitarTabTranscriberModal: React.FC<GuitarTabTranscriberModalProps>
             title: safeTitle,
             startSec: effectiveStart,
             endSec: effectiveEnd,
+            minConfidence: sfCal.minConfidence,
+            minNoteDurationSec: sfCal.minNoteDurationSec,
             onProgress: (evt) => setTranscribeStatus(evt.message)
           });
           setSwiftF0Cached(true);
