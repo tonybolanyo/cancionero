@@ -28,6 +28,10 @@ import {
   runSwiftF0OnnxInference,
   segmentSwiftF0ContourToSoloNotes
 } from '../audio/swiftF0';
+import {
+  type ExternalGuitarModelKind,
+  normalizeExternalGuitarResponse
+} from '../audio/externalGuitarTranscriber';
 
 export type GuitarTabTranscriptionMode = 'solo' | 'arpeggio' | 'auto';
 export type GuitarTabAudioSourceKind = 'stem' | 'fragment';
@@ -44,7 +48,7 @@ export interface TranscribedTabEvent {
 
 export interface GuitarTabTranscriptionResult {
   mode: 'solo' | 'arpeggio';
-  engine: 'local_dsp' | 'basic_pitch_onnx' | 'swiftf0_onnx' | 'gemini_ai';
+  engine: 'local_dsp' | 'basic_pitch_onnx' | 'swiftf0_onnx' | 'gemini_ai' | 'external_fretnet';
   sourceKind: GuitarTabAudioSourceKind;
   title: string;
   detectedKey?: string;
@@ -1246,7 +1250,7 @@ function classifySoloVsArpeggio(
  */
 export function buildGuitarTabTranscriptionResult(params: {
   mode: 'solo' | 'arpeggio';
-  engine: 'local_dsp' | 'basic_pitch_onnx' | 'swiftf0_onnx' | 'gemini_ai';
+  engine: 'local_dsp' | 'basic_pitch_onnx' | 'swiftf0_onnx' | 'gemini_ai' | 'external_fretnet';
   sourceKind: GuitarTabAudioSourceKind;
   title?: string;
   detectedKey?: string;
@@ -2198,5 +2202,134 @@ export function normalizeGeminiGuitarTabResponse(
     events,
     chordsUsed: Array.isArray(raw.chordsUsed) ? raw.chordsUsed : undefined,
     notesSummary: raw.notesSummary
+  });
+}
+
+/**
+ * Converts a FretNet / YourMT3+ external backend response into a playable
+ * `GuitarTabTranscriptionResult`.
+ * - Preserves explicit `(stringIndex, fret)` coordinates when supplied (FretNet).
+ * - Runs `solveGuitarFingeringSequence` (up to 6 simultaneous strings) for MIDI-only notes (YourMT3+).
+ */
+export function normalizeExternalGuitarTabResponse(
+  raw: unknown,
+  options: {
+    model?: ExternalGuitarModelKind;
+    mode: GuitarTabTranscriptionMode;
+    sourceKind: GuitarTabAudioSourceKind;
+    tuning: string;
+    tempo: number;
+    timeSignature: string;
+    rhythmQuantize?: RhythmQuantizeGrid;
+    explicitRhythmMeta?: boolean;
+    keyHint?: string;
+    titleHint?: string;
+  }
+): GuitarTabTranscriptionResult {
+  const normalized = normalizeExternalGuitarResponse(raw, {
+    model: options.model,
+    mode: options.mode === 'arpeggio' ? 'arpeggio' : 'solo',
+    tempo: options.tempo,
+    timeSignature: options.timeSignature
+  });
+
+  const profile = resolveTabProfile('guitar', options.tuning);
+  const mode = options.mode === 'auto' ? normalized.mode : options.mode;
+  const tempo = normalized.tempo ?? options.tempo ?? 96;
+  const timeSignature = normalized.timeSignature ?? options.timeSignature ?? '4/4';
+
+  const events: TranscribedTabEvent[] = [];
+  if (normalized.steps.length > 0) {
+    // Check whether all steps already have explicit string+fret positions
+    const allHaveFretboard = normalized.steps.every(
+      (s) => s.notes.length > 0 && s.notes.every((n) => n.stringIndex !== undefined && n.fret !== undefined)
+    );
+
+    if (allHaveFretboard) {
+      for (const step of normalized.steps) {
+        const uniqueByString = new Map<number, TabNoteEvent>();
+        const midiNotes: number[] = [];
+        for (const n of step.notes) {
+          if (n.stringIndex === undefined || n.fret === undefined) continue;
+          const midi = n.midi ?? profile.openMidi[n.stringIndex] + n.fret;
+          midiNotes.push(midi);
+          uniqueByString.set(n.stringIndex, {
+            stringIndex: n.stringIndex,
+            fret: n.fret,
+            ...(n.linkToNext ? { linkToNext: n.linkToNext } : {}),
+            ...(n.ornament ? { ornament: n.ornament } : {})
+          });
+        }
+        const stringNotes = Array.from(uniqueByString.values()).sort(
+          (a, b) => a.stringIndex - b.stringIndex
+        );
+        if (stringNotes.length === 0) continue;
+        events.push({
+          timeSec: step.timeSec,
+          durationSec: step.durationSec,
+          midiNotes,
+          stringNotes,
+          ...(step.chordSymbol ? { chordSymbol: step.chordSymbol } : {})
+        });
+      }
+    } else {
+      // Solve playable guitar fingerings for MIDI-only events (e.g. YourMT3+)
+      const rawEvents = normalized.steps.map((step) => {
+        const midiNotes = step.notes
+          .map((n) =>
+            n.midi !== undefined
+              ? n.midi
+              : n.stringIndex !== undefined && n.fret !== undefined
+              ? profile.openMidi[n.stringIndex] + n.fret
+              : null
+          )
+          .filter((m): m is number => m !== null && Number.isFinite(m));
+        return {
+          timeSec: step.timeSec,
+          durationSec: step.durationSec,
+          midiNotes
+        };
+      });
+
+      const solved = solveGuitarFingeringSequence(rawEvents, profile, mode, options.tuning);
+      for (let i = 0; i < solved.length; i++) {
+        const stringNotes = solved[i];
+        const origStep = normalized.steps[i];
+        const rawEv = rawEvents[i];
+        if (!stringNotes || stringNotes.length === 0 || !rawEv) continue;
+        events.push({
+          timeSec: rawEv.timeSec,
+          durationSec: rawEv.durationSec,
+          midiNotes: rawEv.midiNotes,
+          stringNotes,
+          ...(origStep?.chordSymbol ? { chordSymbol: origStep.chordSymbol } : {})
+        });
+      }
+    }
+  }
+
+  const label =
+    normalized.model === 'yourmt3'
+      ? 'YourMT3+'
+      : normalized.model === 'fretnet'
+      ? 'FretNet'
+      : 'Backend externo';
+
+  return buildGuitarTabTranscriptionResult({
+    mode,
+    engine: 'external_fretnet',
+    sourceKind: options.sourceKind,
+    title: options.titleHint || normalized.title,
+    detectedKey: normalized.detectedKey || options.keyHint,
+    tempo,
+    timeSignature,
+    rhythmQuantize: options.rhythmQuantize,
+    explicitRhythmMeta: options.explicitRhythmMeta,
+    tuning: options.tuning,
+    events,
+    chordsUsed: normalized.chordsUsed,
+    notesSummary:
+      normalized.notesSummary ||
+      `${label} · ${events.length} pasos${normalized.hasExplicitFretboard ? ' (cuerda/traste nativos)' : ' (digitación optimizada)'}`
   });
 }

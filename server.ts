@@ -30,6 +30,11 @@ import {
   formatGuitarTabDspHintsForPrompt,
   sanitizeGuitarTabDspHints
 } from './src/lib/audio/guitarDspHints';
+import {
+  normalizeExternalGuitarResponse,
+  normalizeExternalModelKind,
+  validateExternalTranscriberUrl
+} from './src/lib/audio/externalGuitarTranscriber';
 
 import {
   resolveServerAuthConfig,
@@ -1737,6 +1742,131 @@ Reglas:
         error: isAbort
           ? 'Tiempo de espera agotado al contactar el servicio externo de stems.'
           : err?.message || 'Error al contactar el servicio externo de separación por stems.'
+      });
+    } finally {
+      if (tempFilePath) {
+        await fs.promises.unlink(tempFilePath).catch(() => {});
+      }
+    }
+  });
+
+  // Optional external polyphonic guitar transcription proxy (FretNet / YourMT3+ compatible microservice)
+  apiRouter.get('/transcribe-guitar-tab/external/status', (_req, res) => {
+    const baseUrl = validateExternalTranscriberUrl(process.env.GUITAR_TRANSCRIBER_URL);
+    const model = normalizeExternalModelKind(process.env.GUITAR_TRANSCRIBER_MODEL || 'fretnet');
+    const configured = Boolean(baseUrl);
+    return res.json({
+      success: true,
+      configured,
+      available: configured,
+      model,
+      supportsFretboard: model === 'fretnet'
+    });
+  });
+
+  apiRouter.post('/transcribe-guitar-tab/external', requireAuthorAuth, handleAudioUpload, async (req, res) => {
+    const tempFilePath = req.file?.path;
+    try {
+      const transcriberBaseUrl = validateExternalTranscriberUrl(process.env.GUITAR_TRANSCRIBER_URL);
+      const model = normalizeExternalModelKind(process.env.GUITAR_TRANSCRIBER_MODEL || 'fretnet');
+      if (!transcriberBaseUrl) {
+        return res.status(501).json({
+          success: false,
+          available: false,
+          error:
+            'Transcripción externa FretNet/YourMT3+ no configurada (define GUITAR_TRANSCRIBER_URL en el servidor).'
+        });
+      }
+
+      if (!req.file || !tempFilePath) {
+        return res.status(400).json({
+          success: false,
+          error: 'No se recibió ningún archivo de audio para transcribir.'
+        });
+      }
+
+      const mode =
+        req.body?.mode === 'arpeggio'
+          ? 'arpeggio'
+          : req.body?.mode === 'solo'
+          ? 'solo'
+          : 'auto';
+      const tuning =
+        typeof req.body?.tuning === 'string' && req.body.tuning.trim()
+          ? req.body.tuning.trim().slice(0, 48)
+          : 'Estándar (EADGBE)';
+      const tempo =
+        Number.isFinite(Number(req.body?.tempo)) && Number(req.body?.tempo) > 0
+          ? Math.max(30, Math.min(260, Math.round(Number(req.body.tempo))))
+          : 96;
+      const timeSignature =
+        typeof req.body?.timeSignature === 'string' && /^\d{1,2}\/\d{1,2}$/.test(req.body.timeSignature.trim())
+          ? req.body.timeSignature.trim()
+          : '4/4';
+
+      const audioBuffer = await fs.promises.readFile(tempFilePath);
+      const upstreamForm = new FormData();
+      const mimeType = req.file.mimetype || 'audio/wav';
+      const safeFilename = path.basename(req.file.originalname || 'guitar.wav').replace(/[^a-zA-Z0-9._-]/g, '_');
+      upstreamForm.append('audio', new Blob([audioBuffer], { type: mimeType }), safeFilename);
+      upstreamForm.append('mode', mode);
+      upstreamForm.append('tuning', tuning);
+      upstreamForm.append('tempo', String(tempo));
+      upstreamForm.append('timeSignature', timeSignature);
+      upstreamForm.append('model', model);
+
+      const upstreamHeaders: Record<string, string> = {};
+      const externalToken = process.env.GUITAR_TRANSCRIBER_TOKEN?.trim();
+      if (externalToken) {
+        upstreamHeaders.Authorization = `Bearer ${externalToken}`;
+      }
+
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 120_000);
+      try {
+        const upstreamRes = await fetch(`${transcriberBaseUrl}/transcribe`, {
+          method: 'POST',
+          headers: upstreamHeaders,
+          body: upstreamForm,
+          signal: controller.signal
+        });
+        const textBody = await upstreamRes.text();
+        if (!upstreamRes.ok) {
+          return res.status(502).json({
+            success: false,
+            error: `El servicio externo de guitarra respondió con estado ${upstreamRes.status}.`
+          });
+        }
+        try {
+          const parsed = JSON.parse(textBody);
+          const normalized = normalizeExternalGuitarResponse(parsed, {
+            model,
+            mode: mode === 'arpeggio' ? 'arpeggio' : 'solo',
+            tempo,
+            timeSignature
+          });
+          return res.json({
+            success: true,
+            source: 'external_fretnet',
+            model: normalized.model,
+            transcription: normalized
+          });
+        } catch {
+          return res.status(502).json({
+            success: false,
+            error: 'El servicio externo de guitarra devolvió una respuesta no JSON.'
+          });
+        }
+      } finally {
+        clearTimeout(timeout);
+      }
+    } catch (err: any) {
+      const isAbort = err?.name === 'AbortError';
+      return res.status(isAbort ? 504 : 502).json({
+        success: false,
+        error: isAbort
+          ? 'Tiempo de espera agotado al contactar el servicio externo FretNet/YourMT3+.'
+          : err?.message || 'Error al contactar el servicio externo de transcripción de guitarra.'
       });
     } finally {
       if (tempFilePath) {

@@ -29,6 +29,7 @@ import {
   GuitarTabTranscriptionResult,
   RhythmQuantizeGrid,
   estimateBpmFromAudioSamples,
+  normalizeExternalGuitarTabResponse,
   normalizeGeminiGuitarTabResponse,
   transcribeAudioBufferToGuitarTab,
   transcribeAudioBufferWithBasicPitch,
@@ -36,6 +37,10 @@ import {
 } from '../../lib/music/guitarTabTranscriber';
 import { isBasicPitchModelCached } from '../../lib/audio/basicPitch';
 import { isSwiftF0ModelCached } from '../../lib/audio/swiftF0';
+import {
+  type ExternalGuitarTranscriberStatus,
+  probeExternalGuitarTranscriberAvailability
+} from '../../lib/audio/externalGuitarTranscriber';
 import { buildGuitarTabDspHintsFromResult } from '../../lib/audio/guitarDspHints';
 import { loadLocalStemBlob, type StoredStemEntry } from '../../lib/audio/stemStorage';
 import {
@@ -48,7 +53,10 @@ import {
   SUPPORTED_AUDIO_SHORT_LABEL,
   isSupportedAudioFile
 } from '../../lib/audio/audioFormats';
-import { requestServerGuitarTabTranscription } from '../../lib/audio/serverAudioClient';
+import {
+  requestExternalGuitarTabTranscription,
+  requestServerGuitarTabTranscription
+} from '../../lib/audio/serverAudioClient';
 import { useAuth } from '../../context/AuthContext';
 import { TabOutputFormat } from './TabBuilderModal';
 import { TabRhythmControls, TIME_SIGNATURE_OPTIONS } from './TabRhythmControls';
@@ -149,9 +157,10 @@ export const GuitarTabTranscriberModal: React.FC<GuitarTabTranscriberModalProps>
   const [sourceKind, setSourceKind] = useState<GuitarTabAudioSourceKind>(
     hasSongAudio ? 'fragment' : 'stem'
   );
-  const [engine, setEngine] = useState<'local_dsp' | 'basic_pitch_onnx' | 'swiftf0_onnx' | 'backend_gemini'>('local_dsp');
+  const [engine, setEngine] = useState<'local_dsp' | 'basic_pitch_onnx' | 'swiftf0_onnx' | 'backend_gemini' | 'external_fretnet'>('local_dsp');
   const [basicPitchCached, setBasicPitchCached] = useState<boolean>(false);
   const [swiftF0Cached, setSwiftF0Cached] = useState<boolean>(false);
+  const [externalStatus, setExternalStatus] = useState<ExternalGuitarTranscriberStatus | null>(null);
   const [transcribeStatus, setTranscribeStatus] = useState<string>('');
   const [localConsent, setLocalConsent] = useState<boolean>(true);
   const [sendDspHintsToGemini, setSendDspHintsToGemini] = useState<boolean>(true);
@@ -182,6 +191,7 @@ export const GuitarTabTranscriberModal: React.FC<GuitarTabTranscriberModalProps>
     setTranscribeStatus('');
     void isBasicPitchModelCached().then(setBasicPitchCached).catch(() => {});
     void isSwiftF0ModelCached().then(setSwiftF0Cached).catch(() => {});
+    void probeExternalGuitarTranscriberAvailability().then(setExternalStatus).catch(() => {});
     setFragmentTempo(tempo || 96);
     setFragmentTimeSig(timeSignature || '4/4');
     setInsertionTarget((prev) => {
@@ -604,6 +614,74 @@ export const GuitarTabTranscriberModal: React.FC<GuitarTabTranscriberModalProps>
         }
       }
 
+      if (engine === 'external_fretnet') {
+        if (!effectiveConsent) {
+          setErrorMsg('Autoriza el procesamiento en el servidor o usa un motor local (DSP / Basic Pitch / SwiftF0).');
+          return;
+        }
+        const slicedExt = sliceAudioBufferToWavFile(decodedBuffer, {
+          startSec: effectiveStart,
+          endSec: effectiveEnd,
+          targetSampleRate: 22050,
+          guitarBandFilter: sourceKind === 'fragment',
+          filename: `${safeTitle.toLowerCase().replace(/\s+/g, '-')}.wav`
+        });
+        setTranscribeStatus(
+          `Enviando audio al servicio externo (${externalStatus?.model === 'yourmt3' ? 'YourMT3+' : 'FretNet'})…`
+        );
+        const extRes = await requestExternalGuitarTabTranscription({
+          file: slicedExt.file,
+          mimeType: 'audio/wav',
+          mode,
+          sourceKind,
+          tuning,
+          tempo: fragmentTempo,
+          timeSignature: fragmentTimeSig,
+          keyHint: keySignature,
+          titleHint: safeTitle,
+          startSec: slicedExt.startSec,
+          endSec: slicedExt.endSec,
+          token
+        });
+        if (!extRes.ok || !extRes.data?.success) {
+          const fallbackMsg =
+            extRes.data?.error ||
+            (extRes.status === 501
+              ? 'Backend externo FretNet/YourMT3+ no configurado en el servidor.'
+              : 'No se pudo completar la transcripción externa.');
+          const fallbackRes = transcribeAudioBufferToGuitarTab(decodedBuffer, {
+            mode,
+            sourceKind,
+            tuning,
+            tempo: fragmentTempo,
+            timeSignature: fragmentTimeSig,
+            rhythmQuantize,
+            explicitRhythmMeta,
+            keyHint: keySignature,
+            title: safeTitle,
+            startSec: effectiveStart,
+            endSec: effectiveEnd
+          });
+          fallbackRes.warnings.unshift(`${fallbackMsg} Resultado generado automáticamente con DSP Local.`);
+          applyTranscriptionResult(fallbackRes);
+          return;
+        }
+        const normalized = normalizeExternalGuitarTabResponse(extRes.data, {
+          model: externalStatus?.model,
+          mode,
+          sourceKind,
+          tuning,
+          tempo: fragmentTempo,
+          timeSignature: fragmentTimeSig,
+          rhythmQuantize,
+          explicitRhythmMeta,
+          keyHint: keySignature,
+          titleHint: safeTitle
+        });
+        applyTranscriptionResult(normalized);
+        return;
+      }
+
       if (!effectiveConsent) {
         setErrorMsg('Autoriza el procesamiento en el servidor o usa un motor local (DSP / Basic Pitch / SwiftF0).');
         return;
@@ -1010,7 +1088,7 @@ export const GuitarTabTranscriberModal: React.FC<GuitarTabTranscriberModalProps>
             </div>
 
             {/* Engine Selection */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-1.5">
               <button
                 type="button"
                 onClick={() => setEngine('local_dsp')}
@@ -1085,6 +1163,27 @@ export const GuitarTabTranscriberModal: React.FC<GuitarTabTranscriberModalProps>
                 </div>
                 <div className="text-[10px] text-[var(--text-muted)] font-normal mt-0.5 leading-tight">
                   {hasServerApiKey === false ? 'Sin clave servidor' : 'Nube · Fraseo'}
+                </div>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setEngine('external_fretnet')}
+                className={`p-2 rounded-lg border text-left cursor-pointer transition-colors ${
+                  engine === 'external_fretnet'
+                    ? 'bg-[var(--bg-surface)] border-amber-500/60 text-[var(--text-primary)] font-bold'
+                    : 'bg-[var(--bg-surface)]/40 border-[var(--border-subtle)] text-[var(--text-secondary)]'
+                }`}
+                title="Conector opcional a un microservicio externo FretNet o YourMT3+ configurado con GUITAR_TRANSCRIBER_URL"
+              >
+                <div className="flex items-center gap-1 text-[11px]">
+                  <Guitar className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                  <span className="truncate">
+                    {externalStatus?.model === 'yourmt3' ? 'YourMT3+' : 'FretNet'}
+                  </span>
+                </div>
+                <div className="text-[10px] text-[var(--text-muted)] font-normal mt-0.5 leading-tight">
+                  {externalStatus?.configured ? 'Remoto listo' : 'Opcional · URL'}
                 </div>
               </button>
             </div>
@@ -1379,6 +1478,10 @@ export const GuitarTabTranscriberModal: React.FC<GuitarTabTranscriberModalProps>
                         ? 'Basic Pitch ONNX'
                         : result.engine === 'swiftf0_onnx'
                         ? 'SwiftF0 ONNX'
+                        : result.engine === 'external_fretnet'
+                        ? externalStatus?.model === 'yourmt3'
+                          ? 'YourMT3+'
+                          : 'FretNet'
                         : 'DSP Local'}
                     </span>
                   </div>

@@ -156,3 +156,42 @@ export async function requestServerGuitarTabTranscription(
   };
 }
 
+export async function requestExternalGuitarTabTranscription(
+  params: ServerGuitarTabTranscriptionParams
+): Promise<{
+  ok: boolean;
+  status: number;
+  data: any;
+}> {
+  const formData = buildAudioUploadFormData(params.file, params.mimeType);
+  formData.append('mode', params.mode);
+  formData.append('sourceKind', params.sourceKind);
+  if (params.tuning) formData.append('tuning', params.tuning);
+  if (params.tempo && Number.isFinite(params.tempo)) formData.append('tempo', String(Math.round(params.tempo)));
+  if (params.timeSignature) formData.append('timeSignature', params.timeSignature);
+  if (params.keyHint) formData.append('keyHint', params.keyHint);
+  if (params.titleHint) formData.append('titleHint', params.titleHint);
+  if (typeof params.startSec === 'number' && Number.isFinite(params.startSec)) {
+    formData.append('startSec', params.startSec.toFixed(3));
+  }
+  if (typeof params.endSec === 'number' && Number.isFinite(params.endSec)) {
+    formData.append('endSec', params.endSec.toFixed(3));
+  }
+
+  const headers = buildServerAuthHeaders(params.token);
+  const response = await fetch(resolveAppUrl('api/transcribe-guitar-tab/external'), {
+    method: 'POST',
+    credentials: 'include',
+    headers,
+    body: formData,
+    signal: params.signal
+  });
+
+  const data = await response.json().catch(() => null);
+  return {
+    ok: response.ok,
+    status: response.status,
+    data
+  };
+}
+
