@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.66.0] - 2026-12-29
+
+### 🔄 Other Changes
+
+- feat ([0c34877](../../commit/0c34877)) - audio): add support for guitar and piano stems in audio separation and routing (Tony G. Bolaño
+
+---
+
 ## [2.65.0] - 2026-12-29
 
 ### 🔄 Other Changes
