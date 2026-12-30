@@ -15,7 +15,8 @@ import {
   Loader2,
   Save,
   Plus,
-  Music2
+  Music2,
+  SlidersHorizontal
 } from 'lucide-react';
 import {
   LAB_MODULES,
@@ -78,6 +79,9 @@ import {
 } from '../lib/music/guitarTabTranscriber';
 import { runSwiftF0OnnxInference, type SwiftF0Contour } from '../lib/audio/swiftF0';
 import { playTabSequence, type TabPlaybackHandle } from '../lib/audio/chordSynth';
+import { FretboardPositionEditor } from '../components/audio/FretboardPositionEditor';
+import { rebuildGuitarTabResultWithColumns } from '../lib/music/fretboardOptimizer';
+import type { TabColumn } from '../lib/music/tabNotation';
 import { buildGuitarTabDspHintsFromResult } from '../lib/audio/guitarDspHints';
 import {
   probeExternalGuitarTranscriberAvailability,
@@ -218,6 +222,8 @@ export const AlgorithmLabPage: React.FC<AlgorithmLabPageProps> = ({
   const [guitarResults, setGuitarResults] = useState<Record<string, { raw: GuitarTabTranscriptionResult; summary: GuitarEngineRunSummary }>>({});
   const [swiftContour, setSwiftContour] = useState<SwiftF0Contour | null>(null);
   const [playingGuitarId, setPlayingGuitarId] = useState<string | null>(null);
+  const [expandedFingeringId, setExpandedFingeringId] = useState<string | null>(null);
+  const originalGuitarColumnsRef = useRef<Record<string, TabColumn[]>>({});
   const tabPlaybackHandleRef = useRef<TabPlaybackHandle | null>(null);
   const tabPlaybackIdRef = useRef<string | null>(null);
 
@@ -273,6 +279,8 @@ export const AlgorithmLabPage: React.FC<AlgorithmLabPageProps> = ({
     setChordRuns({});
     setNeuralCache(null);
     setGuitarResults({});
+    originalGuitarColumnsRef.current = {};
+    setExpandedFingeringId(null);
     setSwiftContour(null);
     setGlobalError(null);
     setProgressMsg(null);
@@ -800,6 +808,10 @@ export const AlgorithmLabPage: React.FC<AlgorithmLabPageProps> = ({
         raw,
         performance.now() - t0
       );
+      originalGuitarColumnsRef.current.local_dsp = raw.tabBlock.columns.map((c) => ({
+        ...c,
+        notes: c.notes.map((n) => ({ ...n }))
+      }));
       setGuitarResults((prev) => ({ ...prev, local_dsp: { raw, summary } }));
     } catch (err) {
       setGlobalError(err instanceof Error ? err.message : 'Fallo en DSP Local de guitarra.');
@@ -832,6 +844,10 @@ export const AlgorithmLabPage: React.FC<AlgorithmLabPageProps> = ({
         raw,
         performance.now() - t0
       );
+      originalGuitarColumnsRef.current.basic_pitch_onnx = raw.tabBlock.columns.map((c) => ({
+        ...c,
+        notes: c.notes.map((n) => ({ ...n }))
+      }));
       setGuitarResults((prev) => ({ ...prev, basic_pitch_onnx: { raw, summary } }));
     } catch (err) {
       setGlobalError(
@@ -875,6 +891,10 @@ export const AlgorithmLabPage: React.FC<AlgorithmLabPageProps> = ({
         raw,
         performance.now() - t0
       );
+      originalGuitarColumnsRef.current.swiftf0_onnx = raw.tabBlock.columns.map((c) => ({
+        ...c,
+        notes: c.notes.map((n) => ({ ...n }))
+      }));
       setGuitarResults((prev) => ({ ...prev, swiftf0_onnx: { raw, summary } }));
     } catch (err) {
       setGlobalError(
@@ -2059,24 +2079,25 @@ export const AlgorithmLabPage: React.FC<AlgorithmLabPageProps> = ({
                   <div className="grid grid-cols-1 gap-4">
                     {guitarRunsList.map(({ raw, summary }) => {
                       const isThisPlaying = playingGuitarId === summary.id;
+                      const isFingeringOpen = expandedFingeringId === summary.id;
                       const hasNotes = summary.totalNotes > 0;
                       return (
                         <div
                           key={summary.id}
-                          className={`rounded-lg border p-3.5 space-y-2 transition-colors ${
+                          className={`rounded-lg border p-3.5 space-y-2.5 transition-colors ${
                             isThisPlaying
                               ? 'border-[var(--accent-primary)]'
                               : 'border-black/10 dark:border-white/10'
                           }`}
                         >
                           <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                            <div className="flex items-center gap-2.5">
+                            <div className="flex flex-wrap items-center gap-2">
                               <span className="font-semibold">{summary.label}</span>
                               <button
                                 type="button"
                                 onClick={() => handleToggleGuitarPlayback(summary.id, raw)}
                                 disabled={!hasNotes}
-                                className={`inline-flex items-center gap-1 min-h-[30px] px-2.5 rounded-md border text-[11px] font-medium transition-colors disabled:opacity-40 ${
+                                className={`inline-flex items-center gap-1 min-h-[30px] px-2.5 rounded-md border text-[11px] font-medium transition-colors disabled:opacity-40 cursor-pointer ${
                                   isThisPlaying
                                     ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)] text-white'
                                     : 'border-black/15 dark:border-white/15 hover:bg-black/5 dark:hover:bg-white/5'
@@ -2089,12 +2110,59 @@ export const AlgorithmLabPage: React.FC<AlgorithmLabPageProps> = ({
                                 )}
                                 {isThisPlaying ? 'Detener' : 'Escuchar'}
                               </button>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setExpandedFingeringId((prev) =>
+                                    prev === summary.id ? null : summary.id
+                                  )
+                                }
+                                disabled={!hasNotes}
+                                className={`inline-flex items-center gap-1 min-h-[30px] px-2.5 rounded-md border text-[11px] font-medium transition-colors disabled:opacity-40 cursor-pointer ${
+                                  isFingeringOpen
+                                    ? 'border-[var(--accent-primary)] bg-[var(--accent-subtle)] text-[var(--accent-primary)]'
+                                    : 'border-black/15 dark:border-white/15 hover:bg-black/5 dark:hover:bg-white/5'
+                                }`}
+                              >
+                                <SlidersHorizontal className="w-3 h-3" />
+                                <span>Digitación / CAGED</span>
+                              </button>
                             </div>
                             <span className="font-mono opacity-60">{summary.notesSummary}</span>
                           </div>
                           <pre className="text-[11px] leading-relaxed font-mono overflow-x-auto bg-black/[0.03] dark:bg-white/[0.04] rounded p-3">
                             {summary.asciiSnippet || '(sin notas detectadas en el fragmento)'}
                           </pre>
+                          {isFingeringOpen && hasNotes && (
+                            <FretboardPositionEditor
+                              compact
+                              columns={raw.tabBlock.columns}
+                              originalColumns={originalGuitarColumnsRef.current[summary.id]}
+                              openMidi={raw.tabBlock.openMidi}
+                              stringNames={raw.tabBlock.stringNames}
+                              keyHint={keyEstimate?.key || raw.detectedKey}
+                              onChangeColumns={(nextColumns) => {
+                                setGuitarResults((prev) => {
+                                  const existing = prev[summary.id];
+                                  if (!existing) return prev;
+                                  const updatedRaw = rebuildGuitarTabResultWithColumns(
+                                    existing.raw,
+                                    nextColumns
+                                  );
+                                  const updatedSummary = summarizeGuitarTranscriptionRun(
+                                    existing.summary.id,
+                                    existing.summary.label,
+                                    updatedRaw,
+                                    existing.summary.elapsedMs
+                                  );
+                                  return {
+                                    ...prev,
+                                    [summary.id]: { raw: updatedRaw, summary: updatedSummary }
+                                  };
+                                });
+                              }}
+                            />
+                          )}
                         </div>
                       );
                     })}

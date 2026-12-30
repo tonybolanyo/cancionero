@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { AccessibleModal } from '../modals/AccessibleModal';
 import { TabDiagramBlock } from '../TabDiagramBlock';
+import { FretboardPositionEditor } from '../audio/FretboardPositionEditor';
 import type { AudioTake } from '../../types/song';
 import {
   ParsedTabBlock,
@@ -176,6 +177,8 @@ export const GuitarTabTranscriberModal: React.FC<GuitarTabTranscriberModalProps>
   const [rhythmQuantize, setRhythmQuantize] = useState<RhythmQuantizeGrid>('free');
   const [explicitRhythmMeta, setExplicitRhythmMeta] = useState<boolean>(false);
   const [editableColumns, setEditableColumns] = useState<TabColumn[]>([]);
+  const [originalEditableColumns, setOriginalEditableColumns] = useState<TabColumn[]>([]);
+  const [showPositionOptimizer, setShowPositionOptimizer] = useState<boolean>(false);
   const [insertionTarget, setInsertionTarget] = useState<TabInsertionTarget>({
     kind: hasCursorContext ? 'cursor' : 'song_end'
   });
@@ -494,9 +497,14 @@ export const GuitarTabTranscriberModal: React.FC<GuitarTabTranscriberModalProps>
   };
 
   const applyTranscriptionResult = (res: GuitarTabTranscriptionResult) => {
+    const clonedCols = res.tabBlock.columns.map((c) => ({
+      ...c,
+      notes: c.notes.map((n) => ({ ...n }))
+    }));
     setResult(res);
-    setEditableColumns(
-      res.tabBlock.columns.map((c) => ({ ...c, notes: c.notes.map((n) => ({ ...n })) }))
+    setEditableColumns(clonedCols);
+    setOriginalEditableColumns(
+      clonedCols.map((c) => ({ ...c, notes: c.notes.map((n) => ({ ...n })) }))
     );
     setFragmentTempo(res.tempo);
     setFragmentTimeSig(res.timeSignature || fragmentTimeSig);
@@ -1430,6 +1438,35 @@ export const GuitarTabTranscriberModal: React.FC<GuitarTabTranscriberModalProps>
                   tempo={fragmentTempo}
                   timeSignature={fragmentTimeSig}
                 />
+
+                <div className="space-y-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowPositionOptimizer((v) => !v)}
+                    className={`inline-flex items-center gap-1.5 min-h-[34px] px-3 rounded-lg border text-xs font-medium transition-colors cursor-pointer ${
+                      showPositionOptimizer
+                        ? 'border-[var(--accent-primary)] bg-[var(--accent-subtle)] text-[var(--accent-primary)]'
+                        : 'border-[var(--border-subtle)] bg-[var(--bg-surface-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                    }`}
+                  >
+                    <SlidersHorizontal className="w-3.5 h-3.5" />
+                    <span>
+                      {showPositionOptimizer
+                        ? 'Ocultar optimizador de cuerda y posición (CAGED)'
+                        : 'Optimizar cuerda y posición (CAGED)'}
+                    </span>
+                  </button>
+                  {showPositionOptimizer && (
+                    <FretboardPositionEditor
+                      columns={editableColumns}
+                      originalColumns={originalEditableColumns}
+                      openMidi={editedTabBlock.openMidi}
+                      stringNames={editedTabBlock.stringNames}
+                      keyHint={result.detectedKey || keySignature}
+                      onChangeColumns={setEditableColumns}
+                    />
+                  )}
+                </div>
 
                 <TabRhythmControls
                   columns={editableColumns}
