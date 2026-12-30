@@ -19,7 +19,7 @@ export type AppRoute =
   | { name: 'video-visualizer'; songId?: string }
   | { name: 'scale-dictionary' }
   | { name: 'chord-dictionary' }
-  | { name: 'algorithm-lab' }
+  | { name: 'algorithm-lab'; songId?: string; mode?: 'new' | 'song' }
   | { name: 'docs'; slug?: string }
   | { name: 'author-guide' }
   | { name: 'setup-wizard' };
@@ -167,7 +167,12 @@ function matchRelativeRoute(relativePath: string, queryPart?: string): AppRoute 
     path === 'lab' ||
     path === 'curso-dsp'
   ) {
-    return { name: 'algorithm-lab' };
+    const params = new URLSearchParams(queryPart || '');
+    const songId = params.get('song') || undefined;
+    const rawMode = params.get('mode');
+    const mode: 'new' | 'song' | undefined =
+      rawMode === 'new' ? 'new' : songId ? 'song' : undefined;
+    return { name: 'algorithm-lab', songId, mode };
   }
 
   if (
@@ -303,8 +308,13 @@ export function routeToRelativePath(route: AppRoute): string {
       return 'diccionario-escalas';
     case 'chord-dictionary':
       return 'diccionario-acordes';
-    case 'algorithm-lab':
-      return 'laboratorio-algoritmos';
+    case 'algorithm-lab': {
+      const params = new URLSearchParams();
+      if (route.songId) params.set('song', route.songId);
+      if (route.mode === 'new' && !route.songId) params.set('mode', 'new');
+      const qs = params.toString();
+      return qs ? `laboratorio-algoritmos?${qs}` : 'laboratorio-algoritmos';
+    }
     case 'docs': {
       const cleanSlug = (route.slug || '').replace(/^\/+|\/+$/g, '').replace(/\.md$/i, '');
       if (!cleanSlug || /^readme$/i.test(cleanSlug) || /^index$/i.test(cleanSlug)) {

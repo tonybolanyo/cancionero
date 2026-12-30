@@ -15,7 +15,8 @@ import {
   ExternalLink,
   Heart,
   Share2,
-  Flag
+  Flag,
+  FlaskConical
 } from 'lucide-react';
 import { Song } from '../types/song';
 import { Album } from '../types/album';
@@ -1161,6 +1162,16 @@ export const SongDetailPage: React.FC<SongDetailPageProps> = ({
                   <span>{linkedAlbum ? 'Cambiar disco' : 'Añadir a disco'}</span>
                 </button>
               )}
+              <button
+                type="button"
+                onClick={() => navigate({ name: 'algorithm-lab', songId: song.id, mode: 'song' })}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] bg-[var(--bg-surface)] border border-[var(--border-subtle)] hover:border-[var(--accent-border)] hover:text-[var(--accent-primary)] rounded-lg transition-colors whitespace-nowrap cursor-pointer"
+                title="Abrir esta canción paso a paso en el Laboratorio DSP / MIR"
+              >
+                <FlaskConical className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
+                <span>Laboratorio</span>
+              </button>
+
               <button
                 onClick={() => onEdit(song)}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[var(--accent-text)] bg-[var(--accent-primary)] hover:bg-[var(--accent-hover)] rounded-lg transition-colors whitespace-nowrap cursor-pointer"

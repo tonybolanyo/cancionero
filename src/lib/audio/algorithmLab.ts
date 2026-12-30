@@ -6,6 +6,7 @@
  */
 
 import { evaluateChordAlignment, type ChordBenchmarkMetrics } from './benchmarkMetrics';
+import type { SavedAudioAnalysis, SavedChordSegment, Song } from '../../types/song';
 
 export type DemoAudioKind = 'progression' | 'arpeggio' | 'solo';
 
@@ -851,3 +852,195 @@ export function buildLabReportMarkdown(report: LabReportPayload): string {
 
   return lines.join('\n');
 }
+
+export interface LabWorkshopBuildInput {
+  tempoBpm?: number | null;
+  key?: string | null;
+  scale?: string | null;
+  timeSignature?: string | null;
+  detuningCents?: number | null;
+  referenceA4Hz?: number | null;
+  durationSec?: number | null;
+  beats?: number[];
+  downbeats?: number[];
+  beatElasticity?: 'strict' | 'balanced' | 'rubato';
+  chosenChordRun?: ChordEngineRunSummary | null;
+  chosenGuitarRun?: GuitarEngineRunSummary | null;
+  nowIso?: string;
+}
+
+export function deriveCleanSongTitleFromFilename(filename?: string | null): string {
+  const raw = String(filename || '').trim();
+  if (!raw) return 'Nueva Composición';
+  const withoutExt = raw.replace(/\.(wav|mp3|m4a|flac|ogg|aac|aiff|aif|opus|webm)$/i, '');
+  const cleaned = withoutExt.replace(/[_]+/g, ' ').replace(/\s{2,}/g, ' ').trim();
+  if (!cleaned) return 'Nueva Composición';
+  return cleaned.charAt(0).toUpperCase() + cleaned.slice(1);
+}
+
+export function formatChordProgressionSummary(
+  segments: ChordRunSegment[],
+  maxChords = 16
+): string {
+  const deduped: string[] = [];
+  for (const seg of segments) {
+    const chord = (seg.chord || '').trim();
+    if (!chord) continue;
+    if (deduped[deduped.length - 1] !== chord) {
+      deduped.push(chord);
+    }
+    if (deduped.length >= maxChords) break;
+  }
+  return deduped.join(' - ');
+}
+
+export function buildSavedAudioAnalysisFromLab(
+  input: LabWorkshopBuildInput
+): SavedAudioAnalysis {
+  const analyzedAt = input.nowIso || new Date().toISOString();
+  const chosenSegments = input.chosenChordRun?.segments ?? [];
+  const savedChords: SavedChordSegment[] = chosenSegments.map((seg) => ({
+    startTime: Number(seg.startTime.toFixed(3)),
+    endTime: Number(seg.endTime.toFixed(3)),
+    chord: seg.chord,
+    confidence:
+      typeof seg.confidence === 'number' && Number.isFinite(seg.confidence)
+        ? Number(seg.confidence.toFixed(3))
+        : undefined
+  }));
+  const progression = formatChordProgressionSummary(chosenSegments);
+  const keyClean = input.key ? input.key.replace(/m$/, '') : undefined;
+
+  return {
+    analyzedAt,
+    source: 'client_dsp',
+    pipelineTag: input.chosenChordRun
+      ? `algorithm-lab:${input.chosenChordRun.id}`
+      : 'algorithm-lab',
+    tempo:
+      typeof input.tempoBpm === 'number' && Number.isFinite(input.tempoBpm) && input.tempoBpm > 0
+        ? Math.round(input.tempoBpm)
+        : undefined,
+    key: keyClean,
+    scale: input.scale || undefined,
+    timeSignature: input.timeSignature || undefined,
+    detuningCents:
+      typeof input.detuningCents === 'number' && Number.isFinite(input.detuningCents)
+        ? Number(input.detuningCents.toFixed(1))
+        : undefined,
+    referenceA4Hz:
+      typeof input.referenceA4Hz === 'number' && Number.isFinite(input.referenceA4Hz)
+        ? Number(input.referenceA4Hz.toFixed(1))
+        : undefined,
+    beats: input.beats && input.beats.length > 0 ? input.beats : undefined,
+    downbeats: input.downbeats && input.downbeats.length > 0 ? input.downbeats : undefined,
+    beatElasticity: input.beatElasticity,
+    durationSeconds:
+      typeof input.durationSec === 'number' && Number.isFinite(input.durationSec) && input.durationSec > 0
+        ? Number(input.durationSec.toFixed(2))
+        : undefined,
+    chordProgression: progression || undefined,
+    chords: savedChords.length > 0 ? savedChords : undefined
+  };
+}
+
+export interface SongPatchOptions {
+  applyMetadata: boolean;
+  applyChordsAnalysis: boolean;
+  appendGuitarTab: boolean;
+}
+
+export function buildSongPatchFromLab(
+  song: Song,
+  input: LabWorkshopBuildInput,
+  options: SongPatchOptions
+): Song {
+  const nowIso = input.nowIso || new Date().toISOString();
+  const analysis = buildSavedAudioAnalysisFromLab({ ...input, nowIso });
+  const next: Song = {
+    ...song,
+    updatedAt: nowIso
+  };
+
+  if (options.applyMetadata) {
+    if (typeof input.tempoBpm === 'number' && Number.isFinite(input.tempoBpm) && input.tempoBpm > 0) {
+      next.tempo = Math.round(input.tempoBpm);
+    }
+    if (input.key) {
+      next.key = input.key;
+    }
+    if (input.timeSignature) {
+      next.timeSignature = input.timeSignature;
+    }
+    if (typeof input.referenceA4Hz === 'number' && Number.isFinite(input.referenceA4Hz)) {
+      next.referenceA4Hz = Number(input.referenceA4Hz.toFixed(1));
+    }
+  }
+
+  if (options.applyChordsAnalysis) {
+    next.audioAnalysis = {
+      ...(song.audioAnalysis || {}),
+      ...analysis,
+      analyzedAt: nowIso,
+      chords: analysis.chords ?? song.audioAnalysis?.chords,
+      chordProgression: analysis.chordProgression ?? song.audioAnalysis?.chordProgression
+    };
+    next.hasAudioAnalysis = true;
+    next.analysisUpdatedAt = nowIso;
+    next.analysisSource = analysis.source;
+  }
+
+  if (options.appendGuitarTab && input.chosenGuitarRun?.asciiSnippet?.trim()) {
+    const label = input.chosenGuitarRun.label;
+    const block = `\n\n## Tablatura (${label})\n\`\`\`tab\n${input.chosenGuitarRun.asciiSnippet.trim()}\n\`\`\`\n`;
+    next.lyrics = `${(song.lyrics || '').trimEnd()}${block}`;
+  }
+
+  return next;
+}
+
+export function buildNewSongDataFromLab(
+  title: string,
+  input: LabWorkshopBuildInput,
+  options: { appendGuitarTab: boolean }
+): {
+  title: string;
+  tempo: number;
+  key: string;
+  timeSignature: string;
+  chordProgression?: string;
+  suggestedLyricsChords?: string;
+  tempoOffset?: number;
+  chords?: SavedChordSegment[];
+  audioAnalysis: SavedAudioAnalysis;
+} {
+  const analysis = buildSavedAudioAnalysisFromLab(input);
+  const resolvedKey = input.key || 'Am';
+  const progression = analysis.chordProgression;
+
+  const baseLyrics =
+    progression && analysis.chords && analysis.chords.length > 0
+      ? `## Progresión detectada\n${analysis.chords
+          .slice(0, 8)
+          .map((c) => `[${c.chord}]`)
+          .join('  ')}\n\n## Estrofa 1\n[${resolvedKey}] Primer verso...\n`
+      : `## Estrofa 1\n[${resolvedKey}] Primer verso...\n`;
+
+  const tabBlock =
+    options.appendGuitarTab && input.chosenGuitarRun?.asciiSnippet?.trim()
+      ? `\n## Tablatura (${input.chosenGuitarRun.label})\n\`\`\`tab\n${input.chosenGuitarRun.asciiSnippet.trim()}\n\`\`\`\n`
+      : '';
+
+  return {
+    title: (title || '').trim() || 'Nueva Composición',
+    tempo: analysis.tempo ?? 96,
+    key: resolvedKey,
+    timeSignature: analysis.timeSignature || '4/4',
+    chordProgression: progression,
+    suggestedLyricsChords: `${baseLyrics}${tabBlock}`.trimEnd(),
+    tempoOffset: input.beats && input.beats.length > 0 ? input.beats[0] : undefined,
+    chords: analysis.chords,
+    audioAnalysis: analysis
+  };
+}
+

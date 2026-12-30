@@ -85,6 +85,7 @@ export interface AppRouterProps {
   onSaveAlbum: (album: Album, coverCommit?: AlbumCoverCommitPayload) => Promise<void> | void;
   onDeleteAlbum: (album: Album) => void;
   onCreateSongFromAudio: (data: {
+    title?: string;
     tempo: number;
     key: string;
     timeSignature: string;
@@ -346,9 +347,23 @@ export const AppRouter: React.FC<AppRouterProps> = ({
       case 'algorithm-lab':
         return (
           <AlgorithmLabPage
-            onBack={() => navigate({ name: 'catalog' })}
+            isAuthor={isAuthor}
+            songs={songs}
+            initialSongId={currentRoute.songId}
+            initialMode={currentRoute.mode}
+            onBack={() =>
+              currentRoute.songId
+                ? navigate({ name: 'song-detail', songId: currentRoute.songId })
+                : navigate({ name: 'catalog' })
+            }
             onOpenDocs={() => navigate({ name: 'docs' })}
             onOpenSetupWizard={isAuthor ? () => navigate({ name: 'setup-wizard' }) : undefined}
+            onOpenAuthModal={onOpenAuthModal}
+            onCreateSongFromAudio={onCreateSongFromAudio}
+            onSaveSong={(updatedSong) => {
+              onSaveSong(updatedSong);
+              navigate({ name: 'song-edit', songId: updatedSong.id });
+            }}
           />
         );
 

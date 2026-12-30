@@ -8,8 +8,14 @@ import {
   summarizeChordEngineRun,
   compareChordEngineRuns,
   summarizeGuitarTranscriptionRun,
-  buildLabReportMarkdown
+  buildLabReportMarkdown,
+  deriveCleanSongTitleFromFilename,
+  formatChordProgressionSummary,
+  buildSavedAudioAnalysisFromLab,
+  buildSongPatchFromLab,
+  buildNewSongDataFromLab
 } from '../src/lib/audio/algorithmLab';
+import type { Song } from '../src/types/song';
 
 test('synthesizeDemoAudioPcm generates finite non-silent audio for all 3 presets', () => {
   const kinds = ['progression', 'arpeggio', 'solo'] as const;
@@ -198,3 +204,169 @@ test('buildLabReportMarkdown includes metadata, tables, and references', () => {
   assert.match(md, /switchPenalty=0\.38/);
   assert.match(md, /Ellis, D\. P\. W\. \(2007\)/);
 });
+
+test('workshop helpers derive titles, format chord progressions, and build saved analysis', () => {
+  assert.equal(deriveCleanSongTitleFromFilename('mi_balada_acustica.wav'), 'Mi balada acustica');
+  assert.equal(deriveCleanSongTitleFromFilename(''), 'Nueva Composición');
+  assert.equal(
+    formatChordProgressionSummary([
+      { startTime: 0, endTime: 2, chord: 'Am' },
+      { startTime: 2, endTime: 4, chord: 'Am' },
+      { startTime: 4, endTime: 6, chord: 'F' },
+      { startTime: 6, endTime: 8, chord: 'C' }
+    ]),
+    'Am - F - C'
+  );
+
+  const chordRun = summarizeChordEngineRun(
+    'btc170_onnx',
+    'BTC-170 ONNX',
+    'Transformer',
+    [
+      { startTime: 0, endTime: 3, chord: 'Am', confidence: 0.91 },
+      { startTime: 3, endTime: 6, chord: 'G', confidence: 0.82 }
+    ],
+    200
+  );
+  const analysis = buildSavedAudioAnalysisFromLab({
+    tempoBpm: 91.7,
+    key: 'Am',
+    scale: 'Menor',
+    timeSignature: '4/4',
+    detuningCents: -3.4,
+    referenceA4Hz: 439.1,
+    durationSec: 12.34,
+    beats: [0.2, 0.85],
+    chosenChordRun: chordRun,
+    nowIso: '2026-12-30T12:00:00.000Z'
+  });
+
+  assert.equal(analysis.tempo, 92);
+  assert.equal(analysis.key, 'A');
+  assert.equal(analysis.scale, 'Menor');
+  assert.equal(analysis.chordProgression, 'Am - G');
+  assert.equal(analysis.pipelineTag, 'algorithm-lab:btc170_onnx');
+  assert.equal(analysis.chords?.length, 2);
+});
+
+test('buildSongPatchFromLab preserves untouched fields and applies selected updates', () => {
+  const existing: Song = {
+    id: 'cancion-prueba',
+    title: 'Canción de prueba',
+    status: 'draft',
+    year: 2026,
+    genre: 'Autor',
+    key: 'C',
+    tempo: 80,
+    timeSignature: '4/4',
+    lyrics: '## Estrofa 1\n[C] Hola mundo',
+    createdAt: '2026-01-01T00:00:00.000Z',
+    updatedAt: '2026-01-01T00:00:00.000Z'
+  };
+
+  const guitarRun = summarizeGuitarTranscriptionRun(
+    'swiftf0_onnx',
+    'SwiftF0 ONNX',
+    {
+      engine: 'swiftf0_onnx',
+      mode: 'solo',
+      events: [{ timeSec: 0, durationSec: 0.5, midiNotes: [64] }],
+      asciiSnippet: 'e|--0--2--|',
+      notesSummary: '1 nota',
+      chordsUsed: ['Em'],
+      warnings: []
+    },
+    55
+  );
+
+  const chordRun = summarizeChordEngineRun(
+    'hpcp_viterbi',
+    'HPCP + Viterbi',
+    'Viterbi',
+    [{ startTime: 0, endTime: 4, chord: 'G', confidence: 0.88 }],
+    30
+  );
+
+  const patched = buildSongPatchFromLab(
+    existing,
+    {
+      tempoBpm: 104,
+      key: 'G',
+      timeSignature: '3/4',
+      referenceA4Hz: 440,
+      chosenChordRun: chordRun,
+      chosenGuitarRun: guitarRun,
+      nowIso: '2026-12-30T12:00:00.000Z'
+    },
+    { applyMetadata: true, applyChordsAnalysis: true, appendGuitarTab: true }
+  );
+
+  assert.equal(patched.title, 'Canción de prueba');
+  assert.equal(patched.tempo, 104);
+  assert.equal(patched.key, 'G');
+  assert.equal(patched.timeSignature, '3/4');
+  assert.equal(patched.hasAudioAnalysis, true);
+  assert.equal(patched.audioAnalysis?.chordProgression, 'G');
+  assert.match(patched.lyrics, /Hola mundo/);
+  assert.match(patched.lyrics, /Tablatura \(SwiftF0 ONNX\)/);
+  assert.match(patched.lyrics, /e\|--0--2--\|/);
+
+  const noMetaPatch = buildSongPatchFromLab(
+    existing,
+    { tempoBpm: 120, key: 'D', chosenChordRun: chordRun },
+    { applyMetadata: false, applyChordsAnalysis: false, appendGuitarTab: false }
+  );
+  assert.equal(noMetaPatch.tempo, 80);
+  assert.equal(noMetaPatch.key, 'C');
+  assert.equal(noMetaPatch.lyrics, existing.lyrics);
+});
+
+test('buildNewSongDataFromLab generates draft song payload with chords and optional tab', () => {
+  const chordRun = summarizeChordEngineRun(
+    'hpcp_viterbi',
+    'HPCP + Viterbi',
+    'Viterbi',
+    [
+      { startTime: 0, endTime: 3, chord: 'Em', confidence: 0.9 },
+      { startTime: 3, endTime: 6, chord: 'D', confidence: 0.85 }
+    ],
+    22
+  );
+  const guitarRun = summarizeGuitarTranscriptionRun(
+    'basic_pitch_onnx',
+    'Basic Pitch ONNX',
+    {
+      engine: 'basic_pitch_onnx',
+      mode: 'arpeggio',
+      events: [{ timeSec: 0, durationSec: 0.5, midiNotes: [52, 59] }],
+      asciiSnippet: 'B|--0--|\nG|--0--|',
+      notesSummary: '2 notas',
+      chordsUsed: ['Em'],
+      warnings: []
+    },
+    90
+  );
+
+  const created = buildNewSongDataFromLab(
+    'Demo nocturna',
+    {
+      tempoBpm: 88,
+      key: 'Em',
+      timeSignature: '6/8',
+      beats: [0.35, 1.0],
+      chosenChordRun: chordRun,
+      chosenGuitarRun: guitarRun
+    },
+    { appendGuitarTab: true }
+  );
+
+  assert.equal(created.title, 'Demo nocturna');
+  assert.equal(created.tempo, 88);
+  assert.equal(created.key, 'Em');
+  assert.equal(created.timeSignature, '6/8');
+  assert.equal(created.tempoOffset, 0.35);
+  assert.equal(created.chordProgression, 'Em - D');
+  assert.match(created.suggestedLyricsChords || '', /\[Em\]  \[D\]/);
+  assert.match(created.suggestedLyricsChords || '', /Tablatura \(Basic Pitch ONNX\)/);
+});
+

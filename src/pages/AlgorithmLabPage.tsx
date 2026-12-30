@@ -12,7 +12,10 @@ import {
   Settings,
   RefreshCw,
   AlertCircle,
-  Loader2
+  Loader2,
+  Save,
+  Plus,
+  Music2
 } from 'lucide-react';
 import {
   LAB_MODULES,
@@ -23,11 +26,20 @@ import {
   compareChordEngineRuns,
   summarizeGuitarTranscriptionRun,
   buildLabReportMarkdown,
+  deriveCleanSongTitleFromFilename,
+  buildSongPatchFromLab,
+  buildNewSongDataFromLab,
   type DemoAudioKind,
   type ChordEngineRunSummary,
   type GuitarEngineRunSummary,
   type ReferenceChordSegment
 } from '../lib/audio/algorithmLab';
+import type { SavedAudioAnalysis, Song } from '../types/song';
+import { getSongAudioTakes } from '../utils/markdownParser';
+import { loadSongAudioAnalysis } from '../services/songAnalysisService';
+import { IndexedDbStore } from '../services/indexedDbStore';
+import { GoogleDriveService } from '../services/googleDriveService';
+import { useAuth } from '../context/AuthContext';
 import {
   WaveformSvg,
   BeatsTimelineSvg,
@@ -73,9 +85,28 @@ import {
 import type { BeatElasticityPreset } from '../lib/audio/elasticBeatTracker';
 
 export interface AlgorithmLabPageProps {
+  isAuthor?: boolean;
+  songs?: Song[];
+  initialSongId?: string;
+  initialMode?: 'new' | 'song';
   onBack: () => void;
   onOpenDocs: () => void;
   onOpenSetupWizard?: () => void;
+  onOpenAuthModal?: () => void;
+  onCreateSongFromAudio?: (data: {
+    title?: string;
+    tempo: number;
+    key: string;
+    timeSignature: string;
+    tuning?: string;
+    audioUrl?: string;
+    chordProgression?: string;
+    suggestedLyricsChords?: string;
+    tempoOffset?: number;
+    chords?: SavedAudioAnalysis['chords'];
+    audioAnalysis?: SavedAudioAnalysis;
+  }) => void;
+  onSaveSong?: (song: Song) => void;
 }
 
 interface LoadedAudioState {
@@ -113,10 +144,33 @@ function triggerTextDownload(content: string, filename: string, mimeType: string
 }
 
 export const AlgorithmLabPage: React.FC<AlgorithmLabPageProps> = ({
+  isAuthor = false,
+  songs = [],
+  initialSongId,
+  initialMode,
   onBack,
   onOpenDocs,
-  onOpenSetupWizard
+  onOpenSetupWizard,
+  onOpenAuthModal,
+  onCreateSongFromAudio,
+  onSaveSong
 }) => {
+  const { isGoogleDriveConnected } = useAuth();
+  const [workshopMode, setWorkshopMode] = useState<'lab' | 'new' | 'song'>(() => {
+    if (!isAuthor) return 'lab';
+    if (initialSongId) return 'song';
+    if (initialMode === 'new') return 'new';
+    return 'lab';
+  });
+  const [selectedSongId, setSelectedSongId] = useState<string>(initialSongId || '');
+  const [loadedSavedAnalysis, setLoadedSavedAnalysis] = useState<SavedAudioAnalysis | null>(null);
+  const [songAudioNotice, setSongAudioNotice] = useState<string | null>(null);
+  const [newSongTitle, setNewSongTitle] = useState<string>('');
+  const [selectedApplyChordId, setSelectedApplyChordId] = useState<string>('auto');
+  const [selectedApplyGuitarId, setSelectedApplyGuitarId] = useState<string>('auto');
+  const [applyMetadata, setApplyMetadata] = useState<boolean>(true);
+  const [applyChordsAnalysis, setApplyChordsAnalysis] = useState<boolean>(true);
+  const [appendGuitarTab, setAppendGuitarTab] = useState<boolean>(false);
   const [activeStep, setActiveStep] = useState(0);
   const [audioState, setAudioState] = useState<LoadedAudioState | null>(null);
   const [fragmentStartSec, setFragmentStartSec] = useState(0);
@@ -233,9 +287,159 @@ export const AlgorithmLabPage: React.FC<AlgorithmLabPageProps> = ({
     [resetDerivedState, stopPlayback]
   );
 
+  const selectedSong = useMemo(
+    () => (workshopMode === 'song' && selectedSongId ? songs.find((s) => s.id === selectedSongId) || null : null),
+    [workshopMode, selectedSongId, songs]
+  );
+
+  // Keep workshop context synced when navigating into the lab from a song page
+  useEffect(() => {
+    if (!isAuthor) return;
+    if (initialSongId) {
+      setWorkshopMode('song');
+      setSelectedSongId(initialSongId);
+    } else if (initialMode === 'new') {
+      setWorkshopMode('new');
+    }
+  }, [isAuthor, initialSongId, initialMode]);
+
+  const decodeAndSetBlobAudio = useCallback(
+    async (blob: Blob, displayName: string) => {
+      const { audioBuffer, audioContext } = await decodeAudioBuffer(blob);
+      const ch0 = audioBuffer.getChannelData(0);
+      const copy = new Float32Array(ch0.length);
+      copy.set(ch0);
+      if (audioBuffer.numberOfChannels > 1) {
+        const ch1 = audioBuffer.getChannelData(1);
+        for (let i = 0; i < copy.length; i++) {
+          copy[i] = (copy[i] + ch1[i]) * 0.5;
+        }
+      }
+      void audioContext.close().catch(() => {});
+      const end = Math.min(audioBuffer.duration, 10);
+      setAudioState({
+        name: displayName,
+        samples: copy,
+        sampleRate: audioBuffer.sampleRate,
+        durationSec: audioBuffer.duration,
+        audioBuffer
+      });
+      setFragmentStartSec(0);
+      setFragmentEndSec(Number(end.toFixed(2)));
+      setDetuning(estimateDetuningCents(copy, audioBuffer.sampleRate));
+    },
+    []
+  );
+
+  // Load saved analysis + attempt auto-loading audio take when selecting an existing song
+  useEffect(() => {
+    if (!selectedSong) {
+      setLoadedSavedAnalysis(null);
+      setSongAudioNotice(null);
+      return;
+    }
+
+    let cancelled = false;
+    setSongAudioNotice(null);
+    setLoadedSavedAnalysis(selectedSong.audioAnalysis || null);
+
+    if (!selectedSong.audioAnalysis) {
+      void loadSongAudioAnalysis(selectedSong.id)
+        .then((loaded) => {
+          if (!cancelled && loaded) setLoadedSavedAnalysis(loaded);
+        })
+        .catch(() => {});
+    }
+
+    const tryLoadAttachedAudio = async () => {
+      const takes = getSongAudioTakes(selectedSong);
+      const primaryTake =
+        takes.find((t) => t.id === selectedSong.primaryAudioTakeId) || takes[0];
+      const localBlobKey = primaryTake?.localBlobKey;
+      const driveFileId = primaryTake?.driveFileId || selectedSong.driveFileId;
+      const directUrl = primaryTake?.audioUrl || selectedSong.audioUrl;
+      const label = primaryTake?.label || selectedSong.title;
+
+      if (localBlobKey) {
+        try {
+          const stored = await IndexedDbStore.getAudioBlob(localBlobKey);
+          if (stored?.blob && !cancelled) {
+            setBusyTask('song-audio');
+            setProgressMsg(`Cargando audio local de «${selectedSong.title}»…`);
+            await decodeAndSetBlobAudio(stored.blob, `${selectedSong.title} (${label})`);
+            setSongAudioNotice(`Audio local cargado automáticamente: ${label}`);
+            return;
+          }
+        } catch {
+          // fallback to Drive / URL
+        } finally {
+          if (!cancelled) {
+            setBusyTask(null);
+            setProgressMsg(null);
+          }
+        }
+      }
+
+      if (driveFileId && isGoogleDriveConnected && (typeof navigator === 'undefined' || navigator.onLine)) {
+        try {
+          setBusyTask('song-audio');
+          setProgressMsg(`Descargando audio de Drive para «${selectedSong.title}»…`);
+          const blob = await GoogleDriveService.fetchAudioBlob(driveFileId);
+          if (blob && !cancelled) {
+            await decodeAndSetBlobAudio(blob, `${selectedSong.title} (${label})`);
+            setSongAudioNotice(`Audio cargado desde Google Drive: ${label}`);
+            return;
+          }
+        } catch {
+          // fallback to URL or manual upload
+        } finally {
+          if (!cancelled) {
+            setBusyTask(null);
+            setProgressMsg(null);
+          }
+        }
+      }
+
+      if (directUrl && !cancelled) {
+        try {
+          setBusyTask('song-audio');
+          setProgressMsg(`Intentando cargar audio enlazado de «${selectedSong.title}»…`);
+          const resp = await fetch(directUrl);
+          if (resp.ok) {
+            const blob = await resp.blob();
+            if (!cancelled) {
+              await decodeAndSetBlobAudio(blob, `${selectedSong.title} (${label})`);
+              setSongAudioNotice(`Audio enlazado cargado automáticamente: ${label}`);
+              return;
+            }
+          }
+        } catch {
+          // CORS or unreachable URL
+        } finally {
+          if (!cancelled) {
+            setBusyTask(null);
+            setProgressMsg(null);
+          }
+        }
+      }
+
+      if (!cancelled) {
+        setSongAudioNotice(
+          'Esta canción no tiene un audio accesible en este dispositivo. Sube un archivo de audio con «Subir audio» para analizarla paso a paso.'
+        );
+      }
+    };
+
+    void tryLoadAttachedAudio();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedSong, isGoogleDriveConnected, decodeAndSetBlobAudio]);
+
   // Auto-load progression demo once so the course is immediately interactive
   useEffect(() => {
-    if (!audioState) {
+    if (!audioState && workshopMode === 'lab' && !initialSongId) {
       loadSyntheticDemo('progression');
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -249,28 +453,11 @@ export const AlgorithmLabPage: React.FC<AlgorithmLabPageProps> = ({
     setBusyTask('upload');
     setProgressMsg('Decodificando archivo de audio…');
     try {
-      const { audioBuffer, audioContext } = await decodeAudioBuffer(file);
-      const ch0 = audioBuffer.getChannelData(0);
-      const copy = new Float32Array(ch0.length);
-      copy.set(ch0);
-      if (audioBuffer.numberOfChannels > 1) {
-        const ch1 = audioBuffer.getChannelData(1);
-        for (let i = 0; i < copy.length; i++) {
-          copy[i] = (copy[i] + ch1[i]) * 0.5;
-        }
+      await decodeAndSetBlobAudio(file, file.name);
+      setSongAudioNotice(null);
+      if (workshopMode === 'new' && !newSongTitle.trim()) {
+        setNewSongTitle(deriveCleanSongTitleFromFilename(file.name));
       }
-      void audioContext.close().catch(() => {});
-      const end = Math.min(audioBuffer.duration, 10);
-      setAudioState({
-        name: file.name,
-        samples: copy,
-        sampleRate: audioBuffer.sampleRate,
-        durationSec: audioBuffer.duration,
-        audioBuffer
-      });
-      setFragmentStartSec(0);
-      setFragmentEndSec(Number(end.toFixed(2)));
-      setDetuning(estimateDetuningCents(copy, audioBuffer.sampleRate));
     } catch (err) {
       setGlobalError(err instanceof Error ? err.message : 'Error al decodificar el audio.');
     } finally {
@@ -655,11 +842,25 @@ export const AlgorithmLabPage: React.FC<AlgorithmLabPageProps> = ({
   const chordRunsList = useMemo(() => Object.values(chordRuns), [chordRuns]);
   const guitarRunsList = useMemo(() => Object.values(guitarResults), [guitarResults]);
 
+  const savedSongReferenceChords = useMemo<ReferenceChordSegment[]>(() => {
+    const raw = loadedSavedAnalysis?.chords || [];
+    return raw
+      .filter((c) => c && c.endTime > c.startTime && c.chord)
+      .map((c) => ({ startTime: c.startTime, endTime: c.endTime, chord: c.chord }));
+  }, [loadedSavedAnalysis]);
+
   const effectiveChordRef = useMemo<{
     id: string;
     label: string;
     segments: ReferenceChordSegment[];
   } | null>(() => {
+    if (referenceRunId === 'saved_song' && savedSongReferenceChords.length > 0) {
+      return {
+        id: 'saved_song',
+        label: `Guardado en «${selectedSong?.title || 'canción'}»`,
+        segments: savedSongReferenceChords
+      };
+    }
     if (referenceRunId === 'synthetic' && audioState?.expectedChords) {
       return { id: 'synthetic', label: 'Referencia sintética esperada', segments: audioState.expectedChords };
     }
@@ -673,6 +874,13 @@ export const AlgorithmLabPage: React.FC<AlgorithmLabPageProps> = ({
     if (audioState?.expectedChords) {
       return { id: 'synthetic', label: 'Referencia sintética esperada', segments: audioState.expectedChords };
     }
+    if (selectedSong && savedSongReferenceChords.length > 0) {
+      return {
+        id: 'saved_song',
+        label: `Guardado en «${selectedSong.title}»`,
+        segments: savedSongReferenceChords
+      };
+    }
     if (chordRuns.btc170_onnx) {
       return { id: 'btc170_onnx', label: chordRuns.btc170_onnx.label, segments: chordRuns.btc170_onnx.segments };
     }
@@ -680,7 +888,7 @@ export const AlgorithmLabPage: React.FC<AlgorithmLabPageProps> = ({
       return { id: 'hpcp_viterbi', label: chordRuns.hpcp_viterbi.label, segments: chordRuns.hpcp_viterbi.segments };
     }
     return null;
-  }, [referenceRunId, audioState?.expectedChords, chordRuns]);
+  }, [referenceRunId, audioState?.expectedChords, chordRuns, savedSongReferenceChords, selectedSong]);
 
   const chordComparisons = useMemo(() => {
     if (!effectiveChordRef) return [];
@@ -692,6 +900,83 @@ export const AlgorithmLabPage: React.FC<AlgorithmLabPageProps> = ({
         metrics: compareChordEngineRuns(effectiveChordRef.segments, r.segments)
       }));
   }, [effectiveChordRef, chordRunsList]);
+
+  const chosenChordRunForSave = useMemo<ChordEngineRunSummary | null>(() => {
+    if (selectedApplyChordId !== 'auto' && chordRuns[selectedApplyChordId]) {
+      return chordRuns[selectedApplyChordId];
+    }
+    return chordRuns.btc170_onnx || chordRuns.hpcp_viterbi || chordRuns.template_raw || null;
+  }, [selectedApplyChordId, chordRuns]);
+
+  const chosenGuitarRunForSave = useMemo<GuitarEngineRunSummary | null>(() => {
+    if (selectedApplyGuitarId !== 'auto' && guitarResults[selectedApplyGuitarId]) {
+      return guitarResults[selectedApplyGuitarId].summary;
+    }
+    return (
+      guitarResults.swiftf0_onnx?.summary ||
+      guitarResults.basic_pitch_onnx?.summary ||
+      guitarResults.local_dsp?.summary ||
+      null
+    );
+  }, [selectedApplyGuitarId, guitarResults]);
+
+  const workshopBuildInput = useMemo(
+    () => ({
+      tempoBpm,
+      key: keyEstimate?.key ?? null,
+      scale: keyEstimate?.scale ?? null,
+      timeSignature: meterAnalysis?.meter ?? null,
+      detuningCents: detuning?.cents ?? null,
+      referenceA4Hz: refA4,
+      durationSec: audioState?.durationSec ?? null,
+      beats: beatAnalysis?.beats,
+      downbeats: meterAnalysis?.downbeats,
+      beatElasticity: elasticity,
+      chosenChordRun: chosenChordRunForSave,
+      chosenGuitarRun: chosenGuitarRunForSave
+    }),
+    [
+      tempoBpm,
+      keyEstimate,
+      meterAnalysis,
+      detuning,
+      refA4,
+      audioState?.durationSec,
+      beatAnalysis?.beats,
+      elasticity,
+      chosenChordRunForSave,
+      chosenGuitarRunForSave
+    ]
+  );
+
+  const canSaveWorkshop = Boolean(
+    tempoBpm || keyEstimate || meterAnalysis || chosenChordRunForSave || chosenGuitarRunForSave
+  );
+
+  const handleApplyToWorkshop = () => {
+    if (!isAuthor) {
+      onOpenAuthModal?.();
+      return;
+    }
+    if (workshopMode === 'new') {
+      if (!onCreateSongFromAudio) return;
+      const payload = buildNewSongDataFromLab(
+        newSongTitle || deriveCleanSongTitleFromFilename(audioState?.name),
+        workshopBuildInput,
+        { appendGuitarTab: appendGuitarTab && Boolean(chosenGuitarRunForSave) }
+      );
+      onCreateSongFromAudio(payload);
+      return;
+    }
+    if (workshopMode === 'song' && selectedSong && onSaveSong) {
+      const patched = buildSongPatchFromLab(selectedSong, workshopBuildInput, {
+        applyMetadata,
+        applyChordsAnalysis,
+        appendGuitarTab: appendGuitarTab && Boolean(chosenGuitarRunForSave)
+      });
+      onSaveSong(patched);
+    }
+  };
 
   const latestDspHints = useMemo(() => {
     const preferred =
@@ -821,6 +1106,100 @@ export const AlgorithmLabPage: React.FC<AlgorithmLabPageProps> = ({
             Ejecuta y compara en vivo los algoritmos reales del analizador —desde el preprocesado de la señal y el cromagrama multibanda hasta BTC-170 ONNX, Basic Pitch, SwiftF0 y el contrato híbrido para FretNet / YourMT3+— a partir de un único audio.
           </p>
         </div>
+
+        {/* Author Workshop context selector */}
+        {isAuthor && (
+          <div className="rounded-lg border border-black/10 dark:border-white/10 bg-black/[0.02] dark:bg-white/[0.025] p-3.5 space-y-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-xs font-mono uppercase tracking-wider opacity-65 mr-1">
+                Contexto de trabajo:
+              </span>
+              {(
+                [
+                  ['lab', 'Curso / Ejemplo'],
+                  ['new', 'Nueva canción'],
+                  ['song', 'Canción existente']
+                ] as const
+              ).map(([modeId, label]) => (
+                <button
+                  key={modeId}
+                  type="button"
+                  onClick={() => {
+                    setWorkshopMode(modeId);
+                    if (modeId === 'lab' && !audioState) {
+                      loadSyntheticDemo('progression');
+                    }
+                  }}
+                  className={`min-h-[36px] px-3 rounded-md text-xs font-medium border transition-colors ${
+                    workshopMode === modeId
+                      ? 'border-amber-700/60 dark:border-amber-400/60 bg-amber-600/10 text-amber-950 dark:text-amber-100'
+                      : 'border-black/10 dark:border-white/10 opacity-75 hover:opacity-100'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+
+            {workshopMode === 'new' && (
+              <div className="flex flex-wrap items-end gap-3">
+                <label className="text-xs space-y-1 flex-1 min-w-[220px]">
+                  <span className="block opacity-75">Título de la nueva canción</span>
+                  <input
+                    type="text"
+                    value={newSongTitle}
+                    onChange={(e) => setNewSongTitle(e.target.value)}
+                    placeholder="Ej. Maqueta acústica en Sol"
+                    className="w-full min-h-[40px] px-3 rounded-lg border border-black/15 dark:border-white/15 bg-transparent text-sm"
+                  />
+                </label>
+                <p className="text-xs opacity-70 pb-2">
+                  Sube un audio o usa un ejemplo, recorre los módulos y guarda al final (o en el Módulo 07) para crear el borrador en el editor.
+                </p>
+              </div>
+            )}
+
+            {workshopMode === 'song' && (
+              <div className="space-y-2">
+                <div className="flex flex-wrap items-end gap-3">
+                  <label className="text-xs space-y-1 flex-1 min-w-[240px]">
+                    <span className="block opacity-75">Selecciona canción del taller</span>
+                    <select
+                      value={selectedSongId}
+                      onChange={(e) => {
+                        stopPlayback();
+                        resetDerivedState();
+                        setSelectedSongId(e.target.value);
+                      }}
+                      className="w-full min-h-[40px] px-3 rounded-lg border border-black/15 dark:border-white/15 bg-transparent text-sm"
+                    >
+                      <option value="">— Elegir canción —</option>
+                      {songs.map((s) => (
+                        <option key={s.id} value={s.id}>
+                          {s.title} ({s.key || '—'} · {s.tempo ? `${s.tempo} BPM` : 'sin BPM'})
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  {selectedSong && (
+                    <div className="flex flex-wrap items-center gap-3 text-xs font-mono opacity-75 pb-2">
+                      <span className="inline-flex items-center gap-1">
+                        <Music2 className="w-3.5 h-3.5" />
+                        Actual: {selectedSong.key || '—'} · {selectedSong.tempo ? `${selectedSong.tempo} BPM` : '—'} · {selectedSong.timeSignature || '—'}
+                      </span>
+                      <span>
+                        Acordes guardados: {savedSongReferenceChords.length}
+                      </span>
+                    </div>
+                  )}
+                </div>
+                {songAudioNotice && (
+                  <p className="text-xs opacity-75">{songAudioNotice}</p>
+                )}
+              </div>
+            )}
+          </div>
+        )}
 
         {/* Shared audio source strip */}
         <div className="flex flex-wrap items-center gap-3 pt-2">
@@ -1309,7 +1688,7 @@ export const AlgorithmLabPage: React.FC<AlgorithmLabPageProps> = ({
                 </div>
               </div>
 
-              {(chordRunsList.length > 0 || audioState?.expectedChords) && (
+              {(chordRunsList.length > 0 || audioState?.expectedChords || savedSongReferenceChords.length > 0) && (
                 <div className="space-y-5">
                   <ChordLanesCompareSvg
                     durationSec={audioState?.durationSec ?? 1}
@@ -1320,6 +1699,15 @@ export const AlgorithmLabPage: React.FC<AlgorithmLabPageProps> = ({
                               id: 'synthetic',
                               label: 'Referencia esperada (audio sintético)',
                               segments: audioState.expectedChords
+                            }
+                          ]
+                        : []),
+                      ...(selectedSong && savedSongReferenceChords.length > 0
+                        ? [
+                            {
+                              id: 'saved_song',
+                              label: `Guardado en «${selectedSong.title}»`,
+                              segments: savedSongReferenceChords
                             }
                           ]
                         : []),
@@ -1372,6 +1760,9 @@ export const AlgorithmLabPage: React.FC<AlgorithmLabPageProps> = ({
                             <option value="auto">Automática ({effectiveChordRef.label})</option>
                             {audioState?.expectedChords && (
                               <option value="synthetic">Referencia sintética esperada</option>
+                            )}
+                            {selectedSong && savedSongReferenceChords.length > 0 && (
+                              <option value="saved_song">Guardado en «{selectedSong.title}»</option>
                             )}
                             {chordRunsList.map((r) => (
                               <option key={r.id} value={r.id}>
@@ -1695,6 +2086,132 @@ export const AlgorithmLabPage: React.FC<AlgorithmLabPageProps> = ({
                   <p className="text-lg font-mono font-semibold">{guitarRunsList.length} / 3</p>
                 </div>
               </div>
+
+              {/* Workshop Apply / Create Panel */}
+              {isAuthor && (workshopMode === 'new' || (workshopMode === 'song' && selectedSong)) && (
+                <div className="rounded-lg border border-black/15 dark:border-white/15 bg-black/[0.02] dark:bg-white/[0.025] p-4 space-y-4">
+                  <div className="space-y-1">
+                    <h3 className="text-sm font-semibold">
+                      {workshopMode === 'new'
+                        ? 'Crear nueva canción en el taller'
+                        : `Aplicar resultados a «${selectedSong?.title}»`}
+                    </h3>
+                    <p className="text-xs opacity-70">
+                      Elige qué motores de acordes y guitarra prefieres guardar en la canción tras compararlos en los módulos anteriores.
+                    </p>
+                  </div>
+
+                  {workshopMode === 'new' && (
+                    <label className="text-xs space-y-1 block">
+                      <span className="block opacity-75">Título de la canción</span>
+                      <input
+                        type="text"
+                        value={newSongTitle}
+                        onChange={(e) => setNewSongTitle(e.target.value)}
+                        placeholder={deriveCleanSongTitleFromFilename(audioState?.name)}
+                        className="w-full max-w-md min-h-[40px] px-3 rounded-lg border border-black/15 dark:border-white/15 bg-transparent text-sm"
+                      />
+                    </label>
+                  )}
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                    <label className="space-y-1">
+                      <span className="block opacity-75">Motor de acordes a guardar</span>
+                      <select
+                        value={selectedApplyChordId}
+                        onChange={(e) => setSelectedApplyChordId(e.target.value)}
+                        className="w-full min-h-[38px] px-2.5 rounded-md border border-black/15 dark:border-white/15 bg-transparent text-xs"
+                      >
+                        <option value="auto">
+                          Automático ({chosenChordRunForSave?.label || 'ninguno ejecutado'})
+                        </option>
+                        {chordRunsList.map((r) => (
+                          <option key={r.id} value={r.id}>
+                            {r.label} ({r.segmentCount} seg.)
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label className="space-y-1">
+                      <span className="block opacity-75">Motor de tablatura (opcional)</span>
+                      <select
+                        value={selectedApplyGuitarId}
+                        onChange={(e) => setSelectedApplyGuitarId(e.target.value)}
+                        className="w-full min-h-[38px] px-2.5 rounded-md border border-black/15 dark:border-white/15 bg-transparent text-xs"
+                      >
+                        <option value="auto">
+                          Automático ({chosenGuitarRunForSave?.label || 'ninguno ejecutado'})
+                        </option>
+                        {guitarRunsList.map(({ summary }) => (
+                          <option key={summary.id} value={summary.id}>
+                            {summary.label} ({summary.totalNotes} notas)
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  </div>
+
+                  <div className="space-y-2 text-xs">
+                    {workshopMode === 'song' && (
+                      <>
+                        <label className="flex items-center gap-2 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={applyMetadata}
+                            onChange={(e) => setApplyMetadata(e.target.checked)}
+                            className="accent-amber-700"
+                          />
+                          <span>
+                            Actualizar tempo, tonalidad, compás y afinación A4
+                            {selectedSong && (tempoBpm || keyEstimate || meterAnalysis) && (
+                              <span className="font-mono opacity-65 ml-1">
+                                ({selectedSong.key || '—'}→{keyEstimate?.key || selectedSong.key || '—'},{' '}
+                                {selectedSong.tempo || '—'}→{tempoBpm ? Math.round(tempoBpm) : selectedSong.tempo || '—'} BPM)
+                              </span>
+                            )}
+                          </span>
+                        </label>
+                        <label className="flex items-center gap-2 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={applyChordsAnalysis}
+                            onChange={(e) => setApplyChordsAnalysis(e.target.checked)}
+                            className="accent-amber-700"
+                          />
+                          <span>
+                            Guardar análisis de audio y acordes del motor seleccionado en la canción
+                          </span>
+                        </label>
+                      </>
+                    )}
+                    <label className="flex items-center gap-2 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={appendGuitarTab}
+                        onChange={(e) => setAppendGuitarTab(e.target.checked)}
+                        disabled={!chosenGuitarRunForSave}
+                        className="accent-amber-700"
+                      />
+                      <span className={!chosenGuitarRunForSave ? 'opacity-50' : ''}>
+                        Anexar la tablatura de guitarra transcrita
+                        {!chosenGuitarRunForSave ? ' (ejecuta el Módulo 05)' : ''}
+                      </span>
+                    </label>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={handleApplyToWorkshop}
+                    disabled={!canSaveWorkshop}
+                    className="inline-flex items-center gap-2 min-h-[42px] px-4 rounded-lg bg-[var(--accent-primary)] text-white text-sm font-medium hover:opacity-90 disabled:opacity-45"
+                  >
+                    {workshopMode === 'new' ? <Plus className="w-4 h-4" /> : <Save className="w-4 h-4" />}
+                    {workshopMode === 'new'
+                      ? 'Crear canción en el taller'
+                      : `Guardar en «${selectedSong?.title}» y abrir editor`}
+                  </button>
+                </div>
+              )}
 
               <div className="flex flex-wrap items-center gap-3">
                 <button

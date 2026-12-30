@@ -306,6 +306,7 @@ function CancioneroApp() {
 
   // Audio Analyzer creation handler
   const handleCreateSongFromAudio = useCallback((data: {
+    title?: string;
     tempo: number;
     key: string;
     timeSignature: string;
@@ -322,7 +323,7 @@ function CancioneroApp() {
       return;
     }
 
-    const baseTitle = 'Nueva Composición';
+    const baseTitle = (data.title || '').trim() || 'Nueva Composición';
     const offsetNote = typeof data.tempoOffset === 'number' && data.tempoOffset > 0
       ? ` (offset 1er beat: ${data.tempoOffset.toFixed(3)}s)`
       : '';

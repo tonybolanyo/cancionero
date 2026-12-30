@@ -9,7 +9,8 @@ import {
   FileCode,
   FileText,
   FolderGit2,
-  Sparkles
+  Sparkles,
+  FlaskConical
 } from 'lucide-react';
 import { AudioTake, AudioTakeCategory, Song, SongStatus, SavedAudioAnalysis, TakeSyncEntry } from '../types/song';
 import { Album } from '../types/album';
@@ -2798,6 +2799,19 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
           </div>
 
           <div className="flex items-center gap-2 pb-1 pr-1">
+            <button
+              type="button"
+              onClick={() =>
+                song?.id
+                  ? navigate({ name: 'algorithm-lab', songId: song.id, mode: 'song' })
+                  : navigate({ name: 'algorithm-lab', mode: 'new' })
+              }
+              className="inline-flex items-center gap-1 text-[11px] font-mono px-2 py-0.5 rounded border border-[var(--border-subtle)] hover:bg-[var(--bg-surface)] hover:text-[var(--accent-primary)] text-[var(--text-secondary)] cursor-pointer whitespace-nowrap"
+              title="Abrir el asistente paso a paso del Laboratorio DSP / MIR con esta canción"
+            >
+              <FlaskConical className="w-3 h-3 text-[var(--accent-primary)]" />
+              <span>Lab DSP</span>
+            </button>
             <button
               type="button"
               onClick={handleToggleMarkdownMode}
