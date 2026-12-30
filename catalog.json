@@ -9,7 +9,7 @@
     "year": 2025,
     "genre": "Cantautor",
     "key": "E",
-    "tempo": 158,
+    "tempo": 78,
     "timeSignature": "3/4",
     "tuning": "Estándar (EADGBE)",
     "duration": "2:51",
@@ -1317,7 +1317,7 @@
       ]
     },
     "createdAt": "2026-11-01T00:17:35.091Z",
-    "updatedAt": "2026-12-30T20:54:03.796Z"
+    "updatedAt": "2026-12-30T20:54:41.207Z"
   },
   {
     "id": "la-cortesia-del-filo",
