@@ -31,6 +31,8 @@ export interface TabColumn {
   isBarline?: boolean;
   /** True if this column represents a rhythmic rest / silence */
   isRest?: boolean;
+  /** Optional chord symbol displayed directly above this column (e.g. 'E7', 'B/D#'). */
+  chord?: string;
   /** Simultaneous notes in this rhythmic slot */
   notes: TabNoteEvent[];
   /** Rhythmic duration in beats (1 = quarter note, 0.5 = eighth note, 0.25 = sixteenth, etc.) */
@@ -555,6 +557,14 @@ export function parseCompactTabBody(
   if (tokens.length === 0) return null;
 
   const columns: TabColumn[] = [];
+  let pendingChord: string | undefined;
+
+  const consumeChord = (): { chord?: string } => {
+    if (!pendingChord) return {};
+    const c = pendingChord;
+    pendingChord = undefined;
+    return { chord: c };
+  };
 
   for (const tok of tokens) {
     if (tok === '|') {
@@ -564,11 +574,19 @@ export function parseCompactTabBody(
       continue;
     }
 
+    // Inline chord marker token: `[E7]`, `[B/D#]`, `[C#m7]`, `[F#7/B]`
+    const chordTokMatch = tok.match(/^\[([A-G][#b]?[^\]\s]{0,14})\]$/);
+    if (chordTokMatch) {
+      pendingChord = chordTokMatch[1].trim();
+      continue;
+    }
+
     // Standalone rest token: `r` or `r@1` or `r@0.5`
     const restTokMatch = tok.match(/^r(?:@(\d+(?:\.\d+)?))?$/i);
     if (restTokMatch) {
       columns.push({
         isRest: true,
+        ...consumeChord(),
         notes: [],
         durationBeats: parseDurationSuffix(restTokMatch[1])
       });
@@ -615,6 +633,7 @@ export function parseCompactTabBody(
           byString.set(n.stringIndex, n);
         }
         columns.push({
+          ...consumeChord(),
           notes: Array.from(byString.values()).sort((a, b) => a.stringIndex - b.stringIndex),
           durationBeats: inferredDur ?? 0.5
         });
@@ -630,9 +649,11 @@ export function parseCompactTabBody(
       const sIdx = resolveStringIndex(sId, instrument);
       if (sIdx !== null) {
         const steps = parseStringFretSequence(sIdx, seq);
-        for (const step of steps) {
+        for (let sStep = 0; sStep < steps.length; sStep++) {
+          const step = steps[sStep];
           columns.push({
             isRest: step.isRest,
+            ...(sStep === 0 ? consumeChord() : {}),
             notes: step.notes,
             durationBeats: step.durationBeats
           });
@@ -701,8 +722,44 @@ function splitAsciiStringLine(line: string): ParsedAsciiLineInfo | null {
   return null;
 }
 
+const ASCII_CHORD_TOKEN_RE = /^\[?([A-G][#b]?(?:maj|min|m|dim|aug|sus|add|M|°|\+|#|b|[0-9])*?(?:\/[A-G][#b]?)?)\]?$/;
+
+function isLikelyAsciiTabStringLine(line: string): boolean {
+  const t = line.trim();
+  if (!t) return false;
+  if (/^[A-Ga-g][#b]?\s*\|/.test(t) || /^\d\s*\|/.test(t)) return true;
+  if (/\|[-0-9xhp/\\~b|]+/.test(t)) return true;
+  if (/--/.test(t) && /^[-0-9xhp/\\~b\s|]+$/.test(t)) return true;
+  return false;
+}
+
+function extractAsciiChordLineMarkers(
+  line: string,
+  trackStartOffset: number
+): Array<{ chord: string; charCol: number }> {
+  if (!line || line.includes('---') || line.includes('|')) return [];
+  const markers: Array<{ chord: string; charCol: number }> = [];
+  const tokenRe = /\S+/g;
+  let match: RegExpExecArray | null;
+  let allLookLikeChords = true;
+  while ((match = tokenRe.exec(line)) !== null) {
+    const raw = match[0];
+    const cm = raw.match(ASCII_CHORD_TOKEN_RE);
+    if (!cm) {
+      allLookLikeChords = false;
+      break;
+    }
+    markers.push({
+      chord: cm[1],
+      charCol: match.index - trackStartOffset
+    });
+  }
+  return allLookLikeChords ? markers : [];
+}
+
 /**
  * Parses classic 4-line or 6-line ASCII tablature inside ```tab ... ``` blocks.
+ * Supports an optional aligned chord header line directly above the top string line.
  */
 export function parseAsciiTabLines(
   rawLines: string[],
@@ -716,14 +773,27 @@ export function parseAsciiTabLines(
     songTuning?: string;
   } = {}
 ): ParsedTabBlock | null {
-  const stringInfos = rawLines
+  const firstStringLineIdx = rawLines.findIndex(isLikelyAsciiTabStringLine);
+  const chordHeaderLines =
+    firstStringLineIdx > 0 ? rawLines.slice(0, firstStringLineIdx) : [];
+  const stringRawLines =
+    firstStringLineIdx >= 0 ? rawLines.slice(firstStringLineIdx) : rawLines;
+
+  const firstStringLine = stringRawLines[0] || '';
+  const firstPipePos = firstStringLine.indexOf('|');
+  const trackStartOffset = firstPipePos >= 0 && firstPipePos <= 6 ? firstPipePos + 1 : 0;
+  const chordMarkers = chordHeaderLines.flatMap((line) =>
+    extractAsciiChordLineMarkers(line, trackStartOffset)
+  );
+
+  const stringInfos = stringRawLines
     .map(splitAsciiStringLine)
     .filter((x): x is ParsedAsciiLineInfo => x !== null && x.track.length > 0);
 
   if (stringInfos.length < 2) return null;
 
   const instrument = inferInstrumentFromAsciiLines(
-    rawLines.filter((l) => l.trim().length > 0),
+    stringRawLines.filter((l) => l.trim().length > 0),
     options.instrument
   );
   const expectedCount = instrument === 'guitar' ? 6 : 4;
@@ -819,8 +889,9 @@ export function parseAsciiTabLines(
     col += maxSpan;
   }
 
-  // Remove trailing barline if duplicate or empty
+  // Remove trailing barline if duplicate or empty and track playable column char positions
   const columns: TabColumn[] = [];
+  const playableColMeta: Array<{ colIdx: number; charCol: number }> = [];
   for (let i = 0; i < rawCols.length; i++) {
     const cur = rawCols[i];
     if (cur.isBarline) {
@@ -836,10 +907,34 @@ export function parseAsciiTabLines(
     const durationBeats =
       gap >= 8 ? 2.0 : gap >= 6 ? 1.5 : gap >= 4 ? 1.0 : gap >= 3 ? 0.75 : gap === 1 ? 0.25 : 0.5;
 
+    playableColMeta.push({ colIdx: columns.length, charCol: cur.charCol });
     columns.push({
       notes: cur.notes,
       durationBeats
     });
+  }
+
+  // Project aligned chord header markers onto the corresponding playable tab columns
+  if (chordMarkers.length > 0 && playableColMeta.length > 0) {
+    for (const marker of chordMarkers) {
+      let best = playableColMeta[0];
+      let bestDist = Infinity;
+      for (const meta of playableColMeta) {
+        // Prefer notes right at or slightly after the chord's horizontal start
+        const diff = meta.charCol - marker.charCol;
+        const dist = diff >= -1 ? Math.abs(diff) : Math.abs(diff) + 3;
+        if (dist < bestDist) {
+          bestDist = dist;
+          best = meta;
+        }
+      }
+      if (best && !columns[best.colIdx].chord) {
+        columns[best.colIdx] = {
+          ...columns[best.colIdx],
+          chord: marker.chord
+        };
+      }
+    }
   }
 
   if (columns.length === 0) return null;
@@ -925,6 +1020,10 @@ export function serializeTabBlockToCompact(
       continue;
     }
 
+    if (col.chord && !options.asInline) {
+      parts.push(`[${col.chord}]`);
+    }
+
     if (col.isRest || (col.notes.length === 0 && col.durationBeats > 0)) {
       const durPart =
         Math.abs(col.durationBeats - 0.5) > 0.015
@@ -943,7 +1042,7 @@ export function serializeTabBlockToCompact(
     if (col.notes.length === 1) {
       const firstNote = col.notes[0];
       const sLabel = block.stringNames[firstNote.stringIndex] || String(firstNote.stringIndex + 1);
-      // Group consecutive single-note steps on the same string with '-' or link technique
+      // Group consecutive single-note steps on the same string unless a chord marker starts on next column
       let seq = formatNoteStep(firstNote, col.durationBeats);
       let prevNote = firstNote;
       let j = i + 1;
@@ -952,6 +1051,7 @@ export function serializeTabBlockToCompact(
         j < block.columns.length &&
         !block.columns[j].isBarline &&
         !block.columns[j].isRest &&
+        !(block.columns[j].chord && !options.asInline) &&
         block.columns[j].notes.length === 1 &&
         block.columns[j].notes[0].stringIndex === firstNote.stringIndex
       ) {
@@ -994,13 +1094,17 @@ export function serializeTabBlockToCompact(
 
 /**
  * Serializes a `ParsedTabBlock` into aligned ASCII tablature lines inside ```tab ... ```.
+ * When any column has `.chord`, prepends an aligned chord line directly above the top string.
  */
 export function serializeTabBlockToAscii(block: ParsedTabBlock, includeFence: boolean = true): string {
   const stringCount = block.stringNames.length;
   const rows: string[] = block.stringNames.map((name) => `${name.padEnd(2, ' ')}|--`);
+  const hasChords = block.columns.some((c) => Boolean(c.chord));
+  let chordLine = '     ';
 
   for (let cIdx = 0; cIdx < block.columns.length; cIdx++) {
     const col = block.columns[cIdx];
+    const colStartLen = rows[0].length;
     if (col.isBarline) {
       for (let s = 0; s < stringCount; s++) {
         rows[s] += '|--';
@@ -1011,6 +1115,19 @@ export function serializeTabBlockToAscii(block: ParsedTabBlock, includeFence: bo
     // Compute cell width proportionally to durationBeats
     const rhythmCells = Math.max(1, Math.min(8, Math.round((col.durationBeats || 0.5) * 4)));
     let cellWidth = Math.max(2, rhythmCells);
+
+    if (col.chord && hasChords) {
+      if (col.chord.length + 1 > cellWidth) {
+        cellWidth = col.chord.length + 1;
+      }
+      if (chordLine.length < colStartLen) {
+        chordLine += ' '.repeat(colStartLen - chordLine.length);
+      } else if (chordLine.length > colStartLen) {
+        // Ensure chord text never overlaps the previous label
+        chordLine += ' ';
+      }
+      chordLine += col.chord;
+    }
 
     if (col.isRest || col.notes.length === 0) {
       for (let s = 0; s < stringCount; s++) {
@@ -1038,11 +1155,13 @@ export function serializeTabBlockToAscii(block: ParsedTabBlock, includeFence: bo
     rows[s] += '|';
   }
 
+  const outputLines = hasChords ? [chordLine.trimEnd(), ...rows] : rows;
+
   if (!includeFence) {
-    return rows.join('\n');
+    return outputLines.join('\n');
   }
   const headerMeta = formatTabHeaderMeta(block);
-  return `\`\`\`tab${headerMeta}\n${rows.join('\n')}\n\`\`\``;
+  return `\`\`\`tab${headerMeta}\n${outputLines.join('\n')}\n\`\`\``;
 }
 
 // ============================================================================
@@ -1516,17 +1635,26 @@ export interface TabPlacedRhythm {
   isRest: boolean;
 }
 
+export interface TabPlacedChord {
+  columnIndex: number;
+  x: number;
+  y: number;
+  chord: string;
+}
+
 export interface TabSystemLayout {
   systemIndex: number;
   width: number;
   height: number;
   topY: number;
   bottomY: number;
+  chordY: number;
   leftPad: number;
   rightX: number;
   stringY: number[];
   barlinesX: number[];
   columnXByGlobalIndex: Record<number, number>;
+  chords: TabPlacedChord[];
   notes: TabPlacedNote[];
   rests: TabPlacedRest[];
   rhythms: TabPlacedRhythm[];
@@ -1555,6 +1683,8 @@ export interface TabLayoutOptions {
   labelWidth?: number;
   /** Padding above top string and below bottom string */
   verticalPad?: number;
+  /** Extra space above top string for aligned chord symbols */
+  chordTrackHeight?: number;
   /** Extra space below bottom string for rhythm stems */
   rhythmTrackHeight?: number;
   /** Gap between wrapped systems */
@@ -1582,6 +1712,7 @@ export function computeTabVectorLayout(
   const barWidth = options.barWidth ?? (compact ? 9 : 12);
   const labelWidth = options.labelWidth ?? (compact ? 20 : 26);
   const verticalPad = options.verticalPad ?? (compact ? 8 : 11);
+  const chordTrackHeight = options.chordTrackHeight ?? 0;
   const rhythmTrackHeight = options.rhythmTrackHeight ?? 0;
   const systemGap = options.systemGap ?? (compact ? 10 : 14);
   const fontSize = options.fontSize ?? (compact ? 9.5 : 10.5);
@@ -1649,19 +1780,21 @@ export function computeTabVectorLayout(
   }
 
   const singleSystemHeight =
-    verticalPad * 2 + (stringCount - 1) * stringSpacing + rhythmTrackHeight;
+    verticalPad * 2 + chordTrackHeight + (stringCount - 1) * stringSpacing + rhythmTrackHeight;
   const systems: TabSystemLayout[] = [];
   let maxSystemWidth = 0;
 
   buckets.forEach((bucket, sysIdx) => {
     const topOffset = sysIdx * (singleSystemHeight + systemGap);
-    const sysTopY = topOffset + verticalPad;
+    const chordY = topOffset + verticalPad * 0.4 + chordTrackHeight * 0.65;
+    const sysTopY = topOffset + verticalPad + chordTrackHeight;
     const sysBottomY = sysTopY + (stringCount - 1) * stringSpacing;
     const stringY = Array.from({ length: stringCount }, (_, s) => sysTopY + s * stringSpacing);
     const centerStaffY = (sysTopY + sysBottomY) / 2;
 
     const barlinesX: number[] = [];
     const columnXByGlobalIndex: Record<number, number> = {};
+    const chords: TabPlacedChord[] = [];
     const rawPlaced: TabPlacedNote[] = [];
     const rests: TabPlacedRest[] = [];
     const rhythms: TabPlacedRhythm[] = [];
@@ -1678,6 +1811,15 @@ export function computeTabVectorLayout(
       const colW = getColumnWidth(col, stepWidth, barWidth);
       const centerX = cursorX + colW * 0.35;
       columnXByGlobalIndex[globalIdx] = centerX;
+
+      if (col.chord && chordTrackHeight > 0) {
+        chords.push({
+          columnIndex: globalIdx,
+          x: centerX,
+          y: chordY,
+          chord: col.chord
+        });
+      }
 
       const isRestCol = Boolean(col.isRest || (col.notes.length === 0 && col.durationBeats > 0));
       rhythms.push({
@@ -1735,11 +1877,13 @@ export function computeTabVectorLayout(
       height: singleSystemHeight,
       topY: sysTopY,
       bottomY: sysBottomY,
+      chordY,
       leftPad: labelWidth,
       rightX: sysWidth - rightPad * 0.5,
       stringY,
       barlinesX,
       columnXByGlobalIndex,
+      chords,
       notes: rawPlaced,
       rests,
       rhythms

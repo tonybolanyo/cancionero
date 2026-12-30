@@ -205,6 +205,11 @@ export const TabDiagramBlock: React.FC<TabDiagramBlockProps> = ({
     };
   }, [tab.id, tab.rawSource]);
 
+  const hasColumnChords = useMemo(
+    () => tab.columns.some((c) => Boolean(c.chord)),
+    [tab.columns]
+  );
+
   const layout = useMemo(
     () =>
       computeTabVectorLayout(tab, {
@@ -215,11 +220,12 @@ export const TabDiagramBlock: React.FC<TabDiagramBlockProps> = ({
         barWidth: isInline ? 9 : 12,
         labelWidth: isInline ? 19 : 26,
         verticalPad: isInline ? 7 : 11,
+        chordTrackHeight: hasColumnChords ? (isInline ? 11 : 16) : 0,
         rhythmTrackHeight: showRhythmTrack ? 15 : 0,
         systemGap: isInline ? 8 : 14,
         fontSize: isInline ? 9.5 : 11
       }),
-    [tab, effectiveMaxWidth, isInline, showRhythmTrack]
+    [tab, effectiveMaxWidth, isInline, hasColumnChords, showRhythmTrack]
   );
 
   const handleTogglePlay = (e: React.MouseEvent) => {
@@ -266,15 +272,37 @@ export const TabDiagramBlock: React.FC<TabDiagramBlockProps> = ({
             {activeX !== undefined && (
               <rect
                 x={activeX - 8}
-                y={sys.topY - 5}
+                y={(sys.chords.length > 0 ? sys.chordY - 10 : sys.topY - 5)}
                 width={16}
-                height={sys.bottomY - sys.topY + (showRhythmTrack ? 22 : 10)}
+                height={
+                  sys.bottomY -
+                  (sys.chords.length > 0 ? sys.chordY - 10 : sys.topY - 5) +
+                  (showRhythmTrack ? 18 : 6)
+                }
                 rx={4}
                 fill="var(--accent-subtle)"
                 stroke="var(--accent-primary)"
                 strokeWidth={0.9}
               />
             )}
+
+            {/* Aligned chord symbols above corresponding notes */}
+            {sys.chords.map((ch) => {
+              const isColActive = activeColumnIdx === ch.columnIndex;
+              return (
+                <text
+                  key={`chord-${ch.columnIndex}`}
+                  x={ch.x}
+                  y={ch.y}
+                  textAnchor="start"
+                  className="font-mono font-bold"
+                  fontSize={isInline ? 8.5 : 10.5}
+                  fill={isColActive ? 'var(--text-primary)' : 'var(--accent-primary)'}
+                >
+                  {ch.chord}
+                </text>
+              );
+            })}
 
             {/* Left nut & right end bar */}
             <line

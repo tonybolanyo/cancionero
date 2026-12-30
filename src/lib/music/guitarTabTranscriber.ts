@@ -1246,6 +1246,51 @@ function classifySoloVsArpeggio(
 }
 
 /**
+ * Projects time-stamped chord detections onto the exact corresponding `TabColumn`s
+ * based on cumulative rhythmic beats and tempo, emitting a chord label whenever the chord changes.
+ */
+export function alignChordsToTabColumns(
+  columns: readonly TabColumn[],
+  chordSegments: ReadonlyArray<{ startTime: number; endTime: number; chord: string }>,
+  tempo: number,
+  startOffsetSec: number = 0
+): TabColumn[] {
+  const safeTempo = Number.isFinite(tempo) && tempo >= 35 && tempo <= 260 ? tempo : 96;
+  const secPerBeat = 60 / safeTempo;
+  const validSegs = chordSegments
+    .filter((s) => s && s.chord && s.chord !== 'N' && s.chord !== 'X' && s.endTime > s.startTime)
+    .map((s) => ({ ...s, chord: s.chord.trim() }));
+
+  if (validSegs.length === 0) {
+    return columns.map((c) => ({ ...c, notes: c.notes.map((n) => ({ ...n })) }));
+  }
+
+  let cursorSec = startOffsetSec;
+  let lastChord = '';
+
+  return columns.map((col) => {
+    const cloned: TabColumn = { ...col, notes: col.notes.map((n) => ({ ...n })) };
+    if (col.isBarline) return cloned;
+
+    const colStartSec = cursorSec;
+    const colDurSec = Math.max(0.05, (col.durationBeats || 0.5) * secPerBeat);
+    const probeSec = colStartSec + colDurSec * 0.2;
+    cursorSec += colDurSec;
+
+    if (col.isRest || col.notes.length === 0) return cloned;
+
+    const match = validSegs.find((s) => probeSec >= s.startTime && probeSec < s.endTime);
+    if (match && match.chord !== lastChord) {
+      cloned.chord = match.chord;
+      lastChord = match.chord;
+    } else if (match && match.chord === lastChord) {
+      delete cloned.chord;
+    }
+    return cloned;
+  });
+}
+
+/**
  * Builds final ParsedTabBlock + snippets from events & measure cadence.
  */
 export function buildGuitarTabTranscriptionResult(params: {
@@ -1276,6 +1321,7 @@ export function buildGuitarTabTranscriptionResult(params: {
 
   const rawSteps: TabColumn[] = [];
   let prevEndSec = 0;
+  let lastEmittedChord = '';
 
   for (let idx = 0; idx < params.events.length; idx++) {
     const ev = params.events[idx];
@@ -1305,7 +1351,15 @@ export function buildGuitarTabTranscriptionResult(params: {
         durationBeats: durBeats
       });
     } else {
+      const evChord = ev.chordSymbol?.trim();
+      const shouldStampChord =
+        Boolean(evChord) && evChord !== 'N' && evChord !== 'X' && evChord !== lastEmittedChord;
+      if (shouldStampChord && evChord) {
+        lastEmittedChord = evChord;
+      }
+
       rawSteps.push({
+        ...(shouldStampChord && evChord ? { chord: evChord } : {}),
         notes: ev.stringNotes.map((n) => ({
           stringIndex: Math.max(0, Math.min(profile.stringNames.length - 1, n.stringIndex)),
           fret: n.fret === 'x' ? 'x' : Math.max(0, Math.min(24, Math.round(n.fret))),

@@ -838,11 +838,13 @@ export const GuitarTabTranscriberModal: React.FC<GuitarTabTranscriberModalProps>
             asInline: outputFormat === 'inline'
           });
 
+    const hasInlineColumnChords = editedTabBlock.columns.some((c) => Boolean(c.chord));
     if (
       result.mode === 'arpeggio' &&
       includeArpeggioChords &&
       result.chordsUsed.length > 0 &&
-      outputFormat !== 'inline'
+      outputFormat !== 'inline' &&
+      !hasInlineColumnChords
     ) {
       const chordLine = result.chordsUsed.map((c) => `[${c}]`).join(' ');
       return `${chordLine}\n${tabCode}`;

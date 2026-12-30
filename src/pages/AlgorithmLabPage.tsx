@@ -75,13 +75,19 @@ import {
   transcribeAudioBufferToGuitarTab,
   transcribeAudioBufferWithBasicPitch,
   transcribeSwiftF0ContourToGuitarTab,
+  alignChordsToTabColumns,
   type GuitarTabTranscriptionResult
 } from '../lib/music/guitarTabTranscriber';
 import { runSwiftF0OnnxInference, type SwiftF0Contour } from '../lib/audio/swiftF0';
 import { playTabSequence, type TabPlaybackHandle } from '../lib/audio/chordSynth';
 import { FretboardPositionEditor } from '../components/audio/FretboardPositionEditor';
+import { TabDiagramBlock } from '../components/TabDiagramBlock';
 import { rebuildGuitarTabResultWithColumns } from '../lib/music/fretboardOptimizer';
-import type { TabColumn } from '../lib/music/tabNotation';
+import {
+  serializeTabBlockToAscii,
+  type ParsedTabBlock,
+  type TabColumn
+} from '../lib/music/tabNotation';
 import { buildGuitarTabDspHintsFromResult } from '../lib/audio/guitarDspHints';
 import {
   probeExternalGuitarTranscriberAvailability,
@@ -223,6 +229,7 @@ export const AlgorithmLabPage: React.FC<AlgorithmLabPageProps> = ({
   const [swiftContour, setSwiftContour] = useState<SwiftF0Contour | null>(null);
   const [playingGuitarId, setPlayingGuitarId] = useState<string | null>(null);
   const [expandedFingeringId, setExpandedFingeringId] = useState<string | null>(null);
+  const [showChordsOnTab, setShowChordsOnTab] = useState(true);
   const originalGuitarColumnsRef = useRef<Record<string, TabColumn[]>>({});
   const tabPlaybackHandleRef = useRef<TabPlaybackHandle | null>(null);
   const tabPlaybackIdRef = useRef<string | null>(null);
@@ -967,6 +974,25 @@ export const AlgorithmLabPage: React.FC<AlgorithmLabPageProps> = ({
     }
     return null;
   }, [referenceRunId, audioState?.expectedChords, chordRuns, savedSongReferenceChords, selectedSong]);
+
+  const activeChordOverlay = useMemo<{
+    label: string;
+    segments: ReferenceChordSegment[];
+  } | null>(() => {
+    if (effectiveChordRef && effectiveChordRef.segments.length > 0) {
+      return { label: effectiveChordRef.label, segments: effectiveChordRef.segments };
+    }
+    if (chordRunsList.length > 0 && chordRunsList[0].segments.length > 0) {
+      return { label: chordRunsList[0].label, segments: chordRunsList[0].segments };
+    }
+    if (savedSongReferenceChords.length > 0) {
+      return {
+        label: `Guardado en «${selectedSong?.title || 'canción'}»`,
+        segments: savedSongReferenceChords
+      };
+    }
+    return null;
+  }, [effectiveChordRef, chordRunsList, savedSongReferenceChords, selectedSong]);
 
   const chordComparisons = useMemo(() => {
     if (!effectiveChordRef) return [];
@@ -1999,10 +2025,31 @@ export const AlgorithmLabPage: React.FC<AlgorithmLabPageProps> = ({
                 <div className="space-y-6">
                   <div className="rounded-lg border border-black/10 dark:border-white/10 bg-black/[0.02] dark:bg-white/[0.03] p-3.5 space-y-2.5">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="text-xs font-semibold">Escuchar y comparar</span>
-                      <span className="text-[11px] opacity-60">
-                        Síntesis Karplus-Strong de cada tablatura frente al fragmento original
-                      </span>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-xs font-semibold">Escuchar y comparar</span>
+                        <span className="text-[11px] opacity-60">
+                          Síntesis Karplus-Strong de cada tablatura frente al fragmento original
+                        </span>
+                      </div>
+                      {activeChordOverlay && (
+                        <button
+                          type="button"
+                          onClick={() => setShowChordsOnTab((prev) => !prev)}
+                          className={`inline-flex items-center gap-1.5 min-h-[28px] px-2.5 rounded-md border text-[11px] font-medium transition-colors cursor-pointer ${
+                            showChordsOnTab
+                              ? 'border-[var(--accent-primary)] bg-[var(--accent-subtle)] text-[var(--accent-primary)]'
+                              : 'border-black/15 dark:border-white/15 opacity-75 hover:opacity-100'
+                          }`}
+                          title={`Fuente de acordes: ${activeChordOverlay.label}`}
+                        >
+                          <Music2 className="w-3 h-3" />
+                          <span>
+                            {showChordsOnTab
+                              ? `Acordes sobre tab (${activeChordOverlay.label})`
+                              : 'Mostrar acordes sobre tab'}
+                          </span>
+                        </button>
+                      )}
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
                       <button
@@ -2081,6 +2128,26 @@ export const AlgorithmLabPage: React.FC<AlgorithmLabPageProps> = ({
                       const isThisPlaying = playingGuitarId === summary.id;
                       const isFingeringOpen = expandedFingeringId === summary.id;
                       const hasNotes = summary.totalNotes > 0;
+                      const hasOwnChords = raw.tabBlock.columns.some((c) => Boolean(c.chord));
+                      const displayTabBlock: ParsedTabBlock =
+                        showChordsOnTab &&
+                        !hasOwnChords &&
+                        activeChordOverlay &&
+                        activeChordOverlay.segments.length > 0 &&
+                        hasNotes
+                          ? {
+                              ...raw.tabBlock,
+                              columns: alignChordsToTabColumns(
+                                raw.tabBlock.columns,
+                                activeChordOverlay.segments,
+                                raw.tabBlock.tempo || raw.tempo || tempoBpm || 96,
+                                fragmentStartSec
+                              )
+                            }
+                          : raw.tabBlock;
+                      const displayAsciiSnippet = hasNotes
+                        ? serializeTabBlockToAscii(displayTabBlock, true)
+                        : summary.asciiSnippet;
                       return (
                         <div
                           key={summary.id}
@@ -2130,8 +2197,16 @@ export const AlgorithmLabPage: React.FC<AlgorithmLabPageProps> = ({
                             </div>
                             <span className="font-mono opacity-60">{summary.notesSummary}</span>
                           </div>
+                          {hasNotes && (
+                            <TabDiagramBlock
+                              tab={displayTabBlock}
+                              tempo={displayTabBlock.tempo || raw.tempo}
+                              timeSignature={displayTabBlock.timeSignature}
+                              compact
+                            />
+                          )}
                           <pre className="text-[11px] leading-relaxed font-mono overflow-x-auto bg-black/[0.03] dark:bg-white/[0.04] rounded p-3">
-                            {summary.asciiSnippet || '(sin notas detectadas en el fragmento)'}
+                            {displayAsciiSnippet || '(sin notas detectadas en el fragmento)'}
                           </pre>
                           {isFingeringOpen && hasNotes && (
                             <FretboardPositionEditor
