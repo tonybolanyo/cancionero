@@ -65,7 +65,7 @@ function buildStaticCspMetaPlugin(): Plugin {
       const cspDirectives = [
         "default-src 'self'",
         [
-          "script-src 'self' 'wasm-unsafe-eval' https://apis.google.com https://accounts.google.com https://www.googletagmanager.com",
+          "script-src 'self' 'wasm-unsafe-eval' https://cdn.jsdelivr.net https://apis.google.com https://accounts.google.com https://www.googletagmanager.com",
           ...scriptHashes
         ].join(' '),
         "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",

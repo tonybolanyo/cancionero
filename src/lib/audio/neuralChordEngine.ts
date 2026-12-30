@@ -157,6 +157,10 @@ export interface NeuralChordOrtTensorLike {
 export interface NeuralChordOrtSessionLike {
   inputNames: readonly string[];
   outputNames: readonly string[];
+  inputMetadata?: ReadonlyArray<{
+    name?: string;
+    shape?: ReadonlyArray<number | string>;
+  }>;
   run(feeds: Record<string, unknown>): Promise<Record<string, NeuralChordOrtTensorLike>>;
 }
 
@@ -366,10 +370,7 @@ async function loadOrtForChordModel(): Promise<OrtModule> {
   const version = ort.env.versions?.web;
   if (version) {
     const cdnPrefix = `https://cdn.jsdelivr.net/npm/onnxruntime-web@${version}/dist/`;
-    ort.env.wasm.wasmPaths = {
-      mjs: `${cdnPrefix}ort-wasm-simd-threaded.asyncify.mjs`,
-      wasm: `${cdnPrefix}ort-wasm-simd-threaded.asyncify.wasm`
-    };
+    ort.env.wasm.wasmPaths = cdnPrefix;
   }
   cachedOrtModule = ort;
   return ort;
@@ -540,6 +541,7 @@ export async function runNeuralChordOnnxInference(
         : ['wasm'];
       let created: NeuralChordOrtSessionLike | null = null;
       let chosenDevice: 'webgpu' | 'wasm' = 'wasm';
+      const providerErrors: string[] = [];
       for (const provider of providers) {
         try {
           const s = await ort.InferenceSession.create(new Uint8Array(modelBytes), {
@@ -548,12 +550,16 @@ export async function runNeuralChordOnnxInference(
           created = s as unknown as NeuralChordOrtSessionLike;
           chosenDevice = provider;
           break;
-        } catch {
-          // Try next provider (e.g. wasm fallback)
+        } catch (err) {
+          const detail = err instanceof Error ? err.message : String(err);
+          providerErrors.push(`${provider}: ${detail}`);
         }
       }
       if (!created) {
-        throw new Error('No se pudo crear la sesión ONNX para reconocimiento neuronal de acordes.');
+        const details = providerErrors.length > 0 ? ` (${providerErrors.join(' | ')})` : '';
+        throw new Error(
+          `No se pudo crear la sesión ONNX para reconocimiento neuronal de acordes${details}.`
+        );
       }
       session = created;
       device = chosenDevice;
@@ -566,46 +572,77 @@ export async function runNeuralChordOnnxInference(
   const counts = new Float64Array(cqt.nFrames);
 
   const inputName = session.inputNames[0] || 'input';
-  const layout = options.inputLayout ?? 'n_t_f';
+  const inputMeta =
+    session.inputMetadata?.find((meta) => meta.name === inputName) ?? session.inputMetadata?.[0];
+  const rawBatchDim = inputMeta?.shape?.[0];
+  const fixedBatchSize =
+    typeof rawBatchDim === 'number' && Number.isInteger(rawBatchDim) && rawBatchDim > 0
+      ? rawBatchDim
+      : 1;
 
-  for (let w = 0; w < windows.length; w++) {
+  // Infer layout from model metadata when available (e.g. [16, 108, 144] vs [1, 144, 108]).
+  const detectedLayout: 'n_t_f' | 'n_f_t' | 'n_1_t_f' = options.inputLayout
+    ? options.inputLayout
+    : inputMeta?.shape?.length === 4
+    ? 'n_1_t_f'
+    : inputMeta?.shape?.length === 3 &&
+      inputMeta.shape[1] === BTC_CQT_N_BINS &&
+      inputMeta.shape[2] === BTC_CONTEXT_FRAMES
+    ? 'n_f_t'
+    : 'n_t_f';
+
+  const windowStride = BTC_CONTEXT_FRAMES * BTC_CQT_N_BINS;
+
+  for (let wStart = 0; wStart < windows.length; wStart += fixedBatchSize) {
     if (options.signal?.aborted) {
       throw new Error('Análisis neuronal de acordes cancelado.');
     }
-    const spec = windows[w];
-    const windowBuf = new Float32Array(BTC_CONTEXT_FRAMES * BTC_CQT_N_BINS);
+    const batchCount = Math.min(fixedBatchSize, windows.length - wStart);
+    const batchBuf = new Float32Array(fixedBatchSize * windowStride);
 
-    if (layout === 'n_f_t') {
-      // [1, 144, 108]
-      for (let t = 0; t < spec.validFrames; t++) {
-        const srcRow = (spec.startFrame + t) * BTC_CQT_N_BINS;
-        for (let b = 0; b < BTC_CQT_N_BINS; b++) {
-          windowBuf[b * BTC_CONTEXT_FRAMES + t] = cqt.data[srcRow + b];
+    for (let b = 0; b < batchCount; b++) {
+      const spec = windows[wStart + b];
+      const batchOffset = b * windowStride;
+
+      if (detectedLayout === 'n_f_t') {
+        // [B, 144, 108]
+        for (let t = 0; t < spec.validFrames; t++) {
+          const srcRow = (spec.startFrame + t) * BTC_CQT_N_BINS;
+          for (let bin = 0; bin < BTC_CQT_N_BINS; bin++) {
+            batchBuf[batchOffset + bin * BTC_CONTEXT_FRAMES + t] = cqt.data[srcRow + bin];
+          }
         }
-      }
-    } else {
-      // [1, 108, 144] or [1, 1, 108, 144]
-      for (let t = 0; t < spec.validFrames; t++) {
-        const srcRow = (spec.startFrame + t) * BTC_CQT_N_BINS;
-        windowBuf.set(cqt.data.subarray(srcRow, srcRow + BTC_CQT_N_BINS), t * BTC_CQT_N_BINS);
+      } else {
+        // [B, 108, 144] or [B, 1, 108, 144]
+        for (let t = 0; t < spec.validFrames; t++) {
+          const srcRow = (spec.startFrame + t) * BTC_CQT_N_BINS;
+          batchBuf.set(
+            cqt.data.subarray(srcRow, srcRow + BTC_CQT_N_BINS),
+            batchOffset + t * BTC_CQT_N_BINS
+          );
+        }
       }
     }
 
     const dims =
-      layout === 'n_f_t'
-        ? [1, BTC_CQT_N_BINS, BTC_CONTEXT_FRAMES]
-        : layout === 'n_1_t_f'
-        ? [1, 1, BTC_CONTEXT_FRAMES, BTC_CQT_N_BINS]
-        : [1, BTC_CONTEXT_FRAMES, BTC_CQT_N_BINS];
+      detectedLayout === 'n_f_t'
+        ? [fixedBatchSize, BTC_CQT_N_BINS, BTC_CONTEXT_FRAMES]
+        : detectedLayout === 'n_1_t_f'
+        ? [fixedBatchSize, 1, BTC_CONTEXT_FRAMES, BTC_CQT_N_BINS]
+        : [fixedBatchSize, BTC_CONTEXT_FRAMES, BTC_CQT_N_BINS];
 
-    const progressPct = 30 + Math.round(((w + 0.5) / Math.max(1, windows.length)) * 62);
+    const completedAfterBatch = wStart + batchCount;
+    const progressPct = 30 + Math.round(((wStart + batchCount * 0.5) / Math.max(1, windows.length)) * 62);
     options.onProgress?.({
       phase: 'inferring',
-      message: `Reconociendo acordes BTC-170 (${w + 1}/${windows.length})…`,
+      message:
+        batchCount > 1
+          ? `Reconociendo acordes BTC-170 (${wStart + 1}–${completedAfterBatch}/${windows.length})…`
+          : `Reconociendo acordes BTC-170 (${completedAfterBatch}/${windows.length})…`,
       progress: progressPct
     });
 
-    const outputs = await session.run({ [inputName]: createTensor(windowBuf, dims) });
+    const outputs = await session.run({ [inputName]: createTensor(batchBuf, dims) });
     const outName = session.outputNames[0] || Object.keys(outputs)[0];
     const outTensor = outputs[outName];
     if (!outTensor || !outTensor.data) {
@@ -616,36 +653,44 @@ export async function runNeuralChordOnnxInference(
     const outDims = outTensor.dims;
     const outClasses = outDims[outDims.length - 1] || vocabSize;
     const outSteps =
-      outDims.length >= 2 ? outDims[outDims.length - 2] : Math.floor(outData.length / outClasses);
+      outDims.length >= 2
+        ? outDims[outDims.length - 2]
+        : Math.floor(outData.length / Math.max(1, fixedBatchSize * outClasses));
+    const outBatchStride = outSteps * outClasses;
 
     const copyClasses = Math.min(vocabSize, outClasses);
-    const copySteps = Math.min(spec.validFrames, outSteps);
 
-    for (let t = 0; t < copySteps; t++) {
-      const targetFrame = spec.startFrame + t;
-      if (targetFrame >= cqt.nFrames) break;
-      const offset = t * outClasses;
+    for (let b = 0; b < batchCount; b++) {
+      const spec = windows[wStart + b];
+      const copySteps = Math.min(spec.validFrames, outSteps);
+      const batchOutOffset = b * outBatchStride;
 
-      // Detect whether output already looks like probabilities vs raw logits
-      let rowSum = 0;
-      let hasNeg = false;
-      let maxVal = -Infinity;
-      for (let c = 0; c < outClasses; c++) {
-        const v = outData[offset + c];
-        if (v < 0) hasNeg = true;
-        if (v > maxVal) maxVal = v;
-        rowSum += v;
+      for (let t = 0; t < copySteps; t++) {
+        const targetFrame = spec.startFrame + t;
+        if (targetFrame >= cqt.nFrames) break;
+        const offset = batchOutOffset + t * outClasses;
+
+        // Detect whether output already looks like probabilities vs raw logits
+        let rowSum = 0;
+        let hasNeg = false;
+        let maxVal = -Infinity;
+        for (let c = 0; c < outClasses; c++) {
+          const v = outData[offset + c];
+          if (v < 0) hasNeg = true;
+          if (v > maxVal) maxVal = v;
+          rowSum += v;
+        }
+        const alreadyProbs = !hasNeg && maxVal <= 1.001 && rowSum >= 0.95 && rowSum <= 1.05;
+        const probs = alreadyProbs
+          ? null
+          : softmaxLogits(outData, offset, outClasses);
+
+        const dest = probAcc[targetFrame];
+        for (let c = 0; c < copyClasses; c++) {
+          dest[c] += probs ? probs[c] : outData[offset + c];
+        }
+        counts[targetFrame] += 1;
       }
-      const alreadyProbs = !hasNeg && maxVal <= 1.001 && rowSum >= 0.95 && rowSum <= 1.05;
-      const probs = alreadyProbs
-        ? null
-        : softmaxLogits(outData, offset, outClasses);
-
-      const dest = probAcc[targetFrame];
-      for (let c = 0; c < copyClasses; c++) {
-        dest[c] += probs ? probs[c] : outData[offset + c];
-      }
-      counts[targetFrame] += 1;
     }
   }
 

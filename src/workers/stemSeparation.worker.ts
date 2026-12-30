@@ -129,10 +129,7 @@ async function loadOrtRuntime(): Promise<OrtModule> {
   const version = ort.env.versions?.web;
   if (version) {
     const cdnPrefix = `https://cdn.jsdelivr.net/npm/onnxruntime-web@${version}/dist/`;
-    ort.env.wasm.wasmPaths = {
-      mjs: `${cdnPrefix}ort-wasm-simd-threaded.asyncify.mjs`,
-      wasm: `${cdnPrefix}ort-wasm-simd-threaded.asyncify.wasm`
-    };
+    ort.env.wasm.wasmPaths = cdnPrefix;
   }
   ortRuntime = ort;
   return ort;
