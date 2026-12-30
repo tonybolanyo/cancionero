@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1076" height="820" viewBox="0 0 1076 820" role="img" aria-labelledby="diagram-title diagram-desc">
+  <title id="diagram-title">5. Arquitectura de Ejecución, Concurrencia y Modo Híbrido</title>
+  <desc id="diagram-desc">Diagrama de secuencia: 5. Arquitectura de Ejecución, Concurrencia y Modo Híbrido entre Hilo Principal (webAudioAnalyzer.ts), BeatWorker (@audio/beat), KeyAnalysisWorker (Essentia.js WASM), StructureWorker (SSM).</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.2 L 9.5 5 L 0 8.8 z" fill="#6b635a" />
+    </marker>
+    <marker id="arrow-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.2 L 9.5 5 L 0 8.8 z" fill="#d97706" />
+    </marker>
+    <marker id="arrow-open" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 9 5 L 1 8.5" fill="none" stroke="#6b635a" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+    </marker>
+    <filter id="node-shadow" x="-12%" y="-12%" width="124%" height="132%">
+      <feDropShadow dx="0" dy="2" stdDeviation="2.5" flood-color="rgba(28, 25, 23, 0.08)" />
+    </filter>
+    
+  </defs>
+  <rect width="1076" height="820" rx="14" fill="#f8f6f0" />
+  <rect x="0.5" y="0.5" width="1075" height="819" rx="13.5" fill="none" stroke="#d6cfc2" stroke-width="1" />
+  <line x1="131.1" y1="87" x2="131.1" y2="733" stroke="#b8afa0" stroke-width="1.6" stroke-dasharray="5 5" />
+  <line x1="471.1" y1="87" x2="471.1" y2="733" stroke="#b8afa0" stroke-width="1.6" stroke-dasharray="5 5" />
+  <line x1="711.6" y1="87" x2="711.6" y2="733" stroke="#b8afa0" stroke-width="1.6" stroke-dasharray="5 5" />
+  <line x1="941.6" y1="87" x2="941.6" y2="733" stroke="#b8afa0" stroke-width="1.6" stroke-dasharray="5 5" />
+  <g filter="url(#node-shadow)"><rect x="40" y="32" width="182.1" height="55" rx="9" fill="#f1ede4" stroke="#d97706" stroke-width="1.5" /><rect x="52" y="33" width="158.1" height="3" rx="1.5" fill="#d97706" opacity="0.85" /><text x="131.1" y="58" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="12.2" font-weight="600" fill="#1c1917">Hilo Principal</text>
+<text x="131.1" y="73.6" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="12.2" font-weight="600" fill="#1c1917">(webAudioAnalyzer.ts)</text></g>
+  <g filter="url(#node-shadow)"><rect x="40" y="733" width="182.1" height="55" rx="9" fill="#f1ede4" stroke="#d97706" stroke-width="1.5" /><rect x="52" y="734" width="158.1" height="3" rx="1.5" fill="#d97706" opacity="0.85" /><text x="131.1" y="759" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="12.2" font-weight="600" fill="#1c1917">Hilo Principal</text>
+<text x="131.1" y="774.6" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="12.2" font-weight="600" fill="#1c1917">(webAudioAnalyzer.ts)</text></g>
+  <g filter="url(#node-shadow)"><rect x="366.8" y="32" width="208.6" height="55" rx="9" fill="#f1ede4" stroke="#d97706" stroke-width="1.5" /><rect x="378.8" y="33" width="184.6" height="3" rx="1.5" fill="#d97706" opacity="0.85" /><text x="471.1" y="65.8" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="12.2" font-weight="600" fill="#1c1917">BeatWorker (@audio/beat)</text></g>
+  <g filter="url(#node-shadow)"><rect x="366.8" y="733" width="208.6" height="55" rx="9" fill="#f1ede4" stroke="#d97706" stroke-width="1.5" /><rect x="378.8" y="734" width="184.6" height="3" rx="1.5" fill="#d97706" opacity="0.85" /><text x="471.1" y="766.8" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="12.2" font-weight="600" fill="#1c1917">BeatWorker (@audio/beat)</text></g>
+  <g filter="url(#node-shadow)"><rect x="629.3" y="32" width="164.6" height="55" rx="9" fill="#f1ede4" stroke="#d97706" stroke-width="1.5" /><rect x="641.3" y="33" width="140.6" height="3" rx="1.5" fill="#d97706" opacity="0.85" /><text x="711.6" y="58" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="12.2" font-weight="600" fill="#1c1917">KeyAnalysisWorker</text>
+<text x="711.6" y="73.6" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="12.2" font-weight="600" fill="#1c1917">(Essentia.js WASM)</text></g>
+  <g filter="url(#node-shadow)"><rect x="629.3" y="733" width="164.6" height="55" rx="9" fill="#f1ede4" stroke="#d97706" stroke-width="1.5" /><rect x="641.3" y="734" width="140.6" height="3" rx="1.5" fill="#d97706" opacity="0.85" /><text x="711.6" y="759" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="12.2" font-weight="600" fill="#1c1917">KeyAnalysisWorker</text>
+<text x="711.6" y="774.6" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="12.2" font-weight="600" fill="#1c1917">(Essentia.js WASM)</text></g>
+  <g filter="url(#node-shadow)"><rect x="847.9" y="32" width="187.4" height="55" rx="9" fill="#f1ede4" stroke="#d97706" stroke-width="1.5" /><rect x="859.9" y="33" width="163.4" height="3" rx="1.5" fill="#d97706" opacity="0.85" /><text x="941.6" y="65.8" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="12.2" font-weight="600" fill="#1c1917">StructureWorker (SSM)</text></g>
+  <g filter="url(#node-shadow)"><rect x="847.9" y="733" width="187.4" height="55" rx="9" fill="#f1ede4" stroke="#d97706" stroke-width="1.5" /><rect x="859.9" y="734" width="163.4" height="3" rx="1.5" fill="#d97706" opacity="0.85" /><text x="941.6" y="766.8" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="12.2" font-weight="600" fill="#1c1917">StructureWorker (SSM)</text></g>
+  <path d="M 135.1 129 L 169.1 129 Q 175.1 129 175.1 135 L 175.1 164.6 Q 175.1 170.6 169.1 170.6 L 137.1 170.6" fill="none" stroke="#d97706" stroke-width="1.7" marker-end="url(#arrow-accent)" />
+  <rect x="179.1" y="131" width="170.7" height="37.6" rx="6" fill="#f8f6f0" stroke="#d6cfc2" stroke-width="1" opacity="0.96" />
+  <text x="186.1" y="146.5" text-anchor="start" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#1c1917">decodeAudioData() -&gt;</text>
+<text x="186.1" y="161.2" text-anchor="start" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#1c1917">extractMonoChannelData()</text>
+  <circle cx="131.1" cy="129" r="8.5" fill="#d97706" />
+  <text x="131.1" y="132.6" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="9.5" font-weight="700" fill="#ffffff">1</text>
+  <path d="M 135.1 192.6 L 169.1 192.6 Q 175.1 192.6 175.1 198.6 L 175.1 228.2 Q 175.1 234.2 169.1 234.2 L 137.1 234.2" fill="none" stroke="#d97706" stroke-width="1.7" marker-end="url(#arrow-accent)" />
+  <rect x="179.1" y="194.6" width="265.9" height="37.6" rx="6" fill="#f8f6f0" stroke="#d6cfc2" stroke-width="1" opacity="0.96" />
+  <text x="186.1" y="210.1" text-anchor="start" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#1c1917">analyzeTempo() [web-audio-beat-detector</text>
+<text x="186.1" y="224.8" text-anchor="start" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#1c1917">Worker interno]</text>
+  <circle cx="131.1" cy="192.6" r="8.5" fill="#d97706" />
+  <text x="131.1" y="196.2" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="9.5" font-weight="700" fill="#ffffff">2</text>
+  <line x1="135.1" y1="289.8" x2="467.1" y2="289.8" stroke="#d97706" stroke-width="1.8" marker-end="url(#arrow-accent)" />
+  <rect x="151.6" y="249.2" width="298.9" height="35.6" rx="6" fill="#f8f6f0" stroke="#d6cfc2" stroke-width="1" opacity="0.96" />
+  <text x="301.1" y="263.7" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#1c1917">postMessage(channelData, [channelData.buffer]</text>
+<text x="301.1" y="278.4" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#1c1917">zero-copy)</text>
+  <circle cx="131.1" cy="289.8" r="8.5" fill="#d97706" />
+  <text x="131.1" y="293.4" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="9.5" font-weight="700" fill="#ffffff">3</text>
+  <line x1="467.1" y1="335.8" x2="135.1" y2="335.8" stroke="#6b635a" stroke-width="1.8" stroke-dasharray="6 4" marker-end="url(#arrow)" />
+  <rect x="222.1" y="310" width="158" height="20.8" rx="6" fill="#f8f6f0" stroke="#d6cfc2" stroke-width="1" opacity="0.96" />
+  <text x="301.1" y="324.4" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#57534e">onsets[], beats[], tempo</text>
+  <circle cx="471.1" cy="335.8" r="8.5" fill="#c2b9a8" />
+  <text x="471.1" y="339.4" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="9.5" font-weight="700" fill="#1c1917">4</text>
+  <path d="M 135.1 357.8 L 169.1 357.8 Q 175.1 357.8 175.1 363.8 L 175.1 383.8 Q 175.1 389.8 169.1 389.8 L 137.1 389.8" fill="none" stroke="#d97706" stroke-width="1.7" marker-end="url(#arrow-accent)" />
+  <rect x="179.1" y="362.4" width="270.4" height="22.8" rx="6" fill="#f8f6f0" stroke="#d6cfc2" stroke-width="1" opacity="0.96" />
+  <text x="186.1" y="377.8" text-anchor="start" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#1c1917">estimateMeter(beats, onsets, channelData)</text>
+  <circle cx="131.1" cy="357.8" r="8.5" fill="#d97706" />
+  <text x="131.1" y="361.4" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="9.5" font-weight="700" fill="#ffffff">5</text>
+  <line x1="135.1" y1="435.8" x2="707.6" y2="435.8" stroke="#d97706" stroke-width="1.8" marker-end="url(#arrow-accent)" />
+  <rect x="245.7" y="410" width="351.3" height="20.8" rx="6" fill="#f8f6f0" stroke="#d6cfc2" stroke-width="1" opacity="0.96" />
+  <text x="421.3" y="424.4" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#1c1917">postMessage(channelData + beats + downbeats + meter)</text>
+  <circle cx="131.1" cy="435.8" r="8.5" fill="#d97706" />
+  <text x="131.1" y="439.4" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="9.5" font-weight="700" fill="#ffffff">6</text>
+  <path d="M 715.6 457.8 L 749.6 457.8 Q 755.6 457.8 755.6 463.8 L 755.6 493.4 Q 755.6 499.4 749.6 499.4 L 717.6 499.4" fill="none" stroke="#d97706" stroke-width="1.7" marker-end="url(#arrow-accent)" />
+  <rect x="759.6" y="459.8" width="201.5" height="37.6" rx="6" fill="#f8f6f0" stroke="#d6cfc2" stroke-width="1" opacity="0.96" />
+  <text x="766.6" y="475.3" text-anchor="start" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#1c1917">Carga WASM -&gt; KeyExtractor +</text>
+<text x="766.6" y="490" text-anchor="start" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#1c1917">TonalExtractor + Viterbi</text>
+  <circle cx="711.6" cy="457.8" r="8.5" fill="#d97706" />
+  <text x="711.6" y="461.4" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="9.5" font-weight="700" fill="#ffffff">7</text>
+  <line x1="707.6" y1="545.4" x2="135.1" y2="545.4" stroke="#6b635a" stroke-width="1.8" stroke-dasharray="6 4" marker-end="url(#arrow)" />
+  <rect x="284.1" y="519.6" width="274.5" height="20.8" rx="6" fill="#f8f6f0" stroke="#d6cfc2" stroke-width="1" opacity="0.96" />
+  <text x="421.3" y="534" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#57534e">key, scale, chroma, chords[], detuningCents</text>
+  <circle cx="711.6" cy="545.4" r="8.5" fill="#c2b9a8" />
+  <text x="711.6" y="549" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="9.5" font-weight="700" fill="#1c1917">8</text>
+  <path d="M 135.1 567.4 L 169.1 567.4 Q 175.1 567.4 175.1 573.4 L 175.1 603 Q 175.1 609 169.1 609 L 137.1 609" fill="none" stroke="#d97706" stroke-width="1.7" marker-end="url(#arrow-accent)" />
+  <rect x="179.1" y="569.4" width="254.6" height="37.6" rx="6" fill="#f8f6f0" stroke="#d6cfc2" stroke-width="1" opacity="0.96" />
+  <text x="186.1" y="584.9" text-anchor="start" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#1c1917">computeWindowedChromagrams() [Triple</text>
+<text x="186.1" y="599.6" text-anchor="start" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#1c1917">Banda Goertzel]</text>
+  <circle cx="131.1" cy="567.4" r="8.5" fill="#d97706" />
+  <text x="131.1" y="571" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="9.5" font-weight="700" fill="#ffffff">9</text>
+  <line x1="135.1" y1="655" x2="937.6" y2="655" stroke="#d97706" stroke-width="1.8" marker-end="url(#arrow-accent)" />
+  <rect x="383.6" y="629.2" width="305.6" height="20.8" rx="6" fill="#f8f6f0" stroke="#d6cfc2" stroke-width="1" opacity="0.96" />
+  <text x="536.3" y="643.6" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#1c1917">postMessage(windowedChroma + beats + chords)</text>
+  <circle cx="131.1" cy="655" r="8.5" fill="#d97706" />
+  <text x="131.1" y="658.6" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="9.5" font-weight="700" fill="#ffffff">10</text>
+  <line x1="937.6" y1="701" x2="135.1" y2="701" stroke="#6b635a" stroke-width="1.8" stroke-dasharray="6 4" marker-end="url(#arrow)" />
+  <rect x="374.5" y="675.2" width="323.8" height="20.8" rx="6" fill="#f8f6f0" stroke="#d6cfc2" stroke-width="1" opacity="0.96" />
+  <text x="536.3" y="689.6" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#57534e">sections[] (Intro, Estrofa, Estribillo, Puente, Outro)</text>
+  <circle cx="941.6" cy="701" r="8.5" fill="#c2b9a8" />
+  <text x="941.6" y="704.6" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="9.5" font-weight="700" fill="#1c1917">11</text>
+</svg>

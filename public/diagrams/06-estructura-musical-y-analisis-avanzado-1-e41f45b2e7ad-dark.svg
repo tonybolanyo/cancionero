@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1237" height="334" viewBox="0 0 1237 334" role="img" aria-labelledby="diagram-title diagram-desc">
+  <title id="diagram-title">1. Análisis de Forma Musical mediante Matriz de Auto-Similitud (SSM)</title>
+  <desc id="diagram-desc">Diagrama de flujo: 1. Análisis de Forma Musical mediante Matriz de Auto-Similitud (SSM). Etapas: WindowedChroma[ → 1. Pooling a &lt;= 240 frames + Normalización L2 y Percentil 95 RMS → 2. Suavizado Gaussiano de Textura (evita cortes en cada cambio de acorde) → 3. Matriz de Auto-Similitud NxN (58% Armonía + 42% Dinámica) + Realce Diagonal → 4. Curva de Novedad (Kernel Tablero de Ajedrez de Foote) → 5. Selección de Picos por Prominencia + Ajuste a Downbeats / Beats → 6. Matriz de Similitud entre Segmentos (Trayectoria 8 pasos + Media + RMS) → 7. Etiquetado Funcional (Intro, Estrofa, Estribillo, Puente, Instrumental, Outro).</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.2 L 9.5 5 L 0 8.8 z" fill="#9494a1" />
+    </marker>
+    <marker id="arrow-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.2 L 9.5 5 L 0 8.8 z" fill="#fbbf24" />
+    </marker>
+    <marker id="arrow-open" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 9 5 L 1 8.5" fill="none" stroke="#9494a1" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+    </marker>
+    <filter id="node-shadow" x="-12%" y="-12%" width="124%" height="132%">
+      <feDropShadow dx="0" dy="2" stdDeviation="2.5" flood-color="rgba(0, 0, 0, 0.35)" />
+    </filter>
+    
+  </defs>
+  <rect width="1237" height="334" rx="14" fill="#14151b" />
+  <rect x="0.5" y="0.5" width="1236" height="333" rx="13.5" fill="none" stroke="#2f3242" stroke-width="1" />
+  <path d="M 288.5 89 L 334.5 89" fill="none" stroke="#9494a1" stroke-width="1.6" stroke-linecap="round" marker-end="url(#arrow)" />
+  <path d="M 579 89 L 625 89" fill="none" stroke="#9494a1" stroke-width="1.6" stroke-linecap="round" marker-end="url(#arrow)" />
+  <path d="M 869.6 89 L 915.6 89" fill="none" stroke="#9494a1" stroke-width="1.6" stroke-linecap="round" marker-end="url(#arrow)" />
+  <path d="M 1160.1 89 L 1178.1 89 Q 1188.1 89 1188.1 101 L 1188.1 233 Q 1188.1 245 1178.1 245 L 1160.1 245" fill="none" stroke="#9494a1" stroke-width="1.6" stroke-linecap="round" marker-end="url(#arrow)" />
+  <path d="M 915.6 245 L 869.6 245" fill="none" stroke="#9494a1" stroke-width="1.6" stroke-linecap="round" marker-end="url(#arrow)" />
+  <path d="M 625 245 L 579 245" fill="none" stroke="#9494a1" stroke-width="1.6" stroke-linecap="round" marker-end="url(#arrow)" />
+  <path d="M 334.5 245 L 288.5 245" fill="none" stroke="#9494a1" stroke-width="1.6" stroke-linecap="round" marker-end="url(#arrow)" />
+  <g filter="url(#node-shadow)"><rect x="44" y="44" width="244.5" height="90" rx="10" fill="#2c2315" stroke="#f59e0b" stroke-width="1.8" /><text x="166.3" y="93.3" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="12.2" font-weight="600" fill="#fcd34d">WindowedChroma[] + RMS</text></g>
+  <g filter="url(#node-shadow)"><rect x="334.5" y="44" width="244.5" height="90" rx="10" fill="#1e202b" stroke="#3c4054" stroke-width="1.4" /><text x="456.8" y="77.2" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="12.2" font-weight="400" fill="#f3f4f6">1. Pooling a &lt;= 240 frames</text>
+<text x="456.8" y="93.3" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="12.2" font-weight="400" fill="#f3f4f6">+ Normalización L2 y Percentil</text>
+<text x="456.8" y="109.4" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="12.2" font-weight="400" fill="#f3f4f6">95 RMS</text></g>
+  <g filter="url(#node-shadow)"><rect x="625" y="44" width="244.5" height="90" rx="10" fill="#1e202b" stroke="#3c4054" stroke-width="1.4" /><text x="747.3" y="69.1" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="12.2" font-weight="400" fill="#f3f4f6">2. Suavizado Gaussiano de</text>
+<text x="747.3" y="85.2" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="12.2" font-weight="400" fill="#f3f4f6">Textura</text>
+<text x="747.3" y="101.3" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="12.2" font-weight="400" fill="#f3f4f6">(evita cortes en cada cambio de</text>
+<text x="747.3" y="117.4" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="12.2" font-weight="400" fill="#f3f4f6">acorde)</text></g>
+  <g filter="url(#node-shadow)"><rect x="915.6" y="44" width="244.5" height="90" rx="10" fill="#1e202b" stroke="#3c4054" stroke-width="1.4" /><text x="1037.8" y="77.2" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="12.2" font-weight="400" fill="#f3f4f6">3. Matriz de Auto-Similitud NxN</text>
+<text x="1037.8" y="93.3" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="12.2" font-weight="400" fill="#f3f4f6">(58% Armonía + 42% Dinámica)</text>
+<text x="1037.8" y="109.4" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="12.2" font-weight="400" fill="#f3f4f6">+ Realce Diagonal</text></g>
+  <g filter="url(#node-shadow)"><rect x="915.6" y="200" width="244.5" height="90" rx="10" fill="#1e202b" stroke="#3c4054" stroke-width="1.4" /><text x="1037.8" y="233.2" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="12.2" font-weight="400" fill="#f3f4f6">4. Curva de Novedad</text>
+<text x="1037.8" y="249.3" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="12.2" font-weight="400" fill="#f3f4f6">(Kernel Tablero de Ajedrez de</text>
+<text x="1037.8" y="265.4" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="12.2" font-weight="400" fill="#f3f4f6">Foote)</text></g>
+  <g filter="url(#node-shadow)"><rect x="625" y="200" width="244.5" height="90" rx="10" fill="#1e202b" stroke="#3c4054" stroke-width="1.4" /><text x="747.3" y="233.2" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="12.2" font-weight="400" fill="#f3f4f6">5. Selección de Picos por</text>
+<text x="747.3" y="249.3" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="12.2" font-weight="400" fill="#f3f4f6">Prominencia</text>
+<text x="747.3" y="265.4" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="12.2" font-weight="400" fill="#f3f4f6">+ Ajuste a Downbeats / Beats</text></g>
+  <g filter="url(#node-shadow)"><rect x="334.5" y="200" width="244.5" height="90" rx="10" fill="#1e202b" stroke="#3c4054" stroke-width="1.4" /><text x="456.8" y="225.1" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="12.2" font-weight="400" fill="#f3f4f6">6. Matriz de Similitud entre</text>
+<text x="456.8" y="241.2" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="12.2" font-weight="400" fill="#f3f4f6">Segmentos</text>
+<text x="456.8" y="257.3" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="12.2" font-weight="400" fill="#f3f4f6">(Trayectoria 8 pasos + Media +</text>
+<text x="456.8" y="273.4" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="12.2" font-weight="400" fill="#f3f4f6">RMS)</text></g>
+  <g filter="url(#node-shadow)"><rect x="44" y="200" width="244.5" height="90" rx="10" fill="#2c2315" stroke="#f59e0b" stroke-width="1.8" /><text x="166.3" y="233.2" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="12.2" font-weight="600" fill="#fcd34d">7. Etiquetado Funcional</text>
+<text x="166.3" y="249.3" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="12.2" font-weight="600" fill="#fcd34d">(Intro, Estrofa, Estribillo,</text>
+<text x="166.3" y="265.4" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="12.2" font-weight="600" fill="#fcd34d">Puente, Instrumental, Outro)</text></g>
+  
+</svg>

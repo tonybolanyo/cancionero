@@ -106,11 +106,27 @@ describe('Fundamentos MIR & DSP documentation integration', () => {
       renderedBySlug.set(meta.slug, { html, ids });
     }
 
-    // Verify README renders Mermaid figure and KaTeX HTML
+    // Verify README renders pre-compiled responsive Mermaid picture (WebP/PNG srcset + SVG link) and KaTeX HTML
     const readme = renderedBySlug.get('');
     assert.ok(readme);
     assert.ok(readme.html.includes('class="doc-mermaid-figure"'));
-    assert.ok(readme.html.includes('<pre class="mermaid">'));
+    assert.ok(readme.html.includes('class="doc-mermaid-picture doc-mermaid-picture--light"'));
+    assert.ok(readme.html.includes('class="doc-mermaid-picture doc-mermaid-picture--dark"'));
+    assert.ok(readme.html.includes('type="image/webp"'));
+    assert.ok(readme.html.includes('srcset="/cancionero/diagrams/'));
+    assert.ok(readme.html.includes('480w'));
+    assert.ok(readme.html.includes('800w'));
+    assert.ok(readme.html.includes('Ver SVG'));
+    assert.equal(readme.html.includes('<pre class="mermaid">'), false);
+
+    // Verify all 8 chapters with Mermaid diagrams are pre-rendered (no raw runtime <pre class="mermaid">)
+    for (const [slug, doc] of renderedBySlug.entries()) {
+      assert.equal(
+        doc.html.includes('<pre class="mermaid">'),
+        false,
+        `${slug || 'README.md'} should use pre-rendered images instead of runtime <pre class="mermaid">`
+      );
+    }
 
     // Verify Chapter 1 internal anchor link matches actual heading ID
     const ch1 = renderedBySlug.get('01-arquitectura-dsp-y-senal');
@@ -118,6 +134,49 @@ describe('Fundamentos MIR & DSP documentation integration', () => {
     assert.ok(ch1.html.includes('katex'));
     assert.ok(ch1.ids.has('6-puntos-fuertes-debilidades-y-opciones-de-mejora'));
     assert.ok(ch1.html.includes('href="#6-puntos-fuertes-debilidades-y-opciones-de-mejora"'));
+  });
+
+  it('keeps Mermaid hashes in sync and ships all responsive diagram files in public/diagrams/', async () => {
+    const { hashMermaidCode: tsHash } = await import('../src/lib/docs/fundamentosMeta');
+    const { hashMermaidCode: mjsHash } = await import('../scripts/lib/mermaidHash.mjs');
+    const { loadFundamentosDocs } = await import('../scripts/lib/fundamentosDocs.mjs');
+
+    const sample = 'flowchart LR\r\n  A["Inicio"] --> B["Fin"]\n';
+    assert.equal(tsHash(sample), mjsHash(sample));
+
+    const manifestPath = path.resolve(process.cwd(), 'src/lib/docs/mermaidManifest.json');
+    assert.ok(fs.existsSync(manifestPath));
+    const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf-8'));
+    const entries = Object.values(manifest.diagrams) as Array<{
+      id: string;
+      widths: number[];
+      themes: Record<'light' | 'dark', { svg: string; webp: Record<string, string>; png: Record<string, string> }>;
+    }>;
+    assert.equal(entries.length, 8);
+
+    for (const entry of entries) {
+      assert.ok(entry.widths.includes(480) && entry.widths.includes(800));
+      for (const theme of ['light', 'dark'] as const) {
+        const themeAssets = entry.themes[theme];
+        for (const rel of [themeAssets.svg, ...Object.values(themeAssets.webp), ...Object.values(themeAssets.png)]) {
+          const full = path.resolve(process.cwd(), 'public', rel);
+          assert.ok(fs.existsSync(full), `Missing diagram asset: public/${rel}`);
+        }
+      }
+    }
+
+    // Verify static prerender HTML also emits responsive <picture> markup and exposes diagrams for sitemap
+    const staticDocs = loadFundamentosDocs({
+      projectRoot: process.cwd(),
+      siteUrl: 'https://tonygb.com/cancionero',
+      basePath: '/cancionero'
+    });
+    const staticReadme = staticDocs.find((d: { slug: string }) => d.slug === '');
+    assert.ok(staticReadme);
+    assert.equal(staticReadme.diagrams.length, 1);
+    assert.ok(staticReadme.bodyHtml.includes('class="doc-mermaid-picture doc-mermaid-picture--light"'));
+    assert.ok(staticReadme.bodyHtml.includes('type="image/webp"'));
+    assert.equal(staticReadme.bodyHtml.includes('<pre class="mermaid">'), false);
   });
 
   it('exposes documentation link publicly in Footer and un-gated route in AppRouter', () => {

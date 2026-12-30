@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1162" height="1348" viewBox="0 0 1162 1348" role="img" aria-labelledby="diagram-title diagram-desc">
+  <title id="diagram-title">Arquitectura General del Pipeline de Análisis</title>
+  <desc id="diagram-desc">Diagrama de flujo: Arquitectura General del Pipeline de Análisis. Etapas: Archivo de Audio (MP3, WAV, FLAC, M4A, OGG) → ¿Usar IA de servidor? (Opcional con sesión autorizada) → Gemini Multimodal (Inferencia semántica global) → Web Audio API: decodeAudioData() → AudioBuffer PCM -&gt; Mezcla Mono Float32Array → 1. Tempo y Offset (web-audio-beat-detector / Autocorrelación) → 2. Onsets y Beat Grid (@audio/beat en BeatWorker) → 3. Pre-estimación de Compás y Downbeats (meter.ts: Saliencia + Autocorrelación) → 4. Calibración de Afinación A4 (tuning.ts: Histograma 5 cents Goertzel) → 5. Cromagrama Triple Banda (40-180 Hz, 180-1200 Hz, 600-2000 Hz).</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.2 L 9.5 5 L 0 8.8 z" fill="#9494a1" />
+    </marker>
+    <marker id="arrow-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.2 L 9.5 5 L 0 8.8 z" fill="#fbbf24" />
+    </marker>
+    <marker id="arrow-open" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 9 5 L 1 8.5" fill="none" stroke="#9494a1" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+    </marker>
+    <filter id="node-shadow" x="-12%" y="-12%" width="124%" height="132%">
+      <feDropShadow dx="0" dy="2" stdDeviation="2.5" flood-color="rgba(0, 0, 0, 0.35)" />
+    </filter>
+    
+  </defs>
+  <rect width="1162" height="1348" rx="14" fill="#14151b" />
+  <rect x="0.5" y="0.5" width="1161" height="1347" rx="13.5" fill="none" stroke="#2f3242" stroke-width="1" />
+  <g transform="translate(184, 0)">
+    <path d="M 446.8 97 C 446.8 122.9, 446.8 125.1, 446.8 151" fill="none" stroke="#9494a1" stroke-width="1.5" stroke-linecap="round" marker-end="url(#arrow)" />
+    <path d="M 357.6 233.9 C 357.6 259.9, -64.9 241.9, -64.9 275.9 L -64.9 1081.1 C -64.9 1115.1, 171 1097.1, 171 1123.1" fill="none" stroke="#fbbf24" stroke-width="1.8" stroke-linecap="round" marker-end="url(#arrow-accent)" />
+    <path d="M 446.8 276.6 C 446.8 312.1, 446.8 315.1, 446.8 350.6" fill="none" stroke="#fbbf24" stroke-width="1.8" stroke-linecap="round" marker-end="url(#arrow-accent)" />
+    <path d="M 446.8 398.6 C 446.8 424.5, 446.8 426.7, 446.8 452.6" fill="none" stroke="#9494a1" stroke-width="1.5" stroke-linecap="round" marker-end="url(#arrow)" />
+    <path d="M 419.8 509.6 C 419.8 535.5, 316.4 537.7, 316.4 563.6" fill="none" stroke="#9494a1" stroke-width="1.5" stroke-linecap="round" marker-end="url(#arrow)" />
+    <path d="M 455.8 509.6 C 455.8 539.5, 573 541.9, 573 571.8" fill="none" stroke="#9494a1" stroke-width="1.5" stroke-linecap="round" marker-end="url(#arrow)" />
+    <path d="M 316.4 637.1 C 316.4 663, 150.5 665.2, 150.5 691.1" fill="none" stroke="#9494a1" stroke-width="1.5" stroke-linecap="round" marker-end="url(#arrow)" />
+    <path d="M 564 628.8 C 564 658.7, 168.5 661.2, 168.5 691.1" fill="none" stroke="#9494a1" stroke-width="1.5" stroke-linecap="round" marker-end="url(#arrow)" />
+    <path d="M 437.8 509.6 C 437.8 535.6, -28 517.6, -28 551.6 L -28 657.3 C -28 691.3, 431.2 673.3, 431.2 699.3" fill="none" stroke="#9494a1" stroke-width="1.5" stroke-linecap="round" marker-end="url(#arrow)" />
+    <path d="M 473.8 509.6 C 473.8 535.6, 897.6 517.6, 897.6 551.6 L 897.6 657.3 C 897.6 691.3, 709.5 673.3, 709.5 699.3" fill="none" stroke="#9494a1" stroke-width="1.5" stroke-linecap="round" marker-end="url(#arrow)" />
+    <path d="M 582 628.8 C 582 662.7, 727.5 665.5, 727.5 699.3" fill="none" stroke="#9494a1" stroke-width="1.5" stroke-linecap="round" marker-end="url(#arrow)" />
+    <path d="M 159.5 781.1 C 159.5 807, 428.8 809.2, 428.8 835.1" fill="none" stroke="#9494a1" stroke-width="1.5" stroke-linecap="round" marker-end="url(#arrow)" />
+    <path d="M 431.2 772.8 C 431.2 802.7, 446.8 805.2, 446.8 835.1" fill="none" stroke="#9494a1" stroke-width="1.5" stroke-linecap="round" marker-end="url(#arrow)" />
+    <path d="M 700.5 772.8 C 700.5 802.7, 464.8 805.2, 464.8 835.1" fill="none" stroke="#9494a1" stroke-width="1.5" stroke-linecap="round" marker-end="url(#arrow)" />
+    <path d="M 446.8 908.6 C 446.8 934.5, 437.8 936.7, 437.8 962.6" fill="none" stroke="#9494a1" stroke-width="1.5" stroke-linecap="round" marker-end="url(#arrow)" />
+    <path d="M 718.5 772.8 C 718.5 798.8, 921.6 780.8, 921.6 814.8 L 921.6 920.6 C 921.6 954.6, 455.8 936.6, 455.8 962.6" fill="none" stroke="#9494a1" stroke-width="1.5" stroke-linecap="round" marker-end="url(#arrow)" />
+    <path d="M 437.8 1052.6 C 437.8 1078.5, 432.4 1080.7, 432.4 1106.6" fill="none" stroke="#9494a1" stroke-width="1.5" stroke-linecap="round" marker-end="url(#arrow)" />
+    <path d="M 736.5 772.8 C 736.5 844.8, 717.2 1042.8, 717.2 1114.8" fill="none" stroke="#9494a1" stroke-width="1.5" stroke-linecap="round" marker-end="url(#arrow)" />
+    <path d="M 455.8 1052.6 C 455.8 1082.5, 699.2 1084.9, 699.2 1114.8" fill="none" stroke="#9494a1" stroke-width="1.5" stroke-linecap="round" marker-end="url(#arrow)" />
+    <path d="M 432.4 1196.6 C 432.4 1222.5, 446.8 1224.7, 446.8 1250.6" fill="none" stroke="#9494a1" stroke-width="1.5" stroke-linecap="round" marker-end="url(#arrow)" />
+    <path d="M 708.2 1188.3 C 708.2 1218.2, 464.8 1220.7, 464.8 1250.6" fill="none" stroke="#9494a1" stroke-width="1.5" stroke-linecap="round" marker-end="url(#arrow)" />
+    <path d="M 171 1180.1 C 171 1213.9, 428.8 1216.7, 428.8 1250.6" fill="none" stroke="#9494a1" stroke-width="1.5" stroke-linecap="round" marker-end="url(#arrow)" />
+    <g filter="url(#node-shadow)"><rect x="333.8" y="40" width="226.1" height="57" rx="9" fill="#2c2315" stroke="#f59e0b" stroke-width="1.8" /><text x="446.8" y="64.6" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="12.5" font-weight="600" fill="#fcd34d">Archivo de Audio (MP3, WAV,</text>
+<text x="446.8" y="81.1" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="12.5" font-weight="600" fill="#fcd34d">FLAC, M4A, OGG)</text></g>
+    <g filter="url(#node-shadow)"><polygon points="446.8,151 577.9,213.8 446.8,276.6 315.7,213.8" fill="#2a2216" stroke="#fbbf24" stroke-width="1.8" stroke-linejoin="round" /><text x="446.8" y="202.6" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="12" font-weight="600" fill="#fcd34d">¿Usar IA de servidor?</text>
+<text x="446.8" y="218" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="12" font-weight="600" fill="#fcd34d">(Opcional con sesión</text>
+<text x="446.8" y="233.3" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="12" font-weight="600" fill="#fcd34d">autorizada)</text></g>
+    <g filter="url(#node-shadow)"><rect x="59" y="1123.1" width="224" height="57" rx="9" fill="#1e202b" stroke="#3c4054" stroke-width="1.4" /><text x="171" y="1147.7" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#f3f4f6">Gemini Multimodal</text>
+<text x="171" y="1164.2" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#f3f4f6">(Inferencia semántica global)</text></g>
+    <g filter="url(#node-shadow)"><rect x="316.5" y="350.6" width="260.6" height="48" rx="9" fill="#1e202b" stroke="#3c4054" stroke-width="1.4" /><text x="446.8" y="378.9" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#f3f4f6">Web Audio API: decodeAudioData()</text></g>
+    <g filter="url(#node-shadow)"><rect x="319.6" y="452.6" width="254.4" height="57" rx="9" fill="#1e202b" stroke="#3c4054" stroke-width="1.4" /><text x="446.8" y="477.2" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#f3f4f6">AudioBuffer PCM -&gt; Mezcla Mono</text>
+<text x="446.8" y="493.7" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#f3f4f6">Float32Array</text></g>
+    <g filter="url(#node-shadow)"><rect x="208.2" y="563.6" width="216.4" height="73.5" rx="9" fill="#1e202b" stroke="#3c4054" stroke-width="1.4" /><text x="316.4" y="588.2" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#f3f4f6">1. Tempo y Offset</text>
+<text x="316.4" y="604.7" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#f3f4f6">(web-audio-beat-detector /</text>
+<text x="316.4" y="621.2" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#f3f4f6">Autocorrelación)</text></g>
+    <g filter="url(#node-shadow)"><rect x="460.7" y="571.8" width="224.8" height="57" rx="9" fill="#1e202b" stroke="#3c4054" stroke-width="1.4" /><text x="573" y="596.5" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#f3f4f6">2. Onsets y Beat Grid</text>
+<text x="573" y="613" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#f3f4f6">(@audio/beat en BeatWorker)</text></g>
+    <g filter="url(#node-shadow)"><rect x="40" y="691.1" width="239.1" height="90" rx="9" fill="#1e202b" stroke="#3c4054" stroke-width="1.4" /><text x="159.5" y="715.7" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#f3f4f6">3. Pre-estimación de Compás y</text>
+<text x="159.5" y="732.2" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#f3f4f6">Downbeats</text>
+<text x="159.5" y="748.7" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#f3f4f6">(meter.ts: Saliencia +</text>
+<text x="159.5" y="765.2" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#f3f4f6">Autocorrelación)</text></g>
+    <g filter="url(#node-shadow)"><rect x="315.1" y="699.3" width="232.3" height="73.5" rx="9" fill="#1e202b" stroke="#3c4054" stroke-width="1.4" /><text x="431.2" y="724" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#f3f4f6">4. Calibración de Afinación A4</text>
+<text x="431.2" y="740.5" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#f3f4f6">(tuning.ts: Histograma 5 cents</text>
+<text x="431.2" y="757" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#f3f4f6">Goertzel)</text></g>
+    <g filter="url(#node-shadow)"><rect x="583.4" y="699.3" width="270.3" height="73.5" rx="9" fill="#1e202b" stroke="#3c4054" stroke-width="1.4" /><text x="718.5" y="724" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#f3f4f6">5. Cromagrama Triple Banda</text>
+<text x="718.5" y="740.5" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#f3f4f6">(40-180 Hz, 180-1200 Hz, 600-2000</text>
+<text x="718.5" y="757" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#f3f4f6">Hz)</text></g>
+    <g filter="url(#node-shadow)"><rect x="337" y="835.1" width="219.6" height="73.5" rx="9" fill="#1e202b" stroke="#3c4054" stroke-width="1.4" /><text x="446.8" y="859.7" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#f3f4f6">6. Essentia.js WASM Worker</text>
+<text x="446.8" y="876.2" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#f3f4f6">(HPCP + KeyExtractor +</text>
+<text x="446.8" y="892.7" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#f3f4f6">TonalExtractor)</text></g>
+    <g filter="url(#node-shadow)"><rect x="320.1" y="962.6" width="253.4" height="90" rx="9" fill="#1e202b" stroke="#3c4054" stroke-width="1.4" /><text x="446.8" y="987.2" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#f3f4f6">7. Decodificador Viterbi HMM</text>
+<text x="446.8" y="1003.7" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#f3f4f6">Métrico-Tonal</text>
+<text x="446.8" y="1020.2" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#f3f4f6">(Priors de Tonalidad + Círculo de</text>
+<text x="446.8" y="1036.7" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#f3f4f6">Quintas + Compás)</text></g>
+    <g filter="url(#node-shadow)"><rect x="319" y="1106.6" width="226.8" height="90" rx="9" fill="#1e202b" stroke="#3c4054" stroke-width="1.4" /><text x="432.4" y="1131.2" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#f3f4f6">8. Estabilizador de Bajo e</text>
+<text x="432.4" y="1147.7" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#f3f4f6">Inversiones</text>
+<text x="432.4" y="1164.2" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#f3f4f6">(Slash Chords + Clasificación</text>
+<text x="432.4" y="1180.7" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#f3f4f6">1ª/2ª/3ª + Registro MIDI)</text></g>
+    <g filter="url(#node-shadow)"><rect x="581.8" y="1114.8" width="252.8" height="73.5" rx="9" fill="#1e202b" stroke="#3c4054" stroke-width="1.4" /><text x="708.2" y="1139.5" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#f3f4f6">9. Segmentación Estructural SSM</text>
+<text x="708.2" y="1156" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#f3f4f6">(Foote Checkerboard Novelty +</text>
+<text x="708.2" y="1172.5" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#f3f4f6">Clustering)</text></g>
+    <g filter="url(#node-shadow)"><rect x="362.9" y="1250.6" width="167.8" height="57" rx="9" fill="#2c2315" stroke="#f59e0b" stroke-width="1.8" /><text x="446.8" y="1275.2" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="12.5" font-weight="600" fill="#fcd34d">Resultado Unificado:</text>
+<text x="446.8" y="1291.7" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="12.5" font-weight="600" fill="#fcd34d">AudioAnalysisResult</text></g>
+    <rect x="-136" y="304.1" width="142.3" height="35.5" rx="6" fill="#14151b" stroke="#3c4054" stroke-width="1" />
+<text x="-64.9" y="318.9" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="11" font-weight="600" fill="#fcd34d">Sí</text>
+<text x="-64.9" y="332.6" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="11" font-weight="600" fill="#fcd34d">(/api/analyze-audio)</text>
+    <rect x="385" y="292.3" width="123.7" height="35.5" rx="6" fill="#14151b" stroke="#3c4054" stroke-width="1" />
+<text x="446.8" y="307.1" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="11" font-weight="600" fill="#fcd34d">No (Por defecto /</text>
+<text x="446.8" y="320.8" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="11" font-weight="600" fill="#fcd34d">Fallback seguro)</text>
+  </g>
+</svg>

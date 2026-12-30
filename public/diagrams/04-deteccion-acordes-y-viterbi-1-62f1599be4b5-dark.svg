@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="560" viewBox="0 0 960 560" role="img" aria-labelledby="diagram-title diagram-desc">
+  <title id="diagram-title">4. El Modelo Oculto de Markov (HMM) y el Algoritmo de Viterbi</title>
+  <desc id="diagram-desc">Diagrama de estados: 4. El Modelo Oculto de Markov (HMM) y el Algoritmo de Viterbi. Estados: C, G, F, Am.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.2 L 9.5 5 L 0 8.8 z" fill="#9494a1" />
+    </marker>
+    <marker id="arrow-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.2 L 9.5 5 L 0 8.8 z" fill="#fbbf24" />
+    </marker>
+    <marker id="arrow-open" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 9 5 L 1 8.5" fill="none" stroke="#9494a1" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+    </marker>
+    <filter id="node-shadow" x="-12%" y="-12%" width="124%" height="132%">
+      <feDropShadow dx="0" dy="2" stdDeviation="2.5" flood-color="rgba(0, 0, 0, 0.35)" />
+    </filter>
+    
+  </defs>
+  <rect width="960" height="560" rx="14" fill="#14151b" />
+  <rect x="0.5" y="0.5" width="959" height="559" rx="13.5" fill="none" stroke="#2f3242" stroke-width="1" />
+  <path d="M 310 76 Q 310 118.4, 310 160.8" fill="none" stroke="#fbbf24" stroke-width="2" marker-end="url(#arrow-accent)" />
+  <path d="M 363 179.2 Q 499 107.2, 635 179.2" fill="none" stroke="#fbbf24" stroke-width="2" marker-end="url(#arrow-accent)" />
+  <path d="M 358.6 225.7 Q 499.2 314.5, 639.7 403.2" fill="none" stroke="#fbbf24" stroke-width="2" marker-end="url(#arrow-accent)" />
+  <path d="M 310 227.2 Q 310 314, 310 400.8" fill="none" stroke="#9494a1" stroke-width="1.7" marker-end="url(#arrow)" />
+  <path d="M 257 183 C 157 141, 157 249, 257 207" fill="none" stroke="#fbbf24" stroke-width="1.8" marker-end="url(#arrow-accent)" />
+  <path d="M 637 210.8 Q 501 282.8, 365 210.8" fill="none" stroke="#fbbf24" stroke-width="2" marker-end="url(#arrow-accent)" />
+  <path d="M 363 435 Q 499 435, 635 435" fill="none" stroke="#9494a1" stroke-width="1.7" marker-end="url(#arrow)" />
+  <path d="M 690 402.8 Q 690 316, 690 229.2" fill="none" stroke="#fbbf24" stroke-width="2" marker-end="url(#arrow-accent)" />
+  <circle cx="310" cy="62" r="16" fill="rgba(251, 191, 36, 0.24)" />
+  <circle cx="310" cy="62" r="9" fill="#fbbf24" />
+  <g filter="url(#node-shadow)"><rect x="253" y="167" width="114" height="56" rx="16" fill="#2c2315" stroke="#f59e0b" stroke-width="2.2" /><text x="310" y="200.9" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="17" font-weight="600" fill="#fcd34d">C</text></g>
+  <g filter="url(#node-shadow)"><rect x="633" y="167" width="114" height="56" rx="16" fill="#1e202b" stroke="#3c4054" stroke-width="1.6" /><text x="690" y="200.9" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="17" font-weight="600" fill="#f3f4f6">G</text></g>
+  <g filter="url(#node-shadow)"><rect x="633" y="407" width="114" height="56" rx="16" fill="#1e202b" stroke="#3c4054" stroke-width="1.6" /><text x="690" y="440.9" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="17" font-weight="600" fill="#f3f4f6">F</text></g>
+  <g filter="url(#node-shadow)"><rect x="253" y="407" width="114" height="56" rx="16" fill="#1e202b" stroke="#3c4054" stroke-width="1.6" /><text x="310" y="440.9" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="17" font-weight="600" fill="#f3f4f6">Am</text></g>
+  <rect x="321.3" y="81.1" width="153.3" height="21.8" rx="6" fill="#14151b" stroke="#3c4054" stroke-width="1" />
+<text x="398" y="95.8" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="11" font-weight="600" fill="#fcd34d">Prior Tonal (I = +0.85)</text>
+  <rect x="426.7" y="103.4" width="144.5" height="35.5" rx="6" fill="#14151b" stroke="#3c4054" stroke-width="1" />
+<text x="499" y="118.1" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="11" font-weight="600" fill="#fcd34d">Afinidad 5ª (+0.35) -</text>
+<text x="499" y="131.9" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="11" font-weight="600" fill="#fcd34d">Penalización métrica</text>
+  <rect x="426.9" y="296.7" width="144.5" height="35.5" rx="6" fill="#14151b" stroke="#3c4054" stroke-width="1" />
+<text x="499.2" y="311.4" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="11" font-weight="600" fill="#fcd34d">Afinidad 4ª (+0.35) -</text>
+<text x="499.2" y="325.2" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="11" font-weight="600" fill="#fcd34d">Penalización métrica</text>
+  <rect x="202.5" y="296.3" width="179" height="35.5" rx="6" fill="#14151b" stroke="#3c4054" stroke-width="1" />
+<text x="292" y="311" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="11" font-weight="600" fill="#fcd34d">Relativo menor (+0.25) + 2</text>
+<text x="292" y="324.7" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="11" font-weight="600" fill="#fcd34d">notas compartidas (+0.16)</text>
+  <rect x="56" y="177.3" width="158" height="35.5" rx="6" fill="#14151b" stroke="#3c4054" stroke-width="1" />
+<text x="135" y="192" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="11" font-weight="600" fill="#fcd34d">Autotransición (coste =</text>
+<text x="135" y="205.7" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="11" font-weight="600" fill="#fcd34d">0)</text>
+  <rect x="439.6" y="258" width="122.7" height="21.8" rx="6" fill="#14151b" stroke="#3c4054" stroke-width="1" />
+<text x="501" y="272.7" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="11" font-weight="600" fill="#fcd34d">Resolución V -&gt; I</text>
+  <rect x="426.7" y="424.1" width="144.5" height="21.8" rx="6" fill="#14151b" stroke="#3c4054" stroke-width="1" />
+<text x="499" y="438.9" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="11" font-weight="600" fill="#fcd34d">Movimiento diatónico</text>
+  <rect x="639.4" y="305.1" width="137.2" height="21.8" rx="6" fill="#14151b" stroke="#3c4054" stroke-width="1" />
+<text x="708" y="319.9" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="11" font-weight="600" fill="#fcd34d">Preparación IV -&gt; V</text>
+</svg>

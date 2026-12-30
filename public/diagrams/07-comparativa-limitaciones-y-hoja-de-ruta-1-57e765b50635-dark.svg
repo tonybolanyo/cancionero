@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1185" height="280" viewBox="0 0 1185 280" role="img" aria-labelledby="diagram-title diagram-desc">
+  <title id="diagram-title">3. Hoja de Ruta de Mejoras Priorizada (De Mayor a Menor Retorno/Esfuerzo)</title>
+  <desc id="diagram-desc">Diagrama de flujo: 3. Hoja de Ruta de Mejoras Priorizada (De Mayor a Menor Retorno/Esfuerzo). Etapas: Fase 1: DSP Puro (Bajo coste, impacto inmediato) → Fase 2: Modelos Clásicos Avanzados (CQT + NNLS + MFCC) → Fase 3: Deep Learning en Navegador (ONNX Runtime Web / WebGPU) → Fase 4: Evaluación Cuantitativa (Benchmarks MIREX automatizados).</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.2 L 9.5 5 L 0 8.8 z" fill="#9494a1" />
+    </marker>
+    <marker id="arrow-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.2 L 9.5 5 L 0 8.8 z" fill="#fbbf24" />
+    </marker>
+    <marker id="arrow-open" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 9 5 L 1 8.5" fill="none" stroke="#9494a1" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+    </marker>
+    <filter id="node-shadow" x="-12%" y="-12%" width="124%" height="132%">
+      <feDropShadow dx="0" dy="2" stdDeviation="2.5" flood-color="rgba(0, 0, 0, 0.35)" />
+    </filter>
+    
+  </defs>
+  <rect width="1185" height="280" rx="14" fill="#14151b" />
+  <rect x="0.5" y="0.5" width="1184" height="279" rx="13.5" fill="none" stroke="#2f3242" stroke-width="1" />
+  <g transform="translate(0, 0)">
+    <path d="M 282.2 140 C 308.3 140, 314.1 140, 340.2 140" fill="none" stroke="#9494a1" stroke-width="1.5" stroke-linecap="round" marker-end="url(#arrow)" />
+    <path d="M 541.3 140 C 567.4 140, 573.2 140, 599.3 140" fill="none" stroke="#9494a1" stroke-width="1.5" stroke-linecap="round" marker-end="url(#arrow)" />
+    <path d="M 845.4 140 C 871.5 140, 877.3 140, 903.4 140" fill="none" stroke="#9494a1" stroke-width="1.5" stroke-linecap="round" marker-end="url(#arrow)" />
+    <g filter="url(#node-shadow)"><rect x="40" y="111.5" width="242.2" height="57" rx="9" fill="#2c2315" stroke="#f59e0b" stroke-width="1.8" /><text x="161.1" y="136.1" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="12.5" font-weight="600" fill="#fcd34d">Fase 1: DSP Puro</text>
+<text x="161.1" y="152.6" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="12.5" font-weight="600" fill="#fcd34d">(Bajo coste, impacto inmediato)</text></g>
+    <g filter="url(#node-shadow)"><rect x="340.2" y="103.3" width="201.1" height="73.5" rx="9" fill="#1e202b" stroke="#3c4054" stroke-width="1.4" /><text x="440.7" y="127.9" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#f3f4f6">Fase 2: Modelos Clásicos</text>
+<text x="440.7" y="144.4" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#f3f4f6">Avanzados</text>
+<text x="440.7" y="160.9" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#f3f4f6">(CQT + NNLS + MFCC)</text></g>
+    <g filter="url(#node-shadow)"><rect x="599.3" y="103.3" width="246.1" height="73.5" rx="9" fill="#1e202b" stroke="#3c4054" stroke-width="1.4" /><text x="722.3" y="127.9" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#f3f4f6">Fase 3: Deep Learning en</text>
+<text x="722.3" y="144.4" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#f3f4f6">Navegador</text>
+<text x="722.3" y="160.9" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#f3f4f6">(ONNX Runtime Web / WebGPU)</text></g>
+    <g filter="url(#node-shadow)"><rect x="903.4" y="103.3" width="241.4" height="73.5" rx="9" fill="#2c2315" stroke="#f59e0b" stroke-width="1.8" /><text x="1024.1" y="127.9" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="12.5" font-weight="600" fill="#fcd34d">Fase 4: Evaluación Cuantitativa</text>
+<text x="1024.1" y="144.4" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="12.5" font-weight="600" fill="#fcd34d">(Benchmarks MIREX</text>
+<text x="1024.1" y="160.9" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="12.5" font-weight="600" fill="#fcd34d">automatizados)</text></g>
+    
+  </g>
+</svg>

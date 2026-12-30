@@ -212,6 +212,7 @@ export default defineConfig(() => {
             '404.html',
             '**/*.wasm',
             'analysis/**',
+            'diagrams/**',
             'catalog.json',
             'data/*.json',
             '**/*.map'

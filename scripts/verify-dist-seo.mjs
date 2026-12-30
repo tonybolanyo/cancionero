@@ -112,7 +112,35 @@ export function verifyDistSeo() {
     checkedAlbums += 1;
   }
 
-  return { ok: errors.length === 0, errors, checkedSongs, checkedAlbums };
+  let checkedDiagrams = 0;
+  const manifestPath = path.join(projectRoot, 'src', 'lib', 'docs', 'mermaidManifest.json');
+  if (fs.existsSync(manifestPath)) {
+    const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf-8'));
+    const entries = Object.values(manifest?.diagrams || {});
+    for (const entry of entries) {
+      for (const theme of ['light', 'dark']) {
+        const themeAssets = entry?.themes?.[theme];
+        if (!themeAssets) {
+          errors.push(`Faltan assets de tema "${theme}" para diagrama: ${entry?.id}`);
+          continue;
+        }
+        const relFiles = [
+          themeAssets.svg,
+          ...Object.values(themeAssets.webp || {}),
+          ...Object.values(themeAssets.png || {})
+        ].filter(Boolean);
+        for (const rel of relFiles) {
+          const full = path.join(distDir, rel);
+          if (!fs.existsSync(full) || fs.statSync(full).size < 100) {
+            errors.push(`Imagen de diagrama ausente o vacía en dist/: ${rel}`);
+          }
+        }
+      }
+      checkedDiagrams += 1;
+    }
+  }
+
+  return { ok: errors.length === 0, errors, checkedSongs, checkedAlbums, checkedDiagrams };
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
@@ -122,5 +150,5 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.a
     for (const err of result.errors) console.error('  -', err);
     process.exit(1);
   }
-  console.log(`✅ Verificación dist SEO/privacidad OK: ${result.checkedSongs} canciones, ${result.checkedAlbums} álbumes y tarjetas OG PNG válidas.`);
+  console.log(`✅ Verificación dist SEO/privacidad OK: ${result.checkedSongs} canciones, ${result.checkedAlbums} álbumes, ${result.checkedDiagrams} diagramas Mermaid pre-renderizados y tarjetas OG PNG válidas.`);
 }

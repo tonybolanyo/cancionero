@@ -119,7 +119,22 @@ function getDocsEntries() {
       url: doc.canonicalUrl,
       lastmod: doc.lastmod,
       priority: doc.slug ? 0.78 : 0.85,
-      changefreq: 'monthly'
+      changefreq: 'monthly',
+      images: (doc.diagrams || []).map((d) => {
+        const bestWidth = d.widths?.includes(1200)
+          ? 1200
+          : d.widths?.[d.widths.length - 1];
+        const relImg =
+          (bestWidth && d.themes?.light?.png?.[String(bestWidth)]) ||
+          d.themes?.light?.svg;
+        return relImg
+          ? {
+              loc: `${siteUrl}/${relImg}`,
+              title: d.title,
+              caption: d.alt
+            }
+          : null;
+      }).filter(Boolean)
     }))
     .filter((entry) => sanitizeUrl(entry.url));
 }
@@ -137,19 +152,31 @@ function generateSitemap(songs, albums, docsPages) {
 
   const allUrls = [...staticPages, ...docsPages, ...albums, ...songs];
   let xml = `<?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
+        xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
 `;
 
   let validCount = 0;
   for (const entry of allUrls) {
     if (!sanitizeUrl(entry.url)) continue;
     validCount++;
+    const imagesXml = Array.isArray(entry.images) && entry.images.length > 0
+      ? entry.images
+          .map(
+            (img) => `    <image:image>
+      <image:loc>${escapeXml(img.loc)}</image:loc>
+      <image:title>${escapeXml(img.title)}</image:title>
+      <image:caption>${escapeXml(img.caption)}</image:caption>
+    </image:image>\n`
+          )
+          .join('')
+      : '';
     xml += `  <url>
     <loc>${escapeXml(entry.url)}</loc>
     <lastmod>${entry.lastmod}</lastmod>
     <priority>${entry.priority}</priority>
     <changefreq>${entry.changefreq}</changefreq>
-  </url>
+${imagesXml}  </url>
 `;
   }
 

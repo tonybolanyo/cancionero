@@ -1,7 +1,91 @@
 import fs from 'fs';
 import path from 'path';
+import { fileURLToPath } from 'url';
 import { Marked } from 'marked';
 import katex from 'katex';
+import { hashMermaidCode } from './mermaidHash.mjs';
+
+const __docsDirname = path.dirname(fileURLToPath(import.meta.url));
+const defaultManifestPath = path.resolve(__docsDirname, '../../src/lib/docs/mermaidManifest.json');
+const DIAGRAM_SIZES_ATTR =
+  '(max-width: 640px) calc(100vw - 3rem), (max-width: 1024px) calc(100vw - 5rem), (max-width: 1280px) calc(100vw - 24rem), 840px';
+
+function loadMermaidManifest(manifestPath = defaultManifestPath) {
+  try {
+    if (!fs.existsSync(manifestPath)) return {};
+    const parsed = JSON.parse(fs.readFileSync(manifestPath, 'utf-8'));
+    return parsed?.diagrams && typeof parsed.diagrams === 'object' ? parsed.diagrams : {};
+  } catch {
+    return {};
+  }
+}
+
+function joinStaticBaseUrl(basePath, relPath) {
+  const normalizedBase = String(basePath || '').replace(/\/+$/, '');
+  const cleanRel = String(relPath || '').replace(/^\/+/, '');
+  return normalizedBase ? `${normalizedBase}/${cleanRel}` : `/${cleanRel}`;
+}
+
+function renderStaticMermaidFigure(code, basePath, manifestMap, collectedDiagrams) {
+  const hash = hashMermaidCode(code);
+  const entry = manifestMap[hash];
+  if (!entry || !entry.themes?.light || !entry.themes?.dark) {
+    return `<figure class="doc-mermaid-figure"><pre class="mermaid">${escapeHtml(code)}</pre></figure>\n`;
+  }
+
+  if (Array.isArray(collectedDiagrams)) {
+    collectedDiagrams.push(entry);
+  }
+
+  const buildPicture = (theme) => {
+    const assets = entry.themes[theme];
+    const webpSrcSet = entry.widths
+      .filter((w) => Boolean(assets.webp[String(w)]))
+      .map((w) => `${joinStaticBaseUrl(basePath, assets.webp[String(w)])} ${w}w`)
+      .join(', ');
+    const pngSrcSet = entry.widths
+      .filter((w) => Boolean(assets.png[String(w)]))
+      .map((w) => `${joinStaticBaseUrl(basePath, assets.png[String(w)])} ${w}w`)
+      .join(', ');
+    const defaultWidth = entry.widths.includes(800) ? 800 : entry.widths[0];
+    const fallbackSrc = joinStaticBaseUrl(basePath, assets.png[String(defaultWidth)] || assets.svg);
+    const isPrimary = theme === 'light';
+    const ariaAttr = isPrimary ? '' : ' aria-hidden="true"';
+    const imgAlt = isPrimary ? escapeHtml(entry.alt) : '';
+    const roleAttr = isPrimary ? '' : ' role="presentation"';
+
+    return (
+      `<picture class="doc-mermaid-picture doc-mermaid-picture--${theme}"${ariaAttr}>` +
+        (webpSrcSet ? `<source type="image/webp" srcset="${escapeHtml(webpSrcSet)}" sizes="${escapeHtml(DIAGRAM_SIZES_ATTR)}" />` : '') +
+        (pngSrcSet ? `<source type="image/png" srcset="${escapeHtml(pngSrcSet)}" sizes="${escapeHtml(DIAGRAM_SIZES_ATTR)}" />` : '') +
+        `<img src="${escapeHtml(fallbackSrc)}"` +
+        (pngSrcSet ? ` srcset="${escapeHtml(pngSrcSet)}" sizes="${escapeHtml(DIAGRAM_SIZES_ATTR)}"` : '') +
+        ` alt="${imgAlt}"${roleAttr} width="${entry.width}" height="${entry.height}" loading="lazy" decoding="async" />` +
+      `</picture>`
+    );
+  };
+
+  const lightSvgUrl = joinStaticBaseUrl(basePath, entry.themes.light.svg);
+  const darkSvgUrl = joinStaticBaseUrl(basePath, entry.themes.dark.svg);
+
+  return (
+    `<figure class="doc-mermaid-figure" data-diagram-id="${escapeHtml(entry.id)}">` +
+      buildPicture('light') +
+      buildPicture('dark') +
+      `<figcaption class="doc-mermaid-caption">` +
+        `<span class="doc-mermaid-title">${escapeHtml(entry.title)}</span>` +
+        `<span class="doc-mermaid-actions">` +
+          `<a class="doc-mermaid-svg-link doc-mermaid-svg-link--light" href="${escapeHtml(lightSvgUrl)}" target="_blank" rel="noopener noreferrer">Ver SVG</a>` +
+          `<a class="doc-mermaid-svg-link doc-mermaid-svg-link--dark" href="${escapeHtml(darkSvgUrl)}" target="_blank" rel="noopener noreferrer">Ver SVG</a>` +
+        `</span>` +
+      `</figcaption>` +
+      `<details class="doc-mermaid-source">` +
+        `<summary>Ver código fuente Mermaid</summary>` +
+        `<pre><code>${escapeHtml(code)}</code></pre>` +
+      `</details>` +
+    `</figure>\n`
+  );
+}
 
 export function escapeHtml(str) {
   return String(str ?? '')
@@ -185,9 +269,13 @@ function renderLatex(tex, displayMode) {
   }
 }
 
-export function renderMarkdownStaticHtml(markdown, { basePath = '/cancionero', omitFirstH1 = true } = {}) {
+export function renderMarkdownStaticHtml(
+  markdown,
+  { basePath = '/cancionero', omitFirstH1 = true, manifestMap, collectedDiagrams } = {}
+) {
   const usedIds = new Map();
   let skippedFirstH1 = false;
+  const activeManifest = manifestMap || loadMermaidManifest();
 
   const instance = new Marked({ gfm: true, breaks: false });
   instance.use({
@@ -273,7 +361,7 @@ export function renderMarkdownStaticHtml(markdown, { basePath = '/cancionero', o
       code({ text, lang }) {
         const normalizedLang = (lang || '').trim().toLowerCase();
         if (normalizedLang === 'mermaid') {
-          return `<figure class="doc-mermaid-figure"><pre class="mermaid">${escapeHtml(text)}</pre></figure>\n`;
+          return renderStaticMermaidFigure(text, basePath, activeManifest, collectedDiagrams);
         }
         return `<pre><code>${escapeHtml(text)}</code></pre>\n`;
       },
@@ -365,6 +453,7 @@ export function loadFundamentosDocs({ projectRoot, siteUrl = 'https://tonygb.com
     return [];
   }
 
+  const manifestMap = loadMermaidManifest();
   const normalizedSiteUrl = String(siteUrl).replace(/\/+$/, '');
   const filenames = fs
     .readdirSync(docsDir)
@@ -383,7 +472,13 @@ export function loadFundamentosDocs({ projectRoot, siteUrl = 'https://tonygb.com
     const { title, description } = extractSummaryAndTitle(markdown, slug);
     const chapterLabel = getDocChapterLabel(slug);
     const shortTitle = getCompactDocTitle(slug, title);
-    const bodyHtml = renderMarkdownStaticHtml(markdown, { basePath, omitFirstH1: true });
+    const diagrams = [];
+    const bodyHtml = renderMarkdownStaticHtml(markdown, {
+      basePath,
+      omitFirstH1: true,
+      manifestMap,
+      collectedDiagrams: diagrams
+    });
 
     return {
       slug,
@@ -396,7 +491,8 @@ export function loadFundamentosDocs({ projectRoot, siteUrl = 'https://tonygb.com
       chapterLabel,
       description,
       lastmod: stat.mtime.toISOString().split('T')[0],
-      bodyHtml
+      bodyHtml,
+      diagrams
     };
   });
 }

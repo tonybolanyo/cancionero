@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="618" height="771" viewBox="0 0 618 771" role="img" aria-labelledby="diagram-title diagram-desc">
+  <title id="diagram-title">2. Arquitectura Dual de Cromagramas en la Aplicación</title>
+  <desc id="diagram-desc">Diagrama de flujo: 2. Arquitectura Dual de Cromagramas en la Aplicación. Etapas: Señal PCM Mono + A4 Calibrada → ¿Essentia WASM disponible? → Windowing -&gt; Spectrum (N=4096) → SpectralPeaks (hasta 60 picos, 25-3500 Hz) → HPCP (Harmonic Pitch Class Profile) + KeyExtractor (perfil &apos;bgate&apos;) → Supresión de Onsets (Mejora E) applyOnsetMask() → Goertzel Multi-banda (MIDI 27-87) → Banda Grave (40-180 Hz) Banda Media (180-1200 Hz) Banda Alta (600-2000 Hz) → Promediado Ponderado por RMS + Correlación Krumhansl-Schmuckler.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.2 L 9.5 5 L 0 8.8 z" fill="#9494a1" />
+    </marker>
+    <marker id="arrow-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.2 L 9.5 5 L 0 8.8 z" fill="#fbbf24" />
+    </marker>
+    <marker id="arrow-open" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 9 5 L 1 8.5" fill="none" stroke="#9494a1" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+    </marker>
+    <filter id="node-shadow" x="-12%" y="-12%" width="124%" height="132%">
+      <feDropShadow dx="0" dy="2" stdDeviation="2.5" flood-color="rgba(0, 0, 0, 0.35)" />
+    </filter>
+    
+  </defs>
+  <rect width="618" height="771" rx="14" fill="#14151b" />
+  <rect x="0.5" y="0.5" width="617" height="770" rx="13.5" fill="none" stroke="#2f3242" stroke-width="1" />
+  <g transform="translate(0, 0)">
+    <path d="M 308.6 88 C 308.6 113.9, 308.6 116.1, 308.6 142" fill="none" stroke="#9494a1" stroke-width="1.5" stroke-linecap="round" marker-end="url(#arrow)" />
+    <path d="M 203.2 202.7 C 203.2 255.4, 169 259.8, 169 312.5" fill="none" stroke="#fbbf24" stroke-width="1.8" stroke-linecap="round" marker-end="url(#arrow-accent)" />
+    <path d="M 169 360.5 C 169 388.6, 158.4 390.9, 158.4 419" fill="none" stroke="#9494a1" stroke-width="1.5" stroke-linecap="round" marker-end="url(#arrow)" />
+    <path d="M 158.4 476 C 158.4 501.9, 183.1 504.1, 183.1 530" fill="none" stroke="#9494a1" stroke-width="1.5" stroke-linecap="round" marker-end="url(#arrow)" />
+    <path d="M 414 202.7 C 414 253.3, 452.9 257.5, 452.9 308" fill="none" stroke="#fbbf24" stroke-width="1.8" stroke-linecap="round" marker-end="url(#arrow-accent)" />
+    <path d="M 452.9 365 C 452.9 393.1, 445 395.4, 445 423.5" fill="none" stroke="#9494a1" stroke-width="1.5" stroke-linecap="round" marker-end="url(#arrow)" />
+    <path d="M 445 471.5 C 445 499.6, 442.5 501.9, 442.5 530" fill="none" stroke="#9494a1" stroke-width="1.5" stroke-linecap="round" marker-end="url(#arrow)" />
+    <path d="M 442.5 603.5 C 442.5 629.4, 308.6 631.6, 308.6 657.5" fill="none" stroke="#9494a1" stroke-width="1.5" stroke-linecap="round" marker-end="url(#arrow)" />
+    <g filter="url(#node-shadow)"><rect x="186.8" y="40" width="243.7" height="48" rx="9" fill="#2c2315" stroke="#f59e0b" stroke-width="1.8" /><text x="308.6" y="68.4" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="12.5" font-weight="600" fill="#fcd34d">Señal PCM Mono + A4 Calibrada</text></g>
+    <g filter="url(#node-shadow)"><polygon points="308.6,142 463.6,188 308.6,234 153.6,188" fill="#2a2216" stroke="#fbbf24" stroke-width="1.8" stroke-linejoin="round" /><text x="308.6" y="192.2" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="12" font-weight="600" fill="#fcd34d">¿Essentia WASM disponible?</text></g>
+    <g filter="url(#node-shadow)"><rect x="42.7" y="312.5" width="252.6" height="48" rx="9" fill="#1e202b" stroke="#3c4054" stroke-width="1.4" /><text x="169" y="340.9" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#f3f4f6">Windowing -&gt; Spectrum (N=4096)</text></g>
+    <g filter="url(#node-shadow)"><rect x="40" y="419" width="236.7" height="57" rx="9" fill="#1e202b" stroke="#3c4054" stroke-width="1.4" /><text x="158.4" y="443.6" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#f3f4f6">SpectralPeaks (hasta 60 picos,</text>
+<text x="158.4" y="460.1" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#f3f4f6">25-3500 Hz)</text></g>
+    <g filter="url(#node-shadow)"><rect x="67.2" y="530" width="231.8" height="73.5" rx="9" fill="#2c2315" stroke="#f59e0b" stroke-width="1.8" /><text x="183.1" y="554.6" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="12.5" font-weight="600" fill="#fcd34d">HPCP (Harmonic Pitch Class</text>
+<text x="183.1" y="571.1" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="12.5" font-weight="600" fill="#fcd34d">Profile)</text>
+<text x="183.1" y="587.6" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="12.5" font-weight="600" fill="#fcd34d">+ KeyExtractor (perfil &apos;bgate&apos;)</text></g>
+    <g filter="url(#node-shadow)"><rect x="331.3" y="308" width="243.2" height="57" rx="9" fill="#1e202b" stroke="#3c4054" stroke-width="1.4" /><text x="452.9" y="332.6" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#f3f4f6">Supresión de Onsets (Mejora E)</text>
+<text x="452.9" y="349.1" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#f3f4f6">applyOnsetMask()</text></g>
+    <g filter="url(#node-shadow)"><rect x="312.7" y="423.5" width="264.5" height="48" rx="9" fill="#1e202b" stroke="#3c4054" stroke-width="1.4" /><text x="445" y="451.9" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#f3f4f6">Goertzel Multi-banda (MIDI 27-87)</text></g>
+    <g filter="url(#node-shadow)"><rect x="335" y="530" width="215.1" height="73.5" rx="9" fill="#1e202b" stroke="#3c4054" stroke-width="1.4" /><text x="442.5" y="554.6" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#f3f4f6">Banda Grave (40-180 Hz)</text>
+<text x="442.5" y="571.1" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#f3f4f6">Banda Media (180-1200 Hz)</text>
+<text x="442.5" y="587.6" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#f3f4f6">Banda Alta (600-2000 Hz)</text></g>
+    <g filter="url(#node-shadow)"><rect x="188.6" y="657.5" width="240.1" height="73.5" rx="9" fill="#2c2315" stroke="#f59e0b" stroke-width="1.8" /><text x="308.6" y="682.1" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="12.5" font-weight="600" fill="#fcd34d">Promediado Ponderado por RMS</text>
+<text x="308.6" y="698.6" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="12.5" font-weight="600" fill="#fcd34d">+ Correlación</text>
+<text x="308.6" y="715.1" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="12.5" font-weight="600" fill="#fcd34d">Krumhansl-Schmuckler</text></g>
+    <rect x="109.5" y="234.7" width="159.5" height="35.5" rx="6" fill="#14151b" stroke="#3c4054" stroke-width="1" />
+<text x="189.2" y="249.4" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="11" font-weight="600" fill="#fcd34d">Sí</text>
+<text x="189.2" y="263.2" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="11" font-weight="600" fill="#fcd34d">(keyAnalysis.worker.ts)</text>
+    <rect x="382.1" y="225.8" width="95.8" height="49.3" rx="6" fill="#14151b" stroke="#3c4054" stroke-width="1" />
+<text x="430" y="240.5" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="11" font-weight="600" fill="#fcd34d">Fallback /</text>
+<text x="430" y="254.3" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="11" font-weight="600" fill="#fcd34d">Complemento</text>
+<text x="430" y="268" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="11" font-weight="600" fill="#fcd34d">(chroma.ts)</text>
+  </g>
+</svg>

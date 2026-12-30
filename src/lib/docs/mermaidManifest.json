@@ -1,0 +1,392 @@
+{
+  "version": 1,
+  "diagrams": {
+    "6d104e4229bd": {
+      "hash": "6d104e4229bd",
+      "id": "readme-1-6d104e4229bd",
+      "type": "flowchart",
+      "docFile": "README.md",
+      "docSlug": "",
+      "title": "Arquitectura General del Pipeline de Análisis",
+      "alt": "Diagrama de flujo: Arquitectura General del Pipeline de Análisis. Etapas: Archivo de Audio (MP3, WAV, FLAC, M4A, OGG) → ¿Usar IA de servidor? (Opcional con sesión autorizada) → Gemini Multimodal (Inferencia semántica global) → Web Audio API: decodeAudioData() → AudioBuffer PCM -> Mezcla Mono Float32Array → 1. Tempo y Offset (web-audio-beat-detector / Autocorrelación) → 2. Onsets y Beat Grid (@audio/beat en BeatWorker) → 3. Pre-estimación de Compás y Downbeats (meter.ts: Saliencia + Autocorrelación) → 4. Calibración de Afinación A4 (tuning.ts: Histograma 5 cents Goertzel) → 5. Cromagrama Triple Banda (40-180 Hz, 180-1200 Hz, 600-2000 Hz).",
+      "width": 1162,
+      "height": 1348,
+      "widths": [
+        480,
+        800,
+        1200,
+        1600
+      ],
+      "themes": {
+        "light": {
+          "svg": "diagrams/readme-1-6d104e4229bd-light.svg",
+          "webp": {
+            "480": "diagrams/readme-1-6d104e4229bd-light-480.webp",
+            "800": "diagrams/readme-1-6d104e4229bd-light-800.webp",
+            "1200": "diagrams/readme-1-6d104e4229bd-light-1200.webp",
+            "1600": "diagrams/readme-1-6d104e4229bd-light-1600.webp"
+          },
+          "png": {
+            "480": "diagrams/readme-1-6d104e4229bd-light-480.png",
+            "800": "diagrams/readme-1-6d104e4229bd-light-800.png",
+            "1200": "diagrams/readme-1-6d104e4229bd-light-1200.png",
+            "1600": "diagrams/readme-1-6d104e4229bd-light-1600.png"
+          }
+        },
+        "dark": {
+          "svg": "diagrams/readme-1-6d104e4229bd-dark.svg",
+          "webp": {
+            "480": "diagrams/readme-1-6d104e4229bd-dark-480.webp",
+            "800": "diagrams/readme-1-6d104e4229bd-dark-800.webp",
+            "1200": "diagrams/readme-1-6d104e4229bd-dark-1200.webp",
+            "1600": "diagrams/readme-1-6d104e4229bd-dark-1600.webp"
+          },
+          "png": {
+            "480": "diagrams/readme-1-6d104e4229bd-dark-480.png",
+            "800": "diagrams/readme-1-6d104e4229bd-dark-800.png",
+            "1200": "diagrams/readme-1-6d104e4229bd-dark-1200.png",
+            "1600": "diagrams/readme-1-6d104e4229bd-dark-1600.png"
+          }
+        }
+      }
+    },
+    "e9783f7df17a": {
+      "hash": "e9783f7df17a",
+      "id": "01-arquitectura-dsp-y-senal-1-e9783f7df17a",
+      "type": "sequence",
+      "docFile": "01-arquitectura-dsp-y-senal.md",
+      "docSlug": "01-arquitectura-dsp-y-senal",
+      "title": "5. Arquitectura de Ejecución, Concurrencia y Modo Híbrido",
+      "alt": "Diagrama de secuencia: 5. Arquitectura de Ejecución, Concurrencia y Modo Híbrido entre Hilo Principal (webAudioAnalyzer.ts), BeatWorker (@audio/beat), KeyAnalysisWorker (Essentia.js WASM), StructureWorker (SSM).",
+      "width": 1076,
+      "height": 820,
+      "widths": [
+        480,
+        800,
+        1200,
+        1600
+      ],
+      "themes": {
+        "light": {
+          "svg": "diagrams/01-arquitectura-dsp-y-senal-1-e9783f7df17a-light.svg",
+          "webp": {
+            "480": "diagrams/01-arquitectura-dsp-y-senal-1-e9783f7df17a-light-480.webp",
+            "800": "diagrams/01-arquitectura-dsp-y-senal-1-e9783f7df17a-light-800.webp",
+            "1200": "diagrams/01-arquitectura-dsp-y-senal-1-e9783f7df17a-light-1200.webp",
+            "1600": "diagrams/01-arquitectura-dsp-y-senal-1-e9783f7df17a-light-1600.webp"
+          },
+          "png": {
+            "480": "diagrams/01-arquitectura-dsp-y-senal-1-e9783f7df17a-light-480.png",
+            "800": "diagrams/01-arquitectura-dsp-y-senal-1-e9783f7df17a-light-800.png",
+            "1200": "diagrams/01-arquitectura-dsp-y-senal-1-e9783f7df17a-light-1200.png",
+            "1600": "diagrams/01-arquitectura-dsp-y-senal-1-e9783f7df17a-light-1600.png"
+          }
+        },
+        "dark": {
+          "svg": "diagrams/01-arquitectura-dsp-y-senal-1-e9783f7df17a-dark.svg",
+          "webp": {
+            "480": "diagrams/01-arquitectura-dsp-y-senal-1-e9783f7df17a-dark-480.webp",
+            "800": "diagrams/01-arquitectura-dsp-y-senal-1-e9783f7df17a-dark-800.webp",
+            "1200": "diagrams/01-arquitectura-dsp-y-senal-1-e9783f7df17a-dark-1200.webp",
+            "1600": "diagrams/01-arquitectura-dsp-y-senal-1-e9783f7df17a-dark-1600.webp"
+          },
+          "png": {
+            "480": "diagrams/01-arquitectura-dsp-y-senal-1-e9783f7df17a-dark-480.png",
+            "800": "diagrams/01-arquitectura-dsp-y-senal-1-e9783f7df17a-dark-800.png",
+            "1200": "diagrams/01-arquitectura-dsp-y-senal-1-e9783f7df17a-dark-1200.png",
+            "1600": "diagrams/01-arquitectura-dsp-y-senal-1-e9783f7df17a-dark-1600.png"
+          }
+        }
+      }
+    },
+    "0dd79d9377c2": {
+      "hash": "0dd79d9377c2",
+      "id": "02-deteccion-tempo-bpm-y-pulso-1-0dd79d9377c2",
+      "type": "flowchart",
+      "docFile": "02-deteccion-tempo-bpm-y-pulso.md",
+      "docSlug": "02-deteccion-tempo-bpm-y-pulso",
+      "title": "1. Anatomía Temporal de la Música: Onset, Beat, Tempo y Compás",
+      "alt": "Diagrama de flujo: 1. Anatomía Temporal de la Música: Onset, Beat, Tempo y Compás. Etapas: Señal PCM Mono → 1. Tempo Global y Offset (web-audio-beat-detector / detectBPM) → 2. Onsets y Beat Tracking (@audio/beat en BeatWorker) → 3. Saliencia Acústica y Armónica por Beat → 4. Estimación de Compás y Downbeats (meter.ts: 10 compases + rejillas 2x y 3x).",
+      "width": 1084,
+      "height": 280,
+      "widths": [
+        480,
+        800,
+        1200,
+        1600
+      ],
+      "themes": {
+        "light": {
+          "svg": "diagrams/02-deteccion-tempo-bpm-y-pulso-1-0dd79d9377c2-light.svg",
+          "webp": {
+            "480": "diagrams/02-deteccion-tempo-bpm-y-pulso-1-0dd79d9377c2-light-480.webp",
+            "800": "diagrams/02-deteccion-tempo-bpm-y-pulso-1-0dd79d9377c2-light-800.webp",
+            "1200": "diagrams/02-deteccion-tempo-bpm-y-pulso-1-0dd79d9377c2-light-1200.webp",
+            "1600": "diagrams/02-deteccion-tempo-bpm-y-pulso-1-0dd79d9377c2-light-1600.webp"
+          },
+          "png": {
+            "480": "diagrams/02-deteccion-tempo-bpm-y-pulso-1-0dd79d9377c2-light-480.png",
+            "800": "diagrams/02-deteccion-tempo-bpm-y-pulso-1-0dd79d9377c2-light-800.png",
+            "1200": "diagrams/02-deteccion-tempo-bpm-y-pulso-1-0dd79d9377c2-light-1200.png",
+            "1600": "diagrams/02-deteccion-tempo-bpm-y-pulso-1-0dd79d9377c2-light-1600.png"
+          }
+        },
+        "dark": {
+          "svg": "diagrams/02-deteccion-tempo-bpm-y-pulso-1-0dd79d9377c2-dark.svg",
+          "webp": {
+            "480": "diagrams/02-deteccion-tempo-bpm-y-pulso-1-0dd79d9377c2-dark-480.webp",
+            "800": "diagrams/02-deteccion-tempo-bpm-y-pulso-1-0dd79d9377c2-dark-800.webp",
+            "1200": "diagrams/02-deteccion-tempo-bpm-y-pulso-1-0dd79d9377c2-dark-1200.webp",
+            "1600": "diagrams/02-deteccion-tempo-bpm-y-pulso-1-0dd79d9377c2-dark-1600.webp"
+          },
+          "png": {
+            "480": "diagrams/02-deteccion-tempo-bpm-y-pulso-1-0dd79d9377c2-dark-480.png",
+            "800": "diagrams/02-deteccion-tempo-bpm-y-pulso-1-0dd79d9377c2-dark-800.png",
+            "1200": "diagrams/02-deteccion-tempo-bpm-y-pulso-1-0dd79d9377c2-dark-1200.png",
+            "1600": "diagrams/02-deteccion-tempo-bpm-y-pulso-1-0dd79d9377c2-dark-1600.png"
+          }
+        }
+      }
+    },
+    "912fe702e68f": {
+      "hash": "912fe702e68f",
+      "id": "03-cromagramas-y-deteccion-tonalidad-1-912fe702e68f",
+      "type": "flowchart",
+      "docFile": "03-cromagramas-y-deteccion-tonalidad.md",
+      "docSlug": "03-cromagramas-y-deteccion-tonalidad",
+      "title": "2. Arquitectura Dual de Cromagramas en la Aplicación",
+      "alt": "Diagrama de flujo: 2. Arquitectura Dual de Cromagramas en la Aplicación. Etapas: Señal PCM Mono + A4 Calibrada → ¿Essentia WASM disponible? → Windowing -> Spectrum (N=4096) → SpectralPeaks (hasta 60 picos, 25-3500 Hz) → HPCP (Harmonic Pitch Class Profile) + KeyExtractor (perfil 'bgate') → Supresión de Onsets (Mejora E) applyOnsetMask() → Goertzel Multi-banda (MIDI 27-87) → Banda Grave (40-180 Hz) Banda Media (180-1200 Hz) Banda Alta (600-2000 Hz) → Promediado Ponderado por RMS + Correlación Krumhansl-Schmuckler.",
+      "width": 618,
+      "height": 771,
+      "widths": [
+        480,
+        800,
+        1200
+      ],
+      "themes": {
+        "light": {
+          "svg": "diagrams/03-cromagramas-y-deteccion-tonalidad-1-912fe702e68f-light.svg",
+          "webp": {
+            "480": "diagrams/03-cromagramas-y-deteccion-tonalidad-1-912fe702e68f-light-480.webp",
+            "800": "diagrams/03-cromagramas-y-deteccion-tonalidad-1-912fe702e68f-light-800.webp",
+            "1200": "diagrams/03-cromagramas-y-deteccion-tonalidad-1-912fe702e68f-light-1200.webp"
+          },
+          "png": {
+            "480": "diagrams/03-cromagramas-y-deteccion-tonalidad-1-912fe702e68f-light-480.png",
+            "800": "diagrams/03-cromagramas-y-deteccion-tonalidad-1-912fe702e68f-light-800.png",
+            "1200": "diagrams/03-cromagramas-y-deteccion-tonalidad-1-912fe702e68f-light-1200.png"
+          }
+        },
+        "dark": {
+          "svg": "diagrams/03-cromagramas-y-deteccion-tonalidad-1-912fe702e68f-dark.svg",
+          "webp": {
+            "480": "diagrams/03-cromagramas-y-deteccion-tonalidad-1-912fe702e68f-dark-480.webp",
+            "800": "diagrams/03-cromagramas-y-deteccion-tonalidad-1-912fe702e68f-dark-800.webp",
+            "1200": "diagrams/03-cromagramas-y-deteccion-tonalidad-1-912fe702e68f-dark-1200.webp"
+          },
+          "png": {
+            "480": "diagrams/03-cromagramas-y-deteccion-tonalidad-1-912fe702e68f-dark-480.png",
+            "800": "diagrams/03-cromagramas-y-deteccion-tonalidad-1-912fe702e68f-dark-800.png",
+            "1200": "diagrams/03-cromagramas-y-deteccion-tonalidad-1-912fe702e68f-dark-1200.png"
+          }
+        }
+      }
+    },
+    "62f1599be4b5": {
+      "hash": "62f1599be4b5",
+      "id": "04-deteccion-acordes-y-viterbi-1-62f1599be4b5",
+      "type": "state",
+      "docFile": "04-deteccion-acordes-y-viterbi.md",
+      "docSlug": "04-deteccion-acordes-y-viterbi",
+      "title": "4. El Modelo Oculto de Markov (HMM) y el Algoritmo de Viterbi",
+      "alt": "Diagrama de estados: 4. El Modelo Oculto de Markov (HMM) y el Algoritmo de Viterbi. Estados: C, G, F, Am.",
+      "width": 960,
+      "height": 560,
+      "widths": [
+        480,
+        800,
+        1200,
+        1600
+      ],
+      "themes": {
+        "light": {
+          "svg": "diagrams/04-deteccion-acordes-y-viterbi-1-62f1599be4b5-light.svg",
+          "webp": {
+            "480": "diagrams/04-deteccion-acordes-y-viterbi-1-62f1599be4b5-light-480.webp",
+            "800": "diagrams/04-deteccion-acordes-y-viterbi-1-62f1599be4b5-light-800.webp",
+            "1200": "diagrams/04-deteccion-acordes-y-viterbi-1-62f1599be4b5-light-1200.webp",
+            "1600": "diagrams/04-deteccion-acordes-y-viterbi-1-62f1599be4b5-light-1600.webp"
+          },
+          "png": {
+            "480": "diagrams/04-deteccion-acordes-y-viterbi-1-62f1599be4b5-light-480.png",
+            "800": "diagrams/04-deteccion-acordes-y-viterbi-1-62f1599be4b5-light-800.png",
+            "1200": "diagrams/04-deteccion-acordes-y-viterbi-1-62f1599be4b5-light-1200.png",
+            "1600": "diagrams/04-deteccion-acordes-y-viterbi-1-62f1599be4b5-light-1600.png"
+          }
+        },
+        "dark": {
+          "svg": "diagrams/04-deteccion-acordes-y-viterbi-1-62f1599be4b5-dark.svg",
+          "webp": {
+            "480": "diagrams/04-deteccion-acordes-y-viterbi-1-62f1599be4b5-dark-480.webp",
+            "800": "diagrams/04-deteccion-acordes-y-viterbi-1-62f1599be4b5-dark-800.webp",
+            "1200": "diagrams/04-deteccion-acordes-y-viterbi-1-62f1599be4b5-dark-1200.webp",
+            "1600": "diagrams/04-deteccion-acordes-y-viterbi-1-62f1599be4b5-dark-1600.webp"
+          },
+          "png": {
+            "480": "diagrams/04-deteccion-acordes-y-viterbi-1-62f1599be4b5-dark-480.png",
+            "800": "diagrams/04-deteccion-acordes-y-viterbi-1-62f1599be4b5-dark-800.png",
+            "1200": "diagrams/04-deteccion-acordes-y-viterbi-1-62f1599be4b5-dark-1200.png",
+            "1600": "diagrams/04-deteccion-acordes-y-viterbi-1-62f1599be4b5-dark-1600.png"
+          }
+        }
+      }
+    },
+    "2470ab0397e2": {
+      "hash": "2470ab0397e2",
+      "id": "05-deteccion-bajo-e-inversiones-1-2470ab0397e2",
+      "type": "flowchart",
+      "docFile": "05-deteccion-bajo-e-inversiones.md",
+      "docSlug": "05-deteccion-bajo-e-inversiones",
+      "title": "2. Extracción Multibanda del Bajo (computeDualBandFrameChroma en chroma.ts)",
+      "alt": "Diagrama de flujo: 2. Extracción Multibanda del Bajo (computeDualBandFrameChroma en chroma.ts). Etapas: Ventana de Audio (Beat-sync o 1.5s) → Banda Grave: 40-180 Hz (MIDI 27-53: ~E1 a F3) → Banda Media: 180-1200 Hz (Tríada armónica superior) → ¿Energía grave suficiente y tonalidad espectral >= umbral? → Escaneo ascendente desde MIDI más bajo: 1er pico local >= 42% del máximo grave → Respaldo Low-Mid: 180-370 Hz (F#3 a F#4, pico >= 38% lowMidMax) → BassPitchEstimate (pitchClass, confidence, energyRatio, band) → smoothBassEstimates() Votación temporal vecina → isValidBassPitch() + resolveSlashChord() Umbrales por función armónica → consolidateTransientSlashChords() y classifyChordInversion().",
+      "width": 918,
+      "height": 1069,
+      "widths": [
+        480,
+        800,
+        1200,
+        1600
+      ],
+      "themes": {
+        "light": {
+          "svg": "diagrams/05-deteccion-bajo-e-inversiones-1-2470ab0397e2-light.svg",
+          "webp": {
+            "480": "diagrams/05-deteccion-bajo-e-inversiones-1-2470ab0397e2-light-480.webp",
+            "800": "diagrams/05-deteccion-bajo-e-inversiones-1-2470ab0397e2-light-800.webp",
+            "1200": "diagrams/05-deteccion-bajo-e-inversiones-1-2470ab0397e2-light-1200.webp",
+            "1600": "diagrams/05-deteccion-bajo-e-inversiones-1-2470ab0397e2-light-1600.webp"
+          },
+          "png": {
+            "480": "diagrams/05-deteccion-bajo-e-inversiones-1-2470ab0397e2-light-480.png",
+            "800": "diagrams/05-deteccion-bajo-e-inversiones-1-2470ab0397e2-light-800.png",
+            "1200": "diagrams/05-deteccion-bajo-e-inversiones-1-2470ab0397e2-light-1200.png",
+            "1600": "diagrams/05-deteccion-bajo-e-inversiones-1-2470ab0397e2-light-1600.png"
+          }
+        },
+        "dark": {
+          "svg": "diagrams/05-deteccion-bajo-e-inversiones-1-2470ab0397e2-dark.svg",
+          "webp": {
+            "480": "diagrams/05-deteccion-bajo-e-inversiones-1-2470ab0397e2-dark-480.webp",
+            "800": "diagrams/05-deteccion-bajo-e-inversiones-1-2470ab0397e2-dark-800.webp",
+            "1200": "diagrams/05-deteccion-bajo-e-inversiones-1-2470ab0397e2-dark-1200.webp",
+            "1600": "diagrams/05-deteccion-bajo-e-inversiones-1-2470ab0397e2-dark-1600.webp"
+          },
+          "png": {
+            "480": "diagrams/05-deteccion-bajo-e-inversiones-1-2470ab0397e2-dark-480.png",
+            "800": "diagrams/05-deteccion-bajo-e-inversiones-1-2470ab0397e2-dark-800.png",
+            "1200": "diagrams/05-deteccion-bajo-e-inversiones-1-2470ab0397e2-dark-1200.png",
+            "1600": "diagrams/05-deteccion-bajo-e-inversiones-1-2470ab0397e2-dark-1600.png"
+          }
+        }
+      }
+    },
+    "e41f45b2e7ad": {
+      "hash": "e41f45b2e7ad",
+      "id": "06-estructura-musical-y-analisis-avanzado-1-e41f45b2e7ad",
+      "type": "flowchart",
+      "docFile": "06-estructura-musical-y-analisis-avanzado.md",
+      "docSlug": "06-estructura-musical-y-analisis-avanzado",
+      "title": "1. Análisis de Forma Musical mediante Matriz de Auto-Similitud (SSM)",
+      "alt": "Diagrama de flujo: 1. Análisis de Forma Musical mediante Matriz de Auto-Similitud (SSM). Etapas: WindowedChroma[ → 1. Pooling a <= 240 frames + Normalización L2 y Percentil 95 RMS → 2. Suavizado Gaussiano de Textura (evita cortes en cada cambio de acorde) → 3. Matriz de Auto-Similitud NxN (58% Armonía + 42% Dinámica) + Realce Diagonal → 4. Curva de Novedad (Kernel Tablero de Ajedrez de Foote) → 5. Selección de Picos por Prominencia + Ajuste a Downbeats / Beats → 6. Matriz de Similitud entre Segmentos (Trayectoria 8 pasos + Media + RMS) → 7. Etiquetado Funcional (Intro, Estrofa, Estribillo, Puente, Instrumental, Outro).",
+      "width": 1237,
+      "height": 334,
+      "widths": [
+        480,
+        800,
+        1200,
+        1600
+      ],
+      "themes": {
+        "light": {
+          "svg": "diagrams/06-estructura-musical-y-analisis-avanzado-1-e41f45b2e7ad-light.svg",
+          "webp": {
+            "480": "diagrams/06-estructura-musical-y-analisis-avanzado-1-e41f45b2e7ad-light-480.webp",
+            "800": "diagrams/06-estructura-musical-y-analisis-avanzado-1-e41f45b2e7ad-light-800.webp",
+            "1200": "diagrams/06-estructura-musical-y-analisis-avanzado-1-e41f45b2e7ad-light-1200.webp",
+            "1600": "diagrams/06-estructura-musical-y-analisis-avanzado-1-e41f45b2e7ad-light-1600.webp"
+          },
+          "png": {
+            "480": "diagrams/06-estructura-musical-y-analisis-avanzado-1-e41f45b2e7ad-light-480.png",
+            "800": "diagrams/06-estructura-musical-y-analisis-avanzado-1-e41f45b2e7ad-light-800.png",
+            "1200": "diagrams/06-estructura-musical-y-analisis-avanzado-1-e41f45b2e7ad-light-1200.png",
+            "1600": "diagrams/06-estructura-musical-y-analisis-avanzado-1-e41f45b2e7ad-light-1600.png"
+          }
+        },
+        "dark": {
+          "svg": "diagrams/06-estructura-musical-y-analisis-avanzado-1-e41f45b2e7ad-dark.svg",
+          "webp": {
+            "480": "diagrams/06-estructura-musical-y-analisis-avanzado-1-e41f45b2e7ad-dark-480.webp",
+            "800": "diagrams/06-estructura-musical-y-analisis-avanzado-1-e41f45b2e7ad-dark-800.webp",
+            "1200": "diagrams/06-estructura-musical-y-analisis-avanzado-1-e41f45b2e7ad-dark-1200.webp",
+            "1600": "diagrams/06-estructura-musical-y-analisis-avanzado-1-e41f45b2e7ad-dark-1600.webp"
+          },
+          "png": {
+            "480": "diagrams/06-estructura-musical-y-analisis-avanzado-1-e41f45b2e7ad-dark-480.png",
+            "800": "diagrams/06-estructura-musical-y-analisis-avanzado-1-e41f45b2e7ad-dark-800.png",
+            "1200": "diagrams/06-estructura-musical-y-analisis-avanzado-1-e41f45b2e7ad-dark-1200.png",
+            "1600": "diagrams/06-estructura-musical-y-analisis-avanzado-1-e41f45b2e7ad-dark-1600.png"
+          }
+        }
+      }
+    },
+    "57e765b50635": {
+      "hash": "57e765b50635",
+      "id": "07-comparativa-limitaciones-y-hoja-de-ruta-1-57e765b50635",
+      "type": "flowchart",
+      "docFile": "07-comparativa-limitaciones-y-hoja-de-ruta.md",
+      "docSlug": "07-comparativa-limitaciones-y-hoja-de-ruta",
+      "title": "3. Hoja de Ruta de Mejoras Priorizada (De Mayor a Menor Retorno/Esfuerzo)",
+      "alt": "Diagrama de flujo: 3. Hoja de Ruta de Mejoras Priorizada (De Mayor a Menor Retorno/Esfuerzo). Etapas: Fase 1: DSP Puro (Bajo coste, impacto inmediato) → Fase 2: Modelos Clásicos Avanzados (CQT + NNLS + MFCC) → Fase 3: Deep Learning en Navegador (ONNX Runtime Web / WebGPU) → Fase 4: Evaluación Cuantitativa (Benchmarks MIREX automatizados).",
+      "width": 1185,
+      "height": 280,
+      "widths": [
+        480,
+        800,
+        1200,
+        1600
+      ],
+      "themes": {
+        "light": {
+          "svg": "diagrams/07-comparativa-limitaciones-y-hoja-de-ruta-1-57e765b50635-light.svg",
+          "webp": {
+            "480": "diagrams/07-comparativa-limitaciones-y-hoja-de-ruta-1-57e765b50635-light-480.webp",
+            "800": "diagrams/07-comparativa-limitaciones-y-hoja-de-ruta-1-57e765b50635-light-800.webp",
+            "1200": "diagrams/07-comparativa-limitaciones-y-hoja-de-ruta-1-57e765b50635-light-1200.webp",
+            "1600": "diagrams/07-comparativa-limitaciones-y-hoja-de-ruta-1-57e765b50635-light-1600.webp"
+          },
+          "png": {
+            "480": "diagrams/07-comparativa-limitaciones-y-hoja-de-ruta-1-57e765b50635-light-480.png",
+            "800": "diagrams/07-comparativa-limitaciones-y-hoja-de-ruta-1-57e765b50635-light-800.png",
+            "1200": "diagrams/07-comparativa-limitaciones-y-hoja-de-ruta-1-57e765b50635-light-1200.png",
+            "1600": "diagrams/07-comparativa-limitaciones-y-hoja-de-ruta-1-57e765b50635-light-1600.png"
+          }
+        },
+        "dark": {
+          "svg": "diagrams/07-comparativa-limitaciones-y-hoja-de-ruta-1-57e765b50635-dark.svg",
+          "webp": {
+            "480": "diagrams/07-comparativa-limitaciones-y-hoja-de-ruta-1-57e765b50635-dark-480.webp",
+            "800": "diagrams/07-comparativa-limitaciones-y-hoja-de-ruta-1-57e765b50635-dark-800.webp",
+            "1200": "diagrams/07-comparativa-limitaciones-y-hoja-de-ruta-1-57e765b50635-dark-1200.webp",
+            "1600": "diagrams/07-comparativa-limitaciones-y-hoja-de-ruta-1-57e765b50635-dark-1600.webp"
+          },
+          "png": {
+            "480": "diagrams/07-comparativa-limitaciones-y-hoja-de-ruta-1-57e765b50635-dark-480.png",
+            "800": "diagrams/07-comparativa-limitaciones-y-hoja-de-ruta-1-57e765b50635-dark-800.png",
+            "1200": "diagrams/07-comparativa-limitaciones-y-hoja-de-ruta-1-57e765b50635-dark-1200.png",
+            "1600": "diagrams/07-comparativa-limitaciones-y-hoja-de-ruta-1-57e765b50635-dark-1600.png"
+          }
+        }
+      }
+    }
+  }
+}

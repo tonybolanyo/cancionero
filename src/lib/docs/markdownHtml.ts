@@ -1,11 +1,113 @@
 import { Marked, type Tokens } from 'marked';
 import katex from 'katex';
+import { resolveAppUrl } from '../../utils/appUrl';
+import mermaidManifest from './mermaidManifest.json';
 import {
+  hashMermaidCode,
   isSafeDocImageHref,
   rewriteDocHref,
   slugifyHeading,
   stripInlineMarkdown
 } from './fundamentosMeta';
+
+interface MermaidThemeAssets {
+  svg: string;
+  webp: Record<string, string>;
+  png: Record<string, string>;
+}
+
+interface MermaidDiagramEntry {
+  hash: string;
+  id: string;
+  type: string;
+  docFile: string;
+  docSlug: string;
+  title: string;
+  alt: string;
+  width: number;
+  height: number;
+  widths: number[];
+  themes: {
+    light: MermaidThemeAssets;
+    dark: MermaidThemeAssets;
+  };
+}
+
+const MERMAID_MANIFEST_MAP = (
+  (mermaidManifest as { diagrams?: Record<string, MermaidDiagramEntry> })?.diagrams || {}
+) as Record<string, MermaidDiagramEntry>;
+
+const DIAGRAM_SIZES_ATTR =
+  '(max-width: 640px) calc(100vw - 3rem), (max-width: 1024px) calc(100vw - 5rem), (max-width: 1280px) calc(100vw - 24rem), 840px';
+
+function buildSrcSet(assetMap: Record<string, string>, widths: number[], baseUrl?: string): string {
+  return widths
+    .filter((w) => Boolean(assetMap[String(w)]))
+    .map((w) => `${resolveAppUrl(assetMap[String(w)], baseUrl)} ${w}w`)
+    .join(', ');
+}
+
+function renderCompiledMermaidPicture(
+  entry: MermaidDiagramEntry,
+  theme: 'light' | 'dark',
+  baseUrl?: string
+): string {
+  const assets = entry.themes[theme];
+  const webpSrcSet = buildSrcSet(assets.webp, entry.widths, baseUrl);
+  const pngSrcSet = buildSrcSet(assets.png, entry.widths, baseUrl);
+  const defaultWidth = entry.widths.includes(800) ? 800 : entry.widths[0];
+  const fallbackSrc = resolveAppUrl(
+    assets.png[String(defaultWidth)] || assets.svg,
+    baseUrl
+  );
+  const isPrimary = theme === 'light';
+  const ariaAttr = isPrimary ? '' : ' aria-hidden="true"';
+  const imgAlt = isPrimary ? escapeHtmlAttr(entry.alt) : '';
+  const roleAttr = isPrimary ? '' : ' role="presentation"';
+
+  return (
+    `<picture class="doc-mermaid-picture doc-mermaid-picture--${theme}"${ariaAttr}>` +
+      (webpSrcSet
+        ? `<source type="image/webp" srcset="${escapeHtmlAttr(webpSrcSet)}" sizes="${escapeHtmlAttr(DIAGRAM_SIZES_ATTR)}" />`
+        : '') +
+      (pngSrcSet
+        ? `<source type="image/png" srcset="${escapeHtmlAttr(pngSrcSet)}" sizes="${escapeHtmlAttr(DIAGRAM_SIZES_ATTR)}" />`
+        : '') +
+      `<img src="${escapeHtmlAttr(fallbackSrc)}"` +
+      (pngSrcSet ? ` srcset="${escapeHtmlAttr(pngSrcSet)}" sizes="${escapeHtmlAttr(DIAGRAM_SIZES_ATTR)}"` : '') +
+      ` alt="${imgAlt}"${roleAttr} width="${entry.width}" height="${entry.height}" loading="lazy" decoding="async" />` +
+    `</picture>`
+  );
+}
+
+function renderMermaidFigureHtml(code: string, baseUrl?: string): string {
+  const hash = hashMermaidCode(code);
+  const entry = MERMAID_MANIFEST_MAP[hash];
+  if (!entry || !entry.themes?.light || !entry.themes?.dark) {
+    return `<figure class="doc-mermaid-figure"><pre class="mermaid">${escapeHtmlBody(code)}</pre></figure>\n`;
+  }
+
+  const lightSvgUrl = resolveAppUrl(entry.themes.light.svg, baseUrl);
+  const darkSvgUrl = resolveAppUrl(entry.themes.dark.svg, baseUrl);
+
+  return (
+    `<figure class="doc-mermaid-figure" data-diagram-id="${escapeHtmlAttr(entry.id)}">` +
+      renderCompiledMermaidPicture(entry, 'light', baseUrl) +
+      renderCompiledMermaidPicture(entry, 'dark', baseUrl) +
+      `<figcaption class="doc-mermaid-caption">` +
+        `<span class="doc-mermaid-title">${escapeHtmlBody(entry.title)}</span>` +
+        `<span class="doc-mermaid-actions">` +
+          `<a class="doc-mermaid-svg-link doc-mermaid-svg-link--light" href="${escapeHtmlAttr(lightSvgUrl)}" target="_blank" rel="noopener noreferrer">Ver SVG</a>` +
+          `<a class="doc-mermaid-svg-link doc-mermaid-svg-link--dark" href="${escapeHtmlAttr(darkSvgUrl)}" target="_blank" rel="noopener noreferrer">Ver SVG</a>` +
+        `</span>` +
+      `</figcaption>` +
+      `<details class="doc-mermaid-source">` +
+        `<summary>Ver código fuente Mermaid</summary>` +
+        `<pre class="doc-code-block"><code class="language-mermaid">${escapeHtmlBody(code)}</code></pre>` +
+      `</details>` +
+    `</figure>\n`
+  );
+}
 
 function escapeHtmlAttr(value: string): string {
   return String(value ?? '')
@@ -42,8 +144,8 @@ export interface RenderMarkdownOptions {
 }
 
 /**
- * Renders GFM Markdown + LaTeX ($...$ / $$...$$) + Mermaid blocks + rewritten internal `.md` links
- * to clean semantic HTML. Safe for both React SPA rendering and static HTML generation.
+ * Renders GFM Markdown + LaTeX ($...$ / $$...$$) + pre-rendered responsive Mermaid diagrams
+ * + rewritten internal `.md` links to clean semantic HTML. Safe for React SPA and static HTML.
  */
 export function renderFundamentosMarkdownToHtml(
   markdown: string,
@@ -150,7 +252,7 @@ export function renderFundamentosMarkdownToHtml(
       code({ text, lang }: Tokens.Code) {
         const normalizedLang = (lang || '').trim().toLowerCase();
         if (normalizedLang === 'mermaid') {
-          return `<figure class="doc-mermaid-figure"><pre class="mermaid">${escapeHtmlBody(text)}</pre></figure>\n`;
+          return renderMermaidFigureHtml(text, baseUrl);
         }
         const langClass = normalizedLang ? `language-${escapeHtmlAttr(normalizedLang)}` : 'language-plaintext';
         const langBadge = normalizedLang
