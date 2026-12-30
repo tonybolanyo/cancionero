@@ -5,6 +5,21 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.72.0] - 2026-12-30
+
+### 🎉 Features
+
+- add support for static mermaid diagrams in documentation ([2d3d868](../../commit/2d3d868)) - Tony G. Bolaño
+
+### 🔄 Other Changes
+
+- chore ([81c5f6e](../../commit/81c5f6e)) - deps): update project dependencies and lockfile (Tony G. Bolaño
+- chore ([cdbe2cd](../../commit/cdbe2cd)) - pwa): update app icons and touch assets (Tony G. Bolaño
+- feat ([bfc2740](../../commit/bfc2740)) - lab): integrate song context and audio generation into Algorithm Lab (Tony G. Bolaño
+- feat ([6aee5d8](../../commit/6aee5d8)) - navigation): add Algorithm Lab route and menu integration (Tony G. Bolaño
+
+---
+
 ## [2.71.3] - 2026-12-30
 
 ### 🐛 Bug Fixes
