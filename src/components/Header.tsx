@@ -20,7 +20,8 @@ import {
   Compass,
   Feather,
   FileCode2,
-  SlidersHorizontal
+  SlidersHorizontal,
+  FlaskConical
 } from 'lucide-react';
 import { useTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/AuthContext';
@@ -54,6 +55,7 @@ export interface HeaderProps {
   onOpenVideoVisualizer?: () => void;
   onOpenScaleDictionary?: () => void;
   onOpenChordDictionary?: () => void;
+  onOpenAlgorithmLab?: () => void;
   onOpenAuthorGuide?: () => void;
   onOpenSetupWizard?: () => void;
 }
@@ -78,6 +80,7 @@ export const Header: React.FC<HeaderProps> = ({
   onOpenVideoVisualizer,
   onOpenScaleDictionary,
   onOpenChordDictionary,
+  onOpenAlgorithmLab,
   onOpenAuthorGuide,
   onOpenSetupWizard
 }) => {
@@ -153,6 +156,7 @@ export const Header: React.FC<HeaderProps> = ({
       hasSongbook: Boolean(onOpenSongbook),
       hasChordDictionary: Boolean(onOpenChordDictionary),
       hasScaleDictionary: Boolean(onOpenScaleDictionary),
+      hasAlgorithmLab: Boolean(onOpenAlgorithmLab),
       hasAuthorGuide: Boolean(onOpenAuthorGuide),
       hasSetupWizard: Boolean(onOpenSetupWizard)
     }),
@@ -168,6 +172,7 @@ export const Header: React.FC<HeaderProps> = ({
       onOpenSongbook,
       onOpenChordDictionary,
       onOpenScaleDictionary,
+      onOpenAlgorithmLab,
       onOpenAuthorGuide,
       onOpenSetupWizard
     ]
@@ -226,6 +231,9 @@ export const Header: React.FC<HeaderProps> = ({
         case 'scale-dictionary':
           onOpenScaleDictionary?.();
           break;
+        case 'algorithm-lab':
+          onOpenAlgorithmLab?.();
+          break;
         case 'about':
           onOpenAbout();
           break;
@@ -249,6 +257,7 @@ export const Header: React.FC<HeaderProps> = ({
       onOpenSongbook,
       onOpenChordDictionary,
       onOpenScaleDictionary,
+      onOpenAlgorithmLab,
       onOpenAbout,
       onOpenAuthorGuide,
       onOpenSetupWizard
@@ -282,6 +291,8 @@ export const Header: React.FC<HeaderProps> = ({
         return <Guitar className="w-4 h-4 text-[var(--accent-primary)] shrink-0" />;
       case 'scale-dictionary':
         return <Compass className="w-4 h-4 text-[var(--accent-primary)] shrink-0" />;
+      case 'algorithm-lab':
+        return <FlaskConical className="w-4 h-4 text-[var(--accent-primary)] shrink-0" />;
       case 'about':
         return <Feather className="w-4 h-4 text-[var(--accent-primary)] shrink-0" />;
       case 'author-guide':
@@ -408,6 +419,22 @@ export const Header: React.FC<HeaderProps> = ({
                       title="Diccionario de escalas para guitarra"
                     >
                       Escalas
+                    </button>
+                  )}
+
+                  {onOpenAlgorithmLab && (
+                    <button
+                      type="button"
+                      onClick={onOpenAlgorithmLab}
+                      aria-current={activeRouteName === 'algorithm-lab' ? 'page' : undefined}
+                      className={`whitespace-nowrap transition-colors hover:text-[var(--text-primary)] py-1 cursor-pointer ${
+                        activeRouteName === 'algorithm-lab'
+                          ? 'text-[var(--accent-primary)] border-b-2 border-[var(--accent-primary)] font-semibold'
+                          : 'text-[var(--text-muted)]'
+                      }`}
+                      title="Laboratorio interactivo de algoritmos DSP / MIR"
+                    >
+                      Laboratorio
                     </button>
                   )}
                 </div>

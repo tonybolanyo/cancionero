@@ -19,6 +19,7 @@ export type AppRoute =
   | { name: 'video-visualizer'; songId?: string }
   | { name: 'scale-dictionary' }
   | { name: 'chord-dictionary' }
+  | { name: 'algorithm-lab' }
   | { name: 'docs'; slug?: string }
   | { name: 'author-guide' }
   | { name: 'setup-wizard' };
@@ -161,6 +162,15 @@ function matchRelativeRoute(relativePath: string, queryPart?: string): AppRoute 
   }
 
   if (
+    path === 'laboratorio-algoritmos' ||
+    path === 'laboratorio' ||
+    path === 'lab' ||
+    path === 'curso-dsp'
+  ) {
+    return { name: 'algorithm-lab' };
+  }
+
+  if (
     path === 'fundamentos' ||
     path === 'fundamentos/README.md' ||
     path === 'fundamentos/index.html' ||
@@ -293,6 +303,8 @@ export function routeToRelativePath(route: AppRoute): string {
       return 'diccionario-escalas';
     case 'chord-dictionary':
       return 'diccionario-acordes';
+    case 'algorithm-lab':
+      return 'laboratorio-algoritmos';
     case 'docs': {
       const cleanSlug = (route.slug || '').replace(/^\/+|\/+$/g, '').replace(/\.md$/i, '');
       if (!cleanSlug || /^readme$/i.test(cleanSlug) || /^index$/i.test(cleanSlug)) {

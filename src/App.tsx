@@ -515,6 +515,7 @@ function CancioneroApp() {
         } : undefined}
         onOpenChordDictionary={() => navigate({ name: 'chord-dictionary' })}
         onOpenScaleDictionary={() => navigate({ name: 'scale-dictionary' })}
+        onOpenAlgorithmLab={() => navigate({ name: 'algorithm-lab' })}
         onOpenDocs={() => navigate({ name: 'docs' })}
         onOpenAuthorGuide={() => navigate({ name: 'author-guide' })}
         onOpenSetupWizard={() => navigate({ name: 'setup-wizard' })}

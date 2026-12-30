@@ -41,6 +41,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
     activeRouteName !== 'songbook' &&
     activeRouteName !== 'chord-dictionary' &&
     activeRouteName !== 'scale-dictionary' &&
+    activeRouteName !== 'algorithm-lab' &&
     activeRouteName !== 'docs' &&
     activeRouteName !== 'author-guide' &&
     activeRouteName !== 'setup-wizard';

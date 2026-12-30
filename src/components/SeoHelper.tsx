@@ -58,6 +58,11 @@ const ROUTE_SEO_META: Partial<
     description: 'Guía visual de escalas musicales, modos y digitaciones en mástil para improvisación y composición.',
     path: '/diccionario-escalas/',
   },
+  'algorithm-lab': {
+    title: `Laboratorio de Algoritmos DSP / MIR - ${SEO_CONFIG.site.name}`,
+    description: 'Curso interactivo para ingeniería y ciencia de audio: ejecuta y compara en vivo detección de acordes, cromagrama, ritmo y transcripción de guitarra.',
+    path: '/laboratorio-algoritmos/',
+  },
   about: {
     title: `Acerca del Cancionero - ${SEO_CONFIG.site.name}`,
     description: 'Manifiesto, historia y proceso artesanal detrás del Cancionero de versos perdidos.',

@@ -52,6 +52,9 @@ const ChordDictionaryDemoPage = lazy(() =>
 const ScaleDictionaryPage = lazy(() =>
   retryDynamicImport(() => import('../../pages/ScaleDictionaryPage').then((m) => ({ default: m.ScaleDictionaryPage })))
 );
+const AlgorithmLabPage = lazy(() =>
+  retryDynamicImport(() => import('../../pages/AlgorithmLabPage').then((m) => ({ default: m.AlgorithmLabPage })))
+);
 const DocsPage = lazy(() =>
   retryDynamicImport(() => import('../../pages/DocsPage').then((m) => ({ default: m.DocsPage })))
 );
@@ -339,6 +342,15 @@ export const AppRouter: React.FC<AppRouterProps> = ({
 
       case 'chord-dictionary':
         return <ChordDictionaryDemoPage />;
+
+      case 'algorithm-lab':
+        return (
+          <AlgorithmLabPage
+            onBack={() => navigate({ name: 'catalog' })}
+            onOpenDocs={() => navigate({ name: 'docs' })}
+            onOpenSetupWizard={isAuthor ? () => navigate({ name: 'setup-wizard' }) : undefined}
+          />
+        );
 
       case 'docs':
         return <DocsPage slug={currentRoute.slug} />;

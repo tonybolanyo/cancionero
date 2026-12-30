@@ -23,6 +23,7 @@ export interface NavigationModelInput {
   hasSongbook?: boolean;
   hasChordDictionary?: boolean;
   hasScaleDictionary?: boolean;
+  hasAlgorithmLab?: boolean;
   hasAuthorGuide?: boolean;
   hasSetupWizard?: boolean;
 }
@@ -184,6 +185,15 @@ export function getResourceItems(input: NavigationModelInput): NavItemDescriptor
       label: 'Diccionario de Escalas',
       title: 'Diccionario de escalas para guitarra',
       isActive: input.activeRouteName === 'scale-dictionary'
+    });
+  }
+
+  if (input.hasAlgorithmLab) {
+    items.push({
+      id: 'algorithm-lab',
+      label: 'Laboratorio DSP / MIR',
+      title: 'Curso interactivo y comparativa en vivo de algoritmos de acordes y transcripción de guitarra',
+      isActive: input.activeRouteName === 'algorithm-lab'
     });
   }
 

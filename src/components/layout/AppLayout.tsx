@@ -39,6 +39,7 @@ export interface AppLayoutProps {
   onOpenVideoVisualizer?: () => void;
   onOpenChordDictionary?: () => void;
   onOpenScaleDictionary?: () => void;
+  onOpenAlgorithmLab?: () => void;
   onOpenDocs?: () => void;
   onOpenAuthorGuide?: () => void;
   onOpenSetupWizard?: () => void;
@@ -74,6 +75,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
   onOpenVideoVisualizer,
   onOpenChordDictionary,
   onOpenScaleDictionary,
+  onOpenAlgorithmLab,
   onOpenDocs,
   onOpenAuthorGuide,
   onOpenSetupWizard,
@@ -167,6 +169,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
         onOpenVideoVisualizer={onOpenVideoVisualizer}
         onOpenChordDictionary={onOpenChordDictionary}
         onOpenScaleDictionary={onOpenScaleDictionary}
+        onOpenAlgorithmLab={onOpenAlgorithmLab}
         onOpenAuthorGuide={onOpenAuthorGuide}
         onOpenSetupWizard={onOpenSetupWizard}
       />
