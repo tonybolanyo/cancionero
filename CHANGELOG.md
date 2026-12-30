@@ -5,6 +5,30 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.71.1] - 2026-12-30
+
+### 🐛 Bug Fixes
+
+- decouple audioAnalysis and takeSyncMap from cinco-anos-y-un-faro.md ([035f24e](../../commit/035f24e)) - tonybolanyo
+
+### 📚 Documentation
+
+- update development README with complete npm scripts list ([2f27cbe](../../commit/2f27cbe)) - tonybolanyo
+- update documentation with transcription services ([02b5596](../../commit/02b5596)) - tonybolanyo
+- add comprehensive transcription deployment guides ([fc49a13](../../commit/fc49a13)) - tonybolanyo
+- document external transcription services setup in README ([8a9f6b0](../../commit/8a9f6b0)) - Tony G. Bolaño
+
+### 🔄 Other Changes
+
+- Merge pull request #51 from tonybolanyo/fuzzy-spoon ([57bdfcb](../../commit/57bdfcb)) - Tony G. Bolaño
+- Merge pull request #49 from tonybolanyo/dependabot/npm_and_yarn/npm_and_yarn-ab4088e3aa ([6a87750](../../commit/6a87750)) - Tony G. Bolaño
+- Merge branch 'main' into dependabot/npm_and_yarn/npm_and_yarn-ab4088e3aa ([392a9be](../../commit/392a9be)) - Tony G. Bolaño
+- Merge pull request #50 from tonybolanyo/friendly-adventure ([4a32f78](../../commit/4a32f78)) - Tony G. Bolaño
+- Merge branch 'main' into dependabot/npm_and_yarn/npm_and_yarn-ab4088e3aa ([1c57277](../../commit/1c57277)) - Tony G. Bolaño
+- chore ([21ef128](../../commit/21ef128)) - deps): bump vite (dependabot[bot]
+
+---
+
 ## [2.71.0] - 2026-12-29
 
 ### 🔄 Other Changes
