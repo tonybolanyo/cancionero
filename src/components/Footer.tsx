@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Music2, FolderGit2, Lock, BarChart3, BookOpen, GraduationCap, FileCode2, CloudOff, SlidersHorizontal } from 'lucide-react';
+import { FolderGit2, Lock, BarChart3, BookOpen, GraduationCap, FileCode2, CloudOff, SlidersHorizontal } from 'lucide-react';
+import { AppLogoIcon } from './AppLogoIcon';
 import { siteMetadata } from '../utils/siteConfig';
 import { DISPLAY_VERSION, BUILD_TIMESTAMP } from '../config/version';
 import { getDocRoutePath } from '../lib/docs/fundamentosMeta';
@@ -185,7 +186,7 @@ export function Footer({
         {/* Version info - subtle display at bottom */}
         <div className="mt-6 pt-6 border-t border-[var(--border-subtle)] flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-[var(--text-muted)]">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <Music2 className="w-3.5 h-3.5 text-[var(--accent-primary)] opacity-50 shrink-0" />
+            <AppLogoIcon className="w-4 h-4 text-[var(--accent-primary)] opacity-70 shrink-0" />
             <span>{DISPLAY_VERSION}</span>
             {formattedBuildDate && (
               <span className="text-[var(--text-muted)] opacity-75">

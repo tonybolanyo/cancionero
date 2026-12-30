@@ -36,6 +36,7 @@ import {
   getResourceItems
 } from './layout/navigationModel';
 import { PWAInstallButton } from './PWAInstallButton';
+import { AppLogoIcon } from './AppLogoIcon';
 
 export interface HeaderProps {
   onOpenNewSong: () => void;
@@ -329,7 +330,7 @@ export const Header: React.FC<HeaderProps> = ({
             </button>
 
             <div className="hidden sm:flex w-9 h-9 rounded-lg bg-[var(--accent-subtle)] border border-[var(--accent-border)] items-center justify-center text-[var(--accent-primary)] shrink-0">
-              <Music2 className="w-5 h-5" />
+              <AppLogoIcon className="w-6 h-6" />
             </div>
 
             <button
