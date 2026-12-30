@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.71.3] - 2026-12-30
+
+### 🐛 Bug Fixes
+
+- update e2e test button selector for songbook navigation ([193be1e](../../commit/193be1e)) - tonybolanyo
+
+### 🔄 Other Changes
+
+- Merge pull request #53 from tonybolanyo/fluffy-succotash ([2bd6dd0](../../commit/2bd6dd0)) - Tony G. Bolaño
+
+---
+
 ## [2.71.2] - 2026-12-30
 
 ### 🐛 Bug Fixes
