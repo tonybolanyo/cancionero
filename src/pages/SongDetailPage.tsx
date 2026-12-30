@@ -16,7 +16,12 @@ import {
   Heart,
   Share2,
   Flag,
-  FlaskConical
+  FlaskConical,
+  ChevronDown,
+  MoreHorizontal,
+  FileCode,
+  Trash2,
+  ArrowRight
 } from 'lucide-react';
 import { Song } from '../types/song';
 import { Album } from '../types/album';
@@ -97,7 +102,7 @@ interface SongDetailPageProps {
   song: Song;
   songs?: Song[];
   albums?: Album[];
-  onEdit: (song: Song) => void;
+  onEdit: (song: Song, tab?: 'lyrics' | 'audio' | 'lrc' | 'metadata') => void;
   onDownloadMd: (song: Song) => void;
   isAuthor: boolean;
   onSaveSong?: (song: Song) => void;
@@ -115,7 +120,9 @@ export const SongDetailPage: React.FC<SongDetailPageProps> = ({
   onDownloadMd,
   isAuthor,
   onSaveSong,
+  onDeleteSong,
   onViewHistory,
+  onRenameFile,
   onAssignToAlbum
 }) => {
   const { navigate, goBack, previousRoute, canGoBack } = useAppNavigation();
@@ -159,6 +166,8 @@ export const SongDetailPage: React.FC<SongDetailPageProps> = ({
   const [isVisualizerOpen, setIsVisualizerOpen] = useState<boolean>(false);
   const [isStageModeOpen, setIsStageModeOpen] = useState<boolean>(false);
   const [isTunerOpen, setIsTunerOpen] = useState<boolean>(false);
+  const [openHeaderMenu, setOpenHeaderMenu] = useState<'export' | 'more' | null>(null);
+  const headerMenusRef = useRef<HTMLDivElement | null>(null);
   const scrollIntervalRef = useRef<number | null>(null);
 
   const [instrument, setInstrument] = useState<InstrumentType>('guitar');
@@ -170,6 +179,70 @@ export const SongDetailPage: React.FC<SongDetailPageProps> = ({
   const progressionHandleRef = useRef<ProgressionPlaybackHandle | null>(null);
 
   const completeness = React.useMemo(() => calculateSongCompleteness(song), [song]);
+
+  const nextIncompleteAction = React.useMemo((): {
+    label: string;
+    tab: 'lyrics' | 'audio' | 'lrc' | 'metadata';
+    title: string;
+  } | null => {
+    const firstMissing = completeness.steps.find((step) => !step.isComplete && step.id !== 'status');
+    if (!firstMissing) return null;
+    switch (firstMissing.id) {
+      case 'title':
+      case 'musical':
+        return {
+          label: 'Completar datos',
+          tab: 'metadata',
+          title: 'Abrir la pestaña Datos y enlaces para completar título, tono o tempo'
+        };
+      case 'lyrics':
+        return {
+          label: 'Añadir letra',
+          tab: 'lyrics',
+          title: 'Abrir el editor en Letra y acordes'
+        };
+      case 'chords':
+        return {
+          label: 'Añadir acordes',
+          tab: 'lyrics',
+          title: 'Abrir el editor en Letra y acordes'
+        };
+      case 'audio':
+        return {
+          label: 'Añadir audio',
+          tab: 'audio',
+          title: 'Abrir el editor en la pestaña Audio y análisis'
+        };
+      case 'lrc':
+        return {
+          label: 'Sincronizar LRC',
+          tab: 'lrc',
+          title: 'Abrir el editor en la pestaña Sincronización LRC'
+        };
+      default:
+        return null;
+    }
+  }, [completeness.steps]);
+
+  useEffect(() => {
+    if (!openHeaderMenu) return;
+    const handlePointerDown = (e: MouseEvent) => {
+      if (headerMenusRef.current && !headerMenusRef.current.contains(e.target as Node)) {
+        setOpenHeaderMenu(null);
+      }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setOpenHeaderMenu(null);
+      }
+    };
+    document.addEventListener('mousedown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [openHeaderMenu]);
 
   useEffect(() => {
     if (isAutoScrolling) {
@@ -1070,27 +1143,9 @@ export const SongDetailPage: React.FC<SongDetailPageProps> = ({
               ? `Volver a ${linkedAlbum.title}`
               : 'Volver atrás'
           }
-          extraLink={
-            linkedAlbum
-              ? {
-                  label: linkedAlbum.title,
-                  title: `Ver álbum ${linkedAlbum.title}`,
-                  onClick: () => navigate({ name: 'album-detail', albumId: linkedAlbum.id })
-                }
-              : undefined
-          }
-          secondaryLink={
-            linkedAlbum && !(previousRoute?.name === 'album-detail' && previousRoute.albumId === linkedAlbum.id)
-              ? {
-                  label: linkedAlbum.title,
-                  title: `Ver álbum ${linkedAlbum.title}`,
-                  onClick: () => navigate({ name: 'album-detail', albumId: linkedAlbum.id })
-                }
-              : undefined
-          }
         />
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div ref={headerMenusRef} className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={() => toggleFavorite(song.id)}
@@ -1113,7 +1168,7 @@ export const SongDetailPage: React.FC<SongDetailPageProps> = ({
             title="Compartir enlace exacto (con tono y cejilla) y código QR para atril"
           >
             <Share2 className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
-            <span>Compartir / QR</span>
+            <span className="hidden sm:inline">Compartir / QR</span>
           </button>
 
           <button
@@ -1123,7 +1178,7 @@ export const SongDetailPage: React.FC<SongDetailPageProps> = ({
             title="Abrir afinador cromático por micrófono"
           >
             <Sliders className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
-            <span>Afinador</span>
+            <span className="hidden sm:inline">Afinador</span>
           </button>
 
           <button
@@ -1133,142 +1188,279 @@ export const SongDetailPage: React.FC<SongDetailPageProps> = ({
             title="Modo Escenario a pantalla completa con WakeLock y soporte para pedal"
           >
             <Maximize2 className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
-            <span>Modo Escenario</span>
+            <span>Escenario</span>
           </button>
+
+          {/* Export dropdown menu */}
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => setOpenHeaderMenu((prev) => (prev === 'export' ? null : 'export'))}
+              aria-haspopup="menu"
+              aria-expanded={openHeaderMenu === 'export'}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border transition-colors whitespace-nowrap cursor-pointer ${
+                openHeaderMenu === 'export'
+                  ? 'bg-[var(--accent-subtle)] text-[var(--accent-primary)] border-[var(--accent-border)]'
+                  : 'text-[var(--text-primary)] bg-[var(--bg-surface)] border-[var(--border-subtle)] hover:border-[var(--accent-border)]'
+              }`}
+              title="Descargar o imprimir esta canción en distintos formatos"
+            >
+              <Download className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
+              <span>Exportar</span>
+              <ChevronDown className={`w-3 h-3 transition-transform ${openHeaderMenu === 'export' ? 'rotate-180' : ''}`} />
+            </button>
+
+            {openHeaderMenu === 'export' && (
+              <div
+                role="menu"
+                aria-label="Exportar e imprimir canción"
+                className="absolute right-0 mt-1.5 w-60 rounded-xl bg-[var(--bg-modal)] border border-[var(--border-subtle)] shadow-[var(--shadow-xl)] py-1.5 z-40 text-xs"
+              >
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setOpenHeaderMenu(null);
+                    void handleExportPdf();
+                  }}
+                  className="w-full px-3.5 py-2 text-left flex items-center justify-between gap-2 text-[var(--text-primary)] hover:bg-[var(--bg-hover)] cursor-pointer"
+                >
+                  <span className="flex items-center gap-2">
+                    <FileDown className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
+                    <span>PDF para atril</span>
+                  </span>
+                  <span className="font-mono text-[10px] text-[var(--text-muted)]">.pdf</span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setOpenHeaderMenu(null);
+                    window.print();
+                  }}
+                  className="w-full px-3.5 py-2 text-left flex items-center justify-between gap-2 text-[var(--text-primary)] hover:bg-[var(--bg-hover)] cursor-pointer"
+                >
+                  <span className="flex items-center gap-2">
+                    <Printer className="w-3.5 h-3.5 text-[var(--text-secondary)]" />
+                    <span>Imprimir ficha</span>
+                  </span>
+                </button>
+                <div className="my-1 border-t border-[var(--border-subtle)]" />
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setOpenHeaderMenu(null);
+                    onDownloadMd(song);
+                  }}
+                  className="w-full px-3.5 py-2 text-left flex items-center justify-between gap-2 text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] cursor-pointer"
+                >
+                  <span>Archivo Markdown</span>
+                  <span className="font-mono text-[10px] opacity-70">.md</span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setOpenHeaderMenu(null);
+                    handleExportChordPro();
+                  }}
+                  className="w-full px-3.5 py-2 text-left flex items-center justify-between gap-2 text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] cursor-pointer"
+                  title="Compatible con OnSong / SongBook"
+                >
+                  <span>ChordPro</span>
+                  <span className="font-mono text-[10px] opacity-70">.cho</span>
+                </button>
+                {uniqueSongChords.length > 0 && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setOpenHeaderMenu(null);
+                      handleExportMidi();
+                    }}
+                    className="w-full px-3.5 py-2 text-left flex items-center justify-between gap-2 text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] cursor-pointer"
+                  >
+                    <span>Progresión de acordes</span>
+                    <span className="font-mono text-[10px] opacity-70">.mid</span>
+                  </button>
+                )}
+                {syncedLines.length > 0 && (
+                  <>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setOpenHeaderMenu(null);
+                        downloadSubtitleFile(syncedLines, 'srt', song.id || song.title, {
+                          totalDurationSeconds: resolveSongDurationSeconds(song) ?? undefined,
+                          title: song.title
+                        });
+                      }}
+                      className="w-full px-3.5 py-2 text-left flex items-center justify-between gap-2 text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] cursor-pointer"
+                    >
+                      <span>Subtítulos SubRip</span>
+                      <span className="font-mono text-[10px] opacity-70">.srt</span>
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setOpenHeaderMenu(null);
+                        downloadSubtitleFile(syncedLines, 'vtt', song.id || song.title, {
+                          totalDurationSeconds: resolveSongDurationSeconds(song) ?? undefined,
+                          title: song.title
+                        });
+                      }}
+                      className="w-full px-3.5 py-2 text-left flex items-center justify-between gap-2 text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] cursor-pointer"
+                    >
+                      <span>Subtítulos WebVTT</span>
+                      <span className="font-mono text-[10px] opacity-70">.vtt</span>
+                    </button>
+                  </>
+                )}
+              </div>
+            )}
+          </div>
 
           {isAuthor && (
             <>
-              {onViewHistory && (
-                <button
-                  onClick={() => onViewHistory(song)}
-                  className="p-2 text-[var(--text-secondary)] hover:text-[var(--accent-primary)] rounded-lg hover:bg-[var(--bg-surface-subtle)] transition-colors cursor-pointer"
-                  title="Historial de versiones Git"
-                >
-                  <History className="w-4 h-4" />
-                </button>
-              )}
-              {onAssignToAlbum && (
-                <button
-                  type="button"
-                  onClick={() => onAssignToAlbum(song)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] bg-[var(--bg-surface)] border border-[var(--border-subtle)] hover:border-[var(--accent-border)] hover:text-[var(--accent-primary)] rounded-lg transition-colors whitespace-nowrap cursor-pointer"
-                  title={
-                    linkedAlbum
-                      ? `Cambiar disco o posición de pista (${linkedAlbum.title})`
-                      : 'Añadir esta canción a un disco'
-                  }
-                >
-                  <Disc className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
-                  <span>{linkedAlbum ? 'Cambiar disco' : 'Añadir a disco'}</span>
-                </button>
-              )}
               <button
                 type="button"
-                onClick={() => navigate({ name: 'algorithm-lab', songId: song.id, mode: 'song' })}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] bg-[var(--bg-surface)] border border-[var(--border-subtle)] hover:border-[var(--accent-border)] hover:text-[var(--accent-primary)] rounded-lg transition-colors whitespace-nowrap cursor-pointer"
-                title="Abrir esta canción paso a paso en el Laboratorio DSP / MIR"
-              >
-                <FlaskConical className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
-                <span>Laboratorio</span>
-              </button>
-
-              <button
                 onClick={() => onEdit(song)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[var(--accent-text)] bg-[var(--accent-primary)] hover:bg-[var(--accent-hover)] rounded-lg transition-colors whitespace-nowrap cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-[var(--accent-text)] bg-[var(--accent-primary)] hover:bg-[var(--accent-hover)] rounded-lg transition-colors whitespace-nowrap cursor-pointer shadow-xs"
+                title="Abrir el editor completo de la canción (letra, acordes, audio, LRC y datos)"
               >
                 <Edit3 className="w-3.5 h-3.5" />
-                <span>Editar Canción</span>
+                <span>Editar canción</span>
               </button>
 
-              <button
-                onClick={() => setIsVisualizerOpen(true)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-red-600 hover:bg-red-700 rounded-lg transition-colors whitespace-nowrap cursor-pointer shadow-xs"
-                title="Generar vídeo para YouTube con letra sincronizada (1080p / 720p / 360p)"
-              >
-                <Youtube className="w-3.5 h-3.5" />
-                <span>Vídeo YouTube</span>
-              </button>
-            </>
-          )}
+              {/* Secondary Author Actions Menu */}
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => setOpenHeaderMenu((prev) => (prev === 'more' ? null : 'more'))}
+                  aria-haspopup="menu"
+                  aria-expanded={openHeaderMenu === 'more'}
+                  aria-label="Más acciones de autor"
+                  className={`inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded-lg border transition-colors whitespace-nowrap cursor-pointer ${
+                    openHeaderMenu === 'more'
+                      ? 'bg-[var(--accent-subtle)] text-[var(--accent-primary)] border-[var(--accent-border)]'
+                      : 'text-[var(--text-secondary)] bg-[var(--bg-surface)] border-[var(--border-subtle)] hover:border-[var(--accent-border)] hover:text-[var(--text-primary)]'
+                  }`}
+                  title="Más acciones de autor (vídeo, álbum, historial, archivo y eliminar)"
+                >
+                  <MoreHorizontal className="w-4 h-4" />
+                  <span className="hidden md:inline">Más</span>
+                </button>
 
-          <button
-            onClick={() => onDownloadMd(song)}
-            className="p-2 text-[var(--text-secondary)] hover:text-[var(--accent-primary)] rounded-lg hover:bg-[var(--bg-surface-subtle)] transition-colors cursor-pointer"
-            title="Descargar archivo Markdown (.md)"
-          >
-            <Download className="w-4 h-4" />
-          </button>
-          <button
-            type="button"
-            onClick={handleExportChordPro}
-            className="px-2 py-1.5 text-[11px] font-mono font-semibold text-[var(--text-secondary)] hover:text-[var(--accent-primary)] rounded-lg hover:bg-[var(--bg-surface-subtle)] transition-colors cursor-pointer border border-[var(--border-subtle)]"
-            title="Exportar a formato ChordPro (.cho) compatible con OnSong / SongBook"
-          >
-            .cho
-          </button>
-          {uniqueSongChords.length > 0 && (
-            <button
-              type="button"
-              onClick={handleExportMidi}
-              className="px-2 py-1.5 text-[11px] font-mono font-semibold text-[var(--text-secondary)] hover:text-[var(--accent-primary)] rounded-lg hover:bg-[var(--bg-surface-subtle)] transition-colors cursor-pointer border border-[var(--border-subtle)]"
-              title="Exportar progresión armónica a archivo MIDI (.mid)"
-            >
-              .mid
-            </button>
-          )}
-          {syncedLines.length > 0 && (
-            <>
-              <button
-                type="button"
-                onClick={() =>
-                  downloadSubtitleFile(syncedLines, 'srt', song.id || song.title, {
-                    totalDurationSeconds: resolveSongDurationSeconds(song) ?? undefined,
-                    title: song.title
-                  })
-                }
-                className="px-2 py-1.5 text-[11px] font-mono font-semibold text-[var(--text-secondary)] hover:text-[var(--accent-primary)] rounded-lg hover:bg-[var(--bg-surface-subtle)] transition-colors cursor-pointer border border-[var(--border-subtle)]"
-                title="Exportar subtítulos SubRip (.srt) desde la letra sincronizada"
-              >
-                .srt
-              </button>
-              <button
-                type="button"
-                onClick={() =>
-                  downloadSubtitleFile(syncedLines, 'vtt', song.id || song.title, {
-                    totalDurationSeconds: resolveSongDurationSeconds(song) ?? undefined,
-                    title: song.title
-                  })
-                }
-                className="px-2 py-1.5 text-[11px] font-mono font-semibold text-[var(--text-secondary)] hover:text-[var(--accent-primary)] rounded-lg hover:bg-[var(--bg-surface-subtle)] transition-colors cursor-pointer border border-[var(--border-subtle)]"
-                title="Exportar subtítulos WebVTT (.vtt) desde la letra sincronizada"
-              >
-                .vtt
-              </button>
+                {openHeaderMenu === 'more' && (
+                  <div
+                    role="menu"
+                    aria-label="Acciones de autor"
+                    className="absolute right-0 mt-1.5 w-64 rounded-xl bg-[var(--bg-modal)] border border-[var(--border-subtle)] shadow-[var(--shadow-xl)] py-1.5 z-40 text-xs"
+                  >
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setOpenHeaderMenu(null);
+                        setIsVisualizerOpen(true);
+                      }}
+                      className="w-full px-3.5 py-2 text-left flex items-center gap-2.5 text-[var(--text-primary)] hover:bg-[var(--bg-hover)] cursor-pointer"
+                    >
+                      <Youtube className="w-3.5 h-3.5 text-red-500 shrink-0" />
+                      <span>Crear vídeo YouTube</span>
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setOpenHeaderMenu(null);
+                        navigate({ name: 'algorithm-lab', songId: song.id, mode: 'song' });
+                      }}
+                      className="w-full px-3.5 py-2 text-left flex items-center gap-2.5 text-[var(--text-primary)] hover:bg-[var(--bg-hover)] cursor-pointer"
+                      title="Inspeccionar el análisis DSP / MIR paso a paso en el laboratorio"
+                    >
+                      <FlaskConical className="w-3.5 h-3.5 text-[var(--accent-primary)] shrink-0" />
+                      <span>Laboratorio DSP / MIR</span>
+                    </button>
+                    {(onAssignToAlbum || onViewHistory || onRenameFile) && (
+                      <div className="my-1 border-t border-[var(--border-subtle)]" />
+                    )}
+                    {onAssignToAlbum && (
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setOpenHeaderMenu(null);
+                          onAssignToAlbum(song);
+                        }}
+                        className="w-full px-3.5 py-2 text-left flex items-center gap-2.5 text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] cursor-pointer"
+                      >
+                        <Disc className="w-3.5 h-3.5 text-[var(--accent-primary)] shrink-0" />
+                        <span>{linkedAlbum ? 'Cambiar de álbum' : 'Añadir a un álbum'}</span>
+                      </button>
+                    )}
+                    {onViewHistory && (
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setOpenHeaderMenu(null);
+                          onViewHistory(song);
+                        }}
+                        className="w-full px-3.5 py-2 text-left flex items-center gap-2.5 text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] cursor-pointer"
+                      >
+                        <History className="w-3.5 h-3.5 shrink-0" />
+                        <span>Historial de versiones Git</span>
+                      </button>
+                    )}
+                    {onRenameFile && (
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setOpenHeaderMenu(null);
+                          onRenameFile(song);
+                        }}
+                        className="w-full px-3.5 py-2 text-left flex items-center gap-2.5 text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] cursor-pointer"
+                      >
+                        <FileCode className="w-3.5 h-3.5 shrink-0" />
+                        <span>Renombrar archivo (.md)</span>
+                      </button>
+                    )}
+                    {onDeleteSong && (
+                      <>
+                        <div className="my-1 border-t border-[var(--border-subtle)]" />
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            setOpenHeaderMenu(null);
+                            onDeleteSong(song);
+                          }}
+                          className="w-full px-3.5 py-2 text-left flex items-center gap-2.5 text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5 shrink-0" />
+                          <span>Eliminar canción</span>
+                        </button>
+                      </>
+                    )}
+                  </div>
+                )}
+              </div>
             </>
           )}
-          <button
-            onClick={() => void handleExportPdf()}
-            className="p-2 text-[var(--text-secondary)] hover:text-[var(--accent-primary)] rounded-lg hover:bg-[var(--bg-surface-subtle)] transition-colors cursor-pointer"
-            title="Exportar PDF para atril"
-          >
-            <FileDown className="w-4 h-4" />
-          </button>
-          <button
-            onClick={() => window.print()}
-            className="p-2 text-[var(--text-secondary)] hover:text-[var(--accent-primary)] rounded-lg hover:bg-[var(--bg-surface-subtle)] transition-colors cursor-pointer"
-            title="Imprimir partitura / letra"
-          >
-            <Printer className="w-4 h-4" />
-          </button>
         </div>
       </div>
 
-      {/* Author Studio & Completeness Assistant Bar */}
+      {/* Author Completeness & Next-Step Bar */}
       {isAuthor && (
         <div className="mb-6 p-4 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] shadow-xs flex flex-wrap items-center justify-between gap-4 animate-fadeIn">
           <div className="flex items-center gap-3">
             <div
-              className={`w-9 h-9 rounded-xl flex items-center justify-center font-bold ${
+              className={`w-9 h-9 rounded-xl flex items-center justify-center font-bold shrink-0 ${
                 completeness.percent >= 80
                   ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
                   : 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
@@ -1277,9 +1469,9 @@ export const SongDetailPage: React.FC<SongDetailPageProps> = ({
               <Sparkles className="w-5 h-5" />
             </div>
             <div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <span className="text-xs font-bold text-[var(--text-primary)]">
-                  Taller de Autor · {completeness.statusLabel} ({completeness.percent}%)
+                  Estado de la ficha · {completeness.statusLabel} ({completeness.percent}%)
                 </span>
                 <span
                   className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold ${
@@ -1307,27 +1499,32 @@ export const SongDetailPage: React.FC<SongDetailPageProps> = ({
                 <span>Añadir a un disco</span>
               </button>
             )}
+            {nextIncompleteAction && (
+              <button
+                type="button"
+                onClick={() => onEdit(song, nextIncompleteAction.tab)}
+                className="px-3.5 py-1.5 text-xs font-medium text-[var(--text-primary)] bg-[var(--bg-surface-subtle)] hover:border-[var(--accent-border)] hover:text-[var(--accent-primary)] border border-[var(--border-subtle)] rounded-lg transition-colors cursor-pointer flex items-center gap-1.5"
+                title={nextIncompleteAction.title}
+              >
+                <span>{nextIncompleteAction.label}</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+            )}
             {song.status !== 'published' && onSaveSong && (
               <button
+                type="button"
                 onClick={() => {
                   const updated = { ...song, status: 'published' as const, updatedAt: new Date().toISOString() };
                   StorageService.upsertSong(updated);
                   onSaveSong(updated);
                 }}
                 className="px-3.5 py-1.5 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg transition-colors cursor-pointer shadow-xs flex items-center gap-1.5"
-                title="Cambiar estado a publicada (disponible con código en plataforma comercial)"
+                title="Cambiar estado a Publicada y hacerla visible en el catálogo público"
               >
                 <Check className="w-3.5 h-3.5" />
-                <span>Publicar Canción</span>
+                <span>Publicar canción</span>
               </button>
             )}
-            <button
-              onClick={() => onEdit(song)}
-              className="px-3.5 py-1.5 text-xs font-semibold text-[var(--accent-text)] bg-[var(--accent-primary)] hover:bg-[var(--accent-hover)] rounded-lg transition-colors cursor-pointer shadow-xs flex items-center gap-1.5"
-            >
-              <Edit3 className="w-3.5 h-3.5" />
-              <span>Abrir en Taller de Autor</span>
-            </button>
           </div>
         </div>
       )}

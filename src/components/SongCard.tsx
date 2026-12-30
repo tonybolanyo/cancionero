@@ -406,7 +406,7 @@ export const SongCard: React.FC<SongCardProps> = ({
               <button
                 onClick={() => onEdit(song)}
                 className="p-1.5 hover:text-[var(--accent-primary)] rounded-md hover:bg-[var(--bg-surface-subtle)] transition-colors cursor-pointer"
-                title="Editar canción / letra / enlaces (Solo autor)"
+                title="Editar canción (letra, acordes, audio y datos)"
               >
                 <Edit3 className="w-3.5 h-3.5" />
               </button>

@@ -549,7 +549,7 @@ export const SongCompactView: React.FC<SongCompactViewProps> = ({
                           <button
                             onClick={() => onEdit(song)}
                             className="p-1 hover:text-[var(--accent-primary)] rounded hover:bg-[var(--bg-surface-subtle)] transition-colors cursor-pointer"
-                            title="Editar canción (Solo autor)"
+                            title="Editar canción (letra, acordes, audio y datos)"
                           >
                             <Edit3 className="w-3.5 h-3.5" />
                           </button>

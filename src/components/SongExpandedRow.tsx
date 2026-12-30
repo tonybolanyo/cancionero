@@ -457,7 +457,7 @@ export const SongExpandedRow: React.FC<SongExpandedRowProps> = ({
               <button
                 onClick={() => onEdit(song)}
                 className="p-2 hover:text-[var(--accent-primary)] rounded-lg hover:bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)] transition-colors cursor-pointer"
-                title="Editar canción (Solo autor)"
+                title="Editar canción (letra, acordes, audio y datos)"
               >
                 <Edit3 className="w-4 h-4" />
               </button>

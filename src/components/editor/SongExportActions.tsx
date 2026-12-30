@@ -68,6 +68,7 @@ export interface SongExportActionsProps {
   onExportChordPro: () => void;
   onExportMidi: () => void;
   onSubmit: () => void;
+  onSaveAndPublish?: () => void;
   isPushing: boolean;
   isDirty?: boolean;
   syncStatusText?: string;
@@ -123,6 +124,7 @@ export const SongExportActions: React.FC<SongExportActionsProps> = ({
   onExportChordPro,
   onExportMidi,
   onSubmit,
+  onSaveAndPublish,
   isPushing,
   isDirty = false,
   syncStatusText,
@@ -158,7 +160,7 @@ export const SongExportActions: React.FC<SongExportActionsProps> = ({
           </button>
 
           <span className="font-mono text-[11px] font-semibold text-[var(--accent-primary)] hidden md:inline border-r border-[var(--border-subtle)] pr-2">
-            Studio
+            Editor
           </span>
 
           {/* Menu: ARCHIVO */}
@@ -190,8 +192,12 @@ export const SongExportActions: React.FC<SongExportActionsProps> = ({
                 <button
                   type="button"
                   onClick={() => {
-                    onStatusChange('published');
-                    onSubmit();
+                    if (onSaveAndPublish) {
+                      onSaveAndPublish();
+                    } else {
+                      onStatusChange('published');
+                      onSubmit();
+                    }
                     onSetOpenMenu(null);
                   }}
                   className="w-full text-left px-3 py-1.5 hover:bg-[var(--accent-subtle)] hover:text-[var(--accent-primary)] flex items-center justify-between cursor-pointer"
@@ -517,7 +523,7 @@ export const SongExportActions: React.FC<SongExportActionsProps> = ({
                   className="w-full text-left px-3 py-1.5 hover:bg-[var(--accent-subtle)] hover:text-[var(--accent-primary)] flex items-center gap-2 cursor-pointer"
                 >
                   <Wand2 className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
-                  <span>Abrir Estudio DSP</span>
+                  <span>Ir a Audio y análisis</span>
                 </button>
                 <button
                   type="button"
@@ -703,7 +709,7 @@ export const SongExportActions: React.FC<SongExportActionsProps> = ({
             onClick={onSubmit}
             disabled={isPushing}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[var(--accent-text)] bg-[var(--accent-primary)] hover:bg-[var(--accent-hover)] rounded-md transition-colors cursor-pointer shadow-xs disabled:opacity-50 shrink-0"
-            title="Guardar canción (Ctrl+S)"
+            title={`Guardar canción como ${status === 'published' ? 'Publicada' : status === 'draft' ? 'Borrador' : 'Inédita'} (Ctrl+S)`}
           >
             <Save className="w-3.5 h-3.5" />
             <span>{isPushing ? 'Guardando...' : 'Guardar'}</span>
@@ -849,10 +855,10 @@ export const SongExportActions: React.FC<SongExportActionsProps> = ({
                 ? 'bg-[var(--accent-subtle)] text-[var(--accent-primary)] border-[var(--accent-border)] font-semibold'
                 : 'bg-[var(--bg-surface-subtle)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
             }`}
-            title="Alternar vista dividida del atril (Ctrl+B)"
+            title="Alternar vista dividida con previsualización para atril (Ctrl+B)"
           >
             <Columns className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">Split Atril</span>
+            <span className="hidden sm:inline">Vista dividida</span>
           </button>
 
           <button
@@ -919,7 +925,13 @@ export const EditorShortcutsDialog: React.FC<{ onClose: () => void }> = ({ onClo
           </kbd>
         </div>
         <div className="flex items-center justify-between py-1 border-b border-[var(--border-subtle)]">
-          <span>Alternar Vista Dividida Atril</span>
+          <span>Guardar y publicar</span>
+          <kbd className="px-1.5 py-0.5 rounded bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)] font-mono text-[10px] font-bold">
+            Ctrl + Shift + S
+          </kbd>
+        </div>
+        <div className="flex items-center justify-between py-1 border-b border-[var(--border-subtle)]">
+          <span>Alternar Vista dividida (atril)</span>
           <kbd className="px-1.5 py-0.5 rounded bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)] font-mono text-[10px] font-bold">
             Ctrl + B
           </kbd>

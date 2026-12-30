@@ -10,7 +10,7 @@ export type AppRoute =
   | { name: 'album-edit'; albumId: string }
   | { name: 'song-detail'; songId: string }
   | { name: 'song-new'; initialAlbumId?: string }
-  | { name: 'song-edit'; songId: string }
+  | { name: 'song-edit'; songId: string; initialTab?: 'lyrics' | 'audio' | 'lrc' | 'metadata' }
   | { name: 'songbook' }
   | { name: 'audio-analyzer' }
   | { name: 'about' }
@@ -119,7 +119,17 @@ function matchRelativeRoute(relativePath: string, queryPart?: string): AppRoute 
 
   const songEditMatch = path.match(/^cancion\/editar\/([^/]+)$/);
   if (songEditMatch) {
-    return { name: 'song-edit', songId: decodeURIComponent(songEditMatch[1]) };
+    const params = new URLSearchParams(queryPart || '');
+    const rawTab = params.get('tab');
+    const initialTab =
+      rawTab === 'lyrics' || rawTab === 'audio' || rawTab === 'lrc' || rawTab === 'metadata'
+        ? rawTab
+        : undefined;
+    return {
+      name: 'song-edit',
+      songId: decodeURIComponent(songEditMatch[1]),
+      ...(initialTab ? { initialTab } : {})
+    };
   }
 
   const songDetailMatch = path.match(/^(?:cancion|song)\/([^/]+)$/);
@@ -288,8 +298,12 @@ export function routeToRelativePath(route: AppRoute): string {
       return route.initialAlbumId
         ? `cancion/nueva?albumId=${encodeURIComponent(route.initialAlbumId)}`
         : 'cancion/nueva';
-    case 'song-edit':
-      return `cancion/editar/${encodeURIComponent(route.songId)}`;
+    case 'song-edit': {
+      const base = `cancion/editar/${encodeURIComponent(route.songId)}`;
+      return route.initialTab && route.initialTab !== 'lyrics'
+        ? `${base}?tab=${encodeURIComponent(route.initialTab)}`
+        : base;
+    }
     case 'songbook':
       return 'cancionero-atril';
     case 'audio-analyzer':

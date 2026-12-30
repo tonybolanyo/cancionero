@@ -153,6 +153,7 @@ interface SongEditorPageProps {
   existingSongs?: Song[];
   albums?: Album[];
   initialAlbumId?: string;
+  initialTab?: EditorWorkbenchTab;
   initialAudioFile?: File;
   onSave: (song: Song, pushResult?: PushResult) => void;
   onDelete?: (song: Song) => void;
@@ -239,6 +240,7 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
   existingSongs = [],
   albums = [],
   initialAlbumId,
+  initialTab,
   initialAudioFile,
   onSave
 }) => {
@@ -256,7 +258,13 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
 
   // Editor mode & active workbench tab
   const [editorMode, setEditorMode] = useState<'studio' | 'markdown'>('studio');
-  const [activeTab, setActiveTab] = useState<EditorWorkbenchTab>('lyrics.md');
+  const [activeTab, setActiveTab] = useState<EditorWorkbenchTab>(initialTab || 'lyrics.md');
+
+  useEffect(() => {
+    if (initialTab) {
+      setActiveTab(initialTab);
+    }
+  }, [initialTab, song?.id]);
 
   // Menu bar state
   const [openMenu, setOpenMenu] = useState<string | null>(null);
@@ -1276,7 +1284,7 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
 
   // Save / Submit
   const saveSongDraft = useCallback(
-    async (options?: { skipNavigate?: boolean }): Promise<boolean> => {
+    async (options?: { skipNavigate?: boolean; overrideStatus?: SongStatus }): Promise<boolean> => {
       if (isPushing || !isAuthor) return false;
       setValidationError(null);
 
@@ -1298,6 +1306,7 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
           songToSave = {
             ...parsed,
             id: resolvedId,
+            status: options?.overrideStatus ?? parsed.status,
             albumId: selectedAlbumId || undefined,
             trackNumber: typeof trackNumber === 'number' ? trackNumber : undefined,
             spotifyDuration:
@@ -1341,7 +1350,7 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
         songToSave = {
           id: songId,
           title: title.trim(),
-          status,
+          status: options?.overrideStatus ?? status,
           albumId: selectedAlbumId || undefined,
           albumTitle: chosenAlbum?.title || undefined,
           trackNumber: typeof trackNumber === 'number' && !isNaN(trackNumber) ? trackNumber : undefined,
@@ -1440,9 +1449,12 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
   saveDraftRef.current = () => saveSongDraft({ skipNavigate: true });
 
   const handleSubmit = useCallback(
-    async (e?: React.FormEvent) => {
+    async (e?: React.FormEvent, overrideStatus?: SongStatus) => {
       if (e) e.preventDefault();
-      await saveSongDraft();
+      if (overrideStatus) {
+        setStatus(overrideStatus);
+      }
+      await saveSongDraft(overrideStatus ? { overrideStatus } : undefined);
     },
     [saveSongDraft]
   );
@@ -1535,7 +1547,11 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
       if (e.defaultPrevented) return;
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
         e.preventDefault();
-        void handleSubmit();
+        if (e.shiftKey) {
+          void handleSubmit(undefined, 'published');
+        } else {
+          void handleSubmit();
+        }
         return;
       }
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'b') {
@@ -2626,6 +2642,17 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
         setMonth(normalizeMonth(parsed.month));
         if (parsed.key) setKey(parsed.key);
         if (parsed.tempo) setTempo(parsed.tempo.toString());
+        if (parsed.genre) setGenre(parsed.genre);
+        if (parsed.timeSignature) setTimeSignature(parsed.timeSignature);
+        if (parsed.tuning) setTuning(parsed.tuning);
+        if (parsed.duration !== undefined) setDuration(parsed.duration);
+        if (parsed.notes !== undefined) setNotes(parsed.notes);
+        if (parsed.tags !== undefined) setTags(parsed.tags);
+        if (parsed.lrc !== undefined) setLrc(parsed.lrc);
+        if (parsed.spotifyUrl !== undefined) setSpotifyUrl(parsed.spotifyUrl);
+        if (parsed.appleMusicUrl !== undefined) setAppleMusicUrl(parsed.appleMusicUrl);
+        if (parsed.youtubeUrl !== undefined) setYoutubeUrl(parsed.youtubeUrl);
+        if (parsed.soundcloudUrl !== undefined) setSoundcloudUrl(parsed.soundcloudUrl);
         if (parsed.audioTakes && parsed.audioTakes.length > 0) {
           setAudioTakes(parsed.audioTakes);
           setPrimaryAudioTakeId(parsed.primaryAudioTakeId || parsed.audioTakes[0]?.id);
@@ -2718,6 +2745,7 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
           onExportChordPro={handleExportCurrentChordPro}
           onExportMidi={handleExportCurrentMidi}
           onSubmit={() => void handleSubmit()}
+          onSaveAndPublish={() => void handleSubmit(undefined, 'published')}
           isPushing={isPushing}
           isDirty={isDirty}
           syncStatusText={editorSyncStatusText}
@@ -2744,57 +2772,61 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
             <button
               type="button"
               onClick={() => setActiveTab('lyrics.md')}
-              className={`flex items-center gap-2 px-3 py-1.5 rounded-t-md font-mono text-xs transition-colors cursor-pointer border-t-2 ${
+              title="Editar letra, acordes, secciones y tablaturas (lyrics.md)"
+              className={`flex items-center gap-2 px-3 py-1.5 rounded-t-md text-xs transition-colors cursor-pointer border-t-2 whitespace-nowrap ${
                 activeTab === 'lyrics.md'
                   ? 'bg-[var(--bg-surface)] border-t-[var(--accent-primary)] text-[var(--text-primary)] font-semibold shadow-xs'
                   : 'border-t-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface)]/60'
               }`}
             >
               <FileText className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
-              <span>lyrics.md</span>
-              {lyrics.trim().length > 20 && <span className="text-[10px] opacity-60">({linesCount})</span>}
+              <span>Letra y acordes</span>
+              {lyrics.trim().length > 20 && <span className="text-[10px] font-mono opacity-60">({linesCount})</span>}
             </button>
 
             <button
               type="button"
               onClick={() => setActiveTab('audio-studio.dsp')}
-              className={`flex items-center gap-2 px-3 py-1.5 rounded-t-md font-mono text-xs transition-colors cursor-pointer border-t-2 ${
+              title="Gestionar tomas de audio, grabar maquetas, detectar acordes/tempo y transcribir voz"
+              className={`flex items-center gap-2 px-3 py-1.5 rounded-t-md text-xs transition-colors cursor-pointer border-t-2 whitespace-nowrap ${
                 activeTab === 'audio-studio.dsp'
                   ? 'bg-[var(--bg-surface)] border-t-[var(--accent-primary)] text-[var(--text-primary)] font-semibold shadow-xs'
                   : 'border-t-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface)]/60'
               }`}
             >
               <FileAudio className="w-3.5 h-3.5 text-blue-500" />
-              <span>audio-studio.dsp</span>
+              <span>Audio y análisis</span>
               {(audioUrl || driveFileId) && <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />}
             </button>
 
             <button
               type="button"
               onClick={() => setActiveTab('sync.lrc')}
-              className={`flex items-center gap-2 px-3 py-1.5 rounded-t-md font-mono text-xs transition-colors cursor-pointer border-t-2 ${
+              title="Sincronizar la letra con el audio para modo karaoke, subtítulos y vídeo"
+              className={`flex items-center gap-2 px-3 py-1.5 rounded-t-md text-xs transition-colors cursor-pointer border-t-2 whitespace-nowrap ${
                 activeTab === 'sync.lrc'
                   ? 'bg-[var(--bg-surface)] border-t-[var(--accent-primary)] text-[var(--text-primary)] font-semibold shadow-xs'
                   : 'border-t-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface)]/60'
               }`}
             >
               <Clock className="w-3.5 h-3.5 text-purple-500" />
-              <span>sync.lrc</span>
+              <span>Sincronización LRC</span>
               {lrc.trim().length > 10 && <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />}
             </button>
 
             <button
               type="button"
               onClick={() => setActiveTab('metadata.json')}
-              className={`flex items-center gap-2 px-3 py-1.5 rounded-t-md font-mono text-xs transition-colors cursor-pointer border-t-2 ${
+              title="Editar álbum, género, afinación, fecha, enlaces de streaming, etiquetas y notas"
+              className={`flex items-center gap-2 px-3 py-1.5 rounded-t-md text-xs transition-colors cursor-pointer border-t-2 whitespace-nowrap ${
                 activeTab === 'metadata.json'
                   ? 'bg-[var(--bg-surface)] border-t-[var(--accent-primary)] text-[var(--text-primary)] font-semibold shadow-xs'
                   : 'border-t-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface)]/60'
               }`}
             >
               <FileCode className="w-3.5 h-3.5 text-amber-500" />
-              <span>metadata.json</span>
-              {selectedAlbumId && <span className="text-[10px] opacity-60">Álbum</span>}
+              <span>Datos y enlaces</span>
+              {selectedAlbumId && <span className="text-[10px] font-mono opacity-60">Álbum</span>}
             </button>
           </div>
 
@@ -2806,8 +2838,8 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
                   ? navigate({ name: 'algorithm-lab', songId: song.id, mode: 'song' })
                   : navigate({ name: 'algorithm-lab', mode: 'new' })
               }
-              className="inline-flex items-center gap-1 text-[11px] font-mono px-2 py-0.5 rounded border border-[var(--border-subtle)] hover:bg-[var(--bg-surface)] hover:text-[var(--accent-primary)] text-[var(--text-secondary)] cursor-pointer whitespace-nowrap"
-              title="Abrir el asistente paso a paso del Laboratorio DSP / MIR con esta canción"
+              className="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded border border-[var(--border-subtle)] hover:bg-[var(--bg-surface)] hover:text-[var(--accent-primary)] text-[var(--text-secondary)] cursor-pointer whitespace-nowrap"
+              title="Abrir el Laboratorio interactivo DSP / MIR para comparar algoritmos paso a paso"
             >
               <FlaskConical className="w-3 h-3 text-[var(--accent-primary)]" />
               <span>Lab DSP</span>
@@ -2815,10 +2847,14 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
             <button
               type="button"
               onClick={handleToggleMarkdownMode}
-              className="text-[11px] font-mono px-2 py-0.5 rounded border border-[var(--border-subtle)] hover:bg-[var(--bg-surface)] text-[var(--text-secondary)] cursor-pointer"
-              title="Ver archivo Markdown crudo con frontmatter YAML"
+              className="text-[11px] px-2 py-0.5 rounded border border-[var(--border-subtle)] hover:bg-[var(--bg-surface)] text-[var(--text-secondary)] cursor-pointer whitespace-nowrap"
+              title={
+                editorMode === 'studio'
+                  ? 'Ver y editar el archivo Markdown crudo con frontmatter YAML'
+                  : 'Aplicar cambios y volver al editor visual'
+              }
             >
-              {editorMode === 'studio' ? 'Código MD' : 'Modo Workbench'}
+              {editorMode === 'studio' ? 'Ver Markdown' : 'Volver al editor'}
             </button>
           </div>
         </div>
@@ -3118,10 +3154,11 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
             <div className="flex justify-end gap-2">
               <button
                 type="button"
-                onClick={() => setEditorMode('studio')}
+                onClick={handleToggleMarkdownMode}
                 className="px-3 py-1.5 text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+                title="Aplicar cambios del Markdown y volver al editor visual"
               >
-                Volver a Modo Workbench
+                Volver al editor
               </button>
               <button
                 type="button"

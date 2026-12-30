@@ -554,9 +554,9 @@ function CancioneroApp() {
           onImportSongs={handleImportSongsWithAlbum}
           onSongsUpdated={songsManager.handleSongsUpdated}
           onAlbumsUpdated={albumsManager.handleAlbumsUpdated}
-          onOpenEditSong={(song) => {
+          onOpenEditSong={(song, tab) => {
             if (!isAuthor) modals.openAuthModal();
-            else navigate({ name: 'song-edit', songId: song.id });
+            else navigate({ name: 'song-edit', songId: song.id, ...(tab ? { initialTab: tab } : {}) });
           }}
           onOpenHistory={(song) => {
             if (!isAuthor) modals.openAuthModal();

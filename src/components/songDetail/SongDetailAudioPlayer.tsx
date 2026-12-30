@@ -14,7 +14,7 @@ export interface SongDetailAudioPlayerProps {
   semitones: number;
   syncAudioPitch: boolean;
   onToggleSyncAudioPitch: () => void;
-  onEditSong: (song: Song) => void;
+  onEditSong: (song: Song, tab?: 'lyrics' | 'audio' | 'lrc' | 'metadata') => void;
   audioRef: React.RefObject<HTMLAudioElement | null>;
   isPlayingAudio: boolean;
   onTogglePlayAudio: () => void;
@@ -149,11 +149,13 @@ export const SongDetailAudioPlayer: React.FC<SongDetailAudioPlayerProps> = ({
               )}
             </div>
             <button
-              onClick={() => onEditSong(song)}
+              type="button"
+              onClick={() => onEditSong(song, 'audio')}
               className="text-[11px] font-medium text-[var(--accent-primary)] hover:underline flex items-center gap-1 cursor-pointer"
+              title="Abrir directamente la pestaña Audio y análisis en el editor de esta canción"
             >
               <Sparkles className="w-3 h-3" />
-              <span>Reanalizar en Taller</span>
+              <span>Analizar audio en editor</span>
             </button>
           </div>
 

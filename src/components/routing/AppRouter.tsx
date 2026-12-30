@@ -100,7 +100,7 @@ export interface AppRouterProps {
   onImportSongs: (importedSongs: Song[], importedAlbum?: Album) => void;
   onSongsUpdated: (songs: Song[]) => void;
   onAlbumsUpdated?: (albums: Album[]) => void;
-  onOpenEditSong: (song: Song) => void;
+  onOpenEditSong: (song: Song, tab?: 'lyrics' | 'audio' | 'lrc' | 'metadata') => void;
   onOpenHistory: (song: Song) => void;
   onOpenRename: (song: Song) => void;
   onOpenDelete: (song: Song) => void;
@@ -255,6 +255,17 @@ export const AppRouter: React.FC<AppRouterProps> = ({
             existingSongs={songs}
             albums={albums}
             initialAlbumId={currentRoute.name === 'song-new' ? currentRoute.initialAlbumId : undefined}
+            initialTab={
+              currentRoute.name === 'song-edit'
+                ? currentRoute.initialTab === 'audio'
+                  ? 'audio-studio.dsp'
+                  : currentRoute.initialTab === 'lrc'
+                    ? 'sync.lrc'
+                    : currentRoute.initialTab === 'metadata'
+                      ? 'metadata.json'
+                      : 'lyrics.md'
+                : undefined
+            }
             initialAudioFile={pendingAudioFile || undefined}
             onSave={onSaveSong}
             onDelete={onOpenDelete}

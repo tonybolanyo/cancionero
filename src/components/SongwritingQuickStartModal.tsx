@@ -35,7 +35,8 @@ export const SongwritingQuickStartModal: React.FC<SongwritingQuickStartModalProp
   onStartWithTemplate
 }) => {
   const [dragActive, setDragActive] = useState<boolean>(false);
-  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [, setSelectedFile] = useState<File | null>(null);
+  const [dropError, setDropError] = useState<string | null>(null);
   const [selectedTemplateId, setSelectedTemplateId] = useState<string>('classic-author');
   const [mode, setMode] = useState<'options' | 'template_picker'>('options');
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -59,8 +60,11 @@ export const SongwritingQuickStartModal: React.FC<SongwritingQuickStartModalProp
     if (e.dataTransfer.files && e.dataTransfer.files[0]) {
       const droppedFile = e.dataTransfer.files[0];
       if (isSupportedAudioFile(droppedFile)) {
+        setDropError(null);
         setSelectedFile(droppedFile);
         onStartWithAudioFile(droppedFile);
+      } else {
+        setDropError(`Formato no compatible. Usa: ${SUPPORTED_AUDIO_SHORT_LABEL}.`);
       }
     }
   };
@@ -68,8 +72,13 @@ export const SongwritingQuickStartModal: React.FC<SongwritingQuickStartModalProp
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
       const file = e.target.files[0];
-      setSelectedFile(file);
-      onStartWithAudioFile(file);
+      if (isSupportedAudioFile(file)) {
+        setDropError(null);
+        setSelectedFile(file);
+        onStartWithAudioFile(file);
+      } else {
+        setDropError(`Formato no compatible. Usa: ${SUPPORTED_AUDIO_SHORT_LABEL}.`);
+      }
     }
   };
 
@@ -89,17 +98,17 @@ export const SongwritingQuickStartModal: React.FC<SongwritingQuickStartModalProp
             </div>
             <div>
               <h3 id="quick-start-modal-title" className="font-serif text-lg font-bold text-[var(--text-primary)]">
-                Taller de Creación de Canción
+                Nueva Canción
               </h3>
               <p className="text-xs text-[var(--text-muted)]">
-                ¿Cómo deseas empezar tu nueva composición hoy?
+                ¿Cómo quieres empezar tu nueva composición?
               </p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Cerrar taller"
+            aria-label="Cerrar asistente"
             className="p-1.5 text-[var(--text-muted)] hover:text-[var(--text-primary)] rounded-lg hover:bg-[var(--bg-surface-subtle)] transition-colors cursor-pointer"
           >
             <X className="w-5 h-5" />
@@ -130,13 +139,14 @@ export const SongwritingQuickStartModal: React.FC<SongwritingQuickStartModalProp
                   </p>
                 </div>
                 <div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--accent-primary)] mt-4 pt-3 border-t border-[var(--border-subtle)]">
-                  <span>Abrir Taller de Letras</span>
+                  <span>Abrir editor de letra</span>
                   <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
                 </div>
               </button>
 
               {/* Option 2: Subir Audio */}
-              <div
+              <button
+                type="button"
                 onDragEnter={handleDrag}
                 onDragLeave={handleDrag}
                 onDragOver={handleDrag}
@@ -170,8 +180,18 @@ export const SongwritingQuickStartModal: React.FC<SongwritingQuickStartModalProp
                   <UploadCloud className="w-4 h-4" />
                   <span>Arrastrar o Elegir Archivo</span>
                 </div>
-              </div>
+              </button>
             </div>
+
+            {dropError && (
+              <div
+                role="alert"
+                className="flex items-center gap-2 px-3 py-2 rounded-lg bg-rose-500/10 border border-rose-500/30 text-rose-600 dark:text-rose-400 text-xs"
+              >
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                <span>{dropError}</span>
+              </div>
+            )}
 
             {/* Option 3: Usar Estructura / Plantilla */}
             <div className="pt-2">
