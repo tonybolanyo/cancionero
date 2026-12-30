@@ -35,7 +35,7 @@ test.describe('Cancionero smoke tests', () => {
     await page.getByRole('button', { name: /Álbumes|Albums/i }).first().click();
     await expect(page).toHaveURL(/albumes/);
 
-    await page.getByRole('button', { name: /Repertorio|Setlists/i }).first().click();
+    await page.getByRole('button', { name: /Cancionero PDF \(Atril\)|Atril/i }).click();
     await expect(page).toHaveURL(/cancionero-atril/);
   });
 });
