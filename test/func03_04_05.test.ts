@@ -110,7 +110,8 @@ describe('FUNC-03: PWA Offline Readiness & Pending GitHub Push Queue', () => {
     const serverSrc = readRepoFile('server.ts');
     const swSrc = readRepoFile('src/pwa/registerSw.ts');
 
-    assert.ok(viteSrc.includes("process.env.GITHUB_ACTIONS === 'true' ? '/cancionero/' : '/'"));
+    assert.ok(viteSrc.includes("process.env.GITHUB_ACTIONS === 'true' || process.env.WORKERS_CI === '1'"));
+    assert.ok(viteSrc.includes("'/cancionero/'"));
     assert.ok(serverSrc.includes("process.env.GITHUB_ACTIONS === 'true' ? '/cancionero/' : '/'"));
     assert.ok(viteSrc.includes('enabled: false'));
     assert.ok(swSrc.includes('import.meta.env.DEV'));
