@@ -92,7 +92,19 @@ El transcriptor de solos y arpegios funciona en local sin configuración adicion
 * **FretNet** *(cuerda y traste nativos — 0 = `e` aguda .. 5 = `E` grave)*: [cwitkowitz/guitar-transcription-continuous](https://github.com/cwitkowitz/guitar-transcription-continuous)
 * **YourMT3+** *(transcripción multitarea/polifónica MIDI)*: [mimbres/YourMT3](https://github.com/mimbres/YourMT3) · checkpoints en [Hugging Face (`mimbres/YourMT3`)](https://huggingface.co/mimbres/YourMT3)
 
-### 1. Variables de entorno en el servidor
+### 📖 Guías de Transcripción
+
+Para desplegar un servicio de transcripción, consulta la documentación detallada:
+
+* **[Comparativa de Servicios](docs/deployment/TRANSCRIPTION_SERVICES_GUIDE.md)** - FretNet vs YourMT3+, ventajas y desventajas
+* **[Opciones Gratuitas](docs/deployment/TRANSCRIPTION_PRICING.md)** - Análisis de costos y serv. free tier
+* **[Red Local (LAN)](docs/deployment/TRANSCRIPTION_LOCAL_LAN.md)** - Levanta el servicio en tu red local
+* **[Despliegue en Cloudflare Workers](docs/deployment/TRANSCRIPTION_CLOUDFLARE.md)** - Integración serverless
+* **[Docker Container](docs/deployment/TRANSCRIPTION_DOCKER.md)** - Containerización con Docker Compose
+* **[FretNet Específico](docs/deployment/TRANSCRIPTION_FRETNET.md)** - Configuración completa de FretNet
+* **[YourMT3+ Específico](docs/deployment/TRANSCRIPTION_YOURMT3.md)** - Configuración completa de YourMT3+
+
+### Variables de Entorno en el Servidor
 
 Puedes preparar la URL y el modelo desde el **Asistente de Setup → FretNet / MT3** y añadir el token únicamente en el `.env` del servidor (nunca en el navegador ni en Git):
 
@@ -106,10 +118,15 @@ GUITAR_TRANSCRIBER_MODEL="fretnet"   # fretnet | yourmt3 | generic
 GUITAR_TRANSCRIBER_TOKEN=""          # Opcional: token Bearer enviado en Authorization
 ```
 
-* **Red local (LAN)**: levanta el servicio escuchando en `0.0.0.0:<puerto>` en una máquina con GPU/CPU dedicada y asegúrate de que el proceso Node del cancionero (`server.ts`) pueda alcanzar esa IP (las URLs `http://` de LAN están permitidas; los endpoints de metadatos cloud se bloquean por seguridad).
-* **Servidor / cloud externo**: despliega el contenedor en tu servidor con GPU o plataforma cloud detrás de **HTTPS** y configura `GUITAR_TRANSCRIBER_TOKEN` para exigir `Authorization: Bearer <token>`.
+### Configuración Según Tu Escenario
 
-### 2. Contrato HTTP esperado por el proxy (`/transcribe`)
+**Red local (LAN)**: Levanta el servicio escuchando en `0.0.0.0:<puerto>` en una máquina con GPU/CPU dedicada. Consulta [Red Local (LAN)](docs/deployment/TRANSCRIPTION_LOCAL_LAN.md) para instrucciones completas.
+
+**Servidor / cloud externo**: Despliega con **HTTPS** y configura `GUITAR_TRANSCRIBER_TOKEN`. Consulta:
+  - [Cloudflare Workers](docs/deployment/TRANSCRIPTION_CLOUDFLARE.md) para serverless
+  - [Docker Container](docs/deployment/TRANSCRIPTION_DOCKER.md) para tu propio servidor
+
+### Contrato HTTP Esperado por el Proxy (`/transcribe`)
 
 El backend del cancionero expone `GET /api/transcribe-guitar-tab/external/status` y `POST /api/transcribe-guitar-tab/external`, reenviando la petición a:
 
@@ -132,11 +149,13 @@ El backend del cancionero expone `GET /api/transcribe-guitar-tab/external/status
 }
 ```
 
-### 3. Comprobación rápida
+### Comprobación Rápida
 
 ```bash
 curl http://localhost:3000/api/transcribe-guitar-tab/external/status
 ```
+
+Para guías de deploymentdetalladas, consulta [docs/deployment/TRANSCRIPTION_*.md](docs/deployment/)
 
 ---
 
