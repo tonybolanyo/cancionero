@@ -36,6 +36,7 @@ import { GoogleDriveService } from '../services/googleDriveService';
 import { IndexedDbStore } from '../services/indexedDbStore';
 import { ChordSegment } from '../lib/audio/chords';
 import { upsertTakeSyncEntry } from '../lib/audio/takeSync';
+import { useAvailableAudioTakes } from '../hooks/useAvailableAudioTakes';
 import type { MusicalSection } from '../lib/audio/structure';
 import { insertChordsIntoSyllables } from '../lib/lyrics/lyricsChordIntegration';
 import {
@@ -48,6 +49,7 @@ import {
   LyricsTranscriptionService,
   isTranscriptionCancelledError
 } from '../services/lyricsTranscriptionService';
+import { LyricsGenerationService } from '../services/lyricsGenerationService';
 import {
   LyricsTranscriptionResult,
   TranscriptionProgressInfo,
@@ -140,6 +142,9 @@ const Mp3MetadataComparisonModal = lazy(() =>
 );
 const ChromaticTunerModal = lazy(() =>
   retryDynamicImport(() => import('../components/ChromaticTunerModal').then((m) => ({ default: m.ChromaticTunerModal })))
+);
+const LyricsGeneratorModal = lazy(() =>
+  retryDynamicImport(() => import('../components/editor/LyricsGeneratorModal').then((m) => ({ default: m.LyricsGeneratorModal })))
 );
 
 interface SongEditorPageProps {
@@ -295,8 +300,13 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
   const [isPrivateDemo, setIsPrivateDemo] = useState<boolean>(song?.isPrivateDemo ?? true);
   const [activeAudioFile, setActiveAudioFile] = useState<File | null>(initialAudioFile || null);
   const [uploadingTakeId, setUploadingTakeId] = useState<string | null>(null);
+  const [inMemoryTakeIds, setInMemoryTakeIds] = useState<Set<string>>(() => new Set());
   const [driveFeedback, setDriveFeedback] = useState<{ type: 'success' | 'error' | 'info'; message: string } | null>(null);
   const takeMediaCacheRef = useRef<Map<string, { file?: File; objectUrl?: string }>>(new Map());
+  const { visibleTakes: visibleAudioTakes, isCheckingLocalTakes } = useAvailableAudioTakes(
+    audioTakes,
+    inMemoryTakeIds
+  );
 
   // Audio Playback
   const [isPlayingLocalAudio, setIsPlayingLocalAudio] = useState<boolean>(false);
@@ -340,6 +350,7 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
   const [isSyncAssistantOpen, setIsSyncAssistantOpen] = useState<boolean>(false);
   const [isShortcutsModalOpen, setIsShortcutsModalOpen] = useState<boolean>(false);
   const [isUniversalImportOpen, setIsUniversalImportOpen] = useState<boolean>(false);
+  const [isLyricsGeneratorOpen, setIsLyricsGeneratorOpen] = useState<boolean>(false);
   const [pendingMp3Metadata, setPendingMp3Metadata] = useState<ExtractedMp3Metadata | null>(null);
   const [isMp3MetadataModalOpen, setIsMp3MetadataModalOpen] = useState<boolean>(false);
   const [mp3MetadataFileName, setMp3MetadataFileName] = useState<string>('');
@@ -577,10 +588,25 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
     };
   }, []);
 
+  // Switch active take automatically if the selected local-only take is absent on this device
+  useEffect(() => {
+    if (isCheckingLocalTakes) return;
+    if (activeTakeId && !visibleAudioTakes.some((t) => t.id === activeTakeId)) {
+      const nextTake = visibleAudioTakes[0] || null;
+      setActiveTakeId(nextTake?.id || null);
+      if (!nextTake) {
+        setActiveAudioFile(null);
+        setAudioUrl('');
+        setDriveFileId('');
+        setDriveFileName('');
+      }
+    }
+  }, [activeTakeId, isCheckingLocalTakes, visibleAudioTakes]);
+
   // Resolve active take playback source (Memory cache -> IndexedDB -> Drive -> Direct URL)
   useEffect(() => {
     let cancelled = false;
-    if (!activeTakeId) {
+    if (!activeTakeId || isCheckingLocalTakes) {
       return;
     }
 
@@ -661,7 +687,7 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [activeTakeId, audioTakes, isGoogleDriveConnected]);
+  }, [activeTakeId, audioTakes, isCheckingLocalTakes, isGoogleDriveConnected]);
 
   // Upload a specific take to Google Drive
   const uploadTakeToDrive = useCallback(
@@ -806,6 +832,11 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
       };
 
       const nextPrimaryId = primaryAudioTakeId || takeId;
+      setInMemoryTakeIds((prev) => {
+        const next = new Set(prev);
+        next.add(takeId);
+        return next;
+      });
       setAudioTakes((prev) => [...prev, newTake]);
       setPrimaryAudioTakeId(nextPrimaryId);
       setActiveTakeId(takeId);
@@ -1036,6 +1067,9 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
       }
       if (!LyricsTranscriptionService.hasPendingRequests()) {
         LyricsTranscriptionService.dispose();
+      }
+      if (!LyricsGenerationService.hasPendingRequests()) {
+        LyricsGenerationService.dispose();
       }
     };
   }, []);
@@ -1790,6 +1824,28 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
     applyTemplate();
   };
 
+  const handleApplyGeneratedLyrics = (
+    generatedLyrics: string,
+    mode: 'replace' | 'append',
+    options?: { suggestedTitle?: string; engineLabel?: string }
+  ) => {
+    if (lyrics.trim()) {
+      setLyricsUndoHistory(lyrics);
+    }
+    if (mode === 'append' && lyrics.trim()) {
+      setLyrics(`${lyrics.trimEnd()}\n\n${generatedLyrics.trim()}`);
+    } else {
+      setLyrics(generatedLyrics.trim());
+    }
+    if (options?.suggestedTitle && !title.trim()) {
+      setTitle(options.suggestedTitle);
+    }
+    setActiveTab('lyrics.md');
+    showFeedback(
+      `${mode === 'append' ? 'Letra añadida' : 'Letra generada'} con ${options?.engineLabel || 'motor local'}`
+    );
+  };
+
   const handleTransposeLyrics = (delta: number) => {
     const nextKey = transposeChord(key || 'Am', delta, accidentalPreference);
     setKey(nextKey);
@@ -2100,6 +2156,8 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
       tempo: tempo ? parseInt(tempo, 10) : savedAudioAnalysis?.tempo || 96,
       tempoOffset: savedAudioAnalysis?.tempoOffset,
       timeSignature: timeSignature || savedAudioAnalysis?.timeSignature,
+      beats: savedAudioAnalysis?.beats,
+      downbeats: savedAudioAnalysis?.downbeats,
       sections: sectionsOverride || savedAudioAnalysis?.sections
     });
 
@@ -2881,6 +2939,7 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
                 onInsertTab={handleInsertTab}
                 cursorOffset={cursorOffset}
                 onApplyTemplate={handleApplyTemplate}
+                onOpenLyricsGenerator={() => setIsLyricsGeneratorOpen(true)}
                 hasDetectedChords={hasDetectedChords}
                 detectedChordsCount={detectedChordsCount}
                 onInsertDetectedChords={() => handleInsertDetectedChords()}
@@ -2984,7 +3043,7 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
                 onCopyLyricsToLrc={handleCopyLyricsToLrc}
                 onCopyLrcToLyrics={handleCopyLrcToLyrics}
                 onOpenSyncAssistant={() => setIsSyncAssistantOpen(true)}
-                audioTakes={audioTakes}
+                audioTakes={visibleAudioTakes}
                 activeTakeId={activeTakeId}
                 primaryAudioTakeId={primaryAudioTakeId}
                 onSelectTake={handleSelectTake}
@@ -3205,6 +3264,19 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
             initialTuning={tuning}
             initialA4Hz={savedAudioAnalysis?.referenceA4Hz || 440}
             onClose={() => setIsTunerOpen(false)}
+          />
+        )}
+
+        {isLyricsGeneratorOpen && (
+          <LyricsGeneratorModal
+            isOpen={isLyricsGeneratorOpen}
+            onClose={() => setIsLyricsGeneratorOpen(false)}
+            songTitle={title}
+            songGenre={genre}
+            keySignature={key}
+            tempo={tempo}
+            hasExistingLyrics={Boolean(lyrics.trim())}
+            onApply={handleApplyGeneratedLyrics}
           />
         )}
       </Suspense>

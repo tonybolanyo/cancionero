@@ -56,10 +56,36 @@ Para agregar más tests: revisar [../changelog/](../changelog/) para flujos de v
 
 ## 📦 Scripts Disponibles
 
+### Desarrollo y Build
 ```bash
-npm run dev      # Desarrollo local
+npm run dev      # Desarrollo local (TSX Server)
+npm start        # Alias para npm run dev
 npm run build    # Compilación producción
-npm run preview  # Previsualizar build
-npm run lint     # Verificar tipos
-npm run clean    # Limpiar build
+npm run preview  # Previsualizar build localmente
+npm run clean    # Limpiar carpeta build
+npm run lint     # Verificar tipos (tsc --noEmit)
+npm test         # Ejecutar tests unitarios
+npm run test:e2e # Ejecutar tests end-to-end (Playwright)
+```
+
+### Generación de Contenido y SEO
+```bash
+npm run generate-version        # Generar versión y build number
+npm run generate-changelog      # Generar CHANGELOG desde commits
+npm run generate-catalog        # Generar catálogo de canciones
+npm run generate-sitemap        # Generar sitemap.xml
+npm run generate-sitemap-index  # Generar sitemap index
+npm run generate-robots         # Generar robots.txt
+npm run generate-feed           # Generar RSS feed
+npm run generate-og             # Generar imágenes Open Graph
+npm run generate-textbook       # Generar PDF (Fundamentos)
+npm run generate-textbook-full  # Generar PDF completo
+npm run audit:metadata          # Auditar metadatos de canciones
+npm run verify:dist             # Verificar SEO en dist
+```
+
+### Utilidades
+```bash
+npm run copy-dictionaries       # Copiar diccionarios de acordes
+npm run prerender-seo           # Prerendizar páginas para SEO
 ```

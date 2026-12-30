@@ -945,8 +945,8 @@ function computeHarmonicAffinity(
     // Relative major/minor root movement (e.g. C <-> Am)
     bonus += 0.25;
   } else if (interval === 0) {
-    // Same root quality refinement (e.g. G -> G7 or Am -> Am7)
-    bonus += 0.30;
+    // Gentle same-root refinement without incentivizing sus/add9 chatter
+    bonus += 0.08;
   }
 
   // Shared pitch classes bonus
@@ -1278,27 +1278,27 @@ function getChordQualityParsimonyPrior(
       return 0.12;
     case 'min7':
     case 'maj7':
-      return 0.02;
+      return 0.0;
     case '6':
     case 'm6':
-      return -0.14;
+      return -0.22;
     case 'add9':
     case 'madd9':
-      return -0.18;
+      return -0.30;
     case 'sus2':
     case 'sus4':
     case '7sus4':
-      return -0.24;
+      return -0.36;
     case 'm9':
-      return -0.28;
+      return -0.44;
     case 'power':
-      return -0.35;
+      return -0.48;
     case 'dim':
     case 'm7b5':
     case 'dim7':
-      return isDiatonicDim ? -0.10 : -0.58;
+      return isDiatonicDim ? -0.10 : -0.68;
     case 'aug':
-      return -0.65;
+      return -0.72;
     default:
       return 0;
   }
@@ -1578,17 +1578,17 @@ export function resolveSlashChord(
   // Strict grammar gate for diatonic walking bass / songwriter pedal intervals
   if (!isMinorSecondClash && ((hasKey && isDiatonicBass) || (!hasKey && isCommonPedalOrWalking))) {
     if (hasWalkingNeighbor && (isCommonPedalOrWalking || isDiatonicBass)) {
-      const requiredConfidence = bassEstimate.band === 'low-mid' ? 0.52 : 0.42;
+      const requiredConfidence = bassEstimate.band === 'low-mid' ? 0.60 : 0.42;
       if (bassEstimate.confidence >= requiredConfidence) {
         return `${parsed.baseChord}/${bassEstimate.pitchName}`;
       }
     } else if (isCommonPedalOrWalking) {
-      const requiredConfidence = bassEstimate.band === 'low-mid' ? 0.56 : 0.46;
+      const requiredConfidence = bassEstimate.band === 'low-mid' ? 0.64 : 0.48;
       if (bassEstimate.confidence >= requiredConfidence) {
         return `${parsed.baseChord}/${bassEstimate.pitchName}`;
       }
     } else if (isDiatonicBass) {
-      const requiredConfidence = bassEstimate.band === 'low-mid' ? 0.64 : 0.56;
+      const requiredConfidence = bassEstimate.band === 'low-mid' ? 0.72 : 0.58;
       if (
         bassEstimate.confidence >= requiredConfidence &&
         (enhanced.estimatedDurationMs === undefined || enhanced.estimatedDurationMs >= 300)
@@ -1867,10 +1867,10 @@ export function smoothChordsWithViterbi(
     const bpm = options.detectedTempo;
     const beatSec = 60 / bpm;
     if (bpm < 70) {
-      minDurationSec = options.minDurationSec ?? Math.min(1.5, Math.max(1.0, beatSec * 1.4));
+      minDurationSec = options.minDurationSec ?? Math.min(1.9, Math.max(1.2, beatSec * 1.75));
       switchPenalty =
         options.switchPenalty ??
-        Math.max(3.6, Math.min(6.4, 3.8 * Math.pow(0.5 / Math.max(0.05, hopDurationSec), 0.30)));
+        Math.max(4.0, Math.min(6.4, 4.2 * Math.pow(0.5 / Math.max(0.05, hopDurationSec), 0.30)));
     } else if (bpm > 130) {
       minDurationSec = options.minDurationSec ?? Math.max(0.55, beatSec * 1.3);
       switchPenalty =
@@ -2214,8 +2214,10 @@ export function recognizeChordsWithViterbi(
     const bpm = options.detectedTempo;
     const beatSec = 60 / bpm;
     if (bpm < 70) {
-      minDurationSec = options.minDurationSec ?? Math.min(1.5, Math.max(1.0, beatSec * 1.4));
-      switchPenalty = options.switchPenalty ?? 3.6;
+      minDurationSec = options.minDurationSec ?? Math.min(1.9, Math.max(1.2, beatSec * 1.75));
+      switchPenalty =
+        options.switchPenalty ??
+        Math.max(4.0, Math.min(6.0, 4.2 * Math.pow(0.75 / Math.max(0.05, hopDurationSec), 0.30)));
     } else if (bpm > 130) {
       minDurationSec = options.minDurationSec ?? Math.max(0.55, beatSec * 1.3);
       switchPenalty = options.switchPenalty ?? 1.9;
@@ -2485,7 +2487,8 @@ export function recognizeChordsWithViterbi(
   });
 
   const merged = aggregateAndMergeSegments(decodedFrames, minDurationSec);
-  const minSlashDurationSec = options.minSlashDurationSec ?? Math.max(minDurationSec, Math.min(1.15, beatSec * 1.45));
+  const minSlashDurationSec =
+    options.minSlashDurationSec ?? Math.max(minDurationSec, Math.min(1.85, beatSec * 1.75));
   const stabilized = enableSlashChords
     ? consolidateTransientSlashChords(merged, minSlashDurationSec, options.keyContext)
     : merged;

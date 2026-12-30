@@ -13,7 +13,8 @@ import {
   UserCheck,
   ShieldAlert,
   Loader2,
-  Cloud
+  Cloud,
+  SlidersHorizontal
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { AccessibleModal } from './modals/AccessibleModal';
@@ -21,9 +22,10 @@ import { AccessibleModal } from './modals/AccessibleModal';
 interface GitHubAuthModalProps {
   isOpen: boolean;
   onClose: () => void;
+  onOpenSetupWizard?: () => void;
 }
 
-export const GitHubAuthModal: React.FC<GitHubAuthModalProps> = ({ isOpen, onClose }) => {
+export const GitHubAuthModal: React.FC<GitHubAuthModalProps> = ({ isOpen, onClose, onOpenSetupWizard }) => {
   const {
     isAuthenticated,
     user,
@@ -320,16 +322,32 @@ export const GitHubAuthModal: React.FC<GitHubAuthModalProps> = ({ isOpen, onClos
                 </div>
               </div>
 
-              <div className="flex items-center justify-between pt-2">
-                <a
-                  href={`https://github.com/${user.login}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-xs text-[var(--accent-primary)] hover:underline flex items-center gap-1 font-medium"
-                >
-                  <span>Ver perfil en GitHub</span>
-                  <ExternalLink className="w-3 h-3" />
-                </a>
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
+                <div className="flex flex-wrap items-center gap-4">
+                  <a
+                    href={`https://github.com/${user.login}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-xs text-[var(--accent-primary)] hover:underline flex items-center gap-1 font-medium"
+                  >
+                    <span>Ver perfil en GitHub</span>
+                    <ExternalLink className="w-3 h-3" />
+                  </a>
+
+                  {onOpenSetupWizard && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onClose();
+                        onOpenSetupWizard();
+                      }}
+                      className="text-xs text-[var(--text-secondary)] hover:text-[var(--accent-primary)] flex items-center gap-1.5 font-medium cursor-pointer transition-colors"
+                    >
+                      <SlidersHorizontal className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
+                      <span>Asistente de configuración</span>
+                    </button>
+                  )}
+                </div>
 
                 <button
                   onClick={handleLogout}

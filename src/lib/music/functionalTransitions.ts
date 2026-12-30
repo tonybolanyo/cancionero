@@ -496,17 +496,17 @@ export function scoreFunctionalChordTransition(
 
   // Same-root quality refinement / resolution (e.g. G -> G7, Dsus4 -> D, IV -> iv)
   if (from.rootPc === to.rootPc) {
-    if (from.isSus && (to.isMajor || to.isMinor)) return 0.36;
+    if (from.isSus && (to.isMajor || to.isMinor)) return 0.24;
     if (from.isMajor && to.isMinor) {
       // Classic IV -> iv nostalgic modal borrow in major
       const rk = keyContext ? resolveKeyAndMode(keyContext) : null;
       if (rk && rk.mode === 'major' && (from.rootPc - rk.tonicPc + 12) % 12 === 5) {
         return 0.44 * (0.45 + 0.55 * rk.confidence);
       }
-      return 0.16;
+      return 0.14;
     }
-    if ((from.isMajor || from.isMinor) && to.isDom7) return 0.28;
-    return 0.20;
+    if ((from.isMajor || from.isMinor) && to.isDom7) return 0.18;
+    return 0.04;
   }
 
   const interval = (to.rootPc - from.rootPc + 12) % 12;

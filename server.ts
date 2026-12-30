@@ -22,6 +22,19 @@ import {
   type PreparedGeminiAudioPart,
   type PreparedGeminiInteractionAudio
 } from './src/lib/server/geminiAudio';
+import {
+  buildHybridAnchorPromptSummary,
+  type HybridDspPromptHints
+} from './src/lib/audio/hybridAlignment';
+import {
+  formatGuitarTabDspHintsForPrompt,
+  sanitizeGuitarTabDspHints
+} from './src/lib/audio/guitarDspHints';
+import {
+  normalizeExternalGuitarResponse,
+  normalizeExternalModelKind,
+  validateExternalTranscriberUrl
+} from './src/lib/audio/externalGuitarTranscriber';
 
 import {
   resolveServerAuthConfig,
@@ -57,6 +70,18 @@ import {
   cleanupStaleTempAudioFiles,
   resolveClientIp
 } from './src/lib/server/requestSecurity';
+import {
+  buildEffectiveSetupConfig,
+  computeSetupPublicStatus,
+  isValidAuthorEmail,
+  isValidGitHubUsername,
+  loadFirebaseClientMeta,
+  loadPersistedSetupFile,
+  resolveConfiguredAuthorIdentity,
+  sanitizePlainText,
+  sanitizeSetupConfigPatch,
+  savePersistedSetupFile
+} from './src/lib/server/setupConfig';
 
 dotenv.config();
 
@@ -64,7 +89,20 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const isProdEnv = process.env.NODE_ENV === 'production';
-const serverAuthConfig: ServerAuthConfig = resolveServerAuthConfig(process.env, isProdEnv);
+let serverAuthConfig: ServerAuthConfig = resolveServerAuthConfig(process.env, isProdEnv);
+if (!serverAuthConfig.isGithubConfigured || !serverAuthConfig.isEmailConfigured) {
+  const claimedIdentity = resolveConfiguredAuthorIdentity(process.env, __dirname);
+  if (claimedIdentity.hasConfiguredUser && claimedIdentity.userSource === 'setup_claim') {
+    serverAuthConfig = {
+      ...serverAuthConfig,
+      authorizedGithubUser: serverAuthConfig.authorizedGithubUser || claimedIdentity.githubUser,
+      authorizedAuthorEmail: serverAuthConfig.authorizedAuthorEmail || claimedIdentity.authorEmail,
+      isGithubConfigured: Boolean(serverAuthConfig.authorizedGithubUser || claimedIdentity.githubUser),
+      isEmailConfigured: Boolean(serverAuthConfig.authorizedAuthorEmail || claimedIdentity.authorEmail),
+      usedDevFallback: false
+    };
+  }
+}
 const sessionSecretKey = resolveSessionSecretKey(process.env);
 
 if (isProdEnv && (!serverAuthConfig.isGithubConfigured || !serverAuthConfig.isEmailConfigured)) {
@@ -1295,6 +1333,65 @@ async function startServer() {
       const model = resolveGeminiAudioModel();
       preparedAudio = await prepareGeminiAudioPart(ai, audioSource);
 
+      // Paso 13: Parse and strictly sanitize optional local DSP anchor hints
+      let dspHintsBlock = '';
+      if (req.body?.dspHints !== undefined && req.body?.dspHints !== null && req.body?.dspHints !== '') {
+        try {
+          const rawHintsStr = typeof req.body.dspHints === 'string'
+            ? req.body.dspHints
+            : JSON.stringify(req.body.dspHints);
+          if (rawHintsStr.length <= 4096) {
+            const rawHints = JSON.parse(rawHintsStr) as Record<string, unknown>;
+            if (rawHints && typeof rawHints === 'object' && !Array.isArray(rawHints)) {
+              const sanitized: HybridDspPromptHints = {};
+              const tempoNum = Number(rawHints.tempo);
+              if (Number.isFinite(tempoNum) && tempoNum >= 30 && tempoNum <= 260) {
+                sanitized.tempo = Math.round(tempoNum);
+              }
+              if (typeof rawHints.timeSignature === 'string' && /^[0-9]{1,2}\/[0-9]{1,2}$/.test(rawHints.timeSignature.trim())) {
+                sanitized.timeSignature = rawHints.timeSignature.trim();
+              }
+              if (typeof rawHints.key === 'string' && /^[A-G][#b]?m?$/.test(rawHints.key.trim())) {
+                sanitized.key = rawHints.key.trim();
+              }
+              if (typeof rawHints.scale === 'string' && rawHints.scale.trim()) {
+                sanitized.scale = rawHints.scale.trim().slice(0, 24);
+              }
+              if (typeof rawHints.tuning === 'string' && rawHints.tuning.trim()) {
+                sanitized.tuning = rawHints.tuning.trim().slice(0, 48);
+              }
+              const durNum = Number(rawHints.durationSeconds);
+              if (Number.isFinite(durNum) && durNum > 0 && durNum <= 3600) {
+                sanitized.durationSeconds = Number(durNum.toFixed(1));
+              }
+              const barNum = Number(rawHints.barCount);
+              if (Number.isInteger(barNum) && barNum > 0 && barNum <= 2000) {
+                sanitized.barCount = barNum;
+              }
+              const barSec = Number(rawHints.downbeatIntervalSec);
+              if (Number.isFinite(barSec) && barSec > 0.3 && barSec < 12) {
+                sanitized.downbeatIntervalSec = Number(barSec.toFixed(2));
+              }
+              if (Array.isArray(rawHints.sections)) {
+                sanitized.sections = rawHints.sections
+                  .slice(0, 20)
+                  .filter((s: unknown): s is Record<string, unknown> => Boolean(s && typeof s === 'object' && !Array.isArray(s)))
+                  .map((s) => ({
+                    label: String(s.label || 'Sección').replace(/[\r\n<>]/g, '').trim().slice(0, 32),
+                    startTime: Math.max(0, Math.min(3600, Number(s.startTime) || 0)),
+                    endTime: Math.max(0, Math.min(3600, Number(s.endTime) || 0))
+                  }))
+                  .filter((s) => s.label && s.endTime > s.startTime);
+              }
+              dspHintsBlock = buildHybridAnchorPromptSummary(sanitized);
+            }
+          }
+        } catch {
+          // Ignore malformed optional hints rather than failing audio analysis
+          dspHintsBlock = '';
+        }
+      }
+
       const response = await ai.models.generateContent({
         model,
         contents: {
@@ -1303,7 +1400,7 @@ async function startServer() {
             {
               text: `Actúa como un productor musical, guitarrista y transcriptor experto de canciones acústicas y de autor.
 Analiza con precisión este archivo de audio (${audioSource.filename || 'maqueta o grabación de audio'}).
-Detecta de forma rigurosa:
+${dspHintsBlock}Detecta de forma rigurosa:
 1. tempo: entero en BPM (pulsaciones por minuto, ej. 85, 96, 110, 128).
 2. key: tonalidad principal en notación estándar anglosajona (ej. 'Am', 'G', 'C', 'Em', 'D', 'Dm', 'F#m', 'E').
 3. scale: escala o modo musical (ej. 'Menor natural', 'Mayor', 'Menor armónica', 'Dórico').
@@ -1447,13 +1544,33 @@ Detecta de forma rigurosa:
       const model = resolveGeminiTranscribeModel();
       preparedAudio = await prepareGeminiAudioPart(ai, audioSource);
 
-      const response = await ai.models.generateContent({
-        model,
-        contents: {
-          parts: [
-            preparedAudio.part,
-            {
-              text: `Transcribe la letra cantada del audio (${audioSource.filename || 'canción'}) en idioma original.
+      const rawMode = typeof req.body?.mode === 'string' ? req.body.mode.trim().toLowerCase() : 'transcribe';
+      const rawRefLyrics =
+        typeof req.body?.referenceLyrics === 'string'
+          ? req.body.referenceLyrics.replace(/\r\n?/g, '\n').trim().slice(0, 20000)
+          : '';
+      const isAlignMode = rawMode === 'align' && rawRefLyrics.length > 0;
+
+      const promptText = isAlignMode
+        ? `Alinea temporalmente la siguiente letra de referencia con el audio (${audioSource.filename || 'canción'}).
+NO inventes, reescribas ni omitas versos: usa la letra exacta proporcionada como guía para detectar el instante en segundos en que se canta cada línea.
+Letra de referencia:
+"""
+${rawRefLyrics.replace(/\[[A-G][#b]?[^\]]*\]/g, '').trim()}
+"""
+
+Devuelve SOLO JSON con esta estructura:
+{
+  "text": "transcripción o letra alineada",
+  "segments": [
+    { "start": 0.0, "end": 3.2, "text": "línea cantada" }
+  ]
+}
+Reglas:
+- start y end en segundos (número decimal).
+- Mantén orden temporal estricto.
+- Si una línea no aparece cantada en el audio, omite ese segmento.`
+        : `Transcribe la letra cantada del audio (${audioSource.filename || 'canción'}) en idioma original.
 Devuelve SOLO JSON con esta estructura:
 {
   "text": "transcripción completa",
@@ -1465,8 +1582,14 @@ Reglas:
 - start y end en segundos (número decimal).
 - Mantén orden temporal.
 - Omite texto dudoso en lugar de inventarlo.
-- Si no hay voz cantada comprensible, devuelve text vacío y segments vacío.`
-            }
+- Si no hay voz cantada comprensible, devuelve text vacío y segments vacío.`;
+
+      const response = await ai.models.generateContent({
+        model,
+        contents: {
+          parts: [
+            preparedAudio.part,
+            { text: promptText }
           ]
         },
         config: {
@@ -1507,6 +1630,7 @@ Reglas:
       return res.json({
         success: true,
         source: 'gemini_ai',
+        mode: isAlignMode ? 'align' : 'transcribe',
         model,
         transport: preparedAudio.transport,
         transcription: {
@@ -1522,6 +1646,229 @@ Reglas:
       });
     } finally {
       await preparedAudio?.cleanup();
+      if (tempFilePath) {
+        await fs.promises.unlink(tempFilePath).catch(() => {});
+      }
+    }
+  });
+
+  // Paso 19: Optional external 4-stem separation proxy (Demucs / compatible microservice)
+  const resolveValidatedStemSeparatorUrl = (): string | null => {
+    const raw = process.env.STEM_SEPARATOR_URL?.trim();
+    if (!raw) return null;
+    try {
+      const parsed = new URL(raw);
+      if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null;
+      return parsed.toString().replace(/\/+$/, '');
+    } catch {
+      return null;
+    }
+  };
+
+  apiRouter.get('/separate-stems/status', (_req, res) => {
+    const configured = Boolean(resolveValidatedStemSeparatorUrl());
+    return res.json({
+      success: true,
+      configured,
+      available: configured,
+      stems: ['vocals', 'bass', 'drums', 'other']
+    });
+  });
+
+  apiRouter.post('/separate-stems', requireAuthorAuth, handleAudioUpload, async (req, res) => {
+    const tempFilePath = req.file?.path;
+    try {
+      const separatorBaseUrl = resolveValidatedStemSeparatorUrl();
+      if (!separatorBaseUrl) {
+        return res.status(501).json({
+          success: false,
+          available: false,
+          error:
+            'Separación por stems externa no configurada (define STEM_SEPARATOR_URL en el servidor para habilitar un backend Demucs compatible).'
+        });
+      }
+
+      if (!req.file || !tempFilePath) {
+        return res.status(400).json({
+          success: false,
+          error: 'No se recibió ningún archivo de audio para separar.'
+        });
+      }
+
+      const audioBuffer = await fs.promises.readFile(tempFilePath);
+      const upstreamForm = new FormData();
+      const mimeType = req.file.mimetype || 'audio/mpeg';
+      const safeFilename = path.basename(req.file.originalname || 'audio.mp3').replace(/[^a-zA-Z0-9._-]/g, '_');
+      upstreamForm.append('audio', new Blob([audioBuffer], { type: mimeType }), safeFilename);
+
+      const upstreamHeaders: Record<string, string> = {};
+      const stemToken = process.env.STEM_SEPARATOR_TOKEN?.trim();
+      if (stemToken) {
+        upstreamHeaders.Authorization = `Bearer ${stemToken}`;
+      }
+
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 180_000);
+      try {
+        const upstreamRes = await fetch(`${separatorBaseUrl}/separate`, {
+          method: 'POST',
+          headers: upstreamHeaders,
+          body: upstreamForm,
+          signal: controller.signal
+        });
+        const textBody = await upstreamRes.text();
+        if (!upstreamRes.ok) {
+          return res.status(502).json({
+            success: false,
+            error: `El servicio externo de stems respondió con estado ${upstreamRes.status}.`
+          });
+        }
+        try {
+          const parsed = JSON.parse(textBody);
+          return res.json({ success: true, available: true, ...parsed });
+        } catch {
+          return res.status(502).json({
+            success: false,
+            error: 'El servicio externo de stems devolvió una respuesta no JSON.'
+          });
+        }
+      } finally {
+        clearTimeout(timeout);
+      }
+    } catch (err: any) {
+      const isAbort = err?.name === 'AbortError';
+      return res.status(isAbort ? 504 : 502).json({
+        success: false,
+        error: isAbort
+          ? 'Tiempo de espera agotado al contactar el servicio externo de stems.'
+          : err?.message || 'Error al contactar el servicio externo de separación por stems.'
+      });
+    } finally {
+      if (tempFilePath) {
+        await fs.promises.unlink(tempFilePath).catch(() => {});
+      }
+    }
+  });
+
+  // Optional external polyphonic guitar transcription proxy (FretNet / YourMT3+ compatible microservice)
+  apiRouter.get('/transcribe-guitar-tab/external/status', (_req, res) => {
+    const baseUrl = validateExternalTranscriberUrl(process.env.GUITAR_TRANSCRIBER_URL);
+    const model = normalizeExternalModelKind(process.env.GUITAR_TRANSCRIBER_MODEL || 'fretnet');
+    const configured = Boolean(baseUrl);
+    return res.json({
+      success: true,
+      configured,
+      available: configured,
+      model,
+      supportsFretboard: model === 'fretnet'
+    });
+  });
+
+  apiRouter.post('/transcribe-guitar-tab/external', requireAuthorAuth, handleAudioUpload, async (req, res) => {
+    const tempFilePath = req.file?.path;
+    try {
+      const transcriberBaseUrl = validateExternalTranscriberUrl(process.env.GUITAR_TRANSCRIBER_URL);
+      const model = normalizeExternalModelKind(process.env.GUITAR_TRANSCRIBER_MODEL || 'fretnet');
+      if (!transcriberBaseUrl) {
+        return res.status(501).json({
+          success: false,
+          available: false,
+          error:
+            'Transcripción externa FretNet/YourMT3+ no configurada (define GUITAR_TRANSCRIBER_URL en el servidor).'
+        });
+      }
+
+      if (!req.file || !tempFilePath) {
+        return res.status(400).json({
+          success: false,
+          error: 'No se recibió ningún archivo de audio para transcribir.'
+        });
+      }
+
+      const mode =
+        req.body?.mode === 'arpeggio'
+          ? 'arpeggio'
+          : req.body?.mode === 'solo'
+          ? 'solo'
+          : 'auto';
+      const tuning =
+        typeof req.body?.tuning === 'string' && req.body.tuning.trim()
+          ? req.body.tuning.trim().slice(0, 48)
+          : 'Estándar (EADGBE)';
+      const tempo =
+        Number.isFinite(Number(req.body?.tempo)) && Number(req.body?.tempo) > 0
+          ? Math.max(30, Math.min(260, Math.round(Number(req.body.tempo))))
+          : 96;
+      const timeSignature =
+        typeof req.body?.timeSignature === 'string' && /^\d{1,2}\/\d{1,2}$/.test(req.body.timeSignature.trim())
+          ? req.body.timeSignature.trim()
+          : '4/4';
+
+      const audioBuffer = await fs.promises.readFile(tempFilePath);
+      const upstreamForm = new FormData();
+      const mimeType = req.file.mimetype || 'audio/wav';
+      const safeFilename = path.basename(req.file.originalname || 'guitar.wav').replace(/[^a-zA-Z0-9._-]/g, '_');
+      upstreamForm.append('audio', new Blob([audioBuffer], { type: mimeType }), safeFilename);
+      upstreamForm.append('mode', mode);
+      upstreamForm.append('tuning', tuning);
+      upstreamForm.append('tempo', String(tempo));
+      upstreamForm.append('timeSignature', timeSignature);
+      upstreamForm.append('model', model);
+
+      const upstreamHeaders: Record<string, string> = {};
+      const externalToken = process.env.GUITAR_TRANSCRIBER_TOKEN?.trim();
+      if (externalToken) {
+        upstreamHeaders.Authorization = `Bearer ${externalToken}`;
+      }
+
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 120_000);
+      try {
+        const upstreamRes = await fetch(`${transcriberBaseUrl}/transcribe`, {
+          method: 'POST',
+          headers: upstreamHeaders,
+          body: upstreamForm,
+          signal: controller.signal
+        });
+        const textBody = await upstreamRes.text();
+        if (!upstreamRes.ok) {
+          return res.status(502).json({
+            success: false,
+            error: `El servicio externo de guitarra respondió con estado ${upstreamRes.status}.`
+          });
+        }
+        try {
+          const parsed = JSON.parse(textBody);
+          const normalized = normalizeExternalGuitarResponse(parsed, {
+            model,
+            mode: mode === 'arpeggio' ? 'arpeggio' : 'solo',
+            tempo,
+            timeSignature
+          });
+          return res.json({
+            success: true,
+            source: 'external_fretnet',
+            model: normalized.model,
+            transcription: normalized
+          });
+        } catch {
+          return res.status(502).json({
+            success: false,
+            error: 'El servicio externo de guitarra devolvió una respuesta no JSON.'
+          });
+        }
+      } finally {
+        clearTimeout(timeout);
+      }
+    } catch (err: any) {
+      const isAbort = err?.name === 'AbortError';
+      return res.status(isAbort ? 504 : 502).json({
+        success: false,
+        error: isAbort
+          ? 'Tiempo de espera agotado al contactar el servicio externo FretNet/YourMT3+.'
+          : err?.message || 'Error al contactar el servicio externo de transcripción de guitarra.'
+      });
+    } finally {
       if (tempFilePath) {
         await fs.promises.unlink(tempFilePath).catch(() => {});
       }
@@ -1560,6 +1907,10 @@ Reglas:
       const timeSignature = typeof req.body?.timeSignature === 'string' && req.body.timeSignature.trim() ? req.body.timeSignature.trim() : '4/4';
       const keyHint = typeof req.body?.keyHint === 'string' ? req.body.keyHint.trim() : '';
       const titleHint = typeof req.body?.titleHint === 'string' ? req.body.titleHint.trim() : '';
+      const sanitizedDspHints = sanitizeGuitarTabDspHints(req.body?.dspHints);
+      const dspHintsBlock = sanitizedDspHints
+        ? formatGuitarTabDspHintsForPrompt(sanitizedDspHints)
+        : '';
 
       const ai = new GoogleGenAI({
         apiKey,
@@ -1581,7 +1932,7 @@ Parámetros de referencia de la canción:
 - Tempo aproximado: ${tempo} BPM (${timeSignature})
 ${keyHint ? `- Tonalidad orientativa: ${keyHint}` : ''}
 ${titleHint ? `- Título sugerido: ${titleHint}` : ''}
-
+${dspHintsBlock}
 Convierte lo que toca la guitarra en notación de tablatura exacta de 6 cuerdas (stringIndex 0=cuerda 1 aguda 'e', 1='B', 2='G', 3='D', 4='A', 5=cuerda 6 grave 'E'; trastes 0..24).
 Reglas estrictas:
 - En modo SOLO: transcribe fraseo melódico fiel, posiciones cómodas en el mástil, ligados reales ('h', 'p', '/', '\\', 'b') y vibrato ('~') cuando se perciban.
@@ -1658,6 +2009,7 @@ Reglas estrictas:
         source: 'gemini_ai',
         model,
         transport: preparedAudio.transport,
+        dspHintsUsed: Boolean(sanitizedDspHints),
         transcription: parsed
       });
     } catch (err: any) {
@@ -1688,6 +2040,161 @@ Reglas estrictas:
         await fs.promises.unlink(tempFilePath).catch(() => {});
       }
     }
+  });
+
+  // Setup Wizard: Public read-only status (boolean readiness flags only, no secrets or user identity)
+  apiRouter.get('/setup/status', (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+    const status = computeSetupPublicStatus(process.env, __dirname, resolveGeminiAudioModel());
+    return res.json({
+      success: true,
+      hasConfiguredUser: status.hasConfiguredUser,
+      isProduction: status.isProduction,
+      userSource: status.userSource,
+      hasFirebaseConfig: status.hasFirebaseConfig,
+      activeAudioModel: status.activeAudioModel,
+      features: status.features
+    });
+  });
+
+  // Setup Wizard: Non-secret configuration read (strictly author-only whenever a user is configured)
+  apiRouter.get('/setup/config', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+    const identity = resolveConfiguredAuthorIdentity(process.env, __dirname);
+    if (identity.hasConfiguredUser) {
+      const check = await verifyAuthorRequest(req);
+      if (!check.authorized) {
+        return res.status(403).json({
+          success: false,
+          error: 'Acceso denegado: inicia sesión en modo autor para ver la configuración.'
+        });
+      }
+    }
+
+    const config = buildEffectiveSetupConfig(process.env, __dirname);
+    const firebase = loadFirebaseClientMeta(__dirname);
+    const status = computeSetupPublicStatus(process.env, __dirname, resolveGeminiAudioModel());
+
+    return res.json({
+      success: true,
+      hasConfiguredUser: identity.hasConfiguredUser,
+      userSource: identity.userSource,
+      firebaseProjectId: identity.hasConfiguredUser ? firebase.projectId : undefined,
+      config,
+      status
+    });
+  });
+
+  // Setup Wizard: One-time first-run author bootstrap (locks permanently once a user is configured)
+  apiRouter.post('/setup/bootstrap-user', strictAuthRateLimiter, (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const csrf = verifyCsrfRequest(req);
+    if (!csrf.ok) {
+      return res.status(403).json({ success: false, error: csrf.reason });
+    }
+
+    const identity = resolveConfiguredAuthorIdentity(process.env, __dirname);
+    if (identity.hasConfiguredUser) {
+      return res.status(409).json({
+        success: false,
+        error: 'Ya existe un usuario autor configurado. Inicia sesión en modo autor para modificar la configuración.'
+      });
+    }
+
+    const rawGithubUser = sanitizePlainText(req.body?.githubUser, 39).toLowerCase();
+    const rawEmail = sanitizePlainText(req.body?.email, 160).toLowerCase();
+    if (!isValidGitHubUsername(rawGithubUser)) {
+      return res.status(400).json({
+        success: false,
+        error: 'Introduce un nombre de usuario de GitHub válido (letras, números y guiones).'
+      });
+    }
+    if (!isValidAuthorEmail(rawEmail)) {
+      return res.status(400).json({
+        success: false,
+        error: 'Introduce un correo electrónico de autor válido.'
+      });
+    }
+
+    const current = buildEffectiveSetupConfig(process.env, __dirname);
+    const nextConfig = sanitizeSetupConfigPatch(
+      {
+        ...current,
+        author: {
+          githubUser: rawGithubUser,
+          email: rawEmail,
+          displayName: req.body?.displayName ?? rawGithubUser,
+          fullName: req.body?.fullName ?? ''
+        },
+        completedSteps: Array.from(new Set([...(current.completedSteps || []), 'author']))
+      },
+      current,
+      { allowAuthorIdentityChange: true }
+    );
+
+    savePersistedSetupFile(
+      {
+        claimedAt: new Date().toISOString(),
+        config: nextConfig
+      },
+      __dirname
+    );
+
+    // Immediately enforce the newly claimed author identity in runtime auth checks
+    serverAuthConfig = {
+      ...serverAuthConfig,
+      authorizedGithubUser: rawGithubUser,
+      authorizedAuthorEmail: rawEmail,
+      isGithubConfigured: true,
+      isEmailConfigured: true,
+      usedDevFallback: false
+    };
+
+    return res.status(201).json({
+      success: true,
+      hasConfiguredUser: true,
+      userSource: 'setup_claim',
+      config: nextConfig
+    });
+  });
+
+  // Setup Wizard: Save non-secret configuration (always requires verified author session)
+  apiRouter.put('/setup/config', requireAuthorAuth, (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const identity = resolveConfiguredAuthorIdentity(process.env, __dirname);
+    const existingFile = loadPersistedSetupFile(__dirname);
+    const current = buildEffectiveSetupConfig(process.env, __dirname);
+    // Allow updating displayName/fullName freely; only allow githubUser/email edits if not overridden by env
+    const allowAuthorIdentityChange = identity.userSource !== 'env';
+    const nextConfig = sanitizeSetupConfigPatch(req.body?.config ?? req.body, current, {
+      allowAuthorIdentityChange
+    });
+
+    savePersistedSetupFile(
+      {
+        claimedAt: existingFile?.claimedAt,
+        config: nextConfig
+      },
+      __dirname
+    );
+
+    if (allowAuthorIdentityChange && nextConfig.author.githubUser && nextConfig.author.email) {
+      serverAuthConfig = {
+        ...serverAuthConfig,
+        authorizedGithubUser: nextConfig.author.githubUser.toLowerCase(),
+        authorizedAuthorEmail: nextConfig.author.email.toLowerCase(),
+        isGithubConfigured: true,
+        isEmailConfigured: true,
+        usedDevFallback: false
+      };
+    }
+
+    const status = computeSetupPublicStatus(process.env, __dirname, resolveGeminiAudioModel());
+    return res.json({
+      success: true,
+      config: nextConfig,
+      status
+    });
   });
 
   // Healthcheck endpoint

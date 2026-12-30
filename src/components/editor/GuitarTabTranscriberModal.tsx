@@ -1,13 +1,12 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
+  Activity,
   AlertCircle,
   Cloud,
   Cpu,
   FileAudio,
   Guitar,
   Music,
-  Pause,
-  Play,
   Scissors,
   SlidersHorizontal,
   Sparkles,
@@ -17,6 +16,7 @@ import {
 } from 'lucide-react';
 import { AccessibleModal } from '../modals/AccessibleModal';
 import { TabDiagramBlock } from '../TabDiagramBlock';
+import type { AudioTake } from '../../types/song';
 import {
   ParsedTabBlock,
   TabColumn,
@@ -29,9 +29,21 @@ import {
   GuitarTabTranscriptionResult,
   RhythmQuantizeGrid,
   estimateBpmFromAudioSamples,
+  normalizeExternalGuitarTabResponse,
   normalizeGeminiGuitarTabResponse,
-  transcribeAudioBufferToGuitarTab
+  transcribeAudioBufferToGuitarTab,
+  transcribeAudioBufferWithBasicPitch,
+  transcribeAudioBufferWithSwiftF0
 } from '../../lib/music/guitarTabTranscriber';
+import { isBasicPitchModelCached } from '../../lib/audio/basicPitch';
+import { isSwiftF0ModelCached } from '../../lib/audio/swiftF0';
+import {
+  type ExternalGuitarTranscriberStatus,
+  probeExternalGuitarTranscriberAvailability
+} from '../../lib/audio/externalGuitarTranscriber';
+import { buildGuitarTabDspHintsFromResult } from '../../lib/audio/guitarDspHints';
+import { loadCalibrationProfile } from '../../lib/audio/calibrationConfig';
+import { loadLocalStemBlob, type StoredStemEntry } from '../../lib/audio/stemStorage';
 import {
   decodeAudioFileToBuffer,
   extractAudioFragmentSamples,
@@ -42,12 +54,22 @@ import {
   SUPPORTED_AUDIO_SHORT_LABEL,
   isSupportedAudioFile
 } from '../../lib/audio/audioFormats';
-import { requestServerGuitarTabTranscription } from '../../lib/audio/serverAudioClient';
+import {
+  requestExternalGuitarTabTranscription,
+  requestServerGuitarTabTranscription
+} from '../../lib/audio/serverAudioClient';
 import { useAuth } from '../../context/AuthContext';
 import { TabOutputFormat } from './TabBuilderModal';
 import { TabRhythmControls, TIME_SIGNATURE_OPTIONS } from './TabRhythmControls';
 import { TabInsertionLocationPicker } from './TabInsertionLocationPicker';
 import { TabInsertionTarget } from '../../utils/tabInsertion';
+import {
+  MIN_FRAGMENT_DURATION_SEC,
+  clampFragmentRange,
+  formatTimecodeMs,
+  roundToMs
+} from '../../lib/audio/timecode';
+import { PreviewPlayMode, WaveformFragmentSelector } from './WaveformFragmentSelector';
 
 export interface GuitarTabTranscriberModalProps {
   isOpen: boolean;
@@ -61,6 +83,9 @@ export interface GuitarTabTranscriberModalProps {
   songAudioFile?: File | null;
   songAudioUrl?: string;
   songAudioLabel?: string;
+  availableTakes?: AudioTake[];
+  activeTakeId?: string | null;
+  onSelectTake?: (takeId: string) => void;
   initialLoopStart?: number | null;
   initialLoopEnd?: number | null;
   hasServerApiKey?: boolean | null;
@@ -70,12 +95,7 @@ export interface GuitarTabTranscriberModalProps {
   onOpenInBuilder?: (tab: ParsedTabBlock) => void;
 }
 
-function formatClockSeconds(sec: number): string {
-  const safe = Math.max(0, sec);
-  const mins = Math.floor(safe / 60);
-  const rem = Math.floor(safe % 60);
-  return `${mins}:${rem.toString().padStart(2, '0')}`;
-}
+// Timecode formatting now uses formatTimecodeMs (MM:SS:mmm) from ../../lib/audio/timecode
 
 export const GuitarTabTranscriberModal: React.FC<GuitarTabTranscriberModalProps> = ({
   isOpen,
@@ -89,6 +109,9 @@ export const GuitarTabTranscriberModal: React.FC<GuitarTabTranscriberModalProps>
   songAudioFile = null,
   songAudioUrl = '',
   songAudioLabel,
+  availableTakes = [],
+  activeTakeId = null,
+  onSelectTake,
   initialLoopStart = null,
   initialLoopEnd = null,
   hasServerApiKey = null,
@@ -102,32 +125,46 @@ export const GuitarTabTranscriberModal: React.FC<GuitarTabTranscriberModalProps>
   const stemInputRef = useRef<HTMLInputElement | null>(null);
   const previewCtxRef = useRef<AudioContext | null>(null);
   const previewSourceRef = useRef<AudioBufferSourceNode | null>(null);
+  const previewRafRef = useRef<number | null>(null);
+  const previewPlayMetaRef = useRef<{
+    ctxStartTime: number;
+    bufferOffsetSec: number;
+    bufferEndSec: number;
+  } | null>(null);
 
-  const hasSongAudio = Boolean(songAudioFile || songAudioUrl);
+  const hasSongAudio = Boolean(songAudioFile || songAudioUrl || availableTakes.length > 0);
   const hasCursorContext = typeof cursorOffset === 'number';
 
   const [audioOrigin, setAudioOrigin] = useState<'song' | 'upload'>(hasSongAudio ? 'song' : 'upload');
   const [uploadedStemFile, setUploadedStemFile] = useState<File | null>(null);
+  const [isolatedGuitarStem, setIsolatedGuitarStem] = useState<StoredStemEntry | null>(null);
+  const [useIsolatedGuitarStem, setUseIsolatedGuitarStem] = useState<boolean>(false);
   const [decodedBuffer, setDecodedBuffer] = useState<AudioBuffer | null>(null);
   const [decodingError, setDecodingError] = useState<string | null>(null);
   const [isDecoding, setIsDecoding] = useState<boolean>(false);
 
-  const [useFragmentRange, setUseFragmentRange] = useState<boolean>(
-    Boolean(initialLoopStart !== null && initialLoopEnd !== null && initialLoopEnd > initialLoopStart)
-  );
+  const [useFragmentRange, setUseFragmentRange] = useState<boolean>(true);
   const [startSec, setStartSec] = useState<number>(
-    initialLoopStart !== null ? Number(initialLoopStart.toFixed(1)) : 0
+    initialLoopStart !== null ? roundToMs(initialLoopStart) : 0
   );
   const [endSec, setEndSec] = useState<number>(
-    initialLoopEnd !== null ? Number(initialLoopEnd.toFixed(1)) : 12
+    initialLoopEnd !== null ? roundToMs(initialLoopEnd) : 0
+  );
+  const [cursorSec, setCursorSec] = useState<number>(
+    initialLoopStart !== null ? roundToMs(initialLoopStart) : 0
   );
 
   const [mode, setMode] = useState<GuitarTabTranscriptionMode>('solo');
   const [sourceKind, setSourceKind] = useState<GuitarTabAudioSourceKind>(
     hasSongAudio ? 'fragment' : 'stem'
   );
-  const [engine, setEngine] = useState<'local_dsp' | 'backend_gemini'>('local_dsp');
+  const [engine, setEngine] = useState<'local_dsp' | 'basic_pitch_onnx' | 'swiftf0_onnx' | 'backend_gemini' | 'external_fretnet'>('local_dsp');
+  const [basicPitchCached, setBasicPitchCached] = useState<boolean>(false);
+  const [swiftF0Cached, setSwiftF0Cached] = useState<boolean>(false);
+  const [externalStatus, setExternalStatus] = useState<ExternalGuitarTranscriberStatus | null>(null);
+  const [transcribeStatus, setTranscribeStatus] = useState<string>('');
   const [localConsent, setLocalConsent] = useState<boolean>(true);
+  const [sendDspHintsToGemini, setSendDspHintsToGemini] = useState<boolean>(true);
   const effectiveConsent = externalConsent !== undefined ? externalConsent : localConsent;
 
   const [customTitle, setCustomTitle] = useState<string>('Solo');
@@ -146,12 +183,16 @@ export const GuitarTabTranscriberModal: React.FC<GuitarTabTranscriberModalProps>
   const [isTranscribing, setIsTranscribing] = useState<boolean>(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [result, setResult] = useState<GuitarTabTranscriptionResult | null>(null);
-  const [isPreviewPlaying, setIsPreviewPlaying] = useState<boolean>(false);
+  const [playMode, setPlayMode] = useState<PreviewPlayMode>('none');
 
   // Sync defaults when modal opens
   useEffect(() => {
     if (!isOpen) return;
     setErrorMsg(null);
+    setTranscribeStatus('');
+    void isBasicPitchModelCached().then(setBasicPitchCached).catch(() => {});
+    void isSwiftF0ModelCached().then(setSwiftF0Cached).catch(() => {});
+    void probeExternalGuitarTranscriberAvailability().then(setExternalStatus).catch(() => {});
     setFragmentTempo(tempo || 96);
     setFragmentTimeSig(timeSignature || '4/4');
     setInsertionTarget((prev) => {
@@ -171,8 +212,11 @@ export const GuitarTabTranscriberModal: React.FC<GuitarTabTranscriberModalProps>
       initialLoopEnd > initialLoopStart
     ) {
       setUseFragmentRange(true);
-      setStartSec(Number(initialLoopStart.toFixed(1)));
-      setEndSec(Number(initialLoopEnd.toFixed(1)));
+      const s = roundToMs(initialLoopStart);
+      const e = roundToMs(initialLoopEnd);
+      setStartSec(s);
+      setEndSec(e);
+      setCursorSec(s);
     }
   }, [isOpen, hasSongAudio, hasCursorContext, tempo, timeSignature, initialLoopStart, initialLoopEnd, uploadedStemFile]);
 
@@ -186,8 +230,16 @@ export const GuitarTabTranscriberModal: React.FC<GuitarTabTranscriberModalProps>
   }, [mode]);
 
   const stopPreviewPlayback = () => {
+    if (previewRafRef.current !== null) {
+      cancelAnimationFrame(previewRafRef.current);
+      previewRafRef.current = null;
+    }
+    previewPlayMetaRef.current = null;
     try {
-      previewSourceRef.current?.stop();
+      if (previewSourceRef.current) {
+        previewSourceRef.current.onended = null;
+        previewSourceRef.current.stop();
+      }
     } catch {
       // ignore
     }
@@ -196,7 +248,7 @@ export const GuitarTabTranscriberModal: React.FC<GuitarTabTranscriberModalProps>
       void previewCtxRef.current.close().catch(() => {});
       previewCtxRef.current = null;
     }
-    setIsPreviewPlaying(false);
+    setPlayMode('none');
   };
 
   useEffect(() => {
@@ -206,13 +258,54 @@ export const GuitarTabTranscriberModal: React.FC<GuitarTabTranscriberModalProps>
     return () => stopPreviewPlayback();
   }, [isOpen]);
 
-  // Decode selected source file or URL into AudioBuffer
+  useEffect(() => {
+    if (!isOpen) return;
+    let cancelled = false;
+    const scope = activeTakeId || songAudioFile?.name || 'default';
+    void loadLocalStemBlob(scope, 'guitar').then((entry) => {
+      if (cancelled) return;
+      setIsolatedGuitarStem(entry);
+      if (!entry) setUseIsolatedGuitarStem(false);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, activeTakeId, songAudioFile?.name]);
+
+  // Decode selected source file, isolated guitar stem, or URL into AudioBuffer
   useEffect(() => {
     if (!isOpen) return;
     let cancelled = false;
 
     const loadAudio = async () => {
       setDecodingError(null);
+      if (audioOrigin === 'song' && useIsolatedGuitarStem && isolatedGuitarStem?.blob) {
+        setIsDecoding(true);
+        try {
+          const buf = await decodeAudioFileToBuffer(isolatedGuitarStem.blob);
+          if (cancelled) return;
+          setDecodedBuffer(buf);
+          const hasAb =
+            initialLoopStart !== null &&
+            initialLoopEnd !== null &&
+            initialLoopEnd > initialLoopStart;
+          const nextRange = hasAb
+            ? clampFragmentRange(initialLoopStart!, initialLoopEnd!, buf.duration, MIN_FRAGMENT_DURATION_SEC)
+            : { startSec: 0, endSec: roundToMs(buf.duration) };
+          setStartSec(nextRange.startSec);
+          setEndSec(nextRange.endSec);
+          setCursorSec(nextRange.startSec);
+          setUseFragmentRange(true);
+        } catch (err: any) {
+          if (!cancelled) {
+            setDecodingError(err?.message || 'No se pudo decodificar el stem de guitarra aislado.');
+          }
+        } finally {
+          if (!cancelled) setIsDecoding(false);
+        }
+        return;
+      }
+
       const targetFile = audioOrigin === 'upload' ? uploadedStemFile : songAudioFile;
 
       if (targetFile) {
@@ -221,17 +314,18 @@ export const GuitarTabTranscriberModal: React.FC<GuitarTabTranscriberModalProps>
           const buf = await decodeAudioFileToBuffer(targetFile);
           if (cancelled) return;
           setDecodedBuffer(buf);
-          setEndSec((prev) => {
-            if (
-              audioOrigin === 'song' &&
-              initialLoopStart !== null &&
-              initialLoopEnd !== null &&
-              initialLoopEnd > initialLoopStart
-            ) {
-              return Math.min(buf.duration, Number(initialLoopEnd.toFixed(1)));
-            }
-            return prev > 0 && prev <= buf.duration ? prev : Number(Math.min(buf.duration, 16).toFixed(1));
-          });
+          const hasAb =
+            audioOrigin === 'song' &&
+            initialLoopStart !== null &&
+            initialLoopEnd !== null &&
+            initialLoopEnd > initialLoopStart;
+          const nextRange = hasAb
+            ? clampFragmentRange(initialLoopStart!, initialLoopEnd!, buf.duration, MIN_FRAGMENT_DURATION_SEC)
+            : { startSec: 0, endSec: roundToMs(buf.duration) };
+          setStartSec(nextRange.startSec);
+          setEndSec(nextRange.endSec);
+          setCursorSec(nextRange.startSec);
+          setUseFragmentRange(true);
         } catch (err: any) {
           if (!cancelled) {
             setDecodedBuffer(null);
@@ -252,9 +346,17 @@ export const GuitarTabTranscriberModal: React.FC<GuitarTabTranscriberModalProps>
           const buf = await decodeAudioFileToBuffer(blob);
           if (cancelled) return;
           setDecodedBuffer(buf);
-          setEndSec((prev) =>
-            prev > 0 && prev <= buf.duration ? prev : Number(Math.min(buf.duration, 16).toFixed(1))
-          );
+          const hasAb =
+            initialLoopStart !== null &&
+            initialLoopEnd !== null &&
+            initialLoopEnd > initialLoopStart;
+          const nextRange = hasAb
+            ? clampFragmentRange(initialLoopStart!, initialLoopEnd!, buf.duration, MIN_FRAGMENT_DURATION_SEC)
+            : { startSec: 0, endSec: roundToMs(buf.duration) };
+          setStartSec(nextRange.startSec);
+          setEndSec(nextRange.endSec);
+          setCursorSec(nextRange.startSec);
+          setUseFragmentRange(true);
         } catch (err: any) {
           if (!cancelled) {
             setDecodedBuffer(null);
@@ -273,21 +375,21 @@ export const GuitarTabTranscriberModal: React.FC<GuitarTabTranscriberModalProps>
     return () => {
       cancelled = true;
     };
-  }, [isOpen, audioOrigin, uploadedStemFile, songAudioFile, songAudioUrl]);
+  }, [isOpen, audioOrigin, uploadedStemFile, songAudioFile, songAudioUrl, useIsolatedGuitarStem, isolatedGuitarStem]);
 
-  const totalDuration = decodedBuffer?.duration ?? 0;
-  const effectiveStart = useFragmentRange ? Math.max(0, Math.min(totalDuration || 999, startSec)) : 0;
-  const effectiveEnd = useFragmentRange
-    ? Math.max(effectiveStart + 0.5, Math.min(totalDuration || effectiveStart + 30, endSec))
-    : totalDuration;
+  const totalDuration = decodedBuffer ? roundToMs(decodedBuffer.duration) : 0;
+  const clampedRange = useMemo(
+    () =>
+      decodedBuffer
+        ? clampFragmentRange(startSec, endSec > 0 ? endSec : totalDuration, totalDuration, MIN_FRAGMENT_DURATION_SEC)
+        : { startSec: 0, endSec: 0 },
+    [decodedBuffer, startSec, endSec, totalDuration]
+  );
+  const effectiveStart = useFragmentRange ? clampedRange.startSec : 0;
+  const effectiveEnd = useFragmentRange ? clampedRange.endSec : totalDuration;
 
-  const handleTogglePreviewFragment = async () => {
-    if (isPreviewPlaying) {
-      stopPreviewPlayback();
-      return;
-    }
+  const startPlaybackRange = (mode: Exclude<PreviewPlayMode, 'none'>, offsetSec: number, endLimitSec: number) => {
     if (!decodedBuffer) return;
-
     try {
       const AudioCtx =
         window.AudioContext ||
@@ -300,16 +402,80 @@ export const GuitarTabTranscriberModal: React.FC<GuitarTabTranscriberModalProps>
       const src = ctx.createBufferSource();
       src.buffer = decodedBuffer;
       src.connect(ctx.destination);
-      const offset = Math.max(0, Math.min(decodedBuffer.duration - 0.1, effectiveStart));
-      const dur = Math.max(0.2, Math.min(decodedBuffer.duration - offset, effectiveEnd - offset));
-      src.onended = () => {
-        setIsPreviewPlaying(false);
+
+      const safeOffset = Math.max(0, Math.min(Math.max(0, decodedBuffer.duration - 0.05), offsetSec));
+      const safeEnd = Math.max(safeOffset + 0.05, Math.min(decodedBuffer.duration, endLimitSec));
+      const dur = safeEnd - safeOffset;
+
+      previewPlayMetaRef.current = {
+        ctxStartTime: ctx.currentTime,
+        bufferOffsetSec: safeOffset,
+        bufferEndSec: safeEnd
       };
+      setCursorSec(roundToMs(safeOffset));
+
+      src.onended = () => {
+        if (previewRafRef.current !== null) {
+          cancelAnimationFrame(previewRafRef.current);
+          previewRafRef.current = null;
+        }
+        previewPlayMetaRef.current = null;
+        setPlayMode('none');
+      };
+
       previewSourceRef.current = src;
-      src.start(0, offset, dur);
-      setIsPreviewPlaying(true);
+      src.start(0, safeOffset, dur);
+      setPlayMode(mode);
+
+      const tick = () => {
+        const meta = previewPlayMetaRef.current;
+        const activeCtx = previewCtxRef.current;
+        if (!meta || !activeCtx) return;
+        const pos = Math.min(
+          meta.bufferEndSec,
+          meta.bufferOffsetSec + Math.max(0, activeCtx.currentTime - meta.ctxStartTime)
+        );
+        setCursorSec(roundToMs(pos));
+        if (pos < meta.bufferEndSec) {
+          previewRafRef.current = requestAnimationFrame(tick);
+        }
+      };
+      previewRafRef.current = requestAnimationFrame(tick);
     } catch {
-      setIsPreviewPlaying(false);
+      setPlayMode('none');
+    }
+  };
+
+  const handlePlayFragment = () => {
+    if (playMode === 'fragment') {
+      stopPreviewPlayback();
+      return;
+    }
+    startPlaybackRange('fragment', effectiveStart, effectiveEnd);
+  };
+
+  const handlePlayFromCursor = () => {
+    if (playMode === 'cursor') {
+      stopPreviewPlayback();
+      return;
+    }
+    const startAt = cursorSec >= totalDuration - 0.05 ? 0 : cursorSec;
+    startPlaybackRange('cursor', startAt, totalDuration);
+  };
+
+  const handleRangeChange = (nextStart: number, nextEnd: number) => {
+    setStartSec(nextStart);
+    setEndSec(nextEnd);
+    setUseFragmentRange(true);
+    if (playMode === 'fragment') {
+      stopPreviewPlayback();
+    }
+  };
+
+  const handleCursorChange = (nextCursor: number) => {
+    setCursorSec(nextCursor);
+    if (playMode !== 'none') {
+      stopPreviewPlayback();
     }
   };
 
@@ -343,6 +509,7 @@ export const GuitarTabTranscriberModal: React.FC<GuitarTabTranscriberModalProps>
     }
 
     setErrorMsg(null);
+    setTranscribeStatus('');
     setIsTranscribing(true);
 
     try {
@@ -360,15 +527,173 @@ export const GuitarTabTranscriberModal: React.FC<GuitarTabTranscriberModalProps>
           keyHint: keySignature,
           title: safeTitle,
           startSec: effectiveStart,
-          endSec: effectiveEnd,
-          maxNotes: 48
+          endSec: effectiveEnd
         });
         applyTranscriptionResult(localRes);
         return;
       }
 
+      if (engine === 'basic_pitch_onnx') {
+        try {
+          const bpCal = loadCalibrationProfile().basicPitch;
+          const bpRes = await transcribeAudioBufferWithBasicPitch(decodedBuffer, {
+            mode,
+            sourceKind,
+            tuning,
+            tempo: fragmentTempo,
+            timeSignature: fragmentTimeSig,
+            rhythmQuantize,
+            explicitRhythmMeta,
+            keyHint: keySignature,
+            title: safeTitle,
+            startSec: effectiveStart,
+            endSec: effectiveEnd,
+            onsetThreshold:
+              mode === 'arpeggio' ? bpCal.arpeggioOnsetThreshold : bpCal.soloOnsetThreshold,
+            frameThreshold:
+              mode === 'arpeggio' ? bpCal.arpeggioFrameThreshold : bpCal.soloFrameThreshold,
+            minNoteLengthSec: bpCal.minNoteLengthSec,
+            onProgress: (evt) => setTranscribeStatus(evt.message)
+          });
+          setBasicPitchCached(true);
+          applyTranscriptionResult(bpRes);
+          return;
+        } catch (bpErr: any) {
+          const fallbackRes = transcribeAudioBufferToGuitarTab(decodedBuffer, {
+            mode,
+            sourceKind,
+            tuning,
+            tempo: fragmentTempo,
+            timeSignature: fragmentTimeSig,
+            rhythmQuantize,
+            explicitRhythmMeta,
+            keyHint: keySignature,
+            title: safeTitle,
+            startSec: effectiveStart,
+            endSec: effectiveEnd
+          });
+          fallbackRes.warnings.unshift(
+            `Basic Pitch ONNX no disponible (${bpErr?.message || 'error'}). Resultado generado con DSP Local.`
+          );
+          applyTranscriptionResult(fallbackRes);
+          return;
+        }
+      }
+
+      if (engine === 'swiftf0_onnx') {
+        try {
+          const sfCal = loadCalibrationProfile().swiftF0;
+          const sfRes = await transcribeAudioBufferWithSwiftF0(decodedBuffer, {
+            mode: 'solo',
+            sourceKind,
+            tuning,
+            tempo: fragmentTempo,
+            timeSignature: fragmentTimeSig,
+            rhythmQuantize,
+            explicitRhythmMeta,
+            keyHint: keySignature,
+            title: safeTitle,
+            startSec: effectiveStart,
+            endSec: effectiveEnd,
+            minConfidence: sfCal.minConfidence,
+            minNoteDurationSec: sfCal.minNoteDurationSec,
+            onProgress: (evt) => setTranscribeStatus(evt.message)
+          });
+          setSwiftF0Cached(true);
+          applyTranscriptionResult(sfRes);
+          return;
+        } catch (sfErr: any) {
+          const fallbackRes = transcribeAudioBufferToGuitarTab(decodedBuffer, {
+            mode: 'solo',
+            sourceKind,
+            tuning,
+            tempo: fragmentTempo,
+            timeSignature: fragmentTimeSig,
+            rhythmQuantize,
+            explicitRhythmMeta,
+            keyHint: keySignature,
+            title: safeTitle,
+            startSec: effectiveStart,
+            endSec: effectiveEnd
+          });
+          fallbackRes.warnings.unshift(
+            `SwiftF0 ONNX no disponible (${sfErr?.message || 'error'}). Resultado generado con DSP Local.`
+          );
+          applyTranscriptionResult(fallbackRes);
+          return;
+        }
+      }
+
+      if (engine === 'external_fretnet') {
+        if (!effectiveConsent) {
+          setErrorMsg('Autoriza el procesamiento en el servidor o usa un motor local (DSP / Basic Pitch / SwiftF0).');
+          return;
+        }
+        const slicedExt = sliceAudioBufferToWavFile(decodedBuffer, {
+          startSec: effectiveStart,
+          endSec: effectiveEnd,
+          targetSampleRate: 22050,
+          guitarBandFilter: sourceKind === 'fragment',
+          filename: `${safeTitle.toLowerCase().replace(/\s+/g, '-')}.wav`
+        });
+        setTranscribeStatus(
+          `Enviando audio al servicio externo (${externalStatus?.model === 'yourmt3' ? 'YourMT3+' : 'FretNet'})…`
+        );
+        const extRes = await requestExternalGuitarTabTranscription({
+          file: slicedExt.file,
+          mimeType: 'audio/wav',
+          mode,
+          sourceKind,
+          tuning,
+          tempo: fragmentTempo,
+          timeSignature: fragmentTimeSig,
+          keyHint: keySignature,
+          titleHint: safeTitle,
+          startSec: slicedExt.startSec,
+          endSec: slicedExt.endSec,
+          token
+        });
+        if (!extRes.ok || !extRes.data?.success) {
+          const fallbackMsg =
+            extRes.data?.error ||
+            (extRes.status === 501
+              ? 'Backend externo FretNet/YourMT3+ no configurado en el servidor.'
+              : 'No se pudo completar la transcripción externa.');
+          const fallbackRes = transcribeAudioBufferToGuitarTab(decodedBuffer, {
+            mode,
+            sourceKind,
+            tuning,
+            tempo: fragmentTempo,
+            timeSignature: fragmentTimeSig,
+            rhythmQuantize,
+            explicitRhythmMeta,
+            keyHint: keySignature,
+            title: safeTitle,
+            startSec: effectiveStart,
+            endSec: effectiveEnd
+          });
+          fallbackRes.warnings.unshift(`${fallbackMsg} Resultado generado automáticamente con DSP Local.`);
+          applyTranscriptionResult(fallbackRes);
+          return;
+        }
+        const normalized = normalizeExternalGuitarTabResponse(extRes.data, {
+          model: externalStatus?.model,
+          mode,
+          sourceKind,
+          tuning,
+          tempo: fragmentTempo,
+          timeSignature: fragmentTimeSig,
+          rhythmQuantize,
+          explicitRhythmMeta,
+          keyHint: keySignature,
+          titleHint: safeTitle
+        });
+        applyTranscriptionResult(normalized);
+        return;
+      }
+
       if (!effectiveConsent) {
-        setErrorMsg('Autoriza el procesamiento en el servidor o usa el motor DSP Local.');
+        setErrorMsg('Autoriza el procesamiento en el servidor o usa un motor local (DSP / Basic Pitch / SwiftF0).');
         return;
       }
 
@@ -379,6 +704,47 @@ export const GuitarTabTranscriberModal: React.FC<GuitarTabTranscriberModalProps>
         guitarBandFilter: sourceKind === 'fragment',
         filename: `${safeTitle.toLowerCase().replace(/\s+/g, '-')}.wav`
       });
+
+      let dspHints = null;
+      if (sendDspHintsToGemini) {
+        if (
+          result &&
+          (result.engine === 'swiftf0_onnx' ||
+            result.engine === 'basic_pitch_onnx' ||
+            result.engine === 'local_dsp') &&
+          (mode === 'auto' || result.mode === mode)
+        ) {
+          dspHints = buildGuitarTabDspHintsFromResult(result);
+          setTranscribeStatus(`Enviando audio y pistas previas (${result.engine}) a Gemini…`);
+        } else {
+          setTranscribeStatus('Preparando pistas acústicas previas (DSP local)…');
+          try {
+            const preRes = transcribeAudioBufferToGuitarTab(decodedBuffer, {
+              mode,
+              sourceKind,
+              tuning,
+              tempo: fragmentTempo,
+              timeSignature: fragmentTimeSig,
+              rhythmQuantize,
+              explicitRhythmMeta,
+              keyHint: keySignature,
+              title: safeTitle,
+              startSec: effectiveStart,
+              endSec: effectiveEnd
+            });
+            dspHints = buildGuitarTabDspHintsFromResult(preRes);
+          } catch {
+            dspHints = null;
+          }
+          setTranscribeStatus(
+            dspHints
+              ? `Enviando audio y ${dspHints.steps.length} pistas previas a Gemini…`
+              : 'Enviando audio a Gemini…'
+          );
+        }
+      } else {
+        setTranscribeStatus('Enviando audio a Gemini…');
+      }
 
       const response = await requestServerGuitarTabTranscription({
         file: sliced.file,
@@ -392,6 +758,7 @@ export const GuitarTabTranscriberModal: React.FC<GuitarTabTranscriberModalProps>
         titleHint: safeTitle,
         startSec: sliced.startSec,
         endSec: sliced.endSec,
+        dspHints,
         token
       });
 
@@ -413,8 +780,7 @@ export const GuitarTabTranscriberModal: React.FC<GuitarTabTranscriberModalProps>
             keyHint: keySignature,
             title: safeTitle,
             startSec: effectiveStart,
-            endSec: effectiveEnd,
-            maxNotes: 48
+            endSec: effectiveEnd
           });
           fallbackRes.warnings.unshift(`${serverErr} Resultado generado automáticamente con DSP Local.`);
           applyTranscriptionResult(fallbackRes);
@@ -491,7 +857,7 @@ export const GuitarTabTranscriberModal: React.FC<GuitarTabTranscriberModalProps>
       titleId={titleId}
       zIndexClass="z-50"
       backdropClassName="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/70 backdrop-blur-sm animate-fadeIn"
-      panelClassName="w-full max-w-4xl max-h-[92vh] flex flex-col rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-strong)] shadow-2xl overflow-hidden text-[var(--text-primary)]"
+      panelClassName="w-full max-w-5xl max-h-[92vh] flex flex-col rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-strong)] shadow-2xl overflow-hidden text-[var(--text-primary)]"
     >
       {/* Header */}
       <div className="px-5 py-3.5 border-b border-[var(--border-subtle)] bg-[var(--bg-surface-subtle)] flex items-center justify-between gap-3">
@@ -529,7 +895,7 @@ export const GuitarTabTranscriberModal: React.FC<GuitarTabTranscriberModalProps>
               </span>
               {totalDuration > 0 && (
                 <span className="text-[11px] font-mono text-[var(--text-muted)] tabular-nums">
-                  Duración: {formatClockSeconds(totalDuration)}
+                  {formatTimecodeMs(totalDuration)}
                 </span>
               )}
             </div>
@@ -561,12 +927,63 @@ export const GuitarTabTranscriberModal: React.FC<GuitarTabTranscriberModalProps>
             </div>
 
             {audioOrigin === 'song' ? (
-              <div className="p-2.5 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-xs flex items-center justify-between gap-2">
-                <span className="truncate font-mono text-[11px] text-[var(--text-primary)]">
-                  {songAudioLabel || songAudioFile?.name || 'Maqueta activa de la canción'}
-                </span>
-                {isDecoding && (
-                  <span className="text-[11px] text-[var(--accent-primary)] shrink-0">Decodificando...</span>
+              <div className="space-y-1.5">
+                {availableTakes.length > 1 && onSelectTake ? (
+                  <div className="flex items-center gap-2">
+                    <select
+                      value={activeTakeId || availableTakes[0]?.id || ''}
+                      onChange={(e) => onSelectTake(e.target.value)}
+                      aria-label="Seleccionar toma existente de la canción"
+                      className="flex-1 min-w-0 px-2.5 py-2 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-xs font-medium text-[var(--text-primary)] cursor-pointer focus:outline-none focus:border-[var(--accent-primary)]"
+                    >
+                      {availableTakes.map((take) => (
+                        <option key={take.id} value={take.id}>
+                          {take.label}
+                          {take.category ? ` (${take.category})` : ''}
+                          {!take.driveFileId && take.localBlobKey ? ' · Local' : take.driveFileId ? ' · Drive' : ''}
+                        </option>
+                      ))}
+                    </select>
+                    {isDecoding && (
+                      <span className="text-[11px] text-[var(--accent-primary)] shrink-0">Decodificando...</span>
+                    )}
+                  </div>
+                ) : (
+                  <div className="p-2.5 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-xs flex items-center justify-between gap-2">
+                    <span className="truncate font-mono text-[11px] text-[var(--text-primary)]">
+                      {songAudioLabel || songAudioFile?.name || 'Maqueta activa de la canción'}
+                    </span>
+                    {isDecoding && (
+                      <span className="text-[11px] text-[var(--accent-primary)] shrink-0">Decodificando...</span>
+                    )}
+                  </div>
+                )}
+                {isolatedGuitarStem && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const next = !useIsolatedGuitarStem;
+                      setUseIsolatedGuitarStem(next);
+                      setSourceKind(next ? 'stem' : 'fragment');
+                    }}
+                    className={`w-full px-2.5 py-1.5 rounded-lg border text-[11px] font-semibold flex items-center justify-between gap-2 cursor-pointer transition-colors ${
+                      useIsolatedGuitarStem
+                        ? 'bg-emerald-500/15 border-emerald-500/50 text-emerald-700 dark:text-emerald-300'
+                        : 'bg-[var(--bg-surface)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:border-emerald-500/40'
+                    }`}
+                  >
+                    <span className="inline-flex items-center gap-1.5 truncate">
+                      <Guitar className="w-3.5 h-3.5 shrink-0" />
+                      <span className="truncate">
+                        {useIsolatedGuitarStem
+                          ? 'Usando stem de guitarra aislado (HTDemucs 6s)'
+                          : 'Usar stem de guitarra aislado disponible'}
+                      </span>
+                    </span>
+                    <span className="text-[10px] font-mono shrink-0">
+                      {useIsolatedGuitarStem ? 'Activo' : 'Activar'}
+                    </span>
+                  </button>
                 )}
               </div>
             ) : (
@@ -602,79 +1019,12 @@ export const GuitarTabTranscriberModal: React.FC<GuitarTabTranscriberModalProps>
               </div>
             )}
 
-            {/* Fragment Range Controls */}
             {decodedBuffer && (
-              <div className="pt-1 border-t border-[var(--border-subtle)] space-y-2">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <label className="inline-flex items-center gap-1.5 text-xs font-medium cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={useFragmentRange}
-                      onChange={(e) => setUseFragmentRange(e.target.checked)}
-                      className="accent-[var(--accent-primary)]"
-                    />
-                    <Scissors className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
-                    <span>Recortar fragmento específico</span>
-                  </label>
-
-                  <div className="flex items-center gap-1.5">
-                    {initialLoopStart !== null && initialLoopEnd !== null && initialLoopEnd > initialLoopStart && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setUseFragmentRange(true);
-                          setStartSec(Number(initialLoopStart.toFixed(1)));
-                          setEndSec(Number(initialLoopEnd.toFixed(1)));
-                        }}
-                        className="px-2 py-0.5 rounded bg-[var(--accent-subtle)] border border-[var(--accent-border)] text-[var(--accent-primary)] text-[10px] font-semibold cursor-pointer"
-                      >
-                        Usar bucle A-B ({formatClockSeconds(initialLoopStart)}–{formatClockSeconds(initialLoopEnd)})
-                      </button>
-                    )}
-
-                    <button
-                      type="button"
-                      onClick={() => void handleTogglePreviewFragment()}
-                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[var(--bg-surface)] border border-[var(--border-subtle)] hover:border-[var(--accent-primary)] text-[11px] font-medium cursor-pointer"
-                    >
-                      {isPreviewPlaying ? <Pause className="w-3 h-3" /> : <Play className="w-3 h-3" />}
-                      <span>{isPreviewPlaying ? 'Detener' : 'Oír corte'}</span>
-                    </button>
-                  </div>
-                </div>
-
-                {useFragmentRange && (
-                  <div className="grid grid-cols-2 gap-2 text-xs">
-                    <label className="space-y-0.5">
-                      <span className="text-[10px] text-[var(--text-muted)] block">
-                        Inicio (seg · {formatClockSeconds(startSec)})
-                      </span>
-                      <input
-                        type="number"
-                        min={0}
-                        max={Math.max(0, totalDuration - 0.5)}
-                        step={0.5}
-                        value={startSec}
-                        onChange={(e) => setStartSec(Math.max(0, parseFloat(e.target.value) || 0))}
-                        className="w-full px-2 py-1 rounded bg-[var(--bg-surface)] border border-[var(--border-subtle)] font-mono text-xs tabular-nums"
-                      />
-                    </label>
-                    <label className="space-y-0.5">
-                      <span className="text-[10px] text-[var(--text-muted)] block">
-                        Fin (seg · {formatClockSeconds(endSec)})
-                      </span>
-                      <input
-                        type="number"
-                        min={Math.min(totalDuration, startSec + 0.5)}
-                        max={totalDuration || 600}
-                        step={0.5}
-                        value={endSec}
-                        onChange={(e) => setEndSec(Math.max(startSec + 0.5, parseFloat(e.target.value) || 0))}
-                        className="w-full px-2 py-1 rounded bg-[var(--bg-surface)] border border-[var(--border-subtle)] font-mono text-xs tabular-nums"
-                      />
-                    </label>
-                  </div>
-                )}
+              <div className="pt-2 border-t border-[var(--border-subtle)] flex items-center justify-between gap-2 text-[11px] text-[var(--text-muted)]">
+                <span>Audio listo para seleccionar fragmento</span>
+                <span className="font-mono tabular-nums text-[var(--text-primary)]">
+                  {formatTimecodeMs(effectiveStart)} – {formatTimecodeMs(effectiveEnd)}
+                </span>
               </div>
             )}
 
@@ -748,7 +1098,7 @@ export const GuitarTabTranscriberModal: React.FC<GuitarTabTranscriberModalProps>
             </div>
 
             {/* Engine Selection */}
-            <div className="grid grid-cols-2 gap-1.5">
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-1.5">
               <button
                 type="button"
                 onClick={() => setEngine('local_dsp')}
@@ -758,12 +1108,53 @@ export const GuitarTabTranscriberModal: React.FC<GuitarTabTranscriberModalProps>
                     : 'bg-[var(--bg-surface)]/40 border-[var(--border-subtle)] text-[var(--text-secondary)]'
                 }`}
               >
-                <div className="flex items-center gap-1.5 text-xs">
-                  <Cpu className="w-3.5 h-3.5 text-emerald-500" />
-                  <span>DSP Local</span>
+                <div className="flex items-center gap-1 text-[11px]">
+                  <Cpu className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                  <span className="truncate">DSP Local</span>
                 </div>
-                <div className="text-[10px] text-[var(--text-muted)] font-normal mt-0.5">
-                  Instantáneo · Offline · Sin API
+                <div className="text-[10px] text-[var(--text-muted)] font-normal mt-0.5 leading-tight">
+                  Instantáneo · Offline
+                </div>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setEngine('basic_pitch_onnx')}
+                className={`p-2 rounded-lg border text-left cursor-pointer transition-colors ${
+                  engine === 'basic_pitch_onnx'
+                    ? 'bg-[var(--bg-surface)] border-sky-500/60 text-[var(--text-primary)] font-bold'
+                    : 'bg-[var(--bg-surface)]/40 border-[var(--border-subtle)] text-[var(--text-secondary)]'
+                }`}
+                title="Red neuronal polifónica Spotify Basic Pitch (~230 KB, WASM local, sin API)"
+              >
+                <div className="flex items-center gap-1 text-[11px]">
+                  <Sparkles className="w-3.5 h-3.5 text-sky-500 shrink-0" />
+                  <span className="truncate">Basic Pitch</span>
+                </div>
+                <div className="text-[10px] text-[var(--text-muted)] font-normal mt-0.5 leading-tight">
+                  {basicPitchCached ? 'En caché · 6 voces' : '~230 KB · Arpegios'}
+                </div>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setEngine('swiftf0_onnx');
+                  setMode('solo');
+                }}
+                className={`p-2 rounded-lg border text-left cursor-pointer transition-colors ${
+                  engine === 'swiftf0_onnx'
+                    ? 'bg-[var(--bg-surface)] border-violet-500/60 text-[var(--text-primary)] font-bold'
+                    : 'bg-[var(--bg-surface)]/40 border-[var(--border-subtle)] text-[var(--text-secondary)]'
+                }`}
+                title="Curva continua f0(t) SwiftF0 (~400 KB, WASM local) para bends, slides, ligados y vibrato en solos"
+              >
+                <div className="flex items-center gap-1 text-[11px]">
+                  <Activity className="w-3.5 h-3.5 text-violet-500 shrink-0" />
+                  <span className="truncate">SwiftF0</span>
+                </div>
+                <div className="text-[10px] text-[var(--text-muted)] font-normal mt-0.5 leading-tight">
+                  {swiftF0Cached ? 'En caché · Solos' : '~400 KB · Bends/Vib.'}
                 </div>
               </button>
 
@@ -776,15 +1167,54 @@ export const GuitarTabTranscriberModal: React.FC<GuitarTabTranscriberModalProps>
                     : 'bg-[var(--bg-surface)]/40 border-[var(--border-subtle)] text-[var(--text-secondary)]'
                 }`}
               >
-                <div className="flex items-center gap-1.5 text-xs">
-                  <Cloud className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
-                  <span>Gemini AI</span>
+                <div className="flex items-center gap-1 text-[11px]">
+                  <Cloud className="w-3.5 h-3.5 text-[var(--accent-primary)] shrink-0" />
+                  <span className="truncate">Gemini AI</span>
                 </div>
-                <div className="text-[10px] text-[var(--text-muted)] font-normal mt-0.5">
-                  {hasServerApiKey === false ? 'Clave no detectada en servidor' : 'Polifonía y fraseo avanzado'}
+                <div className="text-[10px] text-[var(--text-muted)] font-normal mt-0.5 leading-tight">
+                  {hasServerApiKey === false ? 'Sin clave servidor' : 'Nube · Fraseo'}
+                </div>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setEngine('external_fretnet')}
+                className={`p-2 rounded-lg border text-left cursor-pointer transition-colors ${
+                  engine === 'external_fretnet'
+                    ? 'bg-[var(--bg-surface)] border-amber-500/60 text-[var(--text-primary)] font-bold'
+                    : 'bg-[var(--bg-surface)]/40 border-[var(--border-subtle)] text-[var(--text-secondary)]'
+                }`}
+                title="Conector opcional a un microservicio externo FretNet o YourMT3+ configurado con GUITAR_TRANSCRIBER_URL"
+              >
+                <div className="flex items-center gap-1 text-[11px]">
+                  <Guitar className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                  <span className="truncate">
+                    {externalStatus?.model === 'yourmt3' ? 'YourMT3+' : 'FretNet'}
+                  </span>
+                </div>
+                <div className="text-[10px] text-[var(--text-muted)] font-normal mt-0.5 leading-tight">
+                  {externalStatus?.configured ? 'Remoto listo' : 'Opcional · URL'}
                 </div>
               </button>
             </div>
+
+            {engine === 'backend_gemini' && (
+              <label className="flex items-start gap-2 px-2.5 py-2 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[11px] text-[var(--text-secondary)] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={sendDspHintsToGemini}
+                  onChange={(e) => setSendDspHintsToGemini(e.target.checked)}
+                  className="mt-0.5"
+                />
+                <span>
+                  Enviar pistas previas locales (<span className="font-mono">dspHints</span>) para que Gemini refine digitación, ritmo y técnicas
+                  {result &&
+                  (result.engine === 'swiftf0_onnx' || result.engine === 'basic_pitch_onnx')
+                    ? ` (reutilizará ${result.engine === 'swiftf0_onnx' ? 'SwiftF0' : 'Basic Pitch'}).`
+                    : ' (preanálisis rápido DSP local).'}
+                </span>
+              </label>
+            )}
 
             {/* Tempo, Compás & Quantize before transcription */}
             <div className="grid grid-cols-3 gap-1.5 items-center pt-1 border-t border-[var(--border-subtle)]">
@@ -857,7 +1287,7 @@ export const GuitarTabTranscriberModal: React.FC<GuitarTabTranscriberModalProps>
               {isTranscribing ? (
                 <>
                   <div className="w-3.5 h-3.5 border-2 border-[var(--accent-text)] border-t-transparent rounded-full animate-spin" />
-                  <span>Transcribiendo notas y trastes…</span>
+                  <span>{transcribeStatus || 'Transcribiendo notas y trastes…'}</span>
                 </>
               ) : (
                 <>
@@ -868,6 +1298,60 @@ export const GuitarTabTranscriberModal: React.FC<GuitarTabTranscriberModalProps>
             </button>
           </div>
         </div>
+
+        {/* Full-Width Precision Fragment Selection Panel (MM:SS:mmm + Waveform) */}
+        {decodedBuffer && (
+          <div className="p-3.5 sm:p-4 rounded-xl bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)] space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Scissors className="w-3.5 h-3.5 text-[var(--accent-primary)] shrink-0" />
+                <span className="text-xs font-bold text-[var(--text-primary)]">
+                  Selección de fragmento a transcribir
+                </span>
+              </div>
+
+              <label className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[var(--text-secondary)] cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={useFragmentRange}
+                  onChange={(e) => setUseFragmentRange(e.target.checked)}
+                  className="accent-[var(--accent-primary)]"
+                />
+                <span>Aplicar recorte seleccionado</span>
+              </label>
+            </div>
+
+            {useFragmentRange ? (
+              <WaveformFragmentSelector
+                audioBuffer={decodedBuffer}
+                startSec={clampedRange.startSec}
+                endSec={clampedRange.endSec}
+                cursorSec={cursorSec}
+                playMode={playMode}
+                onChangeRange={handleRangeChange}
+                onChangeCursor={handleCursorChange}
+                onPlayFragment={handlePlayFragment}
+                onPlayFromCursor={handlePlayFromCursor}
+                onStopPlayback={stopPreviewPlayback}
+                initialLoopStart={initialLoopStart}
+                initialLoopEnd={initialLoopEnd}
+              />
+            ) : (
+              <div className="flex flex-wrap items-center justify-between gap-2 py-1 text-xs text-[var(--text-muted)]">
+                <span>
+                  Se transcribirá la pista completa ({formatTimecodeMs(0)} – {formatTimecodeMs(totalDuration)}).
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setUseFragmentRange(true)}
+                  className="px-2.5 py-1 rounded-md bg-[var(--bg-surface)] border border-[var(--border-subtle)] hover:border-[var(--accent-primary)] text-[11px] font-semibold text-[var(--accent-primary)] cursor-pointer"
+                >
+                  Abrir forma de onda
+                </button>
+              </div>
+            )}
+          </div>
+        )}
 
         {errorMsg && (
           <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-600 dark:text-rose-400 text-xs flex items-center gap-2">
@@ -945,7 +1429,6 @@ export const GuitarTabTranscriberModal: React.FC<GuitarTabTranscriberModalProps>
                   tab={editedTabBlock}
                   tempo={fragmentTempo}
                   timeSignature={fragmentTimeSig}
-                  maxWidth={780}
                 />
 
                 <TabRhythmControls
@@ -970,7 +1453,7 @@ export const GuitarTabTranscriberModal: React.FC<GuitarTabTranscriberModalProps>
                   canDetectTempoFromAudio={Boolean(decodedBuffer)}
                   hasFragmentAudio={Boolean(decodedBuffer)}
                   onStartFragmentAudio={() => {
-                    if (!isPreviewPlaying) void handleTogglePreviewFragment();
+                    if (playMode !== 'fragment') handlePlayFragment();
                   }}
                   onStopFragmentAudio={stopPreviewPlayback}
                 />
@@ -998,7 +1481,18 @@ export const GuitarTabTranscriberModal: React.FC<GuitarTabTranscriberModalProps>
                   <div className="flex items-center justify-between text-[11px] text-[var(--text-muted)]">
                     <span>{result.notesSummary}</span>
                     <span className="font-mono">
-                      {fragmentTempo} BPM · {fragmentTimeSig} · {result.engine === 'gemini_ai' ? 'Gemini AI' : 'DSP Local'}
+                      {fragmentTempo} BPM · {fragmentTimeSig} ·{' '}
+                      {result.engine === 'gemini_ai'
+                        ? 'Gemini AI'
+                        : result.engine === 'basic_pitch_onnx'
+                        ? 'Basic Pitch ONNX'
+                        : result.engine === 'swiftf0_onnx'
+                        ? 'SwiftF0 ONNX'
+                        : result.engine === 'external_fretnet'
+                        ? externalStatus?.model === 'yourmt3'
+                          ? 'YourMT3+'
+                          : 'FretNet'
+                        : 'DSP Local'}
                     </span>
                   </div>
                   <pre className="p-2.5 rounded-lg bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)] font-mono text-[11px] text-[var(--text-primary)] overflow-x-auto whitespace-pre-wrap">

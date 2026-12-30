@@ -1,4 +1,4 @@
-import React, { useEffect, useCallback } from 'react';
+import { useEffect, useCallback, useState } from 'react';
 import { Song, SavedAudioAnalysis } from './types/song';
 import { ChordSegment } from './lib/audio/chords';
 import { Album, AlbumCoverCommitPayload } from './types/album';
@@ -6,6 +6,7 @@ import { StorageService } from './services/storageService';
 import { PushResult } from './services/githubSyncService';
 import { SONGWRITING_TEMPLATES } from './utils/songwriterHelper';
 import { buildUniqueSlugForSong, findDuplicateSongByTitle } from './utils/songSlug';
+import { fetchSetupPublicStatus, hasLocalStaticConfiguredUser } from './services/setupService';
 
 // Contexts
 import { ThemeProvider, useTheme } from './context/ThemeContext';
@@ -39,6 +40,25 @@ function CancioneroApp() {
 
   // Modals management
   const modals = useAppModals();
+
+  // Only reveal the footer setup link to unauthenticated visitors on true first-run (no user configured)
+  const [isFirstRunUnconfigured, setIsFirstRunUnconfigured] = useState(false);
+  useEffect(() => {
+    let active = true;
+    const probe = async () => {
+      const status = await fetchSetupPublicStatus();
+      if (!active) return;
+      if (status) {
+        setIsFirstRunUnconfigured(!status.hasConfiguredUser);
+      } else {
+        setIsFirstRunUnconfigured(!hasLocalStaticConfiguredUser());
+      }
+    };
+    void probe();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // Songs data management
   const songsManager = useSongsManager({
@@ -107,6 +127,9 @@ function CancioneroApp() {
       return;
     } else if (currentRoute.name === 'author-guide') {
       document.title = `Guía de Codificación del Autor - Cancionero de versos perdidos`;
+      return;
+    } else if (currentRoute.name === 'setup-wizard') {
+      document.title = `Asistente de Configuración - Cancionero de versos perdidos`;
       return;
     }
     document.title = `Cancionero de versos perdidos`;
@@ -494,6 +517,8 @@ function CancioneroApp() {
         onOpenScaleDictionary={() => navigate({ name: 'scale-dictionary' })}
         onOpenDocs={() => navigate({ name: 'docs' })}
         onOpenAuthorGuide={() => navigate({ name: 'author-guide' })}
+        onOpenSetupWizard={() => navigate({ name: 'setup-wizard' })}
+        showSetupLinkPublic={isFirstRunUnconfigured}
       >
         <AppRouter
           currentRoute={currentRoute}
@@ -558,6 +583,7 @@ function CancioneroApp() {
       <AppModals
         isAuthModalOpen={modals.isAuthModalOpen}
         onCloseAuthModal={modals.closeAuthModal}
+        onOpenSetupWizard={() => navigate({ name: 'setup-wizard' })}
         isHistoryModalOpen={modals.isHistoryModalOpen}
         historySong={modals.historySong}
         onCloseHistoryModal={modals.closeHistory}

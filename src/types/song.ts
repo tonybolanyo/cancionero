@@ -50,7 +50,7 @@ export interface SavedAudioAnalysis {
   analyzedAt: string;
   schemaVersion?: number;
   pipelineTag?: string;
-  source?: 'gemini_ai' | 'client_dsp' | 'essentia_wasm';
+  source?: 'gemini_ai' | 'client_dsp' | 'essentia_wasm' | 'hybrid_ai_dsp';
   tempo?: number;
   tempoConfidence?: number;
   tempoOffset?: number;
@@ -69,6 +69,10 @@ export interface SavedAudioAnalysis {
   beats?: number[];
   downbeats?: number[];
   beatSaliences?: number[];
+  tempoCurve?: Array<{ time: number; endTime?: number; bpm: number; label?: string }>;
+  tempoDriftBpm?: number;
+  isRubato?: boolean;
+  beatElasticity?: 'strict' | 'balanced' | 'rubato';
   durationSeconds?: number;
   chordProgression?: string;
   chords?: SavedChordSegment[];
@@ -81,6 +85,7 @@ export interface TakeSyncEntry {
   audioAnalysis?: SavedAudioAnalysis;
   offsetMs?: number;
   leadingSilenceSec?: number;
+  capoFret?: number;
 }
 
 export type AudioTakeCategory =
@@ -119,6 +124,7 @@ export interface Song {
   tempo?: number; // BPM
   timeSignature?: string; // '4/4', '3/4', '6/8'
   tuning?: string; // 'Standard EADGBE', 'Drop D', 'DADGAD', etc.
+  capoFret?: number; // Default capo fret (0..9) persisted in frontmatter
   duration?: string; // '3:45'
   spotifyDuration?: string; // Duración obtenida desde Spotify
   soundcloudDuration?: string; // Duración obtenida desde SoundCloud
@@ -142,8 +148,10 @@ export interface Song {
   lyrics: string; // Markdown formatted lyrics with [Chords] and section headers
   lrc?: string; // Optional synchronized lyrics in LRC format
   audioAnalysis?: SavedAudioAnalysis; // Persistent audio analysis results
-  hasAudioAnalysis?: boolean; // Lightweight marker emitted in catalog.public.json when analysis/<id>.json exists
+  hasAudioAnalysis?: boolean; // Lightweight marker emitted when analysis/<id>.json exists
   referenceA4Hz?: number; // Cached A4 reference Hz for tuner without downloading full audioAnalysis
+  analysisUpdatedAt?: string; // Lightweight timestamp summary from audioAnalysis.analyzedAt
+  analysisSource?: string; // Lightweight source summary from audioAnalysis.source
   chordVoicings?: Record<string, {
     frets: number[];
     baseFret: number;

@@ -177,6 +177,14 @@ export function shiftSyncedLinesByOffset(
   const deltaSec = deltaOffsetMs / 1000;
   return lines.map((line) => ({
     ...line,
-    time: Number(Math.max(0, line.time + deltaSec).toFixed(2))
+    time: Number(Math.max(0, line.time + deltaSec).toFixed(2)),
+    ...(line.tokens && line.tokens.length > 0
+      ? {
+          tokens: line.tokens.map((tok) => ({
+            ...tok,
+            time: Number(Math.max(0, tok.time + deltaSec).toFixed(2))
+          }))
+        }
+      : {})
   }));
 }

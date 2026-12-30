@@ -41,6 +41,8 @@ export interface AppLayoutProps {
   onOpenScaleDictionary?: () => void;
   onOpenDocs?: () => void;
   onOpenAuthorGuide?: () => void;
+  onOpenSetupWizard?: () => void;
+  showSetupLinkPublic?: boolean;
 }
 
 const EMPTY_QUEUE: PendingPushQueueSummary = {
@@ -73,7 +75,9 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
   onOpenChordDictionary,
   onOpenScaleDictionary,
   onOpenDocs,
-  onOpenAuthorGuide
+  onOpenAuthorGuide,
+  onOpenSetupWizard,
+  showSetupLinkPublic
 }) => {
   const { isOnline, isOfflineReady, reconnectedRecently, dismissReconnected } = useOnlineStatus();
   const [hasAppUpdate, setHasAppUpdate] = useState<boolean>(() => hasPendingAppUpdate());
@@ -164,6 +168,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
         onOpenChordDictionary={onOpenChordDictionary}
         onOpenScaleDictionary={onOpenScaleDictionary}
         onOpenAuthorGuide={onOpenAuthorGuide}
+        onOpenSetupWizard={onOpenSetupWizard}
       />
 
       {/* Non-disruptive PWA Update Available Banner */}
@@ -228,6 +233,8 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
         onSongbookClick={onOpenSongbook}
         onDocsClick={onOpenDocs}
         onAuthorGuideClick={onOpenAuthorGuide}
+        onSetupWizardClick={onOpenSetupWizard}
+        showSetupLinkPublic={showSetupLinkPublic}
       />
 
       {/* Compact One-Handed Mobile Bottom Navigation */}

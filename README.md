@@ -85,6 +85,80 @@ El servidor estará en `http://localhost:3000`.
 
 ---
 
+## 🎸 Servicios Externos Opcionales de Transcripción (FretNet / YourMT3+)
+
+El transcriptor de solos y arpegios funciona en local sin configuración adicional (DSP local, Basic Pitch ONNX, SwiftF0 ONNX y Gemini opcional). Si además quieres acoplar un microservicio dedicado de transcripción polifónica en tu **red local** o en un **servidor/cloud externo**, el proxy del backend soporta los siguientes proyectos:
+
+* **FretNet** *(cuerda y traste nativos — 0 = `e` aguda .. 5 = `E` grave)*: [cwitkowitz/guitar-transcription-continuous](https://github.com/cwitkowitz/guitar-transcription-continuous)
+* **YourMT3+** *(transcripción multitarea/polifónica MIDI)*: [mimbres/YourMT3](https://github.com/mimbres/YourMT3) · checkpoints en [Hugging Face (`mimbres/YourMT3`)](https://huggingface.co/mimbres/YourMT3)
+
+### 📖 Guías de Transcripción
+
+Para desplegar un servicio de transcripción, consulta la documentación detallada:
+
+* **[Comparativa de Servicios](docs/deployment/TRANSCRIPTION_SERVICES_GUIDE.md)** - FretNet vs YourMT3+, ventajas y desventajas
+* **[Opciones Gratuitas](docs/deployment/TRANSCRIPTION_PRICING.md)** - Análisis de costos y serv. free tier
+* **[Red Local (LAN)](docs/deployment/TRANSCRIPTION_LOCAL_LAN.md)** - Levanta el servicio en tu red local
+* **[Despliegue en Cloudflare Workers](docs/deployment/TRANSCRIPTION_CLOUDFLARE.md)** - Integración serverless
+* **[Docker Container](docs/deployment/TRANSCRIPTION_DOCKER.md)** - Containerización con Docker Compose
+* **[FretNet Específico](docs/deployment/TRANSCRIPTION_FRETNET.md)** - Configuración completa de FretNet
+* **[YourMT3+ Específico](docs/deployment/TRANSCRIPTION_YOURMT3.md)** - Configuración completa de YourMT3+
+
+### Variables de Entorno en el Servidor
+
+Puedes preparar la URL y el modelo desde el **Asistente de Setup → FretNet / MT3** y añadir el token únicamente en el `.env` del servidor (nunca en el navegador ni en Git):
+
+```env
+# Ejemplo en red local (LAN)
+GUITAR_TRANSCRIBER_URL="http://192.168.1.50:8000"
+# O en servidor / cloud externo con HTTPS
+# GUITAR_TRANSCRIBER_URL="https://tu-transcriptor.ejemplo.com"
+
+GUITAR_TRANSCRIBER_MODEL="fretnet"   # fretnet | yourmt3 | generic
+GUITAR_TRANSCRIBER_TOKEN=""          # Opcional: token Bearer enviado en Authorization
+```
+
+### Configuración Según Tu Escenario
+
+**Red local (LAN)**: Levanta el servicio escuchando en `0.0.0.0:<puerto>` en una máquina con GPU/CPU dedicada. Consulta [Red Local (LAN)](docs/deployment/TRANSCRIPTION_LOCAL_LAN.md) para instrucciones completas.
+
+**Servidor / cloud externo**: Despliega con **HTTPS** y configura `GUITAR_TRANSCRIBER_TOKEN`. Consulta:
+  - [Cloudflare Workers](docs/deployment/TRANSCRIPTION_CLOUDFLARE.md) para serverless
+  - [Docker Container](docs/deployment/TRANSCRIPTION_DOCKER.md) para tu propio servidor
+
+### Contrato HTTP Esperado por el Proxy (`/transcribe`)
+
+El backend del cancionero expone `GET /api/transcribe-guitar-tab/external/status` y `POST /api/transcribe-guitar-tab/external`, reenviando la petición a:
+
+* **Endpoint**: `POST ${GUITAR_TRANSCRIBER_URL}/transcribe`
+* **Cabecera opcional**: `Authorization: Bearer ${GUITAR_TRANSCRIBER_TOKEN}`
+* **Cuerpo `multipart/form-data`**: `audio` (archivo), `mode` (`auto` | `arpeggio` | `solo`), `tuning`, `tempo`, `timeSignature`, `model`
+* **Respuesta JSON**: admite tanto `steps[]` agrupados por instante como una lista plana de notas con `stringIndex`/`string` (0–5) + `fret` (0–24) para FretNet, o `midi`/`pitch`/`midiNote` (28–96) para YourMT3+:
+
+```json
+{
+  "model": "fretnet",
+  "mode": "solo",
+  "steps": [
+    {
+      "timeSec": 0.5,
+      "durationSec": 0.25,
+      "notes": [{ "stringIndex": 2, "fret": 7, "technique": "bend" }]
+    }
+  ]
+}
+```
+
+### Comprobación Rápida
+
+```bash
+curl http://localhost:3000/api/transcribe-guitar-tab/external/status
+```
+
+Para guías de deploymentdetalladas, consulta [docs/deployment/TRANSCRIPTION_*.md](docs/deployment/)
+
+---
+
 ## 🔐 Autenticación del Autor
 
 * El repositorio es 100% público y seguro sin guardar credenciales.

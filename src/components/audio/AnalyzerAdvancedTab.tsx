@@ -4,9 +4,14 @@ import { KeyAnalysis } from '../../lib/audio/keyAnalysis';
 import { MeterAnalysis } from '../../lib/audio/meter';
 import { AudioAnalysisResult } from '../../utils/webAudioAnalyzer';
 import { SavedAudioAnalysis } from '../../types/song';
+import type { StemBuffers } from '../../lib/audio/stemRouter';
+import { AnalyzerStemsPanel } from './AnalyzerStemsPanel';
 
 export interface AnalyzerAdvancedTabProps {
   file: File | null;
+  stemScopeId?: string;
+  decodedAudioBuffer?: AudioBuffer | null;
+  onAnalyzeWithStems?: (stems: StemBuffers, sampleRate: number) => Promise<void>;
   isCalculatingTempo: boolean;
   isAnalyzingKey: boolean;
   onRecalculateTempo: () => void;
@@ -19,6 +24,9 @@ export interface AnalyzerAdvancedTabProps {
 
 export const AnalyzerAdvancedTab: React.FC<AnalyzerAdvancedTabProps> = ({
   file,
+  stemScopeId,
+  decodedAudioBuffer = null,
+  onAnalyzeWithStems,
   isCalculatingTempo,
   isAnalyzingKey,
   onRecalculateTempo,
@@ -98,6 +106,13 @@ export const AnalyzerAdvancedTab: React.FC<AnalyzerAdvancedTabProps> = ({
           </p>
         </div>
       </div>
+
+      <AnalyzerStemsPanel
+        scopeId={stemScopeId || file?.name || 'default'}
+        decodedAudioBuffer={decodedAudioBuffer}
+        onAnalyzeWithStems={onAnalyzeWithStems}
+        isAnalyzing={isCalculatingTempo || isAnalyzingKey}
+      />
 
       <div className="flex items-start gap-2 pt-2 border-t border-[var(--border-subtle)] text-[11px] text-[var(--text-muted)]">
         <ShieldCheck className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />

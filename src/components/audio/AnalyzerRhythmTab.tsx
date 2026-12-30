@@ -1,11 +1,19 @@
 import React from 'react';
 import { BeatAnalysis } from '../../lib/audio/onsets';
+import type { TempoCurveAnalysis } from '../../lib/audio/tempo';
+import type { BeatElasticityPreset } from '../../lib/audio/elasticBeatTracker';
 import {
   COMMON_TIME_SIGNATURES_LIST,
   MeterAnalysis,
   TimeSignature,
   UNCOMMON_TIME_SIGNATURES_LIST
 } from '../../lib/audio/meter';
+
+const ELASTICITY_OPTIONS: Array<{ id: BeatElasticityPreset; label: string; hint: string }> = [
+  { id: 'strict', label: 'Estricto', hint: 'Claqueta o batería estable' },
+  { id: 'balanced', label: 'Equilibrado', hint: 'Banda orgánica o acústica moderada' },
+  { id: 'rubato', label: 'Rubato', hint: 'Voz y guitarra libre con acelerando o ritardando' }
+];
 
 export interface AnalyzerRhythmTabProps {
   file: File | null;
@@ -17,6 +25,9 @@ export interface AnalyzerRhythmTabProps {
   onMaxTempoChange: (val: number) => void;
   isCalculatingTempo: boolean;
   displayOffset?: number;
+  beatElasticity?: BeatElasticityPreset;
+  tempoCurve?: TempoCurveAnalysis | null;
+  onElasticityChange?: (preset: BeatElasticityPreset) => void;
   onManualMeterChange: (meter: TimeSignature) => void;
   onRecalculateTempoRange: (file: File, minTempo: number, maxTempo: number) => void;
 }
@@ -31,6 +42,9 @@ export const AnalyzerRhythmTab: React.FC<AnalyzerRhythmTabProps> = ({
   onMaxTempoChange,
   isCalculatingTempo,
   displayOffset,
+  beatElasticity = 'balanced',
+  tempoCurve,
+  onElasticityChange,
   onManualMeterChange,
   onRecalculateTempoRange
 }) => {
@@ -164,6 +178,82 @@ export const AnalyzerRhythmTab: React.FC<AnalyzerRhythmTabProps> = ({
           </div>
         </div>
       </div>
+
+      {/* Elastic Beat Tracking & Local Tempo Curve (Paso 16) */}
+      <div className="pt-3 border-t border-[var(--border-subtle)] space-y-2.5">
+        <div className="flex items-center justify-between flex-wrap gap-2">
+          <div>
+            <h6 className="font-semibold text-xs text-[var(--text-primary)]">
+              Elasticidad de pulso (rubato)
+            </h6>
+            <p className="text-[11px] text-[var(--text-muted)]">
+              Ajusta cuánto puede fluctuar la rejilla entre estrofa, estribillo y final
+            </p>
+          </div>
+          {onElasticityChange && (
+            <div className="flex items-center gap-1 flex-wrap">
+              {ELASTICITY_OPTIONS.map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  disabled={isCalculatingTempo}
+                  onClick={() => onElasticityChange(opt.id)}
+                  title={opt.hint}
+                  className={`min-h-[34px] sm:min-h-[28px] px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors cursor-pointer disabled:opacity-40 whitespace-nowrap ${
+                    beatElasticity === opt.id
+                      ? 'bg-[var(--accent-subtle)] border-[var(--accent-border)] text-[var(--accent-primary)]'
+                      : 'bg-[var(--bg-surface-subtle)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {tempoCurve && tempoCurve.points.length >= 2 && (
+          <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-subtle)] p-2.5 space-y-2 text-[11px]">
+            <div className="flex items-center justify-between gap-2 flex-wrap font-mono tabular-nums">
+              <span className="text-[var(--text-secondary)]">
+                Rango local:{' '}
+                <strong className="text-[var(--text-primary)]">
+                  {tempoCurve.minBpm}–{tempoCurve.maxBpm} BPM
+                </strong>
+                <span className="text-[var(--text-muted)]">
+                  {' '}
+                  · Deriva {tempoCurve.driftBpm >= 0 ? '+' : ''}
+                  {tempoCurve.driftBpm} BPM
+                </span>
+              </span>
+              <span
+                className={
+                  tempoCurve.isRubato
+                    ? 'font-semibold text-amber-600 dark:text-amber-400'
+                    : 'font-medium text-emerald-600 dark:text-emerald-400'
+                }
+              >
+                {tempoCurve.isRubato ? 'Tempo variable / rubato' : 'Pulso estable'}
+              </span>
+            </div>
+
+            {tempoCurve.points.some((p) => p.label) && (
+              <div className="flex flex-wrap gap-1.5 font-mono tabular-nums">
+                {tempoCurve.points.map((pt, idx) => (
+                  <span
+                    key={`${pt.label || idx}-${pt.time}`}
+                    className="px-2 py-0.5 rounded bg-[var(--bg-modal)] border border-[var(--border-subtle)] text-[var(--text-secondary)]"
+                  >
+                    {pt.label || `Tramo ${idx + 1}`}:{' '}
+                    <strong className="text-[var(--text-primary)]">{pt.bpm}</strong>
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+      </div>
     </div>
   );
 };
+

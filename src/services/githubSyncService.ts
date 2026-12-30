@@ -1,7 +1,7 @@
 import { Song, SavedSetlist, isPublicSongStatus } from '../types/song';
 import { Album } from '../types/album';
 import { StorageService } from './storageService';
-import { songToMarkdown } from '../utils/markdownParser';
+import { songToMarkdown, formatSongAnalysisJson } from '../utils/markdownParser';
 import {
   AUTHORIZED_GITHUB_USER,
   isRuntimeAuthorVerified,
@@ -1757,6 +1757,13 @@ export class GitHubSyncService {
         if (!m || !songMap.has(m[1])) {
           files.push({ path: delPath, delete: true });
           handledPaths.add(delPath);
+          if (m && !songMap.has(m[1])) {
+            const analysisDelPath = `analysis/${m[1]}.json`;
+            if (!handledPaths.has(analysisDelPath)) {
+              files.push({ path: analysisDelPath, delete: true });
+              handledPaths.add(analysisDelPath);
+            }
+          }
         }
       }
     }
@@ -1769,16 +1776,32 @@ export class GitHubSyncService {
 
       const songId = match[1];
       const songObj = songMap.get(songId);
+      const analysisRelPath = `analysis/${songId}.json`;
       if (songObj) {
         files.push({
           path: relPath,
-          content: songToMarkdown(songObj)
+          content: songToMarkdown(songObj, { detachAnalysis: true })
         });
+        const analysisJson = formatSongAnalysisJson(songObj);
+        if (analysisJson && !handledPaths.has(analysisRelPath)) {
+          files.push({
+            path: analysisRelPath,
+            content: analysisJson
+          });
+          handledPaths.add(analysisRelPath);
+        }
       } else {
         files.push({
           path: relPath,
           delete: true
         });
+        if (!handledPaths.has(analysisRelPath)) {
+          files.push({
+            path: analysisRelPath,
+            delete: true
+          });
+          handledPaths.add(analysisRelPath);
+        }
       }
       handledPaths.add(relPath);
     }

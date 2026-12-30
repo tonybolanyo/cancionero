@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Music2, FolderGit2, Lock, BarChart3, BookOpen, GraduationCap, FileCode2, CloudOff } from 'lucide-react';
+import { Music2, FolderGit2, Lock, BarChart3, BookOpen, GraduationCap, FileCode2, CloudOff, SlidersHorizontal } from 'lucide-react';
 import { siteMetadata } from '../utils/siteConfig';
 import { DISPLAY_VERSION, BUILD_TIMESTAMP } from '../config/version';
 import { getDocRoutePath } from '../lib/docs/fundamentosMeta';
@@ -30,6 +30,8 @@ interface FooterProps {
   onSongbookClick?: () => void;
   onDocsClick?: () => void;
   onAuthorGuideClick?: () => void;
+  onSetupWizardClick?: () => void;
+  showSetupLinkPublic?: boolean;
 }
 
 export function Footer({
@@ -40,12 +42,15 @@ export function Footer({
   onAboutClick,
   onSongbookClick,
   onDocsClick,
-  onAuthorGuideClick
+  onAuthorGuideClick,
+  onSetupWizardClick,
+  showSetupLinkPublic = false
 }: FooterProps) {
   const [isOfflineModalOpen, setIsOfflineModalOpen] = useState(false);
   const { t, locale } = useLocale();
   const docsHref = getDocRoutePath();
   const authorGuideHref = routeToPath({ name: 'author-guide' });
+  const setupWizardHref = routeToPath({ name: 'setup-wizard' });
   const formattedBuildDate = formatBuildTimestamp(BUILD_TIMESTAMP, locale === 'en' ? 'en' : 'es');
 
   return (
@@ -92,6 +97,21 @@ export function Footer({
                 <Lock className="w-3.5 h-3.5" />
                 <span>{t('footer.authorAccess')}</span>
               </button>
+            )}
+
+            {onSetupWizardClick && (isAuthor || showSetupLinkPublic) && (
+              <a
+                href={setupWizardHref}
+                onClick={(e) => {
+                  e.preventDefault();
+                  onSetupWizardClick();
+                }}
+                className="flex items-center gap-1.5 hover:text-[var(--accent-primary)] transition-colors"
+                aria-label="Asistente de configuración"
+              >
+                <SlidersHorizontal className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
+                <span>{t('footer.setupWizard')}</span>
+              </a>
             )}
 
             {onSongbookClick && (

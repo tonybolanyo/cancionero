@@ -18,6 +18,7 @@ import { Album } from '../types/album';
 import { useAuth } from '../context/AuthContext';
 import { useKeyboardShortcuts, SHORTCUT_PRIORITY } from '../hooks/useKeyboardShortcuts';
 import { StorageService } from '../services/storageService';
+import { useAvailableAudioTakes } from '../hooks/useAvailableAudioTakes';
 import {
   ASPECT_RATIO_LIST,
   ASPECT_RATIO_PRESETS,
@@ -241,7 +242,8 @@ export const SongVideoVisualizerWorkspace: React.FC<SongVideoVisualizerWorkspace
   const activeDim = getVideoDimensions(settings.aspectRatio, settings.quality);
   const ratioPreset = ASPECT_RATIO_PRESETS[settings.aspectRatio] || ASPECT_RATIO_PRESETS['16:9'];
   const isModal = mode === 'modal';
-  const audioTakes = song.audioTakes || [];
+  const rawAudioTakes = useMemo(() => song.audioTakes || [], [song.audioTakes]);
+  const { visibleTakes: audioTakes } = useAvailableAudioTakes(rawAudioTakes);
 
   if (!isAuthor) {
     return null;

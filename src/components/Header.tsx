@@ -19,7 +19,8 @@ import {
   Guitar,
   Compass,
   Feather,
-  FileCode2
+  FileCode2,
+  SlidersHorizontal
 } from 'lucide-react';
 import { useTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/AuthContext';
@@ -54,6 +55,7 @@ export interface HeaderProps {
   onOpenScaleDictionary?: () => void;
   onOpenChordDictionary?: () => void;
   onOpenAuthorGuide?: () => void;
+  onOpenSetupWizard?: () => void;
 }
 
 type DesktopDropdown = 'resources' | 'tools' | null;
@@ -76,7 +78,8 @@ export const Header: React.FC<HeaderProps> = ({
   onOpenVideoVisualizer,
   onOpenScaleDictionary,
   onOpenChordDictionary,
-  onOpenAuthorGuide
+  onOpenAuthorGuide,
+  onOpenSetupWizard
 }) => {
   const { theme, toggleTheme } = useTheme();
   const { isAuthor, user } = useAuth();
@@ -150,7 +153,8 @@ export const Header: React.FC<HeaderProps> = ({
       hasSongbook: Boolean(onOpenSongbook),
       hasChordDictionary: Boolean(onOpenChordDictionary),
       hasScaleDictionary: Boolean(onOpenScaleDictionary),
-      hasAuthorGuide: Boolean(onOpenAuthorGuide)
+      hasAuthorGuide: Boolean(onOpenAuthorGuide),
+      hasSetupWizard: Boolean(onOpenSetupWizard)
     }),
     [
       isAuthor,
@@ -164,7 +168,8 @@ export const Header: React.FC<HeaderProps> = ({
       onOpenSongbook,
       onOpenChordDictionary,
       onOpenScaleDictionary,
-      onOpenAuthorGuide
+      onOpenAuthorGuide,
+      onOpenSetupWizard
     ]
   );
 
@@ -227,6 +232,9 @@ export const Header: React.FC<HeaderProps> = ({
         case 'author-guide':
           onOpenAuthorGuide?.();
           break;
+        case 'setup-wizard':
+          onOpenSetupWizard?.();
+          break;
       }
     },
     [
@@ -242,7 +250,8 @@ export const Header: React.FC<HeaderProps> = ({
       onOpenChordDictionary,
       onOpenScaleDictionary,
       onOpenAbout,
-      onOpenAuthorGuide
+      onOpenAuthorGuide,
+      onOpenSetupWizard
     ]
   );
 
@@ -277,6 +286,8 @@ export const Header: React.FC<HeaderProps> = ({
         return <Feather className="w-4 h-4 text-[var(--accent-primary)] shrink-0" />;
       case 'author-guide':
         return <FileCode2 className="w-4 h-4 text-[var(--accent-primary)] shrink-0" />;
+      case 'setup-wizard':
+        return <SlidersHorizontal className="w-4 h-4 text-[var(--accent-primary)] shrink-0" />;
       default:
         return <Music2 className="w-4 h-4 text-[var(--accent-primary)] shrink-0" />;
     }
@@ -571,7 +582,7 @@ export const Header: React.FC<HeaderProps> = ({
                       Publicación y Gestión
                     </p>
                     {authorToolDropdownItems
-                      .filter((i) => ['git-sync', 'tab-dashboard', 'new-album'].includes(i.id))
+                      .filter((i) => ['git-sync', 'tab-dashboard', 'new-album', 'setup-wizard'].includes(i.id))
                       .map((item) => (
                         <button
                           key={item.id}

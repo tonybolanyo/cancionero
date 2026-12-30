@@ -5,6 +5,255 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.71.0] - 2026-12-29
+
+### 🔄 Other Changes
+
+- feat ([a4666d7](../../commit/a4666d7)) - audio): add BTC-170 grid search script and calibration improvements (Tony G. Bolaño
+
+---
+
+## [2.70.0] - 2026-12-29
+
+### 🔄 Other Changes
+
+- feat ([141e53a](../../commit/141e53a)) - audio): add audio calibration wizard and profile settings (Tony G. Bolaño
+
+---
+
+## [2.69.0] - 2026-12-29
+
+### 🔄 Other Changes
+
+- feat ([7be4621](../../commit/7be4621)) - setup): add external guitar transcriber configuration step (Tony G. Bolaño
+
+---
+
+## [2.68.0] - 2026-12-29
+
+### 🔄 Other Changes
+
+- feat ([a816566](../../commit/a816566)) - audio): add external guitar transcriber support for FretNet and YourMT3+ (Tony G. Bolaño
+
+---
+
+## [2.67.0] - 2026-12-29
+
+### 🔄 Other Changes
+
+- feat ([acc839e](../../commit/acc839e)) - audio): add DSP hints generation for guitar tab transcription (Tony G. Bolaño
+
+---
+
+## [2.66.0] - 2026-12-29
+
+### 🔄 Other Changes
+
+- feat ([0c34877](../../commit/0c34877)) - audio): add support for guitar and piano stems in audio separation and routing (Tony G. Bolaño
+
+---
+
+## [2.65.0] - 2026-12-29
+
+### 🔄 Other Changes
+
+- feat ([778a732](../../commit/778a732)) - audio): integrate neural ONNX chord recognition engine (Tony G. Bolaño
+
+---
+
+## [2.64.0] - 2026-12-29
+
+### 🔄 Other Changes
+
+- feat ([9e51ebe](../../commit/9e51ebe)) - audio): add SwiftF0 ONNX pitch-contour inference engine (Tony G. Bolaño
+
+---
+
+## [2.63.0] - 2026-12-29
+
+### 🔄 Other Changes
+
+- feat ([06c701f](../../commit/06c701f)) - audio): add Spotify Basic Pitch ONNX inference engine for tab transcription (Tony G. Bolaño
+
+---
+
+## [2.62.1] - 2026-12-28
+
+### 🎉 Features
+
+- actualizar canción "Secreto al oído" ([26e2ba2](../../commit/26e2ba2)) - Tony G. Bolaño
+
+---
+
+## [2.62.0] - 2026-12-28
+
+### 🔄 Other Changes
+
+- feat ([3c1af23](../../commit/3c1af23)) - tabs): improve responsive rendering and dynamic width measurement for guitar tabs (Tony G. Bolaño
+
+---
+
+## [2.61.0] - 2026-12-28
+
+### 🔄 Other Changes
+
+- feat ([908bf71](../../commit/908bf71)) - editor): add chord-syllable mover component and utilities (Tony G. Bolaño
+
+---
+
+## [2.60.1] - 2026-12-28
+
+### 🎉 Features
+
+- actualizar canción "La cortesía del filo" ([771136b](../../commit/771136b)) - Tony G. Bolaño
+
+---
+
+## [2.60.0] - 2026-12-28
+
+### 🔄 Other Changes
+
+- feat ([82aad85](../../commit/82aad85)) - audio): add audio re-analysis and take selection support in editor tools (Tony G. Bolaño
+
+---
+
+## [2.59.2] - 2026-12-28
+
+### 🎉 Features
+
+- actualizar canción "La cortesía del filo" ([b303709](../../commit/b303709)) - Tony G. Bolaño
+
+---
+
+## [2.59.1] - 2026-12-28
+
+### 🎉 Features
+
+- actualizar canción "La cortesía del filo" ([a4f8919](../../commit/a4f8919)) - Tony G. Bolaño
+
+---
+
+## [2.59.0] - 2026-12-27
+
+### 🔄 Other Changes
+
+- feat ([a1c6de6](../../commit/a1c6de6)) - audio): add millisecond-accurate waveform fragment selector (Tony G. Bolaño
+
+---
+
+## [2.58.0] - 2026-12-27
+
+### 🔄 Other Changes
+
+- feat ([a50152a](../../commit/a50152a)) - catalog): add "Cinco años y un faro" song and update server configuration (Tony G. Bolaño
+
+---
+
+## [2.57.0] - 2026-12-27
+
+### 🔄 Other Changes
+
+- feat ([3eafd76](../../commit/3eafd76)) - lyrics): add AI and template-based lyrics generation modal and editor integration (Tony G. Bolaño
+
+---
+
+## [2.56.3] - 2026-12-26
+
+### 🎉 Features
+
+- actualizar canción "Cinco años y un faro" ([84dcebf](../../commit/84dcebf)) - Tony G. Bolaño
+
+---
+
+## [2.56.2] - 2026-12-26
+
+### 🎉 Features
+
+- actualizar canción "Cinco años y un faro" ([cc38284](../../commit/cc38284)) - Tony G. Bolaño
+
+---
+
+## [2.56.1] - 2026-12-26
+
+### 🎉 Features
+
+- actualizar canción "Cinco años y un faro" ([7209934](../../commit/7209934)) - Tony G. Bolaño
+
+---
+
+## [2.56.0] - 2026-12-26
+
+### 🔄 Other Changes
+
+- feat ([3a4796b](../../commit/3a4796b)) - audio): integrate stem separation and intelligent routing for advanced analysis (Tony G. Bolaño
+
+---
+
+## [2.55.0] - 2026-12-26
+
+### 🔄 Other Changes
+
+- feat ([e380d96](../../commit/e380d96)) - lyrics): add forced lyrics alignment and enhance transcription service (Tony G. Bolaño
+
+---
+
+## [2.54.0] - 2026-12-26
+
+### 🔄 Other Changes
+
+- feat ([8b9e20f](../../commit/8b9e20f)) - audio): add elastic beat tracking and tempo curves for rubato analysis (Tony G. Bolaño
+
+---
+
+## [2.53.0] - 2026-12-26
+
+### 🔄 Other Changes
+
+- feat ([d615129](../../commit/d615129)) - audio): add interactive timeline editor for chords and sections (Tony G. Bolaño
+
+---
+
+## [2.52.0] - 2026-12-26
+
+### 🔄 Other Changes
+
+- feat ([43d04bb](../../commit/43d04bb)) - lyrics): implement bidirectional lyrics-audio harmonic link model (Step 14) (Tony G. Bolaño
+
+---
+
+## [2.51.0] - 2026-12-26
+
+### 🔄 Other Changes
+
+- feat ([9ee51a1](../../commit/9ee51a1)) - audio): implement Step 13 hybrid AI and local DSP alignment (Tony G. Bolaño
+- chore ([477f31c](../../commit/477f31c)) - analysis): update musical analysis JSON files (Tony G. Bolaño
+
+---
+
+## [2.50.3] - 2026-12-26
+
+### 🎉 Features
+
+- actualizar canción "Me quedo" ([8ac68ef](../../commit/8ac68ef)) - Tony G. Bolaño
+
+---
+
+## [2.50.2] - 2026-12-25
+
+### 🎉 Features
+
+- actualizar canción "La cortesía del filo" ([32c6c23](../../commit/32c6c23)) - Tony G. Bolaño
+
+---
+
+## [2.50.1] - 2026-12-25
+
+### 🎉 Features
+
+- actualizar canción "La cortesía del filo" ([d48f81c](../../commit/d48f81c)) - Tony G. Bolaño
+
+---
+
 ## [2.50.0] - 2026-12-25
 
 ### 🔄 Other Changes

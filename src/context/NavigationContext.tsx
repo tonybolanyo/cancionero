@@ -20,7 +20,8 @@ export type AppRoute =
   | { name: 'scale-dictionary' }
   | { name: 'chord-dictionary' }
   | { name: 'docs'; slug?: string }
-  | { name: 'author-guide' };
+  | { name: 'author-guide' }
+  | { name: 'setup-wizard' };
 
 export interface NavigateOptions {
   replace?: boolean;
@@ -189,6 +190,15 @@ function matchRelativeRoute(relativePath: string, queryPart?: string): AppRoute 
     return { name: 'author-guide' };
   }
 
+  if (
+    path === 'configuracion' ||
+    path === 'asistente-configuracion' ||
+    path === 'setup' ||
+    path === 'wizard'
+  ) {
+    return { name: 'setup-wizard' };
+  }
+
   return { name: 'catalog' };
 }
 
@@ -292,6 +302,8 @@ export function routeToRelativePath(route: AppRoute): string {
     }
     case 'author-guide':
       return 'guia-autor';
+    case 'setup-wizard':
+      return 'configuracion';
   }
 }
 

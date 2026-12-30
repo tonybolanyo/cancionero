@@ -40,6 +40,7 @@ export interface AppModalsProps {
   // Auth Modal
   isAuthModalOpen: boolean;
   onCloseAuthModal: () => void;
+  onOpenSetupWizard?: () => void;
 
   // Version History
   isHistoryModalOpen: boolean;
@@ -110,6 +111,7 @@ export interface AppModalsProps {
 export const AppModals: React.FC<AppModalsProps> = ({
   isAuthModalOpen,
   onCloseAuthModal,
+  onOpenSetupWizard,
 
   isHistoryModalOpen,
   historySong,
@@ -164,6 +166,7 @@ export const AppModals: React.FC<AppModalsProps> = ({
           <GitHubAuthModal
             isOpen={isAuthModalOpen}
             onClose={onCloseAuthModal}
+            onOpenSetupWizard={onOpenSetupWizard}
           />
         )}
 

@@ -490,7 +490,8 @@ export class LyricsTranscriptionService {
     file: File,
     consentGranted: boolean,
     authToken?: string,
-    signal?: AbortSignal
+    signal?: AbortSignal,
+    alignOptions?: { mode?: 'transcribe' | 'align'; referenceLyrics?: string }
   ): Promise<LyricsTranscriptionResult> {
     if (!consentGranted) {
       throw new Error('Debes aceptar explícitamente el envío de audio al backend antes de transcribir.');
@@ -512,7 +513,8 @@ export class LyricsTranscriptionService {
       file,
       mimeType,
       token || undefined,
-      signal
+      signal,
+      alignOptions
     );
 
     if (!ok || !data) {

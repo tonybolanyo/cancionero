@@ -24,6 +24,7 @@ export interface NavigationModelInput {
   hasChordDictionary?: boolean;
   hasScaleDictionary?: boolean;
   hasAuthorGuide?: boolean;
+  hasSetupWizard?: boolean;
 }
 
 export function isCatalogRoute(activeRouteName?: AppRoute['name']): boolean {
@@ -141,6 +142,15 @@ export function getAuthorStudioItems(input: NavigationModelInput): NavItemDescri
       label: 'Guía de Codificación',
       title: 'Referencia rápida para codificar canciones en Markdown, acordes y tablatura',
       isActive: input.activeRouteName === 'author-guide'
+    });
+  }
+
+  if (input.hasSetupWizard) {
+    items.push({
+      id: 'setup-wizard',
+      label: 'Asistente de configuración',
+      title: 'Configurar usuario autor, almacenamiento, APIs y despliegue paso a paso',
+      isActive: input.activeRouteName === 'setup-wizard'
     });
   }
 

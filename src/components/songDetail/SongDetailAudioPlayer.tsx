@@ -94,9 +94,8 @@ export const SongDetailAudioPlayer: React.FC<SongDetailAudioPlayerProps> = ({
   const activeTake = audioTakes.find((t) => t.id === selectedTakeId) || audioTakes[0] || null;
   const hasAnyPrivateAudio = Boolean(
     song.driveFileId ||
-      song.isPrivateDemo ||
-      (song.audioUrl && (song.audioUrl.startsWith('gdrive://') || song.audioUrl.startsWith('blob:'))) ||
-      audioTakes.some((t) => t.driveFileId || t.isPrivateDemo || t.localBlobKey)
+      (song.audioUrl && song.audioUrl.startsWith('gdrive://')) ||
+      audioTakes.some((t) => Boolean(t.driveFileId || (t.isPrivateDemo && t.localBlobKey)))
   );
   const isProtectedPrivateMaqueta = !isAuthor && hasAnyPrivateAudio;
 

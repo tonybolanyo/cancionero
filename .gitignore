@@ -10,3 +10,5 @@ public/catalog.json
 public/albums.json
 public/setlists.json
 bun.lock
+data/setup-state.json
+

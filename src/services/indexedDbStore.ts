@@ -383,6 +383,37 @@ export class IndexedDbStore {
   }
 
   /**
+   * Checks which of the provided audio blob keys actually exist in this browser's IndexedDB
+   * without reading the binary audio payloads into RAM.
+   */
+  static async getExistingAudioBlobKeys(ids: string[]): Promise<Set<string>> {
+    const found = new Set<string>();
+    const uniqueIds = Array.from(new Set(ids.filter((id) => typeof id === 'string' && id.length > 0)));
+    if (uniqueIds.length === 0 || !this.isAvailable()) return found;
+
+    const db = await this.open();
+    if (!db.objectStoreNames.contains(STORE_AUDIO_BLOBS)) return found;
+
+    const tx = db.transaction(STORE_AUDIO_BLOBS, 'readonly');
+    const txDone = transactionToPromise(tx);
+    const store = tx.objectStore(STORE_AUDIO_BLOBS);
+
+    const results = await Promise.all(
+      uniqueIds.map((id) =>
+        requestToPromise<IDBValidKey | undefined>(store.getKey(id))
+          .then((key) => (key !== undefined ? id : null))
+          .catch(() => null)
+      )
+    );
+
+    await txDone;
+    for (const key of results) {
+      if (key) found.add(key);
+    }
+    return found;
+  }
+
+  /**
    * Removes orphaned audio blobs not referenced by any song/take,
    * sparing very recent blobs (< 5 min) in case an editor save is pending.
    */

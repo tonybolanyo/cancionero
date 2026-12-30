@@ -347,5 +347,169 @@ export function arbitrateTempoBpm(input: TempoArbitrationInput): TempoArbitratio
   };
 }
 
+export interface TempoCurvePoint {
+  time: number;
+  endTime?: number;
+  bpm: number;
+  label?: string;
+}
 
+export interface TempoCurveAnalysis {
+  points: TempoCurvePoint[];
+  globalBpm: number;
+  minBpm: number;
+  maxBpm: number;
+  driftBpm: number;
+  stdBpm: number;
+  isRubato: boolean;
+}
 
+function medianOf(values: number[]): number {
+  if (values.length === 0) return 0;
+  const sorted = values.slice().sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  return sorted.length % 2 === 0 ? (sorted[mid - 1] + sorted[mid]) / 2 : sorted[mid];
+}
+
+/**
+ * Computes an outlier-resistant rolling BPM curve from detected beat timestamps
+ * to detect rubato, accelerando, and ritardando across organic performances.
+ */
+export function computeLocalTempoCurve(
+  beats: number[],
+  options?: {
+    windowBeats?: number;
+    sections?: Array<{ label: string; startTime: number; endTime: number }>;
+  }
+): TempoCurveAnalysis {
+  const sorted = (beats || [])
+    .filter((t) => Number.isFinite(t) && t >= 0)
+    .slice()
+    .sort((a, b) => a - b);
+
+  if (sorted.length < 3) {
+    return {
+      points: [],
+      globalBpm: 0,
+      minBpm: 0,
+      maxBpm: 0,
+      driftBpm: 0,
+      stdBpm: 0,
+      isRubato: false
+    };
+  }
+
+  const allIbis: number[] = [];
+  for (let i = 1; i < sorted.length; i++) {
+    const dt = sorted[i] - sorted[i - 1];
+    if (dt >= 0.22 && dt <= 2.2) {
+      allIbis.push(dt);
+    }
+  }
+  if (allIbis.length < 2) {
+    return {
+      points: [],
+      globalBpm: 0,
+      minBpm: 0,
+      maxBpm: 0,
+      driftBpm: 0,
+      stdBpm: 0,
+      isRubato: false
+    };
+  }
+
+  const globalMedianIbi = medianOf(allIbis);
+  const globalBpm = Number((60 / globalMedianIbi).toFixed(1));
+
+  // If sections are supplied, compute one BPM estimate per musical section
+  const points: TempoCurvePoint[] = [];
+  if (options?.sections && options.sections.length > 0) {
+    for (const sec of options.sections) {
+      const secBeats = sorted.filter((t) => t >= sec.startTime - 0.05 && t <= sec.endTime + 0.05);
+      const secIbis: number[] = [];
+      for (let i = 1; i < secBeats.length; i++) {
+        const dt = secBeats[i] - secBeats[i - 1];
+        if (dt >= 0.22 && dt <= 2.2) {
+          secIbis.push(dt);
+        }
+      }
+      if (secIbis.length >= 2) {
+        const bpm = Number((60 / medianOf(secIbis)).toFixed(1));
+        points.push({
+          time: Number(sec.startTime.toFixed(2)),
+          endTime: Number(sec.endTime.toFixed(2)),
+          bpm,
+          label: sec.label
+        });
+      }
+    }
+  }
+
+  // Fallback to rolling window over beats when no sections yield enough intervals
+  if (points.length === 0) {
+    const win = Math.max(3, Math.min(12, options?.windowBeats ?? 6));
+    const step = Math.max(1, Math.floor(win / 2));
+    for (let start = 0; start < sorted.length - 1; start += step) {
+      const end = Math.min(sorted.length - 1, start + win);
+      if (end - start < 2) break;
+      const localIbis: number[] = [];
+      for (let i = start + 1; i <= end; i++) {
+        const dt = sorted[i] - sorted[i - 1];
+        if (dt >= 0.22 && dt <= 2.2) {
+          localIbis.push(dt);
+        }
+      }
+      if (localIbis.length >= 2) {
+        points.push({
+          time: Number(sorted[start].toFixed(2)),
+          endTime: Number(sorted[end].toFixed(2)),
+          bpm: Number((60 / medianOf(localIbis)).toFixed(1))
+        });
+      }
+      if (end >= sorted.length - 1) break;
+    }
+  }
+
+  if (points.length === 0) {
+    return {
+      points: [],
+      globalBpm,
+      minBpm: globalBpm,
+      maxBpm: globalBpm,
+      driftBpm: 0,
+      stdBpm: 0,
+      isRubato: false
+    };
+  }
+
+  const bpms = points.map((p) => p.bpm);
+  const minBpm = Number(Math.min(...bpms).toFixed(1));
+  const maxBpm = Number(Math.max(...bpms).toFixed(1));
+  const meanBpm = bpms.reduce((acc, b) => acc + b, 0) / bpms.length;
+  const variance = bpms.reduce((acc, b) => acc + (b - meanBpm) ** 2, 0) / bpms.length;
+  const stdBpm = Number(Math.sqrt(variance).toFixed(2));
+  const driftBpm = Number((bpms[bpms.length - 1] - bpms[0]).toFixed(1));
+  const isRubato =
+    points.length >= 2 &&
+    (maxBpm - minBpm >= 6.0 || stdBpm >= 2.8 || Math.abs(driftBpm) >= 4.5);
+
+  return {
+    points,
+    globalBpm,
+    minBpm,
+    maxBpm,
+    driftBpm,
+    stdBpm,
+    isRubato
+  };
+}
+
+/**
+ * Convenience wrapper computing BPM variation mapped onto detected musical sections.
+ */
+export function computeSectionTempoCurve(
+  beats: number[],
+  sections: Array<{ label: string; startTime: number; endTime: number }>
+): TempoCurveAnalysis {
+  return computeLocalTempoCurve(beats, { sections });
+}

@@ -1615,6 +1615,11 @@ export function computeTabVectorLayout(
           currentX += getColumnWidth(block.columns[oIdx], stepWidth, barWidth);
         }
         lastBarBreakInBucket = -1;
+        if (currentIndices.length > 0 && currentX + colW > usableTrackWidth) {
+          buckets.push({ indices: currentIndices });
+          currentIndices = [];
+          currentX = 0;
+        }
       } else {
         buckets.push({ indices: currentIndices });
         currentIndices = [];

@@ -1,10 +1,12 @@
-import React, { Suspense, lazy } from 'react';
+import React, { Suspense, lazy, useEffect, useRef } from 'react';
 import {
   Activity,
   AlertCircle,
   FileAudio,
+  Gauge,
   Guitar,
   Music,
+  RotateCcw,
   SlidersHorizontal,
   Sparkles,
   Upload
@@ -23,6 +25,7 @@ import { AnalyzerSummaryGrid } from './audio/AnalyzerSummaryGrid';
 import { AnalyzerChordsTab } from './audio/AnalyzerChordsTab';
 import { AnalyzerRhythmTab } from './audio/AnalyzerRhythmTab';
 import { AnalyzerAdvancedTab } from './audio/AnalyzerAdvancedTab';
+import { AnalyzerCalibrationWizard } from './audio/AnalyzerCalibrationWizard';
 import { AnalyzerMobileMiniPlayer } from './audio/AnalyzerMobileMiniPlayer';
 
 import { retryDynamicImport } from '../utils/lazyWithRetry';
@@ -61,6 +64,7 @@ export interface AudioAnalyzerSectionProps {
   embedded?: boolean;
   onRequestAudioUpload?: () => void;
   onOpenGuitarTabTranscriber?: (loopRange?: { start: number; end: number } | null) => void;
+  reanalyzeRequest?: { id: number; targetTakeId?: string } | null;
 }
 
 export const AudioAnalyzerSection: React.FC<AudioAnalyzerSectionProps> = ({
@@ -81,7 +85,8 @@ export const AudioAnalyzerSection: React.FC<AudioAnalyzerSectionProps> = ({
   activeTakeId,
   embedded = false,
   onRequestAudioUpload,
-  onOpenGuitarTabTranscriber
+  onOpenGuitarTabTranscriber,
+  reanalyzeRequest = null
 }) => {
   const wf = useAudioAnalyzerWorkflow({
     onApplyDetection,
@@ -94,6 +99,35 @@ export const AudioAnalyzerSection: React.FC<AudioAnalyzerSectionProps> = ({
     activeTakeId,
     embedded
   });
+
+  const lastHandledReanalyzeIdRef = useRef<number>(0);
+
+  const handleManualReanalyzeChords = () => {
+    if (wf.decodedAudioBuffer) {
+      void wf.analyzeKey(wf.decodedAudioBuffer, wf.beatAnalysis?.beats);
+    } else if (wf.file) {
+      void wf.handleCalculateTempo(wf.file);
+    }
+  };
+
+  useEffect(() => {
+    if (!reanalyzeRequest || reanalyzeRequest.id <= lastHandledReanalyzeIdRef.current) return;
+    if (reanalyzeRequest.targetTakeId && activeTakeId !== reanalyzeRequest.targetTakeId) return;
+    if (externalAudioFile && wf.file !== externalAudioFile) return;
+    if (!wf.file && !wf.decodedAudioBuffer) return;
+    if (wf.isAnalyzingKey || wf.isCalculatingTempo) return;
+
+    lastHandledReanalyzeIdRef.current = reanalyzeRequest.id;
+    handleManualReanalyzeChords();
+  }, [
+    reanalyzeRequest,
+    activeTakeId,
+    externalAudioFile,
+    wf.file,
+    wf.decodedAudioBuffer,
+    wf.isAnalyzingKey,
+    wf.isCalculatingTempo
+  ]);
 
   return (
     <div
@@ -174,9 +208,11 @@ export const AudioAnalyzerSection: React.FC<AudioAnalyzerSectionProps> = ({
           {wf.file ? (
             <>
               <span className="text-xs text-[var(--text-secondary)]">
-                {wf.analysisResult
-                  ? 'Análisis IA aplicado (afinación y notas musicales)'
-                  : 'Detección rápida lista · Opcional: refina afinación y notas con IA'}
+                {wf.analysisResult?.source === 'hybrid_ai_dsp'
+                  ? `Fusión IA + DSP lista (${wf.analysisResult.alignmentStats?.alignedCount ?? wf.effectiveChords.length} acordes alineados a pulsos)`
+                  : wf.analysisResult
+                    ? 'Análisis aplicado (afinación y notas musicales)'
+                    : 'Detección rápida lista · Opcional: fusiona acordes IA con pulsos locales'}
               </span>
               <div className="flex flex-wrap items-center gap-2">
                 <button
@@ -205,20 +241,34 @@ export const AudioAnalyzerSection: React.FC<AudioAnalyzerSectionProps> = ({
                 )}
                 <button
                   type="button"
+                  onClick={handleManualReanalyzeChords}
+                  disabled={wf.isAnalyzingKey || wf.isCalculatingTempo}
+                  title="Recalcular manualmente tonalidad y acordes en local (DSP) sobre la toma activa"
+                  className="min-h-[44px] sm:min-h-[34px] px-3 py-1.5 rounded-lg bg-[var(--bg-modal)] border border-[var(--border-subtle)] hover:border-[var(--accent-border)] text-[var(--text-primary)] text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50 whitespace-nowrap"
+                >
+                  <RotateCcw
+                    className={`w-3.5 h-3.5 text-[var(--accent-primary)] ${
+                      wf.isAnalyzingKey || wf.isCalculatingTempo ? 'animate-spin' : ''
+                    }`}
+                  />
+                  <span>{wf.isAnalyzingKey ? 'Analizando…' : 'Reanalizar acordes'}</span>
+                </button>
+                <button
+                  type="button"
                   onClick={wf.handleRunAnalysis}
                   disabled={wf.isAnalyzing}
-                  title="Opcional: analiza afinación, notas musicales y letra/acordes sugeridos con IA"
+                  title="Opcional: combina acordes semánticos de IA con la rejilla local de pulsos y cromagrama"
                   className="min-h-[44px] sm:min-h-[34px] px-3.5 py-1.5 rounded-lg bg-[var(--bg-modal)] border border-[var(--accent-border)] text-[var(--accent-primary)] hover:bg-[var(--accent-subtle)] font-semibold transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50 whitespace-nowrap"
                 >
                   {wf.isAnalyzing ? (
                     <>
                       <div className="w-3.5 h-3.5 border-2 border-[var(--accent-primary)] border-t-transparent rounded-full animate-spin" />
-                      <span>Refinando…</span>
+                      <span>Fusionando…</span>
                     </>
                   ) : (
                     <>
                       <Sparkles className="w-3.5 h-3.5" />
-                      <span>{wf.analysisResult ? 'Reanalizar con IA' : 'Refinar con IA'}</span>
+                      <span>{wf.analysisResult ? 'Reanalizar IA + DSP' : 'Fusión IA + DSP'}</span>
                     </>
                   )}
                 </button>
@@ -514,6 +564,16 @@ export const AudioAnalyzerSection: React.FC<AudioAnalyzerSectionProps> = ({
             onClearLoop={wf.handleClearLoop}
             eqMode={wf.eqMode}
             onEqModeChange={wf.handleEqModeChange}
+            keyContext={wf.displayKey || undefined}
+            onUpdateChord={wf.handleUpdateChordSegment}
+            onToggleChordLock={wf.handleToggleChordLock}
+            onMoveChordBoundary={wf.handleMoveChordBoundary}
+            onSplitChord={wf.handleSplitChord}
+            onMergeChord={wf.handleMergeChord}
+            onMoveSectionBoundary={wf.handleMoveSectionBoundary}
+            onRenameSection={wf.handleRenameSection}
+            onUndoTimelineEdit={wf.handleUndoTimelineEdit}
+            canUndoTimelineEdit={wf.canUndoTimelineEdit}
           />
         </div>
       )}
@@ -573,7 +633,7 @@ export const AudioAnalyzerSection: React.FC<AudioAnalyzerSectionProps> = ({
           <div
             role="tablist"
             aria-label="Detalles del análisis de audio"
-            className="grid grid-cols-3 border-b border-[var(--border-subtle)] bg-[var(--bg-surface-subtle)] p-1 gap-1"
+            className="grid grid-cols-2 sm:grid-cols-4 border-b border-[var(--border-subtle)] bg-[var(--bg-surface-subtle)] p-1 gap-1"
           >
             <button
               type="button"
@@ -619,6 +679,21 @@ export const AudioAnalyzerSection: React.FC<AudioAnalyzerSectionProps> = ({
               <SlidersHorizontal className="w-3.5 h-3.5 text-[var(--accent-primary)] shrink-0" />
               <span>Ajustes</span>
             </button>
+
+            <button
+              type="button"
+              role="tab"
+              aria-selected={wf.activeTab === 'calibration'}
+              onClick={() => wf.setActiveTab('calibration')}
+              className={`min-h-[44px] sm:min-h-[36px] px-2 sm:px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap ${
+                wf.activeTab === 'calibration'
+                  ? 'bg-[var(--bg-modal)] text-[var(--text-primary)] shadow-xs border border-[var(--border-subtle)]'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+              }`}
+            >
+              <Gauge className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
+              <span>Calibrar</span>
+            </button>
           </div>
 
           <div className="p-3.5 sm:p-4 space-y-4">
@@ -643,6 +718,12 @@ export const AudioAnalyzerSection: React.FC<AudioAnalyzerSectionProps> = ({
                 onToggleChordLock={wf.handleToggleChordLock}
                 showChromaChart={wf.showChromaChart}
                 onToggleChromaChart={() => wf.setShowChromaChart((prev) => !prev)}
+                canAnalyzeNeuralChords={wf.canAnalyzeNeuralChords}
+                isAnalyzingNeuralChords={wf.isAnalyzingNeuralChords}
+                neuralChordStatus={wf.neuralChordStatus}
+                neuralChordError={wf.neuralChordError}
+                neuralChordCached={wf.neuralChordCached}
+                onAnalyzeChordsWithNeuralOnnx={() => void wf.handleAnalyzeChordsWithNeuralOnnx()}
               />
             )}
 
@@ -657,6 +738,14 @@ export const AudioAnalyzerSection: React.FC<AudioAnalyzerSectionProps> = ({
                 onMaxTempoChange={wf.setMaxTempo}
                 isCalculatingTempo={wf.isCalculatingTempo}
                 displayOffset={wf.displayOffset}
+                beatElasticity={wf.beatElasticity}
+                tempoCurve={wf.effectiveTempoCurve}
+                onElasticityChange={(preset) => {
+                  wf.setBeatElasticity(preset);
+                  if (wf.file) {
+                    void wf.handleCalculateTempo(wf.file, wf.minTempo, wf.maxTempo, preset);
+                  }
+                }}
                 onManualMeterChange={wf.handleManualMeterChange}
                 onRecalculateTempoRange={(targetFile, minT, maxT) =>
                   void wf.handleCalculateTempo(targetFile, minT, maxT)
@@ -667,6 +756,9 @@ export const AudioAnalyzerSection: React.FC<AudioAnalyzerSectionProps> = ({
             {wf.activeTab === 'advanced' && (
               <AnalyzerAdvancedTab
                 file={wf.file}
+                stemScopeId={activeTakeId || driveFileId || wf.file?.name || 'default'}
+                decodedAudioBuffer={wf.decodedAudioBuffer}
+                onAnalyzeWithStems={wf.handleAnalyzeWithStems}
                 isCalculatingTempo={wf.isCalculatingTempo}
                 isAnalyzingKey={wf.isAnalyzingKey}
                 onRecalculateTempo={() => wf.file && void wf.handleCalculateTempo(wf.file)}
@@ -681,6 +773,26 @@ export const AudioAnalyzerSection: React.FC<AudioAnalyzerSectionProps> = ({
                 meterAnalysis={wf.meterAnalysis}
                 analysisResult={wf.analysisResult}
                 savedAudioAnalysis={savedAudioAnalysis}
+              />
+            )}
+
+            {wf.activeTab === 'calibration' && (
+              <AnalyzerCalibrationWizard
+                songName={wf.file?.name || activeTakeId || 'cancion-referencia'}
+                effectiveChords={wf.effectiveChords}
+                beats={wf.beatAnalysis?.beats ?? []}
+                bpm={wf.displayTempo ?? null}
+                keyAnalysis={wf.keyAnalysis}
+                lastHarmonyStemLabel={wf.lastHarmonyStemLabel}
+                hasAudioLoaded={Boolean(wf.decodedAudioBuffer)}
+                isAnalyzingNeuralChords={wf.isAnalyzingNeuralChords}
+                neuralChordCached={wf.neuralChordCached}
+                hasCachedNeuralFrames={wf.hasCachedNeuralFrames}
+                neuralChordStatus={wf.neuralChordStatus}
+                getCachedNeuralResult={wf.getCachedNeuralResult}
+                onRunNeuralChords={() => void wf.handleAnalyzeChordsWithNeuralOnnx()}
+                onRedecodeNeuralChords={(override) => wf.handleRedecodeNeuralChords(override)}
+                onOpenTab={(tab) => wf.setActiveTab(tab)}
               />
             )}
           </div>

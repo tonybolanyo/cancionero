@@ -762,14 +762,16 @@
         "songId": "me-quedo",
         "title": "Me quedo",
         "order": 1,
-        "duration": "3:10"
+        "duration": "3:17",
+        "audioDuration": "3:23"
       },
       {
         "id": "track-7",
         "songId": "cinco-anos-y-un-faro",
         "title": "Cinco años y un faro",
         "order": 2,
-        "duration": "3:30"
+        "duration": "2:58",
+        "audioDuration": "3:15"
       },
       {
         "id": "track-1",
@@ -846,7 +848,8 @@
         "songId": "secreto-al-oido",
         "title": "Secreto al oído",
         "order": 13,
-        "duration": "3:38"
+        "duration": "2:51",
+        "audioDuration": "3:08"
       },
       {
         "id": "track-12",
@@ -860,7 +863,8 @@
         "songId": "la-cortesia-del-filo",
         "title": "La cortesía del filo",
         "order": 15,
-        "duration": "3:42"
+        "duration": "2:54",
+        "audioDuration": "3:10"
       },
       {
         "id": "track-1796723970503",
@@ -878,6 +882,6 @@
       }
     ],
     "createdAt": "2024-05-10T12:00:00.000Z",
-    "updatedAt": "2026-12-08T09:59:39.929Z"
+    "updatedAt": "2026-12-28T20:19:12.015Z"
   }
 ]

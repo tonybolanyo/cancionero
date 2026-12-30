@@ -42,7 +42,8 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
     activeRouteName !== 'chord-dictionary' &&
     activeRouteName !== 'scale-dictionary' &&
     activeRouteName !== 'docs' &&
-    activeRouteName !== 'author-guide';
+    activeRouteName !== 'author-guide' &&
+    activeRouteName !== 'setup-wizard';
 
   const isSongbookActive = activeRouteName === 'songbook';
 
