@@ -18,8 +18,8 @@ export const SWIFTF0_MAX_HZ = 2093.75;
 
 export const SWIFTF0_MODEL_CACHE_KEY = 'cancionero-swiftf0-onnx-v1';
 export const SWIFTF0_MODEL_URLS = [
-  'https://huggingface.co/FredrikKarlssonSpeech/swift-f0-onnx/resolve/main/model.onnx',
-  'https://raw.githubusercontent.com/lars76/swift-f0/main/swift_f0/model.onnx'
+  'https://raw.githubusercontent.com/lars76/swift-f0/main/swift_f0/model.onnx',
+  'https://huggingface.co/FredrikKarlssonSpeech/swift-f0-onnx/resolve/main/model.onnx'
 ] as const;
 
 export interface SwiftF0Contour {
@@ -51,6 +51,10 @@ export interface SwiftF0OrtSessionLike {
 export interface SwiftF0InferenceOptions {
   modelUrl?: string;
   modelBytes?: ArrayBuffer;
+  /** Optional minimum pitch bound (Hz) passed to models that expose an `fmin` input. */
+  fminHz?: number;
+  /** Optional maximum pitch bound (Hz) passed to models that expose an `fmax` input. */
+  fmaxHz?: number;
   onProgress?: (event: SwiftF0ProgressEvent) => void;
   signal?: AbortSignal;
   createSession?: (modelBytes: ArrayBuffer) => Promise<SwiftF0OrtSessionLike>;
@@ -727,9 +731,24 @@ export async function runSwiftF0OnnxInference(
     progress: 65
   });
 
-  const inputName = session.inputNames[0] || 'input_audio';
-  const inputTensor = createTensor(audio16k, [1, audio16k.length]);
-  const outputs = await session.run({ [inputName]: inputTensor });
+  const audioInputName =
+    session.inputNames.find((name) => /audio|wav|signal/i.test(name)) ||
+    session.inputNames[0] ||
+    'audio';
+  const feeds: Record<string, unknown> = {
+    [audioInputName]: createTensor(audio16k, [1, audio16k.length])
+  };
+  const fminInputName = session.inputNames.find((name) => name.toLowerCase() === 'fmin');
+  if (fminInputName) {
+    const fminVal = Number.isFinite(options.fminHz) ? (options.fminHz as number) : SWIFTF0_MIN_HZ;
+    feeds[fminInputName] = createTensor(new Float32Array([fminVal]), []);
+  }
+  const fmaxInputName = session.inputNames.find((name) => name.toLowerCase() === 'fmax');
+  if (fmaxInputName) {
+    const fmaxVal = Number.isFinite(options.fmaxHz) ? (options.fmaxHz as number) : SWIFTF0_MAX_HZ;
+    feeds[fmaxInputName] = createTensor(new Float32Array([fmaxVal]), []);
+  }
+  const outputs = await session.run(feeds);
   const { pitchHz, confidence } = resolveSwiftF0OutputTensors(session.outputNames, outputs);
   const numFrames = Math.min(pitchHz.length, confidence.length);
   const timesSec = buildSwiftF0Timestamps(numFrames);

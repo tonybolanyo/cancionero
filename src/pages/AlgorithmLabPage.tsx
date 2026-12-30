@@ -77,6 +77,7 @@ import {
   type GuitarTabTranscriptionResult
 } from '../lib/music/guitarTabTranscriber';
 import { runSwiftF0OnnxInference, type SwiftF0Contour } from '../lib/audio/swiftF0';
+import { playTabSequence, type TabPlaybackHandle } from '../lib/audio/chordSynth';
 import { buildGuitarTabDspHintsFromResult } from '../lib/audio/guitarDspHints';
 import {
   probeExternalGuitarTranscriberAvailability,
@@ -216,6 +217,9 @@ export const AlgorithmLabPage: React.FC<AlgorithmLabPageProps> = ({
   const [minConfidence, setMinConfidence] = useState(0.45);
   const [guitarResults, setGuitarResults] = useState<Record<string, { raw: GuitarTabTranscriptionResult; summary: GuitarEngineRunSummary }>>({});
   const [swiftContour, setSwiftContour] = useState<SwiftF0Contour | null>(null);
+  const [playingGuitarId, setPlayingGuitarId] = useState<string | null>(null);
+  const tabPlaybackHandleRef = useRef<TabPlaybackHandle | null>(null);
+  const tabPlaybackIdRef = useRef<string | null>(null);
 
   // Step 06: Hybrid & External
   const [externalStatus, setExternalStatus] = useState<ExternalGuitarTranscriberStatus | null>(null);
@@ -223,6 +227,20 @@ export const AlgorithmLabPage: React.FC<AlgorithmLabPageProps> = ({
 
   // Step 07: Export
   const [copiedCmd, setCopiedCmd] = useState<string | null>(null);
+
+  const stopTabPlayback = useCallback(() => {
+    const handle = tabPlaybackHandleRef.current;
+    tabPlaybackHandleRef.current = null;
+    tabPlaybackIdRef.current = null;
+    if (handle) {
+      try {
+        handle.stop();
+      } catch {
+        // ignore
+      }
+    }
+    setPlayingGuitarId(null);
+  }, []);
 
   const stopPlayback = useCallback(() => {
     if (playCtxRef.current) {
@@ -234,7 +252,8 @@ export const AlgorithmLabPage: React.FC<AlgorithmLabPageProps> = ({
       playCtxRef.current = null;
     }
     setIsPlaying(false);
-  }, []);
+    stopTabPlayback();
+  }, [stopTabPlayback]);
 
   useEffect(() => {
     return () => stopPlayback();
@@ -472,6 +491,7 @@ export const AlgorithmLabPage: React.FC<AlgorithmLabPageProps> = ({
       stopPlayback();
       return;
     }
+    stopTabPlayback();
     if (!audioState) return;
     const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
     if (!AudioCtx) return;
@@ -483,11 +503,49 @@ export const AlgorithmLabPage: React.FC<AlgorithmLabPageProps> = ({
     src.connect(ctx.destination);
     const start = Math.max(0, Math.min(audioState.durationSec - 0.1, fragmentStartSec));
     const dur = Math.max(0.2, Math.min(audioState.durationSec - start, fragmentEndSec - start || audioState.durationSec));
-    src.onended = () => stopPlayback();
+    src.onended = () => {
+      if (playCtxRef.current === ctx) {
+        try {
+          void ctx.close();
+        } catch {
+          // ignore
+        }
+        playCtxRef.current = null;
+        setIsPlaying(false);
+      }
+    };
     playCtxRef.current = ctx;
     setIsPlaying(true);
     src.start(0, start, dur);
   };
+
+  const handleToggleGuitarPlayback = useCallback(
+    (id: string, raw: GuitarTabTranscriptionResult) => {
+      if (playingGuitarId === id) {
+        stopTabPlayback();
+        return;
+      }
+      if (raw.tabBlock.columns.length === 0) return;
+      stopPlayback();
+      tabPlaybackIdRef.current = id;
+      setPlayingGuitarId(id);
+      const handle = playTabSequence(raw.tabBlock, {
+        tempo: raw.tempo,
+        timeSignature: raw.timeSignature,
+        onEnded: () => {
+          if (tabPlaybackIdRef.current === id) {
+            tabPlaybackIdRef.current = null;
+            tabPlaybackHandleRef.current = null;
+            setPlayingGuitarId(null);
+          }
+        }
+      });
+      if (tabPlaybackIdRef.current === id) {
+        tabPlaybackHandleRef.current = handle;
+      }
+    },
+    [playingGuitarId, stopPlayback, stopTabPlayback]
+  );
 
   const waveform = useMemo(() => {
     if (!audioState) return null;
@@ -1919,6 +1977,54 @@ export const AlgorithmLabPage: React.FC<AlgorithmLabPageProps> = ({
 
               {guitarRunsList.length > 0 ? (
                 <div className="space-y-6">
+                  <div className="rounded-lg border border-black/10 dark:border-white/10 bg-black/[0.02] dark:bg-white/[0.03] p-3.5 space-y-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-xs font-semibold">Escuchar y comparar</span>
+                      <span className="text-[11px] opacity-60">
+                        Síntesis Karplus-Strong de cada tablatura frente al fragmento original
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={handleTogglePlayback}
+                        disabled={!audioState}
+                        className={`inline-flex items-center gap-1.5 min-h-[36px] px-3 rounded-lg border text-xs font-medium transition-colors ${
+                          isPlaying
+                            ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)] text-white'
+                            : 'border-black/15 dark:border-white/15 hover:bg-black/5 dark:hover:bg-white/5'
+                        }`}
+                      >
+                        {isPlaying ? <Square className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
+                        {isPlaying ? 'Detener original' : 'Audio original'}
+                      </button>
+                      {guitarRunsList.map(({ raw, summary }) => {
+                        const isThisPlaying = playingGuitarId === summary.id;
+                        const hasNotes = summary.totalNotes > 0;
+                        return (
+                          <button
+                            key={summary.id}
+                            type="button"
+                            onClick={() => handleToggleGuitarPlayback(summary.id, raw)}
+                            disabled={!hasNotes}
+                            className={`inline-flex items-center gap-1.5 min-h-[36px] px-3 rounded-lg border text-xs font-medium transition-colors disabled:opacity-40 ${
+                              isThisPlaying
+                                ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)] text-white'
+                                : 'border-black/15 dark:border-white/15 hover:bg-black/5 dark:hover:bg-white/5'
+                            }`}
+                          >
+                            {isThisPlaying ? (
+                              <Square className="w-3.5 h-3.5" />
+                            ) : (
+                              <Play className="w-3.5 h-3.5" />
+                            )}
+                            {summary.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
                   <div className="overflow-x-auto">
                     <table className="w-full text-xs border-collapse">
                       <thead>
@@ -1951,20 +2057,47 @@ export const AlgorithmLabPage: React.FC<AlgorithmLabPageProps> = ({
                   </div>
 
                   <div className="grid grid-cols-1 gap-4">
-                    {guitarRunsList.map(({ summary }) => (
-                      <div
-                        key={summary.id}
-                        className="rounded-lg border border-black/10 dark:border-white/10 p-3.5 space-y-2"
-                      >
-                        <div className="flex items-center justify-between text-xs">
-                          <span className="font-semibold">{summary.label}</span>
-                          <span className="font-mono opacity-60">{summary.notesSummary}</span>
+                    {guitarRunsList.map(({ raw, summary }) => {
+                      const isThisPlaying = playingGuitarId === summary.id;
+                      const hasNotes = summary.totalNotes > 0;
+                      return (
+                        <div
+                          key={summary.id}
+                          className={`rounded-lg border p-3.5 space-y-2 transition-colors ${
+                            isThisPlaying
+                              ? 'border-[var(--accent-primary)]'
+                              : 'border-black/10 dark:border-white/10'
+                          }`}
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                            <div className="flex items-center gap-2.5">
+                              <span className="font-semibold">{summary.label}</span>
+                              <button
+                                type="button"
+                                onClick={() => handleToggleGuitarPlayback(summary.id, raw)}
+                                disabled={!hasNotes}
+                                className={`inline-flex items-center gap-1 min-h-[30px] px-2.5 rounded-md border text-[11px] font-medium transition-colors disabled:opacity-40 ${
+                                  isThisPlaying
+                                    ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)] text-white'
+                                    : 'border-black/15 dark:border-white/15 hover:bg-black/5 dark:hover:bg-white/5'
+                                }`}
+                              >
+                                {isThisPlaying ? (
+                                  <Square className="w-3 h-3" />
+                                ) : (
+                                  <Play className="w-3 h-3" />
+                                )}
+                                {isThisPlaying ? 'Detener' : 'Escuchar'}
+                              </button>
+                            </div>
+                            <span className="font-mono opacity-60">{summary.notesSummary}</span>
+                          </div>
+                          <pre className="text-[11px] leading-relaxed font-mono overflow-x-auto bg-black/[0.03] dark:bg-white/[0.04] rounded p-3">
+                            {summary.asciiSnippet || '(sin notas detectadas en el fragmento)'}
+                          </pre>
                         </div>
-                        <pre className="text-[11px] leading-relaxed font-mono overflow-x-auto bg-black/[0.03] dark:bg-white/[0.04] rounded p-3">
-                          {summary.asciiSnippet || '(sin notas detectadas en el fragmento)'}
-                        </pre>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 </div>
               ) : (
