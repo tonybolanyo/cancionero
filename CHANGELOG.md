@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.75.1] - 2026-12-30
+
+### 🎉 Features
+
+- actualizar canción "Secreto al oído" ([33693cf](../../commit/33693cf)) - Tony G. Bolaño
+- actualizar canción "Secreto al oído" ([2c72828](../../commit/2c72828)) - Tony G. Bolaño
+
+---
+
 ## [2.75.0] - 2026-12-30
 
 ### 🎉 Features
