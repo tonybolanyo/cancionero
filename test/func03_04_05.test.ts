@@ -96,7 +96,9 @@ describe('FUNC-03: PWA Offline Readiness & Pending GitHub Push Queue', () => {
     assert.ok(viteSrc.includes("handler: 'CacheFirst'"));
     assert.ok(viteSrc.includes("handler: 'NetworkFirst'"));
     assert.ok(viteSrc.includes('essentia-wasm'));
-    assert.ok(viteSrc.includes('catalog|albums|setlists'));
+    assert.ok(viteSrc.includes('catalog\\.public|albums|setlists'));
+    assert.ok(!viteSrc.includes('catalog\\.public|catalog|albums|setlists'));
+    assert.ok(!viteSrc.includes("urlPattern: /\\/api\\/.*/i"));
 
     assert.ok(existsRepoFile('public/icon.svg'));
     assert.ok(existsRepoFile('public/pwa-192x192.png'));

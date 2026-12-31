@@ -131,6 +131,7 @@ function renderLatex(tex: string, displayMode: boolean): string {
       displayMode,
       throwOnError: false,
       strict: 'ignore',
+      trust: false,
       output: 'htmlAndMathml'
     });
   } catch {

@@ -249,12 +249,17 @@ async function verifyAuthorRequest(
       }
     }
 
-    // 3. Try Google OAuth tokeninfo
+    // 3. Try Google OAuth tokeninfo (POST form body so access_token never leaks into URL logs)
     if (serverAuthConfig.authorizedAuthorEmail) {
       try {
-        const googleRes = await fetch(
-          `https://www.googleapis.com/oauth2/v3/tokeninfo?access_token=${encodeURIComponent(token)}`
-        );
+        const googleRes = await fetch('https://oauth2.googleapis.com/tokeninfo', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/x-www-form-urlencoded',
+            Accept: 'application/json'
+          },
+          body: new URLSearchParams({ access_token: token }).toString()
+        });
         if (googleRes.ok) {
           const googleData = await googleRes.json();
           const email = String(googleData.email || '').trim().toLowerCase();
@@ -451,6 +456,7 @@ function extractAudioSourceFromRequest(req: Request, defaultMime: string): Audio
 
 async function startServer() {
   const app = express();
+  app.disable('x-powered-by');
   const httpServer = http.createServer(app);
   app.set('trust proxy', 1);
   // Dev server must always run on port 3000 as required by the environment
@@ -486,6 +492,10 @@ async function startServer() {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
     res.setHeader('Permissions-Policy', 'camera=(), microphone=(self), geolocation=()');
+    const forwardedProto = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim().toLowerCase();
+    if (isProd && (req.secure || forwardedProto === 'https')) {
+      res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+    }
     res.setHeader(
       'Content-Security-Policy',
       [
@@ -507,6 +517,21 @@ async function startServer() {
         "base-uri 'self'"
       ].join('; ')
     );
+    next();
+  });
+
+  // Block direct access to sensitive config, secrets, git metadata, and server source files
+  const blockedServerFilePattern = /^\/(?:cancionero\/)?(?:\.env(?:[./]|$)|\.git(?:\/|$)|wrangler\.toml$|server\.ts$|worker\.ts$|data\/setup-state\.json$)/i;
+  app.use((req, res, next) => {
+    let decodedPath = req.path;
+    try {
+      decodedPath = decodeURIComponent(req.path);
+    } catch {
+      return res.status(400).json({ success: false, error: 'Ruta de solicitud mal formada.' });
+    }
+    if (decodedPath.includes('\0') || blockedServerFilePattern.test(decodedPath)) {
+      return res.status(404).type('text/plain').send('Not Found');
+    }
     next();
   });
 
@@ -1009,16 +1034,18 @@ async function startServer() {
         message: `Commit atómico completado en GitHub: [${shortSha}] (${committedPaths.length} archivos sincronizados en ${targetRepo}@${targetCheck.branch})`
       });
     } catch (err: any) {
+      console.error('[github/push] Error:', err?.message || err);
       return res.status(err?.status || 502).json({
         success: false,
         targetRepo,
-        message: err?.message || 'Error al ejecutar push atómico vía servidor.'
+        message: 'Error al ejecutar push atómico vía servidor.'
       });
     }
   });
 
   // Authenticated GitHub Proxy: Fetch catalog.json using HttpOnly session PAT
   apiRouter.get('/github/catalog', requireAuthorAuth, async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
     const githubToken = (req as any).verifiedAuthorGithubToken as string | undefined;
     if (!githubToken) {
       return res.status(403).json({ success: false, error: 'Sesión de GitHub requerida.' });
@@ -1076,6 +1103,7 @@ async function startServer() {
 
   // Authenticated GitHub Proxy: Fetch albums.json / setlists.json using HttpOnly session PAT
   apiRouter.get('/github/json-file', requireAuthorAuth, async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
     const githubToken = (req as any).verifiedAuthorGithubToken as string | undefined;
     if (!githubToken) {
       return res.status(403).json({ success: false, error: 'Sesión de GitHub requerida.' });
@@ -1132,6 +1160,7 @@ async function startServer() {
 
   // Spotify Album Metadata Lookup (Client Credentials Flow + Embed/oEmbed fallback)
   apiRouter.get('/spotify/album/:id', requireAuthorAuth, async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
     const albumId = typeof req.params.id === 'string' ? req.params.id.trim() : '';
     if (!isValidSpotifyAlbumId(albumId)) {
       return res.status(400).json({
@@ -1499,10 +1528,10 @@ ${dspHintsBlock}Detecta de forma rigurosa:
         });
       }
 
-      console.warn('Audio analysis API warning:', err.message || err);
+      console.warn('Audio analysis API warning:', err?.message || err);
       return res.status(200).json({
         success: false,
-        error: err.message || 'Error procesando el análisis con el modelo IA. Usa el motor local Web Audio.'
+        error: 'Error procesando el análisis con el modelo IA. Usa el motor local Web Audio.'
       });
     } finally {
       await preparedAudio?.cleanup();
@@ -1639,10 +1668,10 @@ Reglas:
         }
       });
     } catch (err: any) {
-      console.warn('Lyrics transcription API warning:', err.message || err);
+      console.warn('Lyrics transcription API warning:', err?.message || err);
       return res.status(200).json({
         success: false,
-        error: err.message || 'Error procesando la transcripción con el modelo IA.'
+        error: 'Error procesando la transcripción con el modelo IA.'
       });
     } finally {
       await preparedAudio?.cleanup();
@@ -1654,15 +1683,7 @@ Reglas:
 
   // Paso 19: Optional external 4-stem separation proxy (Demucs / compatible microservice)
   const resolveValidatedStemSeparatorUrl = (): string | null => {
-    const raw = process.env.STEM_SEPARATOR_URL?.trim();
-    if (!raw) return null;
-    try {
-      const parsed = new URL(raw);
-      if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null;
-      return parsed.toString().replace(/\/+$/, '');
-    } catch {
-      return null;
-    }
+    return validateExternalTranscriberUrl(process.env.STEM_SEPARATOR_URL);
   };
 
   apiRouter.get('/separate-stems/status', (_req, res) => {
@@ -1712,6 +1733,7 @@ Reglas:
       try {
         const upstreamRes = await fetch(`${separatorBaseUrl}/separate`, {
           method: 'POST',
+          redirect: 'manual',
           headers: upstreamHeaders,
           body: upstreamForm,
           signal: controller.signal
@@ -1725,7 +1747,15 @@ Reglas:
         }
         try {
           const parsed = JSON.parse(textBody);
-          return res.json({ success: true, available: true, ...parsed });
+          const safePayload =
+            parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+              ? Object.fromEntries(
+                  Object.entries(parsed).filter(
+                    ([k]) => k !== '__proto__' && k !== 'constructor' && k !== 'prototype'
+                  )
+                )
+              : {};
+          return res.json({ ...safePayload, success: true, available: true });
         } catch {
           return res.status(502).json({
             success: false,
@@ -1737,11 +1767,12 @@ Reglas:
       }
     } catch (err: any) {
       const isAbort = err?.name === 'AbortError';
+      console.warn('[separate-stems] Upstream error:', err?.message || err);
       return res.status(isAbort ? 504 : 502).json({
         success: false,
         error: isAbort
           ? 'Tiempo de espera agotado al contactar el servicio externo de stems.'
-          : err?.message || 'Error al contactar el servicio externo de separación por stems.'
+          : 'Error al contactar el servicio externo de separación por stems.'
       });
     } finally {
       if (tempFilePath) {
@@ -1826,6 +1857,7 @@ Reglas:
       try {
         const upstreamRes = await fetch(`${transcriberBaseUrl}/transcribe`, {
           method: 'POST',
+          redirect: 'manual',
           headers: upstreamHeaders,
           body: upstreamForm,
           signal: controller.signal
@@ -1862,11 +1894,12 @@ Reglas:
       }
     } catch (err: any) {
       const isAbort = err?.name === 'AbortError';
+      console.warn('[transcribe-guitar-tab/external] Upstream error:', err?.message || err);
       return res.status(isAbort ? 504 : 502).json({
         success: false,
         error: isAbort
           ? 'Tiempo de espera agotado al contactar el servicio externo FretNet/YourMT3+.'
-          : err?.message || 'Error al contactar el servicio externo de transcripción de guitarra.'
+          : 'Error al contactar el servicio externo de transcripción de guitarra.'
       });
     } finally {
       if (tempFilePath) {
@@ -1902,11 +1935,16 @@ Reglas:
           ? 'solo'
           : 'auto';
       const sourceKind = req.body?.sourceKind === 'fragment' ? 'fragment' : 'stem';
-      const tuning = typeof req.body?.tuning === 'string' && req.body.tuning.trim() ? req.body.tuning.trim() : 'Estándar (EADGBE)';
-      const tempo = Number.isFinite(Number(req.body?.tempo)) && Number(req.body?.tempo) > 0 ? Math.round(Number(req.body.tempo)) : 96;
-      const timeSignature = typeof req.body?.timeSignature === 'string' && req.body.timeSignature.trim() ? req.body.timeSignature.trim() : '4/4';
-      const keyHint = typeof req.body?.keyHint === 'string' ? req.body.keyHint.trim() : '';
-      const titleHint = typeof req.body?.titleHint === 'string' ? req.body.titleHint.trim() : '';
+      const tuning = sanitizePlainText(req.body?.tuning, 48) || 'Estándar (EADGBE)';
+      const rawTempo = Number(req.body?.tempo);
+      const tempo = Number.isFinite(rawTempo) && rawTempo > 0
+        ? Math.max(30, Math.min(260, Math.round(rawTempo)))
+        : 96;
+      const rawTimeSig = typeof req.body?.timeSignature === 'string' ? req.body.timeSignature.trim() : '';
+      const timeSignature = /^\d{1,2}\/\d{1,2}$/.test(rawTimeSig) ? rawTimeSig : '4/4';
+      const rawKeyHint = typeof req.body?.keyHint === 'string' ? req.body.keyHint.trim() : '';
+      const keyHint = /^[A-G][#b]?m?$/.test(rawKeyHint) ? rawKeyHint : '';
+      const titleHint = sanitizePlainText(req.body?.titleHint, 80);
       const sanitizedDspHints = sanitizeGuitarTabDspHints(req.body?.dspHints);
       const dspHintsBlock = sanitizedDspHints
         ? formatGuitarTabDspHintsForPrompt(sanitizedDspHints)
@@ -2032,7 +2070,7 @@ Reglas estrictas:
       console.warn('Guitar tab transcription API warning:', err?.message || err);
       return res.status(200).json({
         success: false,
-        error: err?.message || 'Error procesando la transcripción de guitarra con IA.'
+        error: 'Error procesando la transcripción de guitarra con IA.'
       });
     } finally {
       await preparedAudio?.cleanup();
@@ -2232,13 +2270,13 @@ Reglas estrictas:
   const catalogRoutes = Array.from(
     new Set(['/catalog.json', `${basePath}catalog.json`, '/cancionero/catalog.json'])
   );
-  app.get(catalogRoutes, (req, res, next) => {
+  app.get(catalogRoutes, async (req, res, next) => {
     if (isViteModuleRequest(req)) {
       return next();
     }
     if (isProd) {
-      const session = getSealedSessionFromRequest(req);
-      if (!session) {
+      const check = await verifyAuthorRequest(req);
+      if (!check.authorized) {
         return res.status(404).json({ success: false, error: 'catalog.json is restricted; use catalog.public.json' });
       }
     }

@@ -264,7 +264,7 @@ export default defineConfig(() => {
               }
             },
             {
-              urlPattern: /\/(?:catalog\.public|catalog|albums|setlists)\.json(?:\?.*)?$/i,
+              urlPattern: /\/(?:catalog\.public|albums|setlists)\.json(?:\?.*)?$/i,
               handler: 'NetworkFirst',
               options: {
                 cacheName: 'cancionero-catalog-data',
@@ -293,7 +293,7 @@ export default defineConfig(() => {
               }
             },
             {
-              urlPattern: /\/api\/.*/i,
+              urlPattern: /\/api\/(?:health|separate-stems\/status|transcribe-guitar-tab\/external\/status)(?:\?.*)?$/i,
               method: 'GET',
               handler: 'NetworkFirst',
               options: {

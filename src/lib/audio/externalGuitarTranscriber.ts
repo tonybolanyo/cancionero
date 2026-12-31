@@ -54,13 +54,18 @@ const SAFE_TIMESIG_REGEX = /^\d{1,2}\/\d{1,2}$/;
 
 const BLOCKED_METADATA_HOSTS = new Set<string>([
   '169.254.169.254',
+  '0.0.0.0',
+  '::',
+  '[::]',
   'metadata.google.internal',
-  'metadata.internal'
+  'metadata.internal',
+  'metadata'
 ]);
 
 /**
- * Validates an external guitar transcriber base URL (server-side env config).
- * Allows only `http:` / `https:` and blocks cloud instance metadata endpoints.
+ * Validates an external microservice base URL (server-side env config).
+ * Allows only `http:` / `https:` without embedded credentials and blocks
+ * cloud instance metadata and link-local addresses.
  */
 export function validateExternalTranscriberUrl(raw?: string | null): string | null {
   const trimmed = String(raw || '').trim();
@@ -69,8 +74,16 @@ export function validateExternalTranscriberUrl(raw?: string | null): string | nu
     const parsed = new URL(trimmed);
     if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null;
     if (parsed.username || parsed.password) return null;
-    const host = parsed.hostname.toLowerCase();
+    const host = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, '');
     if (BLOCKED_METADATA_HOSTS.has(host)) return null;
+    if (
+      host.startsWith('169.254.') ||
+      host.startsWith('fe80:') ||
+      host.startsWith('::ffff:169.254.') ||
+      host.startsWith('::ffff:a9fe:')
+    ) {
+      return null;
+    }
     return parsed.toString().replace(/\/+$/, '');
   } catch {
     return null;

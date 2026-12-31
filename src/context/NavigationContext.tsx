@@ -75,6 +75,14 @@ export function shouldPopToCatalog(canGoBack: boolean, previousRoute: AppRoute |
   return Boolean(canGoBack && previousRoute && previousRoute.name === 'catalog');
 }
 
+function safeDecodeURIComponent(value: string): string {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
+  }
+}
+
 function matchRelativeRoute(relativePath: string, queryPart?: string): AppRoute {
   const path = relativePath.replace(/^\/+|\/+$/g, '');
 
@@ -87,7 +95,7 @@ function matchRelativeRoute(relativePath: string, queryPart?: string): AppRoute 
       }
       const legacySong = params.get('song');
       if (legacySong) {
-        return { name: 'song-detail', songId: decodeURIComponent(legacySong) };
+        return { name: 'song-detail', songId: safeDecodeURIComponent(legacySong) };
       }
     }
     return { name: 'catalog' };
@@ -103,12 +111,12 @@ function matchRelativeRoute(relativePath: string, queryPart?: string): AppRoute 
 
   const albumEditMatch = path.match(/^album\/editar\/([^/]+)$/);
   if (albumEditMatch) {
-    return { name: 'album-edit', albumId: decodeURIComponent(albumEditMatch[1]) };
+    return { name: 'album-edit', albumId: safeDecodeURIComponent(albumEditMatch[1]) };
   }
 
   const albumDetailMatch = path.match(/^album\/([^/]+)$/);
   if (albumDetailMatch) {
-    return { name: 'album-detail', albumId: decodeURIComponent(albumDetailMatch[1]) };
+    return { name: 'album-detail', albumId: safeDecodeURIComponent(albumDetailMatch[1]) };
   }
 
   if (path === 'cancion/nueva') {
@@ -127,14 +135,14 @@ function matchRelativeRoute(relativePath: string, queryPart?: string): AppRoute 
         : undefined;
     return {
       name: 'song-edit',
-      songId: decodeURIComponent(songEditMatch[1]),
+      songId: safeDecodeURIComponent(songEditMatch[1]),
       ...(initialTab ? { initialTab } : {})
     };
   }
 
   const songDetailMatch = path.match(/^(?:cancion|song)\/([^/]+)$/);
   if (songDetailMatch) {
-    return { name: 'song-detail', songId: decodeURIComponent(songDetailMatch[1]) };
+    return { name: 'song-detail', songId: safeDecodeURIComponent(songDetailMatch[1]) };
   }
 
   if (path === 'cancionero-atril' || path === 'atril') {
@@ -198,7 +206,7 @@ function matchRelativeRoute(relativePath: string, queryPart?: string): AppRoute 
 
   const docsMatch = path.match(/^(?:doc\/)?fundamentos\/([^/]+)$/i);
   if (docsMatch) {
-    const cleanSlug = decodeURIComponent(docsMatch[1]).replace(/\.md$/i, '');
+    const cleanSlug = safeDecodeURIComponent(docsMatch[1]).replace(/\.md$/i, '');
     if (!cleanSlug || /^readme$/i.test(cleanSlug) || /^index$/i.test(cleanSlug)) {
       return { name: 'docs' };
     }
@@ -650,7 +658,7 @@ export const NavigationProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     syncCommittedLocation();
 
     if (anchorHash) {
-      const targetId = decodeURIComponent(anchorHash.slice(1));
+      const targetId = safeDecodeURIComponent(anchorHash.slice(1));
       window.requestAnimationFrame(() => {
         const el = document.getElementById(targetId);
         if (el) {

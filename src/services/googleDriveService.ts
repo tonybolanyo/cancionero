@@ -306,6 +306,14 @@ export class GoogleDriveService {
     return cachedAccessToken;
   }
 
+  private static validateAndEncodeDriveFileId(fileId: string): string {
+    const trimmed = typeof fileId === 'string' ? fileId.trim() : '';
+    if (!/^[a-zA-Z0-9_-]{1,256}$/.test(trimmed)) {
+      throw new Error('Identificador de archivo de Google Drive inválido.');
+    }
+    return encodeURIComponent(trimmed);
+  }
+
   /**
    * Signs in with Google Popup (must be triggered by explicit user action) and requests Drive file scope
    */
@@ -529,7 +537,8 @@ export class GoogleDriveService {
       'Sesión de Google Drive no disponible. Inicia sesión como autor para acceder a esta maqueta.'
     );
 
-    const response = await fetch(`https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`, {
+    const safeFileId = this.validateAndEncodeDriveFileId(fileId);
+    const response = await fetch(`https://www.googleapis.com/drive/v3/files/${safeFileId}?alt=media`, {
       headers: {
         Authorization: `Bearer ${token}`
       }
@@ -565,8 +574,9 @@ export class GoogleDriveService {
       'Inicia sesión en Google Drive para ver la información de la maqueta.'
     );
 
+    const safeFileId = this.validateAndEncodeDriveFileId(fileId);
     const response = await fetch(
-      `https://www.googleapis.com/drive/v3/files/${fileId}?fields=id,name,mimeType,size,createdTime,webViewLink`,
+      `https://www.googleapis.com/drive/v3/files/${safeFileId}?fields=id,name,mimeType,size,createdTime,webViewLink`,
       {
         headers: {
           Authorization: `Bearer ${token}`
@@ -594,7 +604,8 @@ export class GoogleDriveService {
       'Inicia sesión con Google Drive para eliminar la maqueta.'
     );
 
-    const response = await fetch(`https://www.googleapis.com/drive/v3/files/${fileId}`, {
+    const safeFileId = this.validateAndEncodeDriveFileId(fileId);
+    const response = await fetch(`https://www.googleapis.com/drive/v3/files/${safeFileId}`, {
       method: 'DELETE',
       headers: {
         Authorization: `Bearer ${token}`

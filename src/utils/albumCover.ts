@@ -141,7 +141,12 @@ export function isSafeAlbumCoverSrc(url?: string | null): boolean {
   }
 
   // Relative app path (e.g. "covers/mi-album/cover-abc-640w.jpg")
-  return !trimmed.includes('..') && !trimmed.includes('\\');
+  return (
+    !trimmed.startsWith('//') &&
+    !trimmed.startsWith('/\\') &&
+    !trimmed.includes('..') &&
+    !trimmed.includes('\\')
+  );
 }
 
 export interface ProcessedAlbumCoverResult {

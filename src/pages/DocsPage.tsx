@@ -31,6 +31,14 @@ interface DocsPageProps {
   slug?: string;
 }
 
+function safeDecodeURIComponent(value: string): string {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return '';
+  }
+}
+
 export const DocsPage: React.FC<DocsPageProps> = ({ slug }) => {
   const { navigate, goBack, goToCatalog, canGoBack, previousRoute } = useAppNavigation();
   const { theme } = useTheme();
@@ -109,7 +117,7 @@ export const DocsPage: React.FC<DocsPageProps> = ({ slug }) => {
   // Scroll to hash anchor when landing on a chapter section
   useEffect(() => {
     if (typeof window === 'undefined' || !window.location.hash) return;
-    const rawId = decodeURIComponent(window.location.hash.slice(1));
+    const rawId = safeDecodeURIComponent(window.location.hash.slice(1));
     if (!rawId || rawId.startsWith('/')) return;
 
     const timer = window.setTimeout(() => {
@@ -141,7 +149,8 @@ export const DocsPage: React.FC<DocsPageProps> = ({ slug }) => {
 
     if (hrefAttr.startsWith('#')) {
       event.preventDefault();
-      const targetId = decodeURIComponent(hrefAttr.slice(1));
+      const targetId = safeDecodeURIComponent(hrefAttr.slice(1));
+      if (!targetId) return;
       const el = document.getElementById(targetId);
       if (el) {
         window.history.replaceState(window.history.state, '', `${window.location.pathname}${hrefAttr}`);

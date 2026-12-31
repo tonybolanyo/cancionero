@@ -6,7 +6,13 @@
     <script>
       (function () {
         var l = window.location;
-        var pathname = l.pathname || '/';
+        var rawPathname = l.pathname || '/';
+        var pathname = (
+          rawPathname.charAt(0) === '/' &&
+          rawPathname.charAt(1) !== '/' &&
+          rawPathname.indexOf('/\\') !== 0 &&
+          rawPathname.indexOf('\\') === -1
+        ) ? rawPathname : '/';
         var baseSegment = pathname.indexOf('/cancionero/') === 0 || pathname === '/cancionero'
           ? '/cancionero/'
           : '/';

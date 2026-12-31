@@ -32,10 +32,26 @@ interface CacheEntry<T> {
 const CACHE_TTL_MS = 15 * 60 * 1000;
 const NEGATIVE_CACHE_TTL_MS = 2 * 60 * 1000;
 const MAX_URLS_PER_PLATFORM = 12;
+const MAX_CACHE_ENTRIES = 500;
 
 const spotifyAlbumCache = new Map<string, CacheEntry<SpotifyAlbumDetails>>();
 const spotifyTrackCache = new Map<string, CacheEntry<SpotifyTrackDetails>>();
 const soundcloudCache = new Map<string, CacheEntry<SoundCloudResourceDetails>>();
+
+function setBoundedCache<T>(cache: Map<string, CacheEntry<T>>, key: string, entry: CacheEntry<T>, now: number = Date.now()): void {
+  cache.delete(key);
+  if (cache.size >= MAX_CACHE_ENTRIES) {
+    for (const [k, v] of cache.entries()) {
+      if (now >= v.expiresAt) cache.delete(k);
+    }
+    while (cache.size >= MAX_CACHE_ENTRIES) {
+      const oldest = cache.keys().next().value;
+      if (oldest === undefined) break;
+      cache.delete(oldest);
+    }
+  }
+  cache.set(key, entry);
+}
 
 export function clearStreamingDurationCacheForTesting(): void {
   spotifyAlbumCache.clear();
@@ -118,10 +134,10 @@ export async function resolveStreamingDurationsBatch(
       }
       const res = await fetchSpotifyAlbumDetails(albumId, options);
       if (res.success && res.album.tracks.length > 0) {
-        spotifyAlbumCache.set(albumId, { value: res.album, expiresAt: Date.now() + CACHE_TTL_MS });
+        setBoundedCache(spotifyAlbumCache, albumId, { value: res.album, expiresAt: Date.now() + CACHE_TTL_MS });
         spotifyAlbums[albumId] = res.album;
       } else {
-        spotifyAlbumCache.set(albumId, { value: null, expiresAt: Date.now() + NEGATIVE_CACHE_TTL_MS });
+        setBoundedCache(spotifyAlbumCache, albumId, { value: null, expiresAt: Date.now() + NEGATIVE_CACHE_TTL_MS });
       }
     }),
     ...spotifyTrackIds.map(async (trackId) => {
@@ -132,10 +148,10 @@ export async function resolveStreamingDurationsBatch(
       }
       const res = await fetchSpotifyTrackDetails(trackId, options);
       if (res.success && res.track.durationMs) {
-        spotifyTrackCache.set(trackId, { value: res.track, expiresAt: Date.now() + CACHE_TTL_MS });
+        setBoundedCache(spotifyTrackCache, trackId, { value: res.track, expiresAt: Date.now() + CACHE_TTL_MS });
         spotifyTracks[trackId] = res.track;
       } else {
-        spotifyTrackCache.set(trackId, { value: null, expiresAt: Date.now() + NEGATIVE_CACHE_TTL_MS });
+        setBoundedCache(spotifyTrackCache, trackId, { value: null, expiresAt: Date.now() + NEGATIVE_CACHE_TTL_MS });
       }
     }),
     ...normalizedScUrls.map(async (scUrl) => {
@@ -146,10 +162,10 @@ export async function resolveStreamingDurationsBatch(
       }
       const res = await fetchSoundCloudResourceDetails(scUrl, { fetchImpl: options.fetchImpl });
       if (res.success) {
-        soundcloudCache.set(scUrl, { value: res.resource, expiresAt: Date.now() + CACHE_TTL_MS });
+        setBoundedCache(soundcloudCache, scUrl, { value: res.resource, expiresAt: Date.now() + CACHE_TTL_MS });
         soundcloud[scUrl] = res.resource;
       } else {
-        soundcloudCache.set(scUrl, { value: null, expiresAt: Date.now() + NEGATIVE_CACHE_TTL_MS });
+        setBoundedCache(soundcloudCache, scUrl, { value: null, expiresAt: Date.now() + NEGATIVE_CACHE_TTL_MS });
       }
     })
   ]);

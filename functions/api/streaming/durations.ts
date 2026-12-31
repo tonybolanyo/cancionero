@@ -13,18 +13,63 @@ interface PagesContext {
   env: PagesEnv;
 }
 
+const MAX_BODY_BYTES = 16 * 1024; // 16 KB cap for URL batch JSON
+
 export async function onRequestPost(context: PagesContext): Promise<Response> {
   const { request, env } = context;
+  const commonHeaders = {
+    'Content-Type': 'application/json; charset=utf-8',
+    'X-Content-Type-Options': 'nosniff'
+  };
+
   try {
-    const body = (await request.json().catch(() => ({}))) as {
-      spotifyUrls?: unknown;
-      soundcloudUrls?: unknown;
-    };
+    const contentLengthHeader = request.headers.get('Content-Length');
+    if (contentLengthHeader) {
+      const parsedLen = Number.parseInt(contentLengthHeader, 10);
+      if (Number.isFinite(parsedLen) && parsedLen > MAX_BODY_BYTES) {
+        return new Response(
+          JSON.stringify({ success: false, error: 'La solicitud supera el tamaño máximo permitido.' }),
+          {
+            status: 413,
+            headers: { ...commonHeaders, 'Cache-Control': 'no-store' }
+          }
+        );
+      }
+    }
+
+    const rawText = await request.text();
+    if (rawText.length > MAX_BODY_BYTES) {
+      return new Response(
+        JSON.stringify({ success: false, error: 'La solicitud supera el tamaño máximo permitido.' }),
+        {
+          status: 413,
+          headers: { ...commonHeaders, 'Cache-Control': 'no-store' }
+        }
+      );
+    }
+
+    let body: { spotifyUrls?: unknown; soundcloudUrls?: unknown } = {};
+    if (rawText.trim()) {
+      try {
+        const parsed = JSON.parse(rawText);
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+          body = parsed as { spotifyUrls?: unknown; soundcloudUrls?: unknown };
+        }
+      } catch {
+        return new Response(
+          JSON.stringify({ success: false, error: 'Cuerpo JSON inválido.' }),
+          {
+            status: 400,
+            headers: { ...commonHeaders, 'Cache-Control': 'no-store' }
+          }
+        );
+      }
+    }
 
     const result = await resolveStreamingDurationsBatch(
       {
-        spotifyUrls: Array.isArray(body?.spotifyUrls) ? body.spotifyUrls : undefined,
-        soundcloudUrls: Array.isArray(body?.soundcloudUrls) ? body.soundcloudUrls : undefined
+        spotifyUrls: Array.isArray(body.spotifyUrls) ? body.spotifyUrls : undefined,
+        soundcloudUrls: Array.isArray(body.soundcloudUrls) ? body.soundcloudUrls : undefined
       },
       {
         clientId: env.SPOTIFY_CLIENT_ID,
@@ -36,19 +81,20 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
     return new Response(JSON.stringify(result), {
       status: 200,
       headers: {
-        'Content-Type': 'application/json; charset=utf-8',
+        ...commonHeaders,
         'Cache-Control': 'public, max-age=300, stale-while-revalidate=3600'
       }
     });
-  } catch (err) {
-    const message =
-      err instanceof Error ? err.message : 'No se pudieron consultar las duraciones en streaming.';
-    return new Response(JSON.stringify({ success: false, error: message }), {
-      status: 502,
-      headers: {
-        'Content-Type': 'application/json; charset=utf-8',
-        'Cache-Control': 'no-store'
+  } catch {
+    return new Response(
+      JSON.stringify({ success: false, error: 'No se pudieron consultar las duraciones en streaming.' }),
+      {
+        status: 502,
+        headers: {
+          ...commonHeaders,
+          'Cache-Control': 'no-store'
+        }
       }
-    });
+    );
   }
 }

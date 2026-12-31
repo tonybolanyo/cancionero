@@ -270,7 +270,7 @@ export function isSafeDocImageHref(rawHref: string): boolean {
   if (/^data:image\/(?:png|jpeg|jpg|webp|gif|avif);base64,[A-Za-z0-9+/=]+$/i.test(trimmed)) {
     return true;
   }
-  if (trimmed.startsWith('//')) return false;
+  if (trimmed.startsWith('//') || trimmed.startsWith('/\\') || trimmed.startsWith('\\')) return false;
   if (/^(\/|\.\/|\.\.\/)/.test(trimmed)) {
     return true;
   }
@@ -296,9 +296,14 @@ export function rewriteDocHref(rawHref: string, baseUrl?: string): RewrittenDocH
     return { href: trimmed, isExternal: false, isInternalDoc: false, hash: trimmed };
   }
 
-  // Reject protocol-relative URLs (//evil.com) or unknown/dangerous URI schemes (javascript:, vbscript:, data:, etc.)
+  // Reject protocol-relative URLs (//evil.com, /\evil.com) or unknown/dangerous URI schemes (javascript:, vbscript:, data:, etc.)
   const beforeDelimiter = trimmed.split(/[/?#]/, 1)[0] || '';
-  if (trimmed.startsWith('//') || /^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(beforeDelimiter)) {
+  if (
+    trimmed.startsWith('//') ||
+    trimmed.startsWith('/\\') ||
+    trimmed.startsWith('\\') ||
+    /^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(beforeDelimiter)
+  ) {
     return { href: '#', isExternal: false, isInternalDoc: false };
   }
 

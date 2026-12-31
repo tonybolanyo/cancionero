@@ -8,17 +8,30 @@
     <!-- GitHub Pages SPA Clean URL Restore (from 404.html fallback) -->
     <script>
       (function(l) {
+        function isSafeLocalPath(p) {
+          return typeof p === 'string' && p.charAt(0) === '/' && p.charAt(1) !== '/' && p.indexOf('/\\') !== 0 && p.indexOf('\\') === -1;
+        }
         if (l.search && l.search.indexOf('?__route=') === 0) {
-          var decoded = decodeURIComponent(l.search.slice('?__route='.length));
-          var parts = decoded.split('&__q=');
-          var routePath = parts[0] || '/';
-          var query = parts[1] ? '?' + parts[1] : '';
-          window.history.replaceState(null, null, routePath + query + l.hash);
+          try {
+            var decoded = decodeURIComponent(l.search.slice('?__route='.length));
+            var parts = decoded.split('&__q=');
+            var routePath = parts[0] || '/';
+            var query = parts[1] ? '?' + parts[1] : '';
+            if (isSafeLocalPath(routePath)) {
+              window.history.replaceState(null, null, routePath + query + l.hash);
+            } else {
+              window.history.replaceState(null, null, '/' + l.hash);
+            }
+          } catch (e) {
+            window.history.replaceState(null, null, '/');
+          }
         } else if (l.search && l.search[1] === '/') {
           var decodedPath = l.search.slice(1).split('&').map(function(s) {
             return s.replace(/~and~/g, '&');
           }).join('?');
-          window.history.replaceState(null, null, l.pathname.slice(0, -1) + decodedPath + l.hash);
+          if (isSafeLocalPath(decodedPath)) {
+            window.history.replaceState(null, null, l.pathname.slice(0, -1) + decodedPath + l.hash);
+          }
         }
       })(window.location);
     </script>

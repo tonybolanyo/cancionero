@@ -56,7 +56,7 @@ export function sanitizeCatalogUrl(
   }
 
   if (options.allowRelative) {
-    if (trimmed.startsWith('//')) return undefined;
+    if (trimmed.startsWith('//') || trimmed.startsWith('/\\') || trimmed.startsWith('\\')) return undefined;
     const beforeDelim = trimmed.split(/[/?#]/, 1)[0] || '';
     if (/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(beforeDelim)) {
       return undefined;
