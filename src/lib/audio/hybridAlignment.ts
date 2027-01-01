@@ -885,6 +885,7 @@ export function mergeHybridAnalysisResult<
     sections?: MusicalSection[];
     musicalNotes?: string;
     suggestedLyricsChords?: string;
+    rhythmAnalysis?: import('./rhythmPatternExtractor').ExtractedRhythmAnalysis;
     pipelineTag?: string;
     source: string;
   }

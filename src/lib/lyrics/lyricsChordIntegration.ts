@@ -28,6 +28,10 @@ import {
   stripAllTabsFromLyrics,
   stripInlineTabTokens
 } from '../music/tabNotation';
+import {
+  isCompactRhythmOrPercussionLine,
+  isFencedRhythmOrPercussionStartLine
+} from '../music/rhythmNotation';
 
 export type ChordPerformanceRole = 'intro' | 'vocal' | 'instrumental';
 
@@ -975,7 +979,7 @@ export function insertChordsIntoSyllables(
         isSung: false
       };
     }
-    if (isFencedTabStartLine(trimmed)) {
+    if (isFencedTabStartLine(trimmed) || isFencedRhythmOrPercussionStartLine(trimmed)) {
       inTabFence = true;
       return {
         raw,
@@ -999,7 +1003,7 @@ export function insertChordsIntoSyllables(
         isSung: false
       };
     }
-    if (isCompactTabLine(trimmed)) {
+    if (isCompactTabLine(trimmed) || isCompactRhythmOrPercussionLine(trimmed)) {
       return {
         raw,
         trimmed,

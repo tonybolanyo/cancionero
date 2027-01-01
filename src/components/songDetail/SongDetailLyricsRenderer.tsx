@@ -23,6 +23,7 @@ import {
   transposeTabBlock
 } from '../../lib/music/tabNotation';
 import { TabDiagramBlock } from '../TabDiagramBlock';
+import { RhythmPatternBlock } from '../RhythmPatternBlock';
 
 export interface SongDetailLyricsRendererProps {
   transposedLyrics: string;
@@ -401,6 +402,18 @@ export const SongDetailLyricsRenderer: React.FC<SongDetailLyricsRendererProps> =
             <TabDiagramBlock
               key={block.tab.id || idx}
               tab={displayedTab}
+              tempo={tempo}
+              timeSignature={timeSignature}
+            />
+          );
+        }
+
+        if (block.type === 'rhythm') {
+          if (!showChords) return null;
+          return (
+            <RhythmPatternBlock
+              key={block.rhythm.id || idx}
+              pattern={block.rhythm}
               tempo={tempo}
               timeSignature={timeSignature}
             />

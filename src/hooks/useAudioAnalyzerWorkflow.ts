@@ -70,6 +70,10 @@ import {
   exportChordsToMidiBytes,
   downloadMidiFile
 } from '../lib/music/midiExporter';
+import {
+  extractRhythmFromAudioBuffer,
+  type ExtractedRhythmAnalysis
+} from '../lib/audio/rhythmPatternExtractor';
 
 export const CHROMATIC_NOTES_SHARPS = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 export const CHROMATIC_NOTES_FLATS = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
@@ -216,6 +220,11 @@ export function useAudioAnalyzerWorkflow({
   const [meterAnalysis, setMeterAnalysis] = useState<MeterAnalysis | null>(null);
   const [structureAnalysis, setStructureAnalysis] = useState<StructureAnalysisResult | null>(null);
   const [isAnalyzingStructure, setIsAnalyzingStructure] = useState<boolean>(false);
+  const [rhythmAnalysis, setRhythmAnalysis] = useState<ExtractedRhythmAnalysis | null>(
+    savedAudioAnalysis?.rhythmAnalysis ?? null
+  );
+  const [isExtractingRhythm, setIsExtractingRhythm] = useState<boolean>(false);
+  const [rhythmForceSixteenth, setRhythmForceSixteenth] = useState<boolean>(false);
 
   // Neural Chord Recognition (ChordMini / BTC-170 ONNX) states
   const [isAnalyzingNeuralChords, setIsAnalyzingNeuralChords] = useState<boolean>(false);
@@ -757,6 +766,67 @@ export function useAudioAnalyzerWorkflow({
     return [];
   }, [editedSections, structureAnalysis?.sections, analysisResult?.sections, savedAudioAnalysis?.sections]);
 
+  const handleExtractRhythm = (options?: { forceSixteenth?: boolean }) => {
+    if (!decodedAudioBuffer) return;
+    const useSixteenth = options?.forceSixteenth ?? rhythmForceSixteenth;
+    if (options?.forceSixteenth !== undefined) {
+      setRhythmForceSixteenth(options.forceSixteenth);
+    }
+    setIsExtractingRhythm(true);
+    try {
+      const extracted = extractRhythmFromAudioBuffer(decodedAudioBuffer, {
+        beats: beatAnalysis?.beats,
+        downbeats: meterAnalysis?.downbeats,
+        tempo: tempoAnalysis?.bpm ?? beatAnalysis?.tempo ?? analysisResult?.tempo ?? savedAudioAnalysis?.tempo,
+        timeSignature: meterAnalysis?.meter ?? analysisResult?.timeSignature ?? savedAudioAnalysis?.timeSignature ?? '4/4',
+        sections: effectiveSections.length > 0 ? effectiveSections : undefined,
+        forceSixteenth: useSixteenth
+      });
+      setRhythmAnalysis(extracted);
+    } catch (err) {
+      console.warn('Error extracting rhythm pattern:', err);
+    } finally {
+      setIsExtractingRhythm(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!decodedAudioBuffer || !beatAnalysis || beatAnalysis.beats.length < 2) return;
+    // Do not overwrite an AI-generated rhythm pattern automatically unless the user asks to recalculate
+    if (analysisResult?.rhythmAnalysis) return;
+    const timer = window.setTimeout(() => {
+      try {
+        const extracted = extractRhythmFromAudioBuffer(decodedAudioBuffer, {
+          beats: beatAnalysis.beats,
+          downbeats: meterAnalysis?.downbeats,
+          tempo: tempoAnalysis?.bpm ?? beatAnalysis.tempo ?? analysisResult?.tempo ?? savedAudioAnalysis?.tempo,
+          timeSignature: meterAnalysis?.meter ?? analysisResult?.timeSignature ?? savedAudioAnalysis?.timeSignature ?? '4/4',
+          sections: effectiveSections.length > 0 ? effectiveSections : undefined,
+          forceSixteenth: rhythmForceSixteenth
+        });
+        setRhythmAnalysis(extracted);
+      } catch (err) {
+        console.warn('Auto rhythm extraction warning:', err);
+      }
+    }, 120);
+    return () => window.clearTimeout(timer);
+  }, [
+    decodedAudioBuffer,
+    beatAnalysis,
+    meterAnalysis?.meter,
+    meterAnalysis?.downbeats,
+    tempoAnalysis?.bpm,
+    effectiveSections,
+    rhythmForceSixteenth,
+    analysisResult?.rhythmAnalysis
+  ]);
+
+  useEffect(() => {
+    if (!file && savedAudioAnalysis?.rhythmAnalysis) {
+      setRhythmAnalysis(savedAudioAnalysis.rhythmAnalysis);
+    }
+  }, [file, savedAudioAnalysis?.rhythmAnalysis]);
+
   const effectiveTempoCurve = useMemo<TempoCurveAnalysis | null>(() => {
     const activeBeats = beatAnalysis?.beats ?? savedAudioAnalysis?.beats ?? [];
     if (activeBeats.length >= 4 && effectiveSections.length > 0) {
@@ -1158,6 +1228,8 @@ export function useAudioAnalyzerWorkflow({
     setBeatAnalysis(null);
     setMeterAnalysis(null);
     setStructureAnalysis(null);
+    setRhythmAnalysis(null);
+    setIsExtractingRhythm(false);
     setIsAnalyzingStructure(false);
     setManualKeyOverride(null);
     setChordOverrides({});
@@ -1243,6 +1315,8 @@ export function useAudioAnalyzerWorkflow({
     setBeatAnalysis(null);
     setMeterAnalysis(null);
     setStructureAnalysis(null);
+    setRhythmAnalysis(null);
+    setIsExtractingRhythm(false);
     setManualKeyOverride(null);
     setChordOverrides({});
     setEditedChords(null);
@@ -1348,6 +1422,9 @@ export function useAudioAnalyzerWorkflow({
       );
 
       setAnalysisResult(result);
+      if (result.rhythmAnalysis) {
+        setRhythmAnalysis(result.rhythmAnalysis);
+      }
       if (result.sections && result.sections.length > 0 && !structureAnalysis) {
         setStructureAnalysis({
           sections: result.sections,
@@ -1518,6 +1595,12 @@ export function useAudioAnalyzerWorkflow({
       chordProgression: getChordProgressionSummary(),
       chords: effectiveChords.length > 0 ? effectiveChords : undefined,
       sections: effectiveSections.length > 0 ? effectiveSections : undefined,
+      ...(rhythmAnalysis || analysisResult?.rhythmAnalysis || savedAudioAnalysis?.rhythmAnalysis
+        ? {
+            rhythmAnalysis:
+              rhythmAnalysis ?? analysisResult?.rhythmAnalysis ?? savedAudioAnalysis?.rhythmAnalysis
+          }
+        : {}),
       musicalNotes: analysisResult?.musicalNotes || savedAudioAnalysis?.musicalNotes || (keyAnalysis ? `Tonalidad ${resolvedKey} analizada con Essentia WASM.` : undefined)
     };
 
@@ -1686,6 +1769,10 @@ export function useAudioAnalyzerWorkflow({
     accidentalPreference,
     meterAnalysis,
     isAnalyzingStructure,
+    rhythmAnalysis,
+    isExtractingRhythm,
+    rhythmForceSixteenth,
+    handleExtractRhythm,
     effectiveChords,
     effectiveSections,
     groupedChordSections,

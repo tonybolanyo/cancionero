@@ -28,6 +28,8 @@ import { AudioTake, AudioTakeCategory, SavedAudioAnalysis } from '../../types/so
 import { QuickAudioRecorder, QUICK_TAKE_CATEGORIES, QuickAudioRecorderMeta } from './QuickAudioRecorder';
 import { ChordSegment } from '../../lib/audio/chords';
 import type { MusicalSection } from '../../lib/audio/structure';
+import type { ExtractedRhythmAnalysis } from '../../lib/audio/rhythmPatternExtractor';
+import type { RhythmInsertionOptions } from '../../utils/rhythmInsertion';
 import { ExtractedMp3Metadata } from '../../lib/audio/mp3Metadata';
 import { SUPPORTED_AUDIO_FORMATS_LABEL, SUPPORTED_AUDIO_SHORT_LABEL } from '../../lib/audio/audioFormats';
 import {
@@ -78,6 +80,10 @@ export interface SongAudioToolsPanelProps {
     audioAnalysis?: SavedAudioAnalysis;
   }) => void;
   onInsertDetectedChords: (chordsOverride?: ChordSegment[], sectionsOverride?: MusicalSection[]) => void;
+  onInsertRhythmPatterns?: (
+    rhythm: ExtractedRhythmAnalysis,
+    options: RhythmInsertionOptions
+  ) => void;
   canUndoChordInsertion: boolean;
   onUndoChordInsertion: () => void;
   savedAudioAnalysis: SavedAudioAnalysis | null;
@@ -143,6 +149,7 @@ export const SongAudioToolsPanel: React.FC<SongAudioToolsPanelProps> = ({
   onAudioStudioModeChange,
   onApplyAudioDetection,
   onInsertDetectedChords,
+  onInsertRhythmPatterns,
   canUndoChordInsertion,
   onUndoChordInsertion,
   savedAudioAnalysis,
@@ -714,6 +721,7 @@ export const SongAudioToolsPanel: React.FC<SongAudioToolsPanelProps> = ({
                 onRequestAudioUpload={onRequestAudioUpload}
                 onApplyDetection={onApplyAudioDetection}
                 onInsertChordsIntoLyrics={onInsertDetectedChords}
+                onInsertRhythmPatterns={onInsertRhythmPatterns}
                 canUndoInsertChords={canUndoChordInsertion}
                 onUndoInsertChords={onUndoChordInsertion}
                 savedAudioAnalysis={savedAudioAnalysis || undefined}

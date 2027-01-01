@@ -47,6 +47,7 @@ import {
   transposeTabBlock
 } from '../lib/music/tabNotation';
 import { TabDiagramBlock } from './TabDiagramBlock';
+import { RhythmPatternBlock } from './RhythmPatternBlock';
 import { chordToFunctionalSymbol } from '../lib/music/harmonyEngine';
 import { playChordPreview } from '../lib/audio/chordSynth';
 import { ChordDiagramCard, HarmonicNotationView } from './ChordDiagramCard';
@@ -888,6 +889,17 @@ export const StageModeOverlay: React.FC<StageModeOverlayProps> = ({
                   tempo={song.tempo || 96}
                   timeSignature={song.timeSignature || '4/4'}
                   maxWidth={760}
+                />
+              );
+            }
+
+            if (block.type === 'rhythm') {
+              return (
+                <RhythmPatternBlock
+                  key={block.rhythm.id || idx}
+                  pattern={block.rhythm}
+                  tempo={song.tempo || 96}
+                  timeSignature={song.timeSignature || '4/4'}
                 />
               );
             }

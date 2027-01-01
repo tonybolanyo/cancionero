@@ -1,4 +1,8 @@
 import { isCompactTabLine, isFencedTabStartLine } from '../lib/music/tabNotation';
+import {
+  isCompactRhythmOrPercussionLine,
+  isFencedRhythmOrPercussionStartLine
+} from '../lib/music/rhythmNotation';
 
 export type TabInsertionTargetKind =
   | 'cursor'
@@ -67,6 +71,7 @@ function cleanLineForPickerPreview(raw: string): string {
   const trimmed = raw.trim();
   if (!trimmed) return '(línea vacía)';
   if (isCompactTabLine(trimmed)) return '[Tablatura]';
+  if (isCompactRhythmOrPercussionLine(trimmed)) return '[Patrón rítmico]';
   return trimmed
     .replace(/\[[^\]]+\]/g, '')
     .replace(/\s{2,}/g, ' ')
@@ -121,12 +126,17 @@ export function parseSongInsertionStructure(lyrics: string): {
       continue;
     }
 
-    if (isFencedTabStartLine(trimmed) || trimmed.startsWith('```')) {
+    if (
+      isFencedTabStartLine(trimmed) ||
+      isFencedRhythmOrPercussionStartLine(trimmed) ||
+      trimmed.startsWith('```')
+    ) {
       inFence = true;
+      const isRhythm = isFencedRhythmOrPercussionStartLine(trimmed);
       const item: SongInsertionLine = {
         lineIndex: i,
         rawText: line,
-        cleanPreview: '[Bloque de tablatura]',
+        cleanPreview: isRhythm ? '[Bloque de ritmo / percusión]' : '[Bloque de tablatura]',
         isTabBlock: true
       };
       allLines.push(item);
@@ -172,7 +182,7 @@ export function parseSongInsertionStructure(lyrics: string): {
       lineIndex: i,
       rawText: line,
       cleanPreview: cleanLineForPickerPreview(line),
-      isTabBlock: isCompactTabLine(trimmed)
+      isTabBlock: isCompactTabLine(trimmed) || isCompactRhythmOrPercussionLine(trimmed)
     };
     allLines.push(item);
     currentSection.lines.push(item);

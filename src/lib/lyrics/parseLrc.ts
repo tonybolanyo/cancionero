@@ -5,6 +5,10 @@ import {
   isFencedTabStartLine,
   stripInlineTabTokens
 } from '../music/tabNotation';
+import {
+  isCompactRhythmOrPercussionLine,
+  isFencedRhythmOrPercussionStartLine
+} from '../music/rhythmNotation';
 
 /**
  * Expresión regular para metadatos LRC estándar: [tag:valor]
@@ -390,7 +394,7 @@ export function stripChordsFromText(text: string, options?: { cleanMarkdownHeade
       }
       return line;
     }
-    if (isFencedTabStartLine(trimmed)) {
+    if (isFencedTabStartLine(trimmed) || isFencedRhythmOrPercussionStartLine(trimmed)) {
       inTabFence = true;
       return line;
     }
@@ -398,7 +402,7 @@ export function stripChordsFromText(text: string, options?: { cleanMarkdownHeade
       inChordProTab = true;
       return line;
     }
-    if (isCompactTabLine(trimmed)) {
+    if (isCompactTabLine(trimmed) || isCompactRhythmOrPercussionLine(trimmed)) {
       return line;
     }
 
@@ -510,7 +514,7 @@ export function copyLyricsToLrcFormat(
       }
       continue;
     }
-    if (isFencedTabStartLine(trimmed)) {
+    if (isFencedTabStartLine(trimmed) || isFencedRhythmOrPercussionStartLine(trimmed)) {
       inTabFence = true;
       continue;
     }
@@ -518,7 +522,7 @@ export function copyLyricsToLrcFormat(
       inChordProTab = true;
       continue;
     }
-    if (isCompactTabLine(trimmed)) continue;
+    if (isCompactTabLine(trimmed) || isCompactRhythmOrPercussionLine(trimmed)) continue;
 
     // Omitir cabeceras markdown (## Intro, ## Estrofa 1, etc.) y notas de interpretación (> ...) ya que no son versos cantados
     if (trimmed.startsWith('#') || parsePerformanceCueLine(trimmed)) continue;

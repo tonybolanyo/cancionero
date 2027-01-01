@@ -10,6 +10,17 @@
  *  - Multi-system geometry layout for responsive SVG & native jsPDF rendering
  */
 
+import {
+  isCompactRhythmOrPercussionLine,
+  isFencedPercussionStartLine,
+  isFencedRhythmOrPercussionStartLine,
+  isFencedRhythmStartLine,
+  parseCompactRhythmLine,
+  parsePercussionFence,
+  parseRhythmFence,
+  type ParsedRhythmBlock
+} from './rhythmNotation';
+
 export type TabInstrument = 'guitar' | 'bass' | 'ukulele';
 
 export type TabLinkTechnique = 'h' | 'p' | '/' | '\\' | 'b';
@@ -331,7 +342,7 @@ export function stripAllTabsFromLyrics(lyrics: string): string {
       }
       continue;
     }
-    if (isFencedTabStartLine(trimmed)) {
+    if (isFencedTabStartLine(trimmed) || isFencedRhythmOrPercussionStartLine(trimmed)) {
       inTabFence = true;
       continue;
     }
@@ -339,7 +350,7 @@ export function stripAllTabsFromLyrics(lyrics: string): string {
       inChordProTab = true;
       continue;
     }
-    if (isCompactTabLine(trimmed)) {
+    if (isCompactTabLine(trimmed) || isCompactRhythmOrPercussionLine(trimmed)) {
       continue;
     }
     out.push(hasInlineTabTokens(line) ? stripInlineTabTokens(line) : line);
@@ -1313,6 +1324,22 @@ export function transposeTabsInLyrics(
     const line = lines[i];
     const trimmed = line.trim();
 
+    // 0. Preserve fenced ```rhythm / ```percussion blocks verbatim (non-pitched)
+    if (isFencedRhythmOrPercussionStartLine(trimmed)) {
+      let j = i + 1;
+      const body: string[] = [];
+      while (j < lines.length) {
+        body.push(lines[j]);
+        if (lines[j].trim().startsWith('```')) {
+          break;
+        }
+        j++;
+      }
+      out.push(line, ...body);
+      i = j + 1;
+      continue;
+    }
+
     // 1. Fenced ```tab ... ```
     const fenceMatch = trimmed.match(FENCED_TAB_START_REGEX);
     if (fenceMatch) {
@@ -1419,11 +1446,13 @@ export type LyricDocumentBlock =
   | { type: 'heading'; title: string; rawLine: string; lineIndex: number }
   | { type: 'empty'; lineIndex: number }
   | { type: 'tab'; tab: ParsedTabBlock; lineIndex: number }
+  | { type: 'rhythm'; rhythm: ParsedRhythmBlock; lineIndex: number }
   | { type: 'line'; rawLine: string; lineIndex: number };
 
 /**
- * Splits song Markdown lyrics into ordered blocks, grouping multi-line fenced ```tab ... ```
- * blocks and compact `{tab: ...}` lines as atomic `ParsedTabBlock` items.
+ * Splits song Markdown lyrics into ordered blocks, grouping multi-line fenced ```tab ... ```,
+ * ```rhythm ... ```, ```percussion ... ``` blocks, and compact `{tab: ...}` / `{rhythm: ...}`
+ * lines as atomic structured items.
  */
 export function parseLyricsDocumentBlocks(
   lyrics: string,
@@ -1433,6 +1462,7 @@ export function parseLyricsDocumentBlocks(
   const lines = lyrics.split('\n');
   const blocks: LyricDocumentBlock[] = [];
   let tabCounter = 0;
+  let rhythmCounter = 0;
   let i = 0;
 
   while (i < lines.length) {
@@ -1515,6 +1545,44 @@ export function parseLyricsDocumentBlocks(
       });
       if (parsed) {
         blocks.push({ type: 'tab', tab: parsed, lineIndex: i });
+        i++;
+        continue;
+      }
+    }
+
+    // Fenced ```rhythm ... ``` or ```percussion ... ```
+    if (isFencedRhythmStartLine(trimmed) || isFencedPercussionStartLine(trimmed)) {
+      const isPerc = isFencedPercussionStartLine(trimmed);
+      const bodyLines: string[] = [];
+      let j = i + 1;
+      let closed = false;
+      while (j < lines.length) {
+        if (lines[j].trim().startsWith('```')) {
+          closed = true;
+          break;
+        }
+        bodyLines.push(lines[j]);
+        j++;
+      }
+      if (closed) {
+        const parsed = isPerc
+          ? parsePercussionFence(line, bodyLines, { id: `rhythm-block-${rhythmCounter++}` })
+          : parseRhythmFence(line, bodyLines, { id: `rhythm-block-${rhythmCounter++}` });
+        if (parsed) {
+          blocks.push({ type: 'rhythm', rhythm: parsed, lineIndex: i });
+          i = j + 1;
+          continue;
+        }
+      }
+    }
+
+    // Compact standalone `{rhythm: ...}` or `{percussion: ...}`
+    if (isCompactRhythmOrPercussionLine(trimmed)) {
+      const parsed = parseCompactRhythmLine(trimmed, {
+        id: `rhythm-block-${rhythmCounter++}`
+      });
+      if (parsed) {
+        blocks.push({ type: 'rhythm', rhythm: parsed, lineIndex: i });
         i++;
         continue;
       }

@@ -12,6 +12,7 @@ import {
   extractHybridDspPromptHints,
   mergeHybridAnalysisResult
 } from '../lib/audio/hybridAlignment';
+import { buildRhythmPatternsFromAiResponse } from '../lib/audio/rhythmPatternExtractor';
 
 export interface AnalysisProgressCallback {
   (stage: 'reading' | 'ai_analysis' | 'dsp_analysis' | 'complete', message: string): void;
@@ -88,6 +89,13 @@ export class AudioAnalysisService {
                   : [],
                 musicalNotes: a.musicalNotes || 'Análisis armónico generado por IA.',
                 suggestedLyricsChords: a.suggestedLyricsChords,
+                rhythmAnalysis: a.rhythmPattern
+                  ? buildRhythmPatternsFromAiResponse(
+                      a.rhythmPattern,
+                      Number(a.tempo) || 96,
+                      a.timeSignature || '4/4'
+                    ) || undefined
+                  : undefined,
                 source: 'gemini_ai'
               };
 

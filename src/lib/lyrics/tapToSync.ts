@@ -20,6 +20,10 @@ import {
   isFencedTabStartLine,
   stripInlineTabTokens
 } from '../music/tabNotation';
+import {
+  isCompactRhythmOrPercussionLine,
+  isFencedRhythmOrPercussionStartLine
+} from '../music/rhythmNotation';
 
 export interface EditorVerseLine {
   rawLineIndex: number;
@@ -108,7 +112,7 @@ export function parseEditorVerseLines(lyrics: string, lrc?: string): EditorVerse
       }
       continue;
     }
-    if (isFencedTabStartLine(trimmed)) {
+    if (isFencedTabStartLine(trimmed) || isFencedRhythmOrPercussionStartLine(trimmed)) {
       inTabFence = true;
       continue;
     }
@@ -116,7 +120,7 @@ export function parseEditorVerseLines(lyrics: string, lrc?: string): EditorVerse
       inChordProTab = true;
       continue;
     }
-    if (isCompactTabLine(trimmed)) {
+    if (isCompactTabLine(trimmed) || isCompactRhythmOrPercussionLine(trimmed)) {
       continue;
     }
 
@@ -349,7 +353,9 @@ export function placeChordInLyricLine(
     trimmed.startsWith('#') ||
     parsePerformanceCueLine(trimmed) ||
     isCompactTabLine(trimmed) ||
-    isFencedTabStartLine(trimmed)
+    isFencedTabStartLine(trimmed) ||
+    isCompactRhythmOrPercussionLine(trimmed) ||
+    isFencedRhythmOrPercussionStartLine(trimmed)
   ) {
     return rawLine;
   }

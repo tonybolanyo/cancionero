@@ -54,6 +54,7 @@ import {
   splitLineInlineTabs
 } from '../../lib/music/tabNotation';
 import { TabDiagramBlock } from '../TabDiagramBlock';
+import { RhythmPatternBlock } from '../RhythmPatternBlock';
 import { TabBuilderModal } from './TabBuilderModal';
 import { GuitarTabTranscriberModal } from './GuitarTabTranscriberModal';
 import { ChordSyllableMover } from './ChordSyllableMover';
@@ -281,6 +282,17 @@ export const LyricsChordEditor: React.FC<LyricsChordEditorProps> = ({
           <TabDiagramBlock
             key={`tab-${block.tab.id}-${bIdx}`}
             tab={block.tab}
+            tempo={parsedTempoValue}
+            timeSignature={timeSignature}
+          />
+        );
+      }
+
+      if (block.type === 'rhythm') {
+        return (
+          <RhythmPatternBlock
+            key={`rhythm-${block.rhythm.id}-${bIdx}`}
+            pattern={block.rhythm}
             tempo={parsedTempoValue}
             timeSignature={timeSignature}
           />

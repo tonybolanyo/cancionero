@@ -653,4 +653,294 @@ export function playTabSequence(
   };
 }
 
+// ============================================================================
+// ACOUSTIC GUITAR STRUMMING & PERCUSSIVE LOOPER SYNTHESIZER
+// ============================================================================
+
+export interface RhythmPlayOptions {
+  tempo?: number;
+  loop?: boolean;
+  withMetronome?: boolean;
+  /** Optional filter to audition only Layer 1 (Bombo/Caja) or Layer 2 (Cuerdas/Puente) for looper practice */
+  looperLayerFilter?: 1 | 2 | 'all';
+  onStepChange?: (stepIndex: number | null) => void;
+  onEnded?: () => void;
+}
+
+function scheduleBodyKick(ctx: AudioContext, dest: GainNode, time: number, intensity: number): void {
+  // Low resonant acoustic guitar lower-bout thump (sine pitch drop + soft palm transient)
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.type = 'sine';
+  osc.frequency.setValueAtTime(145, time);
+  osc.frequency.exponentialRampToValueAtTime(58, time + 0.11);
+
+  gain.gain.setValueAtTime(0.001, time);
+  gain.gain.linearRampToValueAtTime(0.75 * intensity, time + 0.005);
+  gain.gain.exponentialRampToValueAtTime(0.001, time + 0.22);
+
+  osc.connect(gain);
+  gain.connect(dest);
+  osc.start(time);
+  osc.stop(time + 0.24);
+}
+
+function createNoiseBuffer(ctx: AudioContext, durationSec: number): AudioBuffer {
+  const length = Math.max(64, Math.floor(ctx.sampleRate * durationSec));
+  const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < length; i++) {
+    data[i] = Math.random() * 2 - 1;
+  }
+  return buffer;
+}
+
+function scheduleBodySnare(ctx: AudioContext, dest: GainNode, time: number, intensity: number, noiseBuf: AudioBuffer): void {
+  // Acoustic guitar wood-slap / snare crack: tight mid-band body thwack + crisp high snap
+  const src = ctx.createBufferSource();
+  src.buffer = noiseBuf;
+  const bp = ctx.createBiquadFilter();
+  bp.type = 'bandpass';
+  bp.frequency.setValueAtTime(1350, time);
+  bp.Q.setValueAtTime(1.1, time);
+
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0.55 * intensity, time);
+  g.gain.exponentialRampToValueAtTime(0.001, time + 0.085);
+
+  src.connect(bp);
+  bp.connect(g);
+  g.connect(dest);
+  src.start(time);
+  src.stop(time + 0.095);
+
+  const tone = ctx.createOscillator();
+  const toneGain = ctx.createGain();
+  tone.type = 'triangle';
+  tone.frequency.setValueAtTime(240, time);
+  tone.frequency.exponentialRampToValueAtTime(125, time + 0.055);
+  toneGain.gain.setValueAtTime(0.28 * intensity, time);
+  toneGain.gain.exponentialRampToValueAtTime(0.001, time + 0.065);
+  tone.connect(toneGain);
+  toneGain.connect(dest);
+  tone.start(time);
+  tone.stop(time + 0.075);
+}
+
+function scheduleBridgeRimClick(ctx: AudioContext, dest: GainNode, time: number, intensity: number): void {
+  // Crisp knuckle/nail click on guitar bridge or side rim
+  const osc = ctx.createOscillator();
+  const bp = ctx.createBiquadFilter();
+  const g = ctx.createGain();
+  osc.type = 'triangle';
+  osc.frequency.setValueAtTime(1850, time);
+  osc.frequency.exponentialRampToValueAtTime(920, time + 0.03);
+
+  bp.type = 'highpass';
+  bp.frequency.setValueAtTime(900, time);
+
+  g.gain.setValueAtTime(0.42 * intensity, time);
+  g.gain.exponentialRampToValueAtTime(0.001, time + 0.04);
+
+  osc.connect(bp);
+  bp.connect(g);
+  g.connect(dest);
+  osc.start(time);
+  osc.stop(time + 0.045);
+}
+
+function scheduleStringChuck(
+  ctx: AudioContext,
+  dest: GainNode,
+  time: number,
+  intensity: number,
+  noiseBuf: AudioBuffer,
+  sharp: boolean = false
+): void {
+  // Muted acoustic string brush / chuck (emulates hi-hat or string slap)
+  const src = ctx.createBufferSource();
+  src.buffer = noiseBuf;
+  const hp = ctx.createBiquadFilter();
+  hp.type = sharp ? 'bandpass' : 'highpass';
+  hp.frequency.setValueAtTime(sharp ? 3200 : 4800, time);
+  hp.Q.setValueAtTime(sharp ? 1.4 : 0.9, time);
+
+  const g = ctx.createGain();
+  g.gain.setValueAtTime((sharp ? 0.45 : 0.24) * intensity, time);
+  g.gain.exponentialRampToValueAtTime(0.001, time + (sharp ? 0.065 : 0.038));
+
+  src.connect(hp);
+  hp.connect(g);
+  g.connect(dest);
+  src.start(time);
+  src.stop(time + (sharp ? 0.075 : 0.045));
+}
+
+function scheduleNeutralStrum(
+  ctx: AudioContext,
+  dest: GainNode,
+  time: number,
+  direction: 'D' | 'U' | 'x' | 'X' | 'T',
+  accent: boolean,
+  noiseBuf: AudioBuffer
+): void {
+  const boost = accent ? 1.25 : 0.85;
+  if (direction === 'T') {
+    scheduleBodyKick(ctx, dest, time, 0.9 * boost);
+    return;
+  }
+  if (direction === 'x') {
+    scheduleStringChuck(ctx, dest, time, 0.95 * boost, noiseBuf, true);
+    return;
+  }
+  if (direction === 'X') {
+    scheduleBodySnare(ctx, dest, time, 0.95 * boost, noiseBuf);
+    scheduleStringChuck(ctx, dest, time, 1.0 * boost, noiseBuf, true);
+    return;
+  }
+
+  // Neutral acoustic brush chord (subtle Em/open-neutral harmonic flavor so user hears down vs up clearly)
+  const pitches = direction === 'D' ? [52, 59, 64, 67, 71] : [71, 67, 64, 59];
+  pitches.forEach((midi, idx) => {
+    const start = time + idx * (direction === 'D' ? 0.009 : 0.007);
+    const freq = midiToFrequency(midi);
+    const osc = ctx.createOscillator();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(freq, start);
+
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(direction === 'D' ? 1900 : 3200, start);
+
+    const g = ctx.createGain();
+    g.gain.setValueAtTime((direction === 'D' ? 0.085 : 0.055) * boost, start);
+    g.gain.exponentialRampToValueAtTime(0.001, start + (direction === 'D' ? 0.22 : 0.14));
+
+    osc.connect(lp);
+    lp.connect(g);
+    g.connect(dest);
+    osc.start(start);
+    osc.stop(start + 0.24);
+  });
+}
+
+/**
+ * Plays a parsed `ParsedRhythmBlock` (either strumming pattern or Ed Sheeran-style
+ * acoustic percussion looper matrix) using zero-sample Web Audio DSP synthesis.
+ */
+export function playRhythmPatternSequence(
+  block: import('../music/rhythmNotation').ParsedRhythmBlock,
+  options: RhythmPlayOptions = {}
+): TabPlaybackHandle {
+  const totalSteps =
+    block.kind === 'rhythm'
+      ? (block.strumSteps?.length || 0)
+      : (block.lanes?.[0]?.hits.length || 0);
+
+  if (totalSteps === 0) {
+    options.onEnded?.();
+    return { stop: () => {} };
+  }
+
+  const ctx = getAudioContext();
+  if (!ctx) {
+    options.onEnded?.();
+    return { stop: () => {} };
+  }
+
+  const tempo = Math.max(35, Math.min(260, options.tempo ?? block.tempo ?? 96));
+  const beatSec = 60 / tempo;
+  const { pulseStepBeats, pulsesPerBar } = parseMetronomePulseSpec(block.timeSignature || '4/4');
+  const numDenMatch = (block.timeSignature || '4/4').match(/^(\d{1,2})\/(\d{1,2})$/);
+  const num = numDenMatch ? Math.max(1, parseInt(numDenMatch[1], 10)) : 4;
+  const den = numDenMatch ? Math.max(1, parseInt(numDenMatch[2], 10)) : 4;
+  const beatsPerBar = den === 8 && num % 3 === 0 ? num / 3 : num * (4 / den);
+  const stepBeats = beatsPerBar / Math.max(1, block.stepsPerBar || totalSteps);
+  const stepSec = stepBeats * beatSec;
+
+  const masterGain = ctx.createGain();
+  masterGain.gain.setValueAtTime(0.65, ctx.currentTime);
+  masterGain.connect(ctx.destination);
+
+  const noiseBuf = createNoiseBuffer(ctx, 0.14);
+  const layerFilter = options.looperLayerFilter ?? 'all';
+  let stopped = false;
+  const timers: number[] = [];
+
+  const schedulePass = (passStartTime: number) => {
+    if (stopped) return;
+
+    for (let s = 0; s < totalSteps; s++) {
+      const t = passStartTime + s * stepSec;
+      const delayMs = Math.max(0, (t - ctx.currentTime) * 1000);
+      const stepTimer = window.setTimeout(() => {
+        if (!stopped) options.onStepChange?.(s);
+      }, delayMs);
+      timers.push(stepTimer);
+
+      if (block.kind === 'rhythm') {
+        const st = block.strumSteps?.[s];
+        if (st && st.symbol !== '-') {
+          scheduleNeutralStrum(ctx, masterGain, t, st.symbol, Boolean(st.accent), noiseBuf);
+        }
+      } else {
+        for (const lane of block.lanes || []) {
+          if (layerFilter !== 'all' && lane.looperLayer !== layerFilter) continue;
+          const hit = lane.hits[s];
+          if (!hit || hit === '-') continue;
+          if (hit === 'B') scheduleBodyKick(ctx, masterGain, t, 1.0);
+          else if (hit === 'b') scheduleBodyKick(ctx, masterGain, t, 0.55);
+          else if (hit === 'S') scheduleBodySnare(ctx, masterGain, t, 1.0, noiseBuf);
+          else if (hit === 'k') scheduleBodySnare(ctx, masterGain, t, 0.45, noiseBuf);
+          else if (hit === 'r') scheduleBridgeRimClick(ctx, masterGain, t, 1.0);
+          else if (hit === 't') scheduleBridgeRimClick(ctx, masterGain, t, 0.45);
+          else if (hit === 'X') scheduleStringChuck(ctx, masterGain, t, 1.0, noiseBuf, true);
+          else if (hit === 'x') scheduleStringChuck(ctx, masterGain, t, 0.72, noiseBuf, false);
+        }
+      }
+    }
+
+    if (options.withMetronome) {
+      const totalBeats = totalSteps * stepBeats;
+      const totalClicks = Math.max(1, Math.ceil(totalBeats / pulseStepBeats - 0.05));
+      for (let b = 0; b < totalClicks; b++) {
+        const bt = passStartTime + b * pulseStepBeats * beatSec;
+        scheduleMetronomeClickAt(ctx, masterGain, bt, b % pulsesPerBar === 0);
+      }
+    }
+
+    const endMs = Math.max(0, (passStartTime + totalSteps * stepSec - ctx.currentTime) * 1000);
+    const endTimer = window.setTimeout(() => {
+      if (stopped) return;
+      if (options.loop) {
+        schedulePass(ctx.currentTime + 0.02);
+      } else {
+        options.onStepChange?.(null);
+        options.onEnded?.();
+      }
+    }, endMs);
+    timers.push(endTimer);
+  };
+
+  schedulePass(ctx.currentTime + 0.03);
+
+  return {
+    stop: () => {
+      if (stopped) return;
+      stopped = true;
+      timers.forEach((id) => clearTimeout(id));
+      timers.length = 0;
+      try {
+        masterGain.gain.cancelScheduledValues(ctx.currentTime);
+        masterGain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.04);
+      } catch {
+        // ignore teardown errors
+      }
+      options.onStepChange?.(null);
+      options.onEnded?.();
+    }
+  };
+}
+
+
 

@@ -132,6 +132,11 @@ import { SongMetadataForm } from '../components/editor/SongMetadataForm';
 import { getAudioDurationSeconds } from '../lib/audio/duration';
 import { recordProbedSongAudioDuration } from '../hooks/useStreamingAlbumDurations';
 import { syncAlbumsWithSavedSong } from '../utils/albumDuration';
+import type { ExtractedRhythmAnalysis } from '../lib/audio/rhythmPatternExtractor';
+import {
+  insertRhythmAndVariationsIntoLyrics,
+  type RhythmInsertionOptions
+} from '../utils/rhythmInsertion';
 
 import { retryDynamicImport } from '../utils/lazyWithRetry';
 
@@ -2182,6 +2187,35 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
     showFeedback(`¡${list.length} acordes insertados en introducción, partes cantadas e instrumentales!`);
   };
 
+  const handleInsertRhythmPatterns = (
+    rhythm: ExtractedRhythmAnalysis,
+    options: RhythmInsertionOptions
+  ) => {
+    setLyricsUndoHistory(lyrics);
+    const res = insertRhythmAndVariationsIntoLyrics(
+      lyrics,
+      {
+        mainStrum: rhythm.mainStrumPattern,
+        mainPercussion: rhythm.mainPercussionPattern,
+        variations: rhythm.sectionVariations
+      },
+      options
+    );
+    setLyrics(res.nextLyrics);
+    const parts: string[] = [];
+    if (res.insertedTopCount > 0) parts.push('patrón general al inicio');
+    if (res.insertedVariationsCount > 0) {
+      parts.push(
+        `${res.insertedVariationsCount} variación${res.insertedVariationsCount === 1 ? '' : 'es'} antes de su sección`
+      );
+    }
+    showFeedback(
+      parts.length > 0
+        ? `Insertado: ${parts.join(' + ')}`
+        : 'No había bloques seleccionados para insertar'
+    );
+  };
+
   const handleUndoChordInsertion = () => {
     if (lyricsUndoHistory !== null) {
       setLyrics(lyricsUndoHistory);
@@ -3062,6 +3096,7 @@ export const SongEditorPage: React.FC<SongEditorPageProps> = ({
                 onAudioStudioModeChange={setAudioStudioMode}
                 onApplyAudioDetection={handleApplyAudioDetection}
                 onInsertDetectedChords={handleInsertDetectedChords}
+                onInsertRhythmPatterns={handleInsertRhythmPatterns}
                 canUndoChordInsertion={lyricsUndoHistory !== null}
                 onUndoChordInsertion={handleUndoChordInsertion}
                 savedAudioAnalysis={savedAudioAnalysis}

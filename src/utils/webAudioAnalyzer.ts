@@ -39,6 +39,7 @@ import {
   getDiatonicChords
 } from '../lib/audio/keyDetection';
 import { analyzeKeyWithEssentia, KeyAnalysis } from '../lib/audio/keyAnalysis';
+import type { ExtractedRhythmAnalysis } from '../lib/audio/rhythmPatternExtractor';
 
 export { detectKey, detectKeyFromChroma, detectKeyFromWindowedChroma, getDiatonicChords };
 
@@ -93,6 +94,7 @@ export interface AudioAnalysisResult {
     dspAgreementRatio: number;
     usedDtw: boolean;
   };
+  rhythmAnalysis?: ExtractedRhythmAnalysis;
   source: 'gemini_ai' | 'client_dsp' | 'hybrid_ai_dsp';
 }
 

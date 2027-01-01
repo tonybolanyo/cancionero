@@ -78,6 +78,7 @@ export interface SavedAudioAnalysis {
   chords?: SavedChordSegment[];
   sections?: SavedMusicalSection[];
   musicalNotes?: string;
+  rhythmAnalysis?: import('../lib/audio/rhythmPatternExtractor').ExtractedRhythmAnalysis;
 }
 
 export interface TakeSyncEntry {

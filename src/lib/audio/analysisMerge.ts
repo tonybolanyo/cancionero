@@ -153,6 +153,9 @@ export function buildVersionedAudioAnalysis(
       : previous?.leadingSilenceSec !== undefined
       ? { leadingSilenceSec: previous.leadingSilenceSec }
       : {}),
+    ...(next.rhythmAnalysis ?? previous?.rhythmAnalysis
+      ? { rhythmAnalysis: next.rhythmAnalysis ?? previous?.rhythmAnalysis }
+      : {}),
     chords: mergedChords && mergedChords.length > 0 ? mergedChords : undefined,
     sections: mergedSections && mergedSections.length > 0 ? mergedSections : undefined
   };

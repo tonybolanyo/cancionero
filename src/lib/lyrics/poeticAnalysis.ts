@@ -5,6 +5,10 @@ import {
   isFencedTabStartLine,
   stripInlineTabTokens
 } from '../music/tabNotation';
+import {
+  isCompactRhythmOrPercussionLine,
+  isFencedRhythmOrPercussionStartLine
+} from '../music/rhythmNotation';
 
 export type SpanishStressType = 'aguda' | 'llana' | 'esdrujula';
 export type RhymeType = 'consonante' | 'asonante' | 'libre';
@@ -293,7 +297,7 @@ export function analyzePoeticMetrics(rawLyrics: string): PoeticAnalysisSummary {
       continue;
     }
 
-    if (isFencedTabStartLine(trimmed)) {
+    if (isFencedTabStartLine(trimmed) || isFencedRhythmOrPercussionStartLine(trimmed)) {
       inTabFence = true;
       pushEmptyResult(i + 1, rawLine);
       continue;
@@ -305,7 +309,7 @@ export function analyzePoeticMetrics(rawLyrics: string): PoeticAnalysisSummary {
       continue;
     }
 
-    if (isCompactTabLine(trimmed)) {
+    if (isCompactTabLine(trimmed) || isCompactRhythmOrPercussionLine(trimmed)) {
       pushEmptyResult(i + 1, rawLine);
       continue;
     }

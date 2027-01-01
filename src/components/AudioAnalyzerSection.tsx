@@ -15,6 +15,8 @@ import { SavedAudioAnalysis } from '../types/song';
 import { BeatTimeline } from './BeatTimeline';
 import { ChordSegment } from '../lib/audio/chords';
 import type { MusicalSection } from '../lib/audio/structure';
+import type { ExtractedRhythmAnalysis } from '../lib/audio/rhythmPatternExtractor';
+import type { RhythmInsertionOptions } from '../utils/rhythmInsertion';
 import { isValidPlayableAudioUrl } from '../utils/markdownParser';
 import { AUDIO_FILE_INPUT_ACCEPT, SUPPORTED_AUDIO_SHORT_LABEL } from '../lib/audio/audioFormats';
 import {
@@ -48,6 +50,10 @@ export interface AudioAnalyzerSectionProps {
     audioAnalysis?: SavedAudioAnalysis;
   }) => void;
   onInsertChordsIntoLyrics?: (chords: ChordSegment[], sections?: MusicalSection[]) => void;
+  onInsertRhythmPatterns?: (
+    rhythm: ExtractedRhythmAnalysis,
+    options: RhythmInsertionOptions
+  ) => void;
   canUndoInsertChords?: boolean;
   onUndoInsertChords?: () => void;
   savedAudioAnalysis?: SavedAudioAnalysis;
@@ -70,6 +76,7 @@ export interface AudioAnalyzerSectionProps {
 export const AudioAnalyzerSection: React.FC<AudioAnalyzerSectionProps> = ({
   onApplyDetection,
   onInsertChordsIntoLyrics,
+  onInsertRhythmPatterns,
   canUndoInsertChords,
   onUndoInsertChords,
   savedAudioAnalysis,
@@ -750,6 +757,12 @@ export const AudioAnalyzerSection: React.FC<AudioAnalyzerSectionProps> = ({
                 onRecalculateTempoRange={(targetFile, minT, maxT) =>
                   void wf.handleCalculateTempo(targetFile, minT, maxT)
                 }
+                rhythmAnalysis={wf.rhythmAnalysis}
+                isExtractingRhythm={wf.isExtractingRhythm}
+                rhythmForceSixteenth={wf.rhythmForceSixteenth}
+                hasDecodedAudio={Boolean(wf.decodedAudioBuffer)}
+                onExtractRhythm={wf.handleExtractRhythm}
+                onInsertRhythmPatterns={onInsertRhythmPatterns}
               />
             )}
 

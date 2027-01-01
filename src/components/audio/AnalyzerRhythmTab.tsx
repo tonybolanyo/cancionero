@@ -1,7 +1,15 @@
-import React from 'react';
+import React, { useState } from 'react';
+import { Check, Copy, Drum, FilePlus2, RotateCcw } from 'lucide-react';
 import { BeatAnalysis } from '../../lib/audio/onsets';
 import type { TempoCurveAnalysis } from '../../lib/audio/tempo';
 import type { BeatElasticityPreset } from '../../lib/audio/elasticBeatTracker';
+import type { ExtractedRhythmAnalysis } from '../../lib/audio/rhythmPatternExtractor';
+import type { RhythmInsertionOptions } from '../../utils/rhythmInsertion';
+import {
+  serializePercussionBlockToMarkdown,
+  serializeRhythmBlockToMarkdown
+} from '../../lib/music/rhythmNotation';
+import { RhythmPatternBlock } from '../RhythmPatternBlock';
 import {
   COMMON_TIME_SIGNATURES_LIST,
   MeterAnalysis,
@@ -30,6 +38,15 @@ export interface AnalyzerRhythmTabProps {
   onElasticityChange?: (preset: BeatElasticityPreset) => void;
   onManualMeterChange: (meter: TimeSignature) => void;
   onRecalculateTempoRange: (file: File, minTempo: number, maxTempo: number) => void;
+  rhythmAnalysis?: ExtractedRhythmAnalysis | null;
+  isExtractingRhythm?: boolean;
+  rhythmForceSixteenth?: boolean;
+  hasDecodedAudio?: boolean;
+  onExtractRhythm?: (options?: { forceSixteenth?: boolean }) => void;
+  onInsertRhythmPatterns?: (
+    rhythm: ExtractedRhythmAnalysis,
+    options: RhythmInsertionOptions
+  ) => void;
 }
 
 export const AnalyzerRhythmTab: React.FC<AnalyzerRhythmTabProps> = ({
@@ -46,10 +63,286 @@ export const AnalyzerRhythmTab: React.FC<AnalyzerRhythmTabProps> = ({
   tempoCurve,
   onElasticityChange,
   onManualMeterChange,
-  onRecalculateTempoRange
+  onRecalculateTempoRange,
+  rhythmAnalysis = null,
+  isExtractingRhythm = false,
+  rhythmForceSixteenth = false,
+  hasDecodedAudio = false,
+  onExtractRhythm,
+  onInsertRhythmPatterns
 }) => {
+  const [includeStrum, setIncludeStrum] = useState(true);
+  const [includePercussion, setIncludePercussion] = useState(true);
+  const [includeVariations, setIncludeVariations] = useState(true);
+  const [copiedMarkdown, setCopiedMarkdown] = useState(false);
+
+  const canInsert =
+    Boolean(rhythmAnalysis) &&
+    Boolean(onInsertRhythmPatterns) &&
+    (includeStrum || includePercussion);
+
+  const handleCopyMarkdown = async () => {
+    if (!rhythmAnalysis) return;
+    const chunks: string[] = [];
+    if (includeStrum) {
+      chunks.push(serializeRhythmBlockToMarkdown(rhythmAnalysis.mainStrumPattern));
+    }
+    if (includePercussion) {
+      chunks.push(serializePercussionBlockToMarkdown(rhythmAnalysis.mainPercussionPattern));
+    }
+    if (includeVariations && rhythmAnalysis.sectionVariations.length > 0) {
+      for (const v of rhythmAnalysis.sectionVariations) {
+        chunks.push(`<!-- Antes de: ## ${v.sectionLabel} -->`);
+        if (includeStrum) {
+          chunks.push(serializeRhythmBlockToMarkdown(v.strumPattern));
+        }
+        if (includePercussion) {
+          chunks.push(serializePercussionBlockToMarkdown(v.percussionPattern));
+        }
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(chunks.join('\n\n'));
+      setCopiedMarkdown(true);
+      window.setTimeout(() => setCopiedMarkdown(false), 2000);
+    } catch {
+      // Clipboard unavailable in restricted iframe
+    }
+  };
+
   return (
     <div className="space-y-4">
+      {/* Extracted Rhythm & Acoustic Percussion Looper Section */}
+      <div className="space-y-3 pb-4 border-b border-[var(--border-subtle)]">
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div className="space-y-0.5">
+            <h6 className="font-semibold text-xs text-[var(--text-primary)] flex items-center gap-1.5">
+              <Drum className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
+              <span>Patrón rítmico y percusión para looper</span>
+            </h6>
+            <p className="text-[11px] text-[var(--text-muted)]">
+              Transcribe el rasgueo general y una base percusiva solo con golpes y chasquidos en la guitarra acústica.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            {onExtractRhythm && hasDecodedAudio && (
+              <>
+                <div
+                  className="inline-flex rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-subtle)] p-0.5 text-[10px] font-mono"
+                  role="group"
+                  aria-label="Resolución de subdivisión"
+                >
+                  <button
+                    type="button"
+                    disabled={isExtractingRhythm}
+                    onClick={() => onExtractRhythm({ forceSixteenth: false })}
+                    title="Subdivisión automática (corcheas o semicorcheas)"
+                    className={`px-2 py-1 rounded-md cursor-pointer transition-colors disabled:opacity-40 ${
+                      !rhythmForceSixteenth
+                        ? 'bg-[var(--bg-modal)] text-[var(--text-primary)] font-semibold shadow-xs'
+                        : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                    }`}
+                  >
+                    Auto
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isExtractingRhythm}
+                    onClick={() => onExtractRhythm({ forceSixteenth: true })}
+                    title="Forzar rejilla de semicorcheas (16 pasos en 4/4)"
+                    className={`px-2 py-1 rounded-md cursor-pointer transition-colors disabled:opacity-40 ${
+                      rhythmForceSixteenth
+                        ? 'bg-[var(--bg-modal)] text-[var(--text-primary)] font-semibold shadow-xs'
+                        : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                    }`}
+                  >
+                    16 pasos
+                  </button>
+                </div>
+
+                <button
+                  type="button"
+                  disabled={isExtractingRhythm}
+                  onClick={() => onExtractRhythm()}
+                  className="min-h-[34px] sm:min-h-[30px] px-2.5 py-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-subtle)] hover:border-[var(--accent-border)] text-[var(--text-primary)] text-[11px] font-semibold flex items-center gap-1 cursor-pointer disabled:opacity-50 whitespace-nowrap"
+                >
+                  <RotateCcw className={`w-3 h-3 ${isExtractingRhythm ? 'animate-spin' : ''}`} />
+                  <span>{isExtractingRhythm ? 'Extrayendo…' : rhythmAnalysis ? 'Reextraer' : 'Extraer ritmo'}</span>
+                </button>
+              </>
+            )}
+          </div>
+        </div>
+
+        {rhythmAnalysis ? (
+          <div className="space-y-3">
+            {/* Metadata summary strip */}
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-mono tabular-nums text-[var(--text-secondary)] bg-[var(--bg-surface-subtle)] px-3 py-1.5 rounded-lg border border-[var(--border-subtle)]">
+              <span>
+                Compás: <strong className="text-[var(--text-primary)]">{rhythmAnalysis.timeSignature}</strong>
+              </span>
+              <span>
+                Tempo: <strong className="text-[var(--text-primary)]">{rhythmAnalysis.tempo} BPM</strong>
+              </span>
+              <span>
+                Rejilla: <strong className="text-[var(--text-primary)]">{rhythmAnalysis.subdivisionLabel}</strong>
+              </span>
+              {rhythmAnalysis.totalMeasuresAnalyzed > 0 && (
+                <span>
+                  Compases: <strong className="text-[var(--text-primary)]">{rhythmAnalysis.totalMeasuresAnalyzed}</strong>
+                </span>
+              )}
+              <span className="text-[var(--text-muted)]">
+                · {rhythmAnalysis.source === 'gemini_ai' ? 'IA' : rhythmAnalysis.source === 'hybrid_ai_dsp' ? 'Híbrido IA+DSP' : 'DSP local'}
+              </span>
+            </div>
+
+            {/* Main strumming & percussion looper blocks */}
+            <div className="space-y-2.5">
+              <RhythmPatternBlock
+                pattern={rhythmAnalysis.mainStrumPattern}
+                tempo={rhythmAnalysis.tempo}
+                timeSignature={rhythmAnalysis.timeSignature}
+              />
+              <RhythmPatternBlock
+                pattern={rhythmAnalysis.mainPercussionPattern}
+                tempo={rhythmAnalysis.tempo}
+                timeSignature={rhythmAnalysis.timeSignature}
+                defaultShowLegend={false}
+              />
+            </div>
+
+            {/* Section variations */}
+            {rhythmAnalysis.sectionVariations.length > 0 && (
+              <div className="space-y-2 pt-1">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-semibold text-[var(--text-primary)]">
+                    Variaciones detectadas por sección ({rhythmAnalysis.sectionVariations.length})
+                  </span>
+                  <span className="text-[10px] text-[var(--text-muted)]">
+                    Se insertan justo antes del bloque correspondiente
+                  </span>
+                </div>
+
+                <div className="space-y-2.5">
+                  {rhythmAnalysis.sectionVariations.map((variation) => (
+                    <div
+                      key={variation.sectionId}
+                      className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-subtle)]/50 p-2.5 space-y-2"
+                    >
+                      <div className="flex items-center justify-between gap-2 text-[11px]">
+                        <span className="font-semibold text-[var(--text-primary)]">
+                          Antes de <span className="font-mono">## {variation.sectionLabel}</span>
+                        </span>
+                        <span className="font-mono tabular-nums text-[10px] text-[var(--text-muted)]">
+                          Cambio {Math.round(variation.differenceScore * 100)}%
+                          {variation.measureCount > 0 ? ` · ${variation.measureCount} comp.` : ''}
+                        </span>
+                      </div>
+                      <RhythmPatternBlock
+                        pattern={variation.strumPattern}
+                        tempo={rhythmAnalysis.tempo}
+                        timeSignature={rhythmAnalysis.timeSignature}
+                        compact
+                      />
+                      <RhythmPatternBlock
+                        pattern={variation.percussionPattern}
+                        tempo={rhythmAnalysis.tempo}
+                        timeSignature={rhythmAnalysis.timeSignature}
+                        compact
+                        defaultShowLegend={false}
+                      />
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Inclusion toggles & Markdown / Insert actions */}
+            <div className="flex flex-wrap items-center justify-between gap-2.5 pt-2 border-t border-[var(--border-subtle)]">
+              <div className="flex flex-wrap items-center gap-3 text-[11px] text-[var(--text-secondary)]">
+                <label className="inline-flex items-center gap-1.5 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={includeStrum}
+                    onChange={(e) => setIncludeStrum(e.target.checked)}
+                    className="rounded border-[var(--border-subtle)] accent-[var(--accent-primary)]"
+                  />
+                  <span>Rasgueo</span>
+                </label>
+                <label className="inline-flex items-center gap-1.5 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={includePercussion}
+                    onChange={(e) => setIncludePercussion(e.target.checked)}
+                    className="rounded border-[var(--border-subtle)] accent-[var(--accent-primary)]"
+                  />
+                  <span>Percusión looper</span>
+                </label>
+                {rhythmAnalysis.sectionVariations.length > 0 && (
+                  <label className="inline-flex items-center gap-1.5 cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={includeVariations}
+                      onChange={(e) => setIncludeVariations(e.target.checked)}
+                      className="rounded border-[var(--border-subtle)] accent-[var(--accent-primary)]"
+                    />
+                    <span>Variaciones ({rhythmAnalysis.sectionVariations.length})</span>
+                  </label>
+                )}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  disabled={!includeStrum && !includePercussion}
+                  onClick={() => void handleCopyMarkdown()}
+                  className="min-h-[36px] sm:min-h-[32px] px-2.5 py-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-subtle)] hover:border-[var(--accent-border)] text-[var(--text-primary)] text-[11px] font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-40 whitespace-nowrap"
+                >
+                  {copiedMarkdown ? (
+                    <>
+                      <Check className="w-3.5 h-3.5 text-emerald-500" />
+                      <span>Copiado</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="w-3.5 h-3.5" />
+                      <span>Copiar Markdown</span>
+                    </>
+                  )}
+                </button>
+
+                {onInsertRhythmPatterns && (
+                  <button
+                    type="button"
+                    disabled={!canInsert}
+                    onClick={() =>
+                      onInsertRhythmPatterns(rhythmAnalysis, {
+                        includeStrum,
+                        includePercussion,
+                        includeVariations,
+                        replaceExisting: true
+                      })
+                    }
+                    className="min-h-[36px] sm:min-h-[32px] px-3 py-1 rounded-lg bg-[var(--accent-primary)] text-[var(--accent-text)] hover:bg-[var(--accent-hover)] text-[11px] font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-40 whitespace-nowrap"
+                  >
+                    <FilePlus2 className="w-3.5 h-3.5" />
+                    <span>Insertar en la canción</span>
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+        ) : (
+          <div className="rounded-lg border border-dashed border-[var(--border-subtle)] bg-[var(--bg-surface-subtle)]/50 px-3 py-3 text-[11px] text-[var(--text-muted)]">
+            {hasDecodedAudio
+              ? 'Pulsa «Extraer ritmo» para obtener el patrón general y la transcripción percusiva acústica para looper.'
+              : 'Carga un archivo de audio para extraer automáticamente el patrón de rasgueo y la base percusiva para looper.'}
+          </div>
+        )}
+      </div>
+
       <div className="space-y-2">
         <div className="flex items-center justify-between flex-wrap gap-2">
           <div>
@@ -256,4 +549,3 @@ export const AnalyzerRhythmTab: React.FC<AnalyzerRhythmTabProps> = ({
     </div>
   );
 };
-

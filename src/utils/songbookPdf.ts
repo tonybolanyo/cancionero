@@ -26,6 +26,7 @@ import {
   TAB_INSTRUMENT_LABELS
 } from '../lib/music/tabNotation';
 import { renderTabSvgMarkup } from '../lib/music/tabSvg';
+import { isFencedRhythmOrPercussionStartLine } from '../lib/music/rhythmNotation';
 import { siteMetadata } from './siteConfig';
 import {
   extractUniqueChordsFromLyrics,
@@ -1652,8 +1653,8 @@ function parseLyricsIntoSections(lyrics: string): ParsedSection[] {
     const line = lines[i];
     const trimmed = line.trim();
 
-    // Group fenced ```tab ... ``` or ChordPro {sot}...{eot} blocks atomically
-    if (isFencedTabStartLine(trimmed)) {
+    // Group fenced ```tab / ```rhythm / ```percussion ... ``` or ChordPro {sot}...{eot} blocks atomically
+    if (isFencedTabStartLine(trimmed) || isFencedRhythmOrPercussionStartLine(trimmed)) {
       const fenceLines: string[] = [line];
       let j = i + 1;
       let closed = false;

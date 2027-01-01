@@ -1438,7 +1438,16 @@ ${dspHintsBlock}Detecta de forma rigurosa:
 6. chordProgression: resumen sintético de la secuencia armónica principal (ej. 'Am - F - C - G').
 7. chords: lista cronológica ÚNICAMENTE de los cambios reales de acorde alineados a inicio de compás o tiempo fuerte (habitualmente 1 o 2 acordes por compás). Ignora notas de paso vocales, rasgueos percusivos o adornos transitorios de guitarra; no repitas el mismo acorde en entradas consecutivas y usa cifrado limpio estándar (solo añade bajos tipo C/G si el bajo invertido se sostiene claramente todo el compás).
 8. musicalNotes: observaciones estilísticas sobre ritmo, dinámica y arpegio.
-9. suggestedLyricsChords: versos sugeridos con acordes entre corchetes colocados exactamente delante de la sílaba tónica o inicio de palabra donde ocurre el cambio real de compás (ej. '[Am] Verso inicial... [G] siguiente línea').`
+9. suggestedLyricsChords: versos sugeridos con acordes entre corchetes colocados exactamente delante de la sílaba tónica o inicio de palabra donde ocurre el cambio real de compás (ej. '[Am] Verso inicial... [G] siguiente línea').
+10. rhythmPattern: patrón rítmico general de un compás representativo (strumming + transcripción percusiva acústica estilo Ed Sheeran para looper) y variaciones si alguna sección cambia claramente de ritmo:
+   - strumPattern: símbolos separados por espacio para un compás (D=abajo, U=arriba, x=apagado/chuck, T=pulgar/bajo, -=silencio/sostener). Ej 4/4 corcheas: 'D - D U - U D U'.
+   - accents: cadena alineada con strumPattern donde '>' marca acento y '.' golpe normal.
+   - percussion: matriz de 4 pistas para tocar SOLO con golpes, chasquidos y percusión de guitarra acústica (cuerdas, puente, caja, bombo), alineada a los mismos pasos que strumPattern:
+     * cuerdas (x=chasquido/chuck, s=slap, .=silencio)
+     * puente (k=golpe madera/aro, .=silencio)
+     * caja (S=palm slap tapa, f=dedos, .=silencio)
+     * bombo (B=pulgar/muñeca curva inferior, b=suave, .=silencio)
+   - sectionVariations: lista OPCIONAL solo con secciones que cambien realmente de patrón respecto al general (ej. Estribillo más intenso o Puente en silencio/pulgar).`
             }
           ]
         },
@@ -1463,6 +1472,49 @@ ${dspHintsBlock}Detecta de forma rigurosa:
                     section: { type: Type.STRING, description: 'Sección musical ej. Intro, Estrofa, Estribillo' }
                   },
                   required: ['timestamp', 'chord']
+                }
+              },
+              rhythmPattern: {
+                type: Type.OBJECT,
+                description: 'Patrón rítmico general de un compás y transcripción percusiva acústica para looper',
+                properties: {
+                  styleTag: { type: Type.STRING, description: 'Etiqueta breve de estilo ej. pop-acustico, folk-perc, balada' },
+                  timeSignature: { type: Type.STRING, description: 'Compás del patrón ej. 4/4' },
+                  strumPattern: { type: Type.STRING, description: 'Rasgueo por pasos separados por espacio ej. D - D U - U D U' },
+                  accents: { type: Type.STRING, description: 'Acentos alineados ej. > . . . . . > .' },
+                  percussion: {
+                    type: Type.OBJECT,
+                    properties: {
+                      cuerdas: { type: Type.STRING, description: 'Pista cuerdas muteadas (x/s/.)' },
+                      puente: { type: Type.STRING, description: 'Pista puente/aro (k/.)' },
+                      caja: { type: Type.STRING, description: 'Pista tapa/caja (S/f/.)' },
+                      bombo: { type: Type.STRING, description: 'Pista curva inferior/bombo (B/b/.)' },
+                      notes: { type: Type.STRING, description: 'Indicaciones breves para grabarlo en pedal looper' }
+                    }
+                  },
+                  sectionVariations: {
+                    type: Type.ARRAY,
+                    items: {
+                      type: Type.OBJECT,
+                      properties: {
+                        sectionLabel: { type: Type.STRING, description: 'Nombre de sección ej. Estribillo, Puente' },
+                        styleTag: { type: Type.STRING },
+                        strumPattern: { type: Type.STRING },
+                        accents: { type: Type.STRING },
+                        percussion: {
+                          type: Type.OBJECT,
+                          properties: {
+                            cuerdas: { type: Type.STRING },
+                            puente: { type: Type.STRING },
+                            caja: { type: Type.STRING },
+                            bombo: { type: Type.STRING },
+                            notes: { type: Type.STRING }
+                          }
+                        }
+                      },
+                      required: ['sectionLabel', 'strumPattern']
+                    }
+                  }
                 }
               },
               musicalNotes: { type: Type.STRING, description: 'Notas musicales y estilo' },
