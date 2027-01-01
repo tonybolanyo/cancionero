@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.77.0] - 2027-01-01
+
+### 🎉 Features
+
+- integrate Chrome AI ([0073ff4](../../commit/0073ff4)) - Gemini Nano) for lyrics generation (Tony G. Bolaño
+
+---
+
 ## [2.76.0] - 2027-01-01
 
 ### 🔄 Other Changes
