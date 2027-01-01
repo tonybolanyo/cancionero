@@ -484,7 +484,8 @@
         "songId": "derrotado",
         "title": "Derrotado",
         "order": 6,
-        "duration": ""
+        "duration": "3:40",
+        "audioDuration": "3:50"
       },
       {
         "id": "track-1796148588660",
@@ -522,7 +523,7 @@
       }
     ],
     "createdAt": "2026-12-01T18:10:46.047Z",
-    "updatedAt": "2026-12-10T18:09:26.366Z"
+    "updatedAt": "2027-01-01T14:14:09.701Z"
   },
   {
     "id": "sesiones-acusticas-ineditas",
