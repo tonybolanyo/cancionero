@@ -205,4 +205,157 @@ describe('Musical Structure Detection via Self-Similarity Matrix (SSM)', () => {
     assert.equal(result.sections[0].startTime, 0);
     assert.ok(Math.abs(result.sections[result.sections.length - 1].endTime - mockBuffer.duration) < 0.05);
   });
+
+  it('uses LRC timestamps and repeated stanzas to identify Estrofa, Estribillo, Instrumental, Puente, and Outro', () => {
+    const hopSec = 1.0;
+    const bm = [11, 2, 6];
+    const g = [7, 11, 2];
+    const a = [9, 1, 4];
+    const fSharp = [6, 10, 1];
+    // Uniform acoustic harmony across the entire song (worst case for pure-audio SSM)
+    const windows: WindowedChroma[] = buildSectionWindows(0, 230, hopSec, [bm, a, g, fSharp], 0.45);
+
+    const lrc = [
+      '[00:00.00]Hoy la mesa está vacía',
+      '[00:19.86]el reloj marca fracaso',
+      '',
+      '[00:24.63]Las ventanas empañadas',
+      '[00:43.78]donde se forjó mi espejo',
+      '',
+      '[00:47.82]Déjame hundirme en la sombra',
+      '[00:53.00]de algún rincón inventado',
+      '[01:02.10]hoy me siento derrotado',
+      '',
+      '[01:08.45]Mastico humo de todas',
+      '[01:27.53]las palabras no dichas',
+      '',
+      '[01:32.32]Guardo pájaros de plomo',
+      '[01:51.04]repitiendo no es nada',
+      '',
+      '[01:55.08]Déjame hundirme en la sombra',
+      '[02:00.00]de algún rincón inventado',
+      '[02:09.46]hoy me siento derrotado',
+      '',
+      '[02:26.65]Dicen que toda tormenta',
+      '[02:46.02]cicatrices lentas',
+      '',
+      '[02:50.55]Déjame hundirme en la sombra',
+      '[02:55.00]de algún rincón inventado',
+      '[03:04.97]hoy me siento derrotado',
+      '',
+      '[03:09.71]Quizás mañana despierte',
+      '[03:34.11]es perder pero es humano'
+    ].join('\n');
+
+    const result = analyzeStructureFromChroma(windows, {
+      duration: 230,
+      lrc
+    });
+
+    const labels = result.sections.map(s => s.label);
+    assert.ok(labels.includes('Estrofa 1'), `Expected Estrofa 1 in ${labels.join(' -> ')}`);
+    assert.ok(labels.includes('Estribillo'), `Expected Estribillo in ${labels.join(' -> ')}`);
+    assert.ok(labels.includes('Instrumental'), `Expected Instrumental in ${labels.join(' -> ')}`);
+    assert.ok(labels.includes('Puente'), `Expected Puente in ${labels.join(' -> ')}`);
+    assert.ok(labels.includes('Outro'), `Expected Outro in ${labels.join(' -> ')}`);
+    assert.equal(
+      result.sections.filter(s => s.type === 'Estribillo').length,
+      3,
+      `Expected 3 Estribillo sections, got ${labels.join(' -> ')}`
+    );
+    assert.notEqual(
+      result.sections[0].type,
+      'Intro',
+      'Should not invent an Intro when LRC vocals begin at 00:00'
+    );
+  });
+
+  it('respects pre-marked Markdown lyric headers even when LRC timestamps are absent', () => {
+    const hopSec = 1.0;
+    const am = [9, 0, 4];
+    const g = [7, 11, 2];
+    const c = [0, 4, 7];
+    const f = [5, 9, 0];
+    const bb = [10, 2, 5];
+
+    const windows: WindowedChroma[] = [
+      ...buildSectionWindows(0, 10, hopSec, [am, g], 0.15),
+      ...buildSectionWindows(10, 20, hopSec, [am, g, f], 0.35),
+      ...buildSectionWindows(30, 20, hopSec, [c, g, am, f], 0.72),
+      ...buildSectionWindows(50, 16, hopSec, [bb, f, g], 0.48),
+      ...buildSectionWindows(66, 14, hopSec, [am, g], 0.14)
+    ];
+
+    const preMarkedLyrics = [
+      '## Intro',
+      '[Am]  [G]',
+      '',
+      '## Estrofa 1',
+      'Primera línea de la estrofa',
+      'Segunda línea de la estrofa',
+      'Tercera línea de la estrofa',
+      'Cuarta línea de la estrofa',
+      '',
+      '## Estribillo',
+      'Primera línea del estribillo',
+      'Segunda línea del estribillo',
+      'Tercera línea del estribillo',
+      'Cuarta línea del estribillo',
+      '',
+      '## Puente',
+      'Cambio de aire en el puente',
+      'Segunda línea del puente',
+      'Tercera línea del puente',
+      '',
+      '## Outro',
+      '[Am]  [G]'
+    ].join('\n');
+
+    const result = analyzeStructureFromChroma(windows, {
+      duration: 80,
+      lyrics: preMarkedLyrics
+    });
+
+    assert.deepEqual(
+      result.sections.map(s => s.type),
+      ['Intro', 'Estrofa', 'Estribillo', 'Puente', 'Outro']
+    );
+    assert.equal(result.sections[0].isVocal, false);
+    assert.equal(result.sections[2].isVocal, true);
+    assert.equal(result.sections[4].isVocal, false);
+  });
+
+  it('groups a louder final chorus with earlier choruses and avoids duplicate adjacent Estribillo in pure audio mode', () => {
+    const hopSec = 1.0;
+    const am = [9, 0, 4];
+    const dm = [2, 5, 9];
+    const em = [4, 7, 11];
+    const fSharp = [6, 10, 1];
+    const b = [11, 3, 6];
+    const e = [4, 8, 11];
+
+    // Loud final chorus (0.95 vs 0.60) uses the exact same progression as chorus 1
+    const windows: WindowedChroma[] = [
+      ...buildSectionWindows(0, 16, hopSec, [am, dm, em], 0.30),
+      ...buildSectionWindows(16, 16, hopSec, [b, fSharp, e], 0.60),
+      ...buildSectionWindows(32, 16, hopSec, [am, dm, em], 0.32),
+      ...buildSectionWindows(48, 16, hopSec, [b, fSharp, e], 0.95),
+      ...buildSectionWindows(64, 12, hopSec, [am, dm], 0.12)
+    ];
+
+    const result = analyzeStructureFromChroma(windows, {
+      duration: 76,
+      minSectionDurationSec: 6.5
+    });
+
+    for (let i = 1; i < result.sections.length; i++) {
+      assert.ok(
+        !(result.sections[i - 1].type === 'Estribillo' && result.sections[i].type === 'Estribillo'),
+        `Unexpected adjacent Estribillo sections: ${result.sections.map(s => s.label).join(' -> ')}`
+      );
+    }
+    const choruses = result.sections.filter(s => s.type === 'Estribillo');
+    assert.ok(choruses.length >= 2, `Expected >= 2 Estribillo occurrences, got ${result.sections.map(s => s.label).join(' -> ')}`);
+    assert.equal(choruses[0].repetitionGroup, choruses[1].repetitionGroup);
+  });
 });

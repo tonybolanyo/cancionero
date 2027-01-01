@@ -733,6 +733,8 @@ export const SongAudioToolsPanel: React.FC<SongAudioToolsPanelProps> = ({
                 onAudioFileSelected={onAudioFileChosen}
                 externalAudioFile={activeAudioFile}
                 activeTakeId={activeTakeId || undefined}
+                lyrics={lyrics}
+                lrc={lrc}
                 reanalyzeRequest={reanalyzeRequest}
                 onOpenGuitarTabTranscriber={
                   onInsertTab

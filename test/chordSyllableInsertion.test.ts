@@ -369,4 +369,71 @@ y el viento empezó a silbar`;
     assert.ok(!outLines[1].includes('[Dm]'), `Did not expect over-dense [Dm] in: ${outLines[1]}`);
     assert.ok(outLines[1].includes('[G]'), `Expected [G] in line 2: ${outLines[1]}`);
   });
+
+  it('inserts Estrofa, Estribillo, and Puente headers on multi-stanza lyrics and preserves sung lines after ## Intro on re-run', () => {
+    const lyricsLikeDerrotado = `## Intro
+[Bm]  [A]  [G]  [F#]
+
+Hoy la mesa está vacía
+de palabras que consuelan,
+el café se me revela
+más amargo todavía.
+
+Las ventanas empañadas
+no permiten ver la acera,
+donde ronda la madera
+de esperanzas arrastradas.
+
+Déjame hundirme en la sombra
+de algún rincón inventado,
+ser raíces, ser escombro,
+un olvido disfrazado.
+
+Mastico humo de todas
+las palabras no dichas,
+tan filosas, tan deshechas,
+como el filo de las sogas.
+
+Déjame hundirme en la sombra
+de algún rincón inventado,
+ser raíces, ser escombro,
+un olvido disfrazado.
+
+## Instrumental
+[B]  [F#]  [G]  [Bm]
+
+Dicen que toda tormenta
+guarda al sol en los bolsillos,
+yo solo cargo grillos
+que cantan cicatrices lentas.
+
+Déjame hundirme en la sombra
+de algún rincón inventado,
+ser raíces, ser escombro,
+un olvido disfrazado.
+
+## Outro
+[A]  [F#]  [Bm]`;
+
+    const chords: ChordSegment[] = [
+      { startTime: 0, endTime: 4, chord: 'Bm' },
+      { startTime: 4, endTime: 8, chord: 'A' },
+      { startTime: 8, endTime: 12, chord: 'G' },
+      { startTime: 12, endTime: 16, chord: 'F#' }
+    ];
+
+    const out = insertChordsIntoSyllables(lyricsLikeDerrotado, chords, { audioDuration: 60 });
+
+    assert.ok(out.includes('## Intro'), 'Preserves ## Intro');
+    assert.ok(out.includes('## Estrofa 1'), `Expected ## Estrofa 1 in:\n${out}`);
+    assert.ok(out.includes('## Estrofa 2'), `Expected ## Estrofa 2 in:\n${out}`);
+    assert.ok(out.includes('## Estribillo'), `Expected ## Estribillo in:\n${out}`);
+    assert.ok(out.includes('## Instrumental'), 'Preserves ## Instrumental');
+    assert.ok(out.includes('## Puente'), `Expected ## Puente in:\n${out}`);
+    assert.ok(out.includes('## Outro'), 'Preserves ## Outro');
+    // Must not overwrite sung verses following ## Intro chord bar
+    assert.ok(out.includes('mesa'), 'Preserves sung lyrics after ## Intro');
+    assert.ok(out.includes('ventanas'), 'Preserves second verse lyrics');
+    assert.ok(out.includes('tormenta'), 'Preserves bridge lyrics');
+  });
 });

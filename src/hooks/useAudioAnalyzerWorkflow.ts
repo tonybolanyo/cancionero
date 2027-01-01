@@ -107,6 +107,8 @@ export interface UseAudioAnalyzerWorkflowParams {
   onAudioFileSelected?: (file: File) => void;
   externalAudioFile?: File | null;
   activeTakeId?: string;
+  lyrics?: string;
+  lrc?: string;
   embedded?: boolean;
 }
 
@@ -120,6 +122,8 @@ export function useAudioAnalyzerWorkflow({
   onAudioFileSelected,
   externalAudioFile,
   activeTakeId,
+  lyrics,
+  lrc,
   embedded = false
 }: UseAudioAnalyzerWorkflowParams) {
   const [file, setFile] = useState<File | null>(null);
@@ -336,7 +340,9 @@ export function useAudioAnalyzerWorkflow({
           beats: beatAnalysis?.beats,
           downbeats: meterAnalysis?.downbeats,
           chords: keyAnalysis.chords,
-          duration: decodedAudioBuffer.duration
+          duration: decodedAudioBuffer.duration,
+          lyrics: lyrics || undefined,
+          lrc: lrc || undefined
         }
       })
         .then((structRes) => {
@@ -550,7 +556,9 @@ export function useAudioAnalyzerWorkflow({
         options: {
           beats: detectedBeats,
           downbeats: detectedDownbeats,
-          duration: audioBuffer.duration
+          duration: audioBuffer.duration,
+          lyrics: lyrics || undefined,
+          lrc: lrc || undefined
         }
       })
         .then((structRes) => setStructureAnalysis(structRes))

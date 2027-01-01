@@ -67,6 +67,8 @@ export interface AudioAnalyzerSectionProps {
   isDriveLoading?: boolean;
   externalAudioFile?: File | null;
   activeTakeId?: string;
+  lyrics?: string;
+  lrc?: string;
   embedded?: boolean;
   onRequestAudioUpload?: () => void;
   onOpenGuitarTabTranscriber?: (loopRange?: { start: number; end: number } | null) => void;
@@ -90,6 +92,8 @@ export const AudioAnalyzerSection: React.FC<AudioAnalyzerSectionProps> = ({
   isDriveLoading,
   externalAudioFile,
   activeTakeId,
+  lyrics,
+  lrc,
   embedded = false,
   onRequestAudioUpload,
   onOpenGuitarTabTranscriber,
@@ -104,6 +108,8 @@ export const AudioAnalyzerSection: React.FC<AudioAnalyzerSectionProps> = ({
     onAudioFileSelected,
     externalAudioFile,
     activeTakeId,
+    lyrics,
+    lrc,
     embedded
   });
 

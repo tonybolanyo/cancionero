@@ -5,7 +5,11 @@
  */
 
 import type { ChordSegment } from '../audio/chords';
-import type { MusicalSection, MusicalSectionType } from '../audio/structure';
+import {
+  MusicalSection,
+  MusicalSectionType,
+  parseLyricsStructureBlocks
+} from '../audio/structure';
 import { EnhancedLrcToken, ParsedLrc, SyncedLyricLine, LrcMetadata, formatLrcTimestamp } from '../../types/lyrics';
 import { parseLrc, stripChordsFromText, stripLrcTimestamps } from './parseLrc';
 import {
@@ -943,9 +947,12 @@ export function insertChordsIntoSyllables(
   }
 
   let runningKind: HeaderKind = 'vocal';
+  let sawBlankAfterHeader = false;
+  let sawNonVocalContentSinceHeader = false;
   let hasIntroHeaderOrBlock = false;
   let hasInstrumentalHeaderOrBlock = false;
   let hasOutroHeaderOrBlock = false;
+  let hasVocalHeader = false;
   let inTabFence = false;
   let inChordProTab = false;
 
@@ -1016,6 +1023,7 @@ export function insertChordsIntoSyllables(
     }
 
     if (!trimmed) {
+      if (runningKind !== 'vocal') sawBlankAfterHeader = true;
       return {
         raw,
         trimmed,
@@ -1029,9 +1037,12 @@ export function insertChordsIntoSyllables(
 
     if (trimmed.startsWith('#')) {
       runningKind = classifyHeaderKind(trimmed.replace(/^#+\s*/, ''));
+      sawBlankAfterHeader = false;
+      sawNonVocalContentSinceHeader = false;
       if (runningKind === 'intro') hasIntroHeaderOrBlock = true;
       if (runningKind === 'instrumental') hasInstrumentalHeaderOrBlock = true;
       if (runningKind === 'outro') hasOutroHeaderOrBlock = true;
+      if (runningKind === 'vocal') hasVocalHeader = true;
       return {
         raw,
         trimmed,
@@ -1060,7 +1071,19 @@ export function insertChordsIntoSyllables(
     const inNonVocalHeader =
       runningKind === 'intro' || runningKind === 'instrumental' || runningKind === 'outro';
 
-    if (cue || chordBar || inNonVocalHeader) {
+    // If real sung lyrics appear after an intro/instrumental chord bar or blank line,
+    // exit the non-vocal header instead of clobbering the verse as an instrumental bar.
+    if (inNonVocalHeader && !cue && !chordBar && (sawBlankAfterHeader || sawNonVocalContentSinceHeader)) {
+      runningKind = 'vocal';
+      sawBlankAfterHeader = false;
+      sawNonVocalContentSinceHeader = false;
+    }
+
+    const stillInNonVocalHeader =
+      runningKind === 'intro' || runningKind === 'instrumental' || runningKind === 'outro';
+
+    if (cue || chordBar || stillInNonVocalHeader) {
+      sawNonVocalContentSinceHeader = true;
       if (runningKind === 'intro') hasIntroHeaderOrBlock = true;
       if (runningKind === 'instrumental') hasInstrumentalHeaderOrBlock = true;
       if (runningKind === 'outro') hasOutroHeaderOrBlock = true;
@@ -1257,6 +1280,103 @@ export function insertChordsIntoSyllables(
   );
   const insertedGapIndices = new Set<number>();
 
+  // Prepare vocal section headers (## Estrofa 1, ## Estribillo, ## Puente) when lyrics lack them.
+  // Only inject when there are >= 2 blank-line-separated vocal stanzas (or >= 2 distinct vocal
+  // audio sections across >= 4 sung lines) so short single-stanza snippets stay untouched.
+  const injectedVocalHeaders = new Map<number, string>();
+  if (!hasVocalHeader && sungLineIndices.length > 0) {
+    const parsedBlocks = parseLyricsStructureBlocks(lyrics);
+    const vocalBlocks = parsedBlocks.filter(
+      b =>
+        b.lineCount > 0 &&
+        !b.hasExplicitHeader &&
+        (b.type === 'Estrofa' || b.type === 'Estribillo' || b.type === 'Puente')
+    );
+
+    if (vocalBlocks.length >= 2) {
+      // Detect whether any vocal block immediately follows an LRC instrumental gap or existing Instrumental block
+      const gapLrcSet = new Set(midLrcGaps.map(g => g.afterSungLineIndex!));
+      const blockFirstSungLine = vocalBlocks.map(b =>
+        sungLineIndices.find(idx => idx >= b.startLineIndex && idx <= b.endLineIndex)
+      );
+      const afterInstFlags = vocalBlocks.map((b, bi) => {
+        if (bi === 0) return false;
+        const prevEnd = vocalBlocks[bi - 1].endLineIndex;
+        for (let k = prevEnd + 1; k < b.startLineIndex; k++) {
+          if (lineMetas[k]?.headerKind === 'instrumental') {
+            return true;
+          }
+        }
+        const prevLastSung = [...sungLineIndices]
+          .reverse()
+          .find(idx => idx <= prevEnd);
+        if (prevLastSung !== undefined) {
+          const prevLrc = lrcLineMap.get(prevLastSung);
+          if (prevLrc && gapLrcSet.has(prevLrc.lrcIndex)) return true;
+        }
+        return false;
+      });
+
+      // Re-run block classification with LRC gap hints if any mid-song break existed
+      const finalVocalLabels = afterInstFlags.some(Boolean)
+        ? (() => {
+            const types = vocalBlocks.map(b => b.type);
+            const hasPuente = types.includes('Puente');
+            if (!hasPuente) {
+              const firstChorus = types.indexOf('Estribillo');
+              const lastChorus = types.lastIndexOf('Estribillo');
+              if (firstChorus !== -1 && lastChorus > firstChorus) {
+                for (let bi = firstChorus + 1; bi < lastChorus; bi++) {
+                  if (types[bi] === 'Estrofa' && afterInstFlags[bi]) {
+                    types[bi] = 'Puente';
+                    break;
+                  }
+                }
+              }
+            }
+            const estrofaTotal = types.filter(t => t === 'Estrofa').length;
+            const puenteTotal = types.filter(t => t === 'Puente').length;
+            let eCount = 0;
+            let pCount = 0;
+            return types.map(t => {
+              if (t === 'Estrofa') {
+                eCount++;
+                return estrofaTotal > 1 ? `Estrofa ${eCount}` : 'Estrofa';
+              }
+              if (t === 'Puente') {
+                pCount++;
+                return puenteTotal > 1 ? `Puente ${pCount}` : 'Puente';
+              }
+              return t;
+            });
+          })()
+        : vocalBlocks.map(b => b.label);
+
+      vocalBlocks.forEach((_, bi) => {
+        const lineIdx = blockFirstSungLine[bi];
+        if (lineIdx !== undefined) {
+          injectedVocalHeaders.set(lineIdx, `## ${finalVocalLabels[bi]}`);
+        }
+      });
+    } else if (sungLineIndices.length >= 4 && options?.sections && options.sections.length > 0) {
+      const vocalSections = options.sections.filter(
+        s => s.type === 'Estrofa' || s.type === 'Estribillo' || s.type === 'Puente'
+      );
+      if (vocalSections.length >= 2) {
+        let lastSectionId: string | null = null;
+        for (const lineIdx of sungLineIndices) {
+          const t = lrcLineMap.get(lineIdx)?.startTime ?? nonLrcLineWindows.get(lineIdx)?.startTime;
+          if (t === undefined) continue;
+          const matched = vocalSections.find(s => t >= s.startTime - 0.35 && t < s.endTime);
+          if (matched && matched.id !== lastSectionId) {
+            injectedVocalHeaders.set(lineIdx, `## ${matched.label}`);
+            lastSectionId = matched.id;
+          }
+        }
+      }
+    }
+  }
+
   const outputLines: string[] = [];
 
   for (let lineIndex = 0; lineIndex < lineMetas.length; lineIndex++) {
@@ -1266,6 +1386,16 @@ export function insertChordsIntoSyllables(
     if (meta.isBlank || meta.isHeader) {
       outputLines.push(meta.raw);
       continue;
+    }
+
+    // Insert inferred vocal section header (## Estrofa 1, ## Estribillo, ## Puente) before the stanza
+    const vocalHeader = injectedVocalHeaders.get(lineIndex);
+    if (vocalHeader) {
+      const prevOut = outputLines[outputLines.length - 1];
+      if (prevOut !== undefined && prevOut.trim() !== '') {
+        outputLines.push('');
+      }
+      outputLines.push(vocalHeader);
     }
 
     // Handle instrumental / intro / outro placeholder or chord-only lines without syllabifying cue words
