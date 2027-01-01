@@ -1,12 +1,12 @@
 // Auto-generated version file - DO NOT EDIT
-// Generated at 2027-01-01T12:08:21.687Z
+// Generated at 2027-01-01T12:41:19.551Z
 // Managed by file-aware conventional commits analysis
 
-export const APP_VERSION = '2.76.0';
-export const BUILD_NUMBER = 432;
+export const APP_VERSION = '2.77.0';
+export const BUILD_NUMBER = 433;
 export const COMMIT_HASH = 'unknown';
 export const BUILD_BRANCH = 'unknown';
-export const BUILD_TIMESTAMP = '2027-01-01T12:08:21.687Z';
+export const BUILD_TIMESTAMP = '2027-01-01T12:41:19.551Z';
 
 /**
  * Version string including build metadata

@@ -40,6 +40,7 @@ export interface AppLayoutProps {
   onOpenChordDictionary?: () => void;
   onOpenScaleDictionary?: () => void;
   onOpenAlgorithmLab?: () => void;
+  onOpenLooperGuide?: () => void;
   onOpenDocs?: () => void;
   onOpenAuthorGuide?: () => void;
   onOpenSetupWizard?: () => void;
@@ -76,6 +77,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
   onOpenChordDictionary,
   onOpenScaleDictionary,
   onOpenAlgorithmLab,
+  onOpenLooperGuide,
   onOpenDocs,
   onOpenAuthorGuide,
   onOpenSetupWizard,
@@ -170,6 +172,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
         onOpenChordDictionary={onOpenChordDictionary}
         onOpenScaleDictionary={onOpenScaleDictionary}
         onOpenAlgorithmLab={onOpenAlgorithmLab}
+        onOpenLooperGuide={onOpenLooperGuide}
         onOpenAuthorGuide={onOpenAuthorGuide}
         onOpenSetupWizard={onOpenSetupWizard}
       />

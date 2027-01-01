@@ -21,7 +21,8 @@ import {
   Feather,
   FileCode2,
   SlidersHorizontal,
-  FlaskConical
+  FlaskConical,
+  Footprints
 } from 'lucide-react';
 import { useTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/AuthContext';
@@ -57,6 +58,7 @@ export interface HeaderProps {
   onOpenScaleDictionary?: () => void;
   onOpenChordDictionary?: () => void;
   onOpenAlgorithmLab?: () => void;
+  onOpenLooperGuide?: () => void;
   onOpenAuthorGuide?: () => void;
   onOpenSetupWizard?: () => void;
 }
@@ -82,6 +84,7 @@ export const Header: React.FC<HeaderProps> = ({
   onOpenScaleDictionary,
   onOpenChordDictionary,
   onOpenAlgorithmLab,
+  onOpenLooperGuide,
   onOpenAuthorGuide,
   onOpenSetupWizard
 }) => {
@@ -158,6 +161,7 @@ export const Header: React.FC<HeaderProps> = ({
       hasChordDictionary: Boolean(onOpenChordDictionary),
       hasScaleDictionary: Boolean(onOpenScaleDictionary),
       hasAlgorithmLab: Boolean(onOpenAlgorithmLab),
+      hasLooperGuide: Boolean(onOpenLooperGuide),
       hasAuthorGuide: Boolean(onOpenAuthorGuide),
       hasSetupWizard: Boolean(onOpenSetupWizard)
     }),
@@ -174,6 +178,7 @@ export const Header: React.FC<HeaderProps> = ({
       onOpenChordDictionary,
       onOpenScaleDictionary,
       onOpenAlgorithmLab,
+      onOpenLooperGuide,
       onOpenAuthorGuide,
       onOpenSetupWizard
     ]
@@ -235,6 +240,9 @@ export const Header: React.FC<HeaderProps> = ({
         case 'algorithm-lab':
           onOpenAlgorithmLab?.();
           break;
+        case 'looper-guide':
+          onOpenLooperGuide?.();
+          break;
         case 'about':
           onOpenAbout();
           break;
@@ -259,6 +267,7 @@ export const Header: React.FC<HeaderProps> = ({
       onOpenChordDictionary,
       onOpenScaleDictionary,
       onOpenAlgorithmLab,
+      onOpenLooperGuide,
       onOpenAbout,
       onOpenAuthorGuide,
       onOpenSetupWizard
@@ -294,6 +303,8 @@ export const Header: React.FC<HeaderProps> = ({
         return <Compass className="w-4 h-4 text-[var(--accent-primary)] shrink-0" />;
       case 'algorithm-lab':
         return <FlaskConical className="w-4 h-4 text-[var(--accent-primary)] shrink-0" />;
+      case 'looper-guide':
+        return <Footprints className="w-4 h-4 text-[var(--accent-primary)] shrink-0" />;
       case 'about':
         return <Feather className="w-4 h-4 text-[var(--accent-primary)] shrink-0" />;
       case 'author-guide':

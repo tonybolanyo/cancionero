@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   AlertTriangle,
+  BookOpen,
   Check,
   Copy,
   Eye,
@@ -11,7 +12,8 @@ import {
   RotateCcw,
   RotateCw,
   Square,
-  Volume2
+  Volume2,
+  Waves
 } from 'lucide-react';
 import {
   formatLooperPlanAsText,
@@ -21,6 +23,12 @@ import {
   type LooperSectionCue,
   type LooperStrategyMode
 } from '../lib/music/looperArrangement';
+import { buildLooperSongWalkthrough } from '../lib/music/looperTutorial';
+import type { SavedAudioAnalysis } from '../types/song';
+import { LooperWalkthroughView } from './LooperWalkthroughView';
+import { LooperTutorialGuide } from './LooperTutorialGuide';
+
+export type LooperPanelSubTab = 'script' | 'walkthrough' | 'tutorial';
 
 const ACTION_STYLE_MAP: Record<
   LooperActionType,
@@ -208,7 +216,11 @@ export const LooperStageSummaryStrip: React.FC<LooperStageSummaryStripProps> = (
 
 export interface LooperPlanPanelProps {
   plan: LooperArrangementPlan;
+  songId?: string;
   songTitle?: string;
+  songKey?: string;
+  lyrics?: string;
+  audioAnalysis?: SavedAudioAnalysis | null;
   pedalProfile: LooperPedalProfile;
   onPedalProfileChange: (next: LooperPedalProfile) => void;
   strategyMode: LooperStrategyMode;
@@ -216,20 +228,45 @@ export interface LooperPlanPanelProps {
   showInlineCues?: boolean;
   onToggleInlineCues?: () => void;
   onOpenStageMode?: () => void;
+  onOpenAudioAnalyzer?: () => void;
+  initialSubTab?: LooperPanelSubTab;
 }
 
 export const LooperPlanPanel: React.FC<LooperPlanPanelProps> = ({
   plan,
+  songId,
   songTitle,
+  songKey,
+  lyrics,
+  audioAnalysis,
   pedalProfile,
   onPedalProfileChange,
   strategyMode,
   onStrategyModeChange,
   showInlineCues = false,
   onToggleInlineCues,
-  onOpenStageMode
+  onOpenStageMode,
+  onOpenAudioAnalyzer,
+  initialSubTab = 'script'
 }) => {
   const [copied, setCopied] = useState(false);
+  const [subTab, setSubTab] = useState<LooperPanelSubTab>(initialSubTab);
+
+  const walkthrough = useMemo(
+    () =>
+      buildLooperSongWalkthrough({
+        title: songTitle,
+        lyrics: lyrics || '',
+        tempo: plan.tempo,
+        timeSignature: plan.timeSignature,
+        key: songKey,
+        audioAnalysis: audioAnalysis || null,
+        pedalProfile,
+        strategyMode,
+        plan
+      }),
+    [songTitle, lyrics, plan, songKey, audioAnalysis, pedalProfile, strategyMode]
+  );
 
   const handleCopy = async () => {
     const text = formatLooperPlanAsText(plan, songTitle);
@@ -302,7 +339,48 @@ export const LooperPlanPanel: React.FC<LooperPlanPanelProps> = ({
         </div>
       </div>
 
+      {/* Sub-view Switcher: Script vs Audio-to-Loop Walkthrough vs Tutorial */}
+      <div className="flex flex-wrap items-center gap-1.5 p-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-subtle)] w-fit text-xs">
+        <button
+          type="button"
+          onClick={() => setSubTab('script')}
+          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-medium transition-colors cursor-pointer whitespace-nowrap ${
+            subTab === 'script'
+              ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] font-semibold shadow-xs'
+              : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+          }`}
+        >
+          <Footprints className="w-3.5 h-3.5" />
+          <span>Guión en directo</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setSubTab('walkthrough')}
+          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-medium transition-colors cursor-pointer whitespace-nowrap ${
+            subTab === 'walkthrough'
+              ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] font-semibold shadow-xs'
+              : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+          }`}
+        >
+          <Waves className="w-3.5 h-3.5" />
+          <span>Del audio al loop</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setSubTab('tutorial')}
+          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-medium transition-colors cursor-pointer whitespace-nowrap ${
+            subTab === 'tutorial'
+              ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] font-semibold shadow-xs'
+              : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+          }`}
+        >
+          <BookOpen className="w-3.5 h-3.5" />
+          <span>Tutorial RC-20XL</span>
+        </button>
+      </div>
+
       {/* Mode Selectors */}
+      {subTab !== 'tutorial' && (
       <div className="flex flex-wrap items-center gap-4 text-xs">
         <div className="flex items-center gap-2">
           <span className="font-mono text-[11px] uppercase tracking-wider text-[var(--text-muted)]">
@@ -362,7 +440,30 @@ export const LooperPlanPanel: React.FC<LooperPlanPanelProps> = ({
           </div>
         </div>
       </div>
+      )}
 
+      {subTab === 'walkthrough' && (
+        <LooperWalkthroughView
+          walkthrough={walkthrough}
+          songId={songId}
+          onOpenAudioAnalyzer={onOpenAudioAnalyzer}
+          onSwitchToScript={() => setSubTab('script')}
+          onSwitchToTutorial={() => setSubTab('tutorial')}
+          onOpenStageMode={onOpenStageMode}
+        />
+      )}
+
+      {subTab === 'tutorial' && (
+        <LooperTutorialGuide
+          practiceBlock={walkthrough.practicePercussionBlock}
+          tempo={walkthrough.bpm}
+          timeSignature={walkthrough.timeSignature}
+          compact
+        />
+      )}
+
+      {subTab === 'script' && (
+      <>
       {/* Quick KPIs & Hardware Rule */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
         <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-subtle)] p-3">
@@ -564,6 +665,8 @@ export const LooperPlanPanel: React.FC<LooperPlanPanelProps> = ({
           })}
         </div>
       </div>
+      </>
+      )}
     </div>
   );
 };

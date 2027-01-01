@@ -1863,7 +1863,11 @@ export const SongDetailPage: React.FC<SongDetailPageProps> = ({
         {activeTab === 'looper' && (
           <LooperPlanPanel
             plan={looperPlan}
+            songId={song.id}
             songTitle={song.title}
+            songKey={currentKey}
+            lyrics={transposedLyrics}
+            audioAnalysis={effectiveAudioAnalysis}
             pedalProfile={looperPedalProfile}
             onPedalProfileChange={handleLooperProfileChange}
             strategyMode={looperStrategyMode}
@@ -1871,6 +1875,9 @@ export const SongDetailPage: React.FC<SongDetailPageProps> = ({
             showInlineCues={showLooperCues}
             onToggleInlineCues={handleToggleLooperCues}
             onOpenStageMode={() => setIsStageModeOpen(true)}
+            onOpenAudioAnalyzer={() =>
+              navigate(isAuthor ? { name: 'song-edit', songId: song.id, initialTab: 'audio' } : { name: 'audio-analyzer' })
+            }
           />
         )}
 

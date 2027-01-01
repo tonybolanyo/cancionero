@@ -55,6 +55,9 @@ const ScaleDictionaryPage = lazy(() =>
 const AlgorithmLabPage = lazy(() =>
   retryDynamicImport(() => import('../../pages/AlgorithmLabPage').then((m) => ({ default: m.AlgorithmLabPage })))
 );
+const LooperGuidePage = lazy(() =>
+  retryDynamicImport(() => import('../../pages/LooperGuidePage').then((m) => ({ default: m.LooperGuidePage })))
+);
 const DocsPage = lazy(() =>
   retryDynamicImport(() => import('../../pages/DocsPage').then((m) => ({ default: m.DocsPage })))
 );
@@ -375,6 +378,15 @@ export const AppRouter: React.FC<AppRouterProps> = ({
               onSaveSong(updatedSong);
               navigate({ name: 'song-edit', songId: updatedSong.id });
             }}
+          />
+        );
+
+      case 'looper-guide':
+        return (
+          <LooperGuidePage
+            songs={songs}
+            initialSongId={currentRoute.songId}
+            isAuthor={isAuthor}
           />
         );
 

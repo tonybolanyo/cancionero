@@ -24,7 +24,8 @@ import {
   ShieldCheck,
   FileCode2,
   SlidersHorizontal,
-  FlaskConical
+  FlaskConical,
+  Footprints
 } from 'lucide-react';
 import { NavItemDescriptor } from './navigationModel';
 import { siteMetadata } from '../../utils/siteConfig';
@@ -64,6 +65,7 @@ const ITEM_ICONS: Record<string, React.ReactNode> = {
   'chord-dictionary': <Guitar className="w-4 h-4 shrink-0" />,
   'scale-dictionary': <Compass className="w-4 h-4 shrink-0" />,
   'algorithm-lab': <FlaskConical className="w-4 h-4 shrink-0" />,
+  'looper-guide': <Footprints className="w-4 h-4 shrink-0" />,
   about: <Feather className="w-4 h-4 shrink-0" />,
   'author-guide': <FileCode2 className="w-4 h-4 shrink-0" />,
   'setup-wizard': <SlidersHorizontal className="w-4 h-4 shrink-0" />

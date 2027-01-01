@@ -24,6 +24,7 @@ export interface NavigationModelInput {
   hasChordDictionary?: boolean;
   hasScaleDictionary?: boolean;
   hasAlgorithmLab?: boolean;
+  hasLooperGuide?: boolean;
   hasAuthorGuide?: boolean;
   hasSetupWizard?: boolean;
 }
@@ -194,6 +195,15 @@ export function getResourceItems(input: NavigationModelInput): NavItemDescriptor
       label: 'Laboratorio DSP / MIR',
       title: 'Curso interactivo y comparativa en vivo de algoritmos de acordes y transcripción de guitarra',
       isActive: input.activeRouteName === 'algorithm-lab'
+    });
+  }
+
+  if (input.hasLooperGuide) {
+    items.push({
+      id: 'looper-guide',
+      label: 'Guía de Looper (RC-20XL)',
+      title: 'Tutorial paso a paso y simulador para hacer versiones con pedal de looper desde el audio original',
+      isActive: input.activeRouteName === 'looper-guide'
     });
   }
 

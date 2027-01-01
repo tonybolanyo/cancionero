@@ -517,6 +517,13 @@ function CancioneroApp() {
         onOpenChordDictionary={() => navigate({ name: 'chord-dictionary' })}
         onOpenScaleDictionary={() => navigate({ name: 'scale-dictionary' })}
         onOpenAlgorithmLab={() => navigate({ name: 'algorithm-lab' })}
+        onOpenLooperGuide={() => {
+          if (currentRoute.name === 'song-detail' && currentRoute.songId) {
+            navigate({ name: 'looper-guide', songId: currentRoute.songId });
+          } else {
+            navigate({ name: 'looper-guide' });
+          }
+        }}
         onOpenDocs={() => navigate({ name: 'docs' })}
         onOpenAuthorGuide={() => navigate({ name: 'author-guide' })}
         onOpenSetupWizard={() => navigate({ name: 'setup-wizard' })}

@@ -63,6 +63,11 @@ const ROUTE_SEO_META: Partial<
     description: 'Curso interactivo para ingeniería y ciencia de audio: ejecuta y compara en vivo detección de acordes, cromagrama, ritmo y transcripción de guitarra.',
     path: '/laboratorio-algoritmos/',
   },
+  'looper-guide': {
+    title: `Guía de Versiones con Looper (Boss RC-20XL) - ${SEO_CONFIG.site.name}`,
+    description: 'Tutorial interactivo paso a paso, simulador de pedal Boss RC-20XL y desglose por canción desde el audio original hasta los loops en directo.',
+    path: '/guia-looper/',
+  },
   about: {
     title: `Acerca del Cancionero - ${SEO_CONFIG.site.name}`,
     description: 'Manifiesto, historia y proceso artesanal detrás del Cancionero de versos perdidos.',

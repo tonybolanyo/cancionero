@@ -20,6 +20,7 @@ export type AppRoute =
   | { name: 'scale-dictionary' }
   | { name: 'chord-dictionary' }
   | { name: 'algorithm-lab'; songId?: string; mode?: 'new' | 'song' }
+  | { name: 'looper-guide'; songId?: string }
   | { name: 'docs'; slug?: string }
   | { name: 'author-guide' }
   | { name: 'setup-wizard' };
@@ -177,6 +178,12 @@ function matchRelativeRoute(relativePath: string, queryPart?: string): AppRoute 
 
   if (path === 'diccionario-acordes' || path === 'acordes') {
     return { name: 'chord-dictionary' };
+  }
+
+  if (path === 'guia-looper' || path === 'looper' || path === 'tutorial-looper') {
+    const params = new URLSearchParams(queryPart || '');
+    const songId = params.get('song') || undefined;
+    return { name: 'looper-guide', songId };
   }
 
   if (
@@ -337,6 +344,10 @@ export function routeToRelativePath(route: AppRoute): string {
       const qs = params.toString();
       return qs ? `laboratorio-algoritmos?${qs}` : 'laboratorio-algoritmos';
     }
+    case 'looper-guide':
+      return route.songId
+        ? `guia-looper?song=${encodeURIComponent(route.songId)}`
+        : 'guia-looper';
     case 'docs': {
       const cleanSlug = (route.slug || '').replace(/^\/+|\/+$/g, '').replace(/\.md$/i, '');
       if (!cleanSlug || /^readme$/i.test(cleanSlug) || /^index$/i.test(cleanSlug)) {
