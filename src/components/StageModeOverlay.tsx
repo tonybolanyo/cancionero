@@ -16,7 +16,8 @@ import {
   SunMedium,
   SlidersHorizontal,
   Contrast,
-  Timer
+  Timer,
+  Footprints
 } from 'lucide-react';
 import { Song } from '../types/song';
 import { resolveSongDurationSeconds } from '../utils/songDuration';
@@ -48,6 +49,12 @@ import {
 } from '../lib/music/tabNotation';
 import { TabDiagramBlock } from './TabDiagramBlock';
 import { RhythmPatternBlock } from './RhythmPatternBlock';
+import {
+  buildLooperArrangementPlan,
+  findLooperCueForHeading,
+  type LooperPedalProfile
+} from '../lib/music/looperArrangement';
+import { LooperCueInlineBadge, LooperStageSummaryStrip } from './LooperPlanPanel';
 import { chordToFunctionalSymbol } from '../lib/music/harmonyEngine';
 import { playChordPreview } from '../lib/audio/chordSynth';
 import { ChordDiagramCard, HarmonicNotationView } from './ChordDiagramCard';
@@ -69,6 +76,8 @@ interface StageModeOverlayProps {
   initialInstrument?: InstrumentType;
   initialNotationView?: HarmonicNotationView;
   accidentalPreference?: AccidentalPreference;
+  initialShowLooper?: boolean;
+  initialLooperProfile?: LooperPedalProfile;
   onCapoChange?: (capoFret: number, song: Song) => void;
   onSemitonesChange?: (semitones: number, song: Song) => void;
   onClose: () => void;
@@ -88,6 +97,8 @@ export const StageModeOverlay: React.FC<StageModeOverlayProps> = ({
   initialInstrument = 'guitar',
   initialNotationView = 'chords',
   accidentalPreference = 'sharps',
+  initialShowLooper,
+  initialLooperProfile,
   onCapoChange,
   onSemitonesChange,
   onClose
@@ -126,6 +137,24 @@ export const StageModeOverlay: React.FC<StageModeOverlayProps> = ({
   const [notationView] = useState<HarmonicNotationView>(initialNotationView);
   const [showDiagrams, setShowDiagrams] = useState<boolean>(true);
   const [showBarlines, setShowBarlines] = useState<boolean>(false);
+  const [showLooperCues, setShowLooperCues] = useState<boolean>(() => {
+    if (typeof initialShowLooper === 'boolean') return initialShowLooper;
+    try {
+      return localStorage.getItem('cancionero_stage_show_looper') === '1';
+    } catch {
+      return false;
+    }
+  });
+  const [looperProfile, setLooperProfile] = useState<LooperPedalProfile>(() => {
+    if (initialLooperProfile) return initialLooperProfile;
+    try {
+      const saved = localStorage.getItem('cancionero_looper_profile');
+      if (saved === 'rc20xl' || saved === 'multitrack') return saved;
+    } catch {
+      // ignore
+    }
+    return 'rc20xl';
+  });
   const [isAutoScrolling, setIsAutoScrolling] = useState<boolean>(false);
   const [scrollSpeedMultiplier, setScrollSpeedMultiplier] = useState<number>(1.0);
   const [fontScale, setFontScale] = useState<'md' | 'lg' | 'xl'>('lg');
@@ -321,6 +350,21 @@ export const StageModeOverlay: React.FC<StageModeOverlayProps> = ({
           })
         : { bySoundingChord: {}, entries: {} },
     [song, uniqueChords, instrument, capoFret, semitones, accidentalPreference, soundingKey]
+  );
+
+  const stageLooperPlan = useMemo(
+    () =>
+      song
+        ? buildLooperArrangementPlan({
+            title: song.title,
+            lyrics: transposedLyrics,
+            tempo: song.tempo,
+            timeSignature: song.timeSignature,
+            pedalProfile: looperProfile,
+            strategyMode: 'auto'
+          })
+        : null,
+    [song, transposedLyrics, looperProfile]
   );
 
   if (!song) return null;
@@ -733,6 +777,31 @@ export const StageModeOverlay: React.FC<StageModeOverlayProps> = ({
             {showBarlines ? '| Compases |' : 'Compases'}
           </button>
 
+          <button
+            type="button"
+            onClick={() =>
+              setShowLooperCues((prev) => {
+                const next = !prev;
+                try {
+                  localStorage.setItem('cancionero_stage_show_looper', next ? '1' : '0');
+                } catch {
+                  // ignore
+                }
+                return next;
+              })
+            }
+            aria-pressed={showLooperCues}
+            className={`min-h-[44px] px-3 rounded-lg border whitespace-nowrap inline-flex items-center gap-1.5 cursor-pointer ${
+              showLooperCues
+                ? 'bg-[var(--accent-subtle)] border-[var(--accent-border)] text-[var(--accent-primary)] font-semibold'
+                : 'bg-[var(--bg-surface-subtle)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+            }`}
+            title="Mostrar avisos de pedal looper (Boss RC-20XL / multipista) antes de cada sección"
+          >
+            <Footprints className="w-3.5 h-3.5" />
+            <span>Looper</span>
+          </button>
+
           <div className="flex items-center bg-[var(--bg-surface-subtle)] p-0.5 rounded-lg border border-[var(--border-subtle)]">
             {(['md', 'lg', 'xl'] as const).map(sz => (
               <button
@@ -845,6 +914,22 @@ export const StageModeOverlay: React.FC<StageModeOverlayProps> = ({
         </div>
       )}
 
+      {/* Optional Compact Stage Looper Strip */}
+      {showLooperCues && stageLooperPlan && (
+        <LooperStageSummaryStrip
+          plan={stageLooperPlan}
+          pedalProfile={looperProfile}
+          onPedalProfileChange={(next) => {
+            setLooperProfile(next);
+            try {
+              localStorage.setItem('cancionero_looper_profile', next);
+            } catch {
+              // ignore
+            }
+          }}
+        />
+      )}
+
       {/* Swipe Song Feedback Banner */}
       {swipeFeedback && (
         <div
@@ -864,15 +949,30 @@ export const StageModeOverlay: React.FC<StageModeOverlayProps> = ({
         className="flex-1 overflow-y-auto touch-pan-y px-6 sm:px-12 py-8"
       >
         <div className="max-w-4xl mx-auto space-y-2 pb-28">
-          {parseLyricsDocumentBlocks(transposedLyrics, song.tuning).map((block, idx) => {
+          {(() => {
+            const seenHeadingCounts = new Map<string, number>();
+            return parseLyricsDocumentBlocks(transposedLyrics, song.tuning).map((block, idx) => {
             if (block.type === 'heading') {
+              const normKey = block.title.toLowerCase();
+              const occIdx = seenHeadingCounts.get(normKey) || 0;
+              seenHeadingCounts.set(normKey, occIdx + 1);
+              const looperCue =
+                showLooperCues && stageLooperPlan
+                  ? findLooperCueForHeading(stageLooperPlan, block.title, occIdx)
+                  : undefined;
               return (
-                <h3
-                  key={idx}
-                  className="text-xs sm:text-sm font-mono uppercase tracking-widest text-[var(--accent-primary)] font-bold pt-6 pb-1 border-b border-[var(--border-subtle)]"
-                >
-                  {block.title}
-                </h3>
+                <div key={idx} className="pt-6 pb-1">
+                  <h3 className="text-xs sm:text-sm font-mono uppercase tracking-widest text-[var(--accent-primary)] font-bold border-b border-[var(--border-subtle)] pb-1">
+                    {block.title}
+                  </h3>
+                  {looperCue && stageLooperPlan && (
+                    <LooperCueInlineBadge
+                      cue={looperCue}
+                      totalPhrases={stageLooperPlan.totalPhrases}
+                      variant="stage"
+                    />
+                  )}
+                </div>
               );
             }
             if (block.type === 'empty') return <div key={idx} className="h-4" />;
@@ -1136,7 +1236,8 @@ export const StageModeOverlay: React.FC<StageModeOverlayProps> = ({
                 {line}
               </p>
             );
-          })}
+          });
+          })()}
 
           {items.length > 1 && (
             <div className="mt-12 pt-6 border-t border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-3 text-xs text-[var(--text-muted)]">

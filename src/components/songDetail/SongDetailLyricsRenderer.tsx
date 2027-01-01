@@ -24,6 +24,11 @@ import {
 } from '../../lib/music/tabNotation';
 import { TabDiagramBlock } from '../TabDiagramBlock';
 import { RhythmPatternBlock } from '../RhythmPatternBlock';
+import {
+  findLooperCueForHeading,
+  type LooperArrangementPlan
+} from '../../lib/music/looperArrangement';
+import { LooperCueInlineBadge } from '../LooperPlanPanel';
 
 export interface SongDetailLyricsRendererProps {
   transposedLyrics: string;
@@ -47,6 +52,8 @@ export interface SongDetailLyricsRendererProps {
   onToggleProgression: (progId: string, chords: string[]) => void;
   onInlineChordClick: (soundingChord: string) => void;
   formatDisplayedChord: (soundingChord: string) => string;
+  looperPlan?: LooperArrangementPlan | null;
+  showLooperCues?: boolean;
 }
 
 export const SongDetailLyricsRenderer: React.FC<SongDetailLyricsRendererProps> = ({
@@ -70,12 +77,15 @@ export const SongDetailLyricsRenderer: React.FC<SongDetailLyricsRendererProps> =
   activeProgressionStep,
   onToggleProgression,
   onInlineChordClick,
-  formatDisplayedChord
+  formatDisplayedChord,
+  looperPlan = null,
+  showLooperCues = false
 }) => {
   const [showBarlines, setShowBarlines] = useState<boolean>(false);
   const blocks = parseLyricsDocumentBlocks(transposedLyrics, tuning);
   let currentSecId = 'section-0';
   let chordIndexInSec = 0;
+  const headingSeenCounts = new Map<string, number>();
 
   const hasChordsInSong = showChords && hasChordBrackets(transposedLyrics);
   const activeAnalysisChord =
@@ -352,15 +362,31 @@ export const SongDetailLyricsRenderer: React.FC<SongDetailLyricsRendererProps> =
           currentSecId = matchedSec?.id || `heading-${idx}`;
           chordIndexInSec = 0;
           const isPlayingThisSec = matchedSec && playingProgressionId === matchedSec.id;
+          const normTitle = headingTitle.toLowerCase();
+          const occIdx = headingSeenCounts.get(normTitle) || 0;
+          headingSeenCounts.set(normTitle, occIdx + 1);
+          const looperCue =
+            showLooperCues && looperPlan
+              ? findLooperCueForHeading(looperPlan, headingTitle, occIdx)
+              : undefined;
 
           return (
             <div
               key={idx}
-              className="flex items-center justify-between gap-2 mt-6 mb-2 border-b border-[var(--border-subtle)] pb-1"
+              className="flex flex-wrap items-center justify-between gap-2 mt-6 mb-2 border-b border-[var(--border-subtle)] pb-1"
             >
-              <h4 className="text-xs font-mono uppercase tracking-wider text-[var(--accent-primary)] font-semibold">
-                {headingTitle}
-              </h4>
+              <div className="flex flex-wrap items-center gap-2 min-w-0">
+                <h4 className="text-xs font-mono uppercase tracking-wider text-[var(--accent-primary)] font-semibold">
+                  {headingTitle}
+                </h4>
+                {looperCue && looperPlan && (
+                  <LooperCueInlineBadge
+                    cue={looperCue}
+                    totalPhrases={looperPlan.totalPhrases}
+                    variant="standard"
+                  />
+                )}
+              </div>
               {showChords && matchedSec && matchedSec.chords.length > 0 && (
                 <button
                   type="button"

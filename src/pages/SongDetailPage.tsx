@@ -69,6 +69,12 @@ import { SongChordsBar, HarmonicNotationView } from '../components/ChordDiagramC
 import { SongDetailAudioPlayer } from '../components/songDetail/SongDetailAudioPlayer';
 import { SongDetailToolbar, SongDetailTab } from '../components/songDetail/SongDetailToolbar';
 import { SongDetailLyricsRenderer } from '../components/songDetail/SongDetailLyricsRenderer';
+import { LooperPlanPanel } from '../components/LooperPlanPanel';
+import {
+  buildLooperArrangementPlan,
+  type LooperPedalProfile,
+  type LooperStrategyMode
+} from '../lib/music/looperArrangement';
 import {
   useKeyboardShortcuts,
   SHORTCUT_PRIORITY,
@@ -174,6 +180,23 @@ export const SongDetailPage: React.FC<SongDetailPageProps> = ({
   const [capoFret, setCapoFret] = useState<number>(0);
   const [notationView, setNotationView] = useState<HarmonicNotationView>('chords');
   const [activeChordDiagram, setActiveChordDiagram] = useState<string | null>(null);
+  const [looperPedalProfile, setLooperPedalProfile] = useState<LooperPedalProfile>(() => {
+    try {
+      const saved = localStorage.getItem('cancionero_looper_profile');
+      if (saved === 'rc20xl' || saved === 'multitrack') return saved;
+    } catch {
+      // ignore
+    }
+    return 'rc20xl';
+  });
+  const [looperStrategyMode, setLooperStrategyMode] = useState<LooperStrategyMode>('auto');
+  const [showLooperCues, setShowLooperCues] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('cancionero_show_looper_cues') === '1';
+    } catch {
+      return false;
+    }
+  });
   const [playingProgressionId, setPlayingProgressionId] = useState<string | null>(null);
   const [activeProgressionStep, setActiveProgressionStep] = useState<{ id: string; index: number } | null>(null);
   const progressionHandleRef = useRef<ProgressionPlaybackHandle | null>(null);
@@ -925,7 +948,10 @@ export const SongDetailPage: React.FC<SongDetailPageProps> = ({
         semitones,
         showChords,
         chordPosition,
-        accidentalPreference
+        accidentalPreference,
+        includeLooperSheet: showLooperCues || activeTab === 'looper',
+        looperPedalProfile,
+        looperStrategyMode
       });
     } catch (err) {
       console.error('Error generando PDF de la canción:', err);
@@ -944,6 +970,39 @@ export const SongDetailPage: React.FC<SongDetailPageProps> = ({
     () => extractSectionProgressions(transposedLyrics),
     [transposedLyrics]
   );
+  const looperPlan = useMemo(
+    () =>
+      buildLooperArrangementPlan({
+        title: song.title,
+        lyrics: transposedLyrics,
+        tempo: song.tempo,
+        timeSignature: song.timeSignature,
+        pedalProfile: looperPedalProfile,
+        strategyMode: looperStrategyMode
+      }),
+    [song.title, transposedLyrics, song.tempo, song.timeSignature, looperPedalProfile, looperStrategyMode]
+  );
+
+  const handleLooperProfileChange = (next: LooperPedalProfile) => {
+    setLooperPedalProfile(next);
+    try {
+      localStorage.setItem('cancionero_looper_profile', next);
+    } catch {
+      // ignore
+    }
+  };
+
+  const handleToggleLooperCues = () => {
+    setShowLooperCues((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem('cancionero_show_looper_cues', next ? '1' : '0');
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  };
 
   const resolvedSongVoicings = useMemo(
     () =>
@@ -1776,6 +1835,8 @@ export const SongDetailPage: React.FC<SongDetailPageProps> = ({
             onToggleProgression={handleToggleProgression}
             onInlineChordClick={handleInlineChordClick}
             formatDisplayedChord={formatDisplayedChord}
+            looperPlan={looperPlan}
+            showLooperCues={showLooperCues}
           />
         )}
 
@@ -1797,6 +1858,20 @@ export const SongDetailPage: React.FC<SongDetailPageProps> = ({
               onSaveToSong={isAuthor ? handleSaveSyncedLyrics : undefined}
             />
           </Suspense>
+        )}
+
+        {activeTab === 'looper' && (
+          <LooperPlanPanel
+            plan={looperPlan}
+            songTitle={song.title}
+            pedalProfile={looperPedalProfile}
+            onPedalProfileChange={handleLooperProfileChange}
+            strategyMode={looperStrategyMode}
+            onStrategyModeChange={setLooperStrategyMode}
+            showInlineCues={showLooperCues}
+            onToggleInlineCues={handleToggleLooperCues}
+            onOpenStageMode={() => setIsStageModeOpen(true)}
+          />
         )}
 
         {activeTab === 'notes' && (
@@ -1914,6 +1989,8 @@ export const SongDetailPage: React.FC<SongDetailPageProps> = ({
             initialInstrument={instrument}
             initialNotationView={notationView}
             accidentalPreference={accidentalPreference}
+            initialShowLooper={showLooperCues || activeTab === 'looper'}
+            initialLooperProfile={looperPedalProfile}
             onCapoChange={(nextCapo, activeSong) => {
               if (activeSong.id === song.id) {
                 setCapoFret(nextCapo);

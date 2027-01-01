@@ -134,6 +134,7 @@ export const AlbumDetailPage: React.FC<AlbumDetailPageProps> = ({
   const [accidentalPreference, setAccidentalPreference] = useState<AccidentalPreference>('sharps');
   const [includeChordDiagrams, setIncludeChordDiagrams] = useState(true);
   const [includeSongNotes, setIncludeSongNotes] = useState(true);
+  const [includeLooperSheet, setIncludeLooperSheet] = useState(false);
   const [columnLayout, setColumnLayout] = useState<SongbookColumnLayout>('auto');
   const [songbookFeedback, setSongbookFeedback] = useState<{
     type: 'success' | 'error';
@@ -224,6 +225,8 @@ export const AlbumDetailPage: React.FC<AlbumDetailPageProps> = ({
         accidentalPreference,
         includeChordDiagrams,
         includeNotes: includeSongNotes,
+        includeLooperSheet,
+        looperPedalProfile: 'rc20xl',
         columnLayout
       });
       const missingNote =
@@ -261,6 +264,8 @@ export const AlbumDetailPage: React.FC<AlbumDetailPageProps> = ({
       includeCover: true,
       includeIndex: true,
       includeNotes: includeSongNotes,
+      includeLooperSheet,
+      looperPedalProfile: 'rc20xl',
       columnLayout
     });
   };
@@ -285,6 +290,8 @@ export const AlbumDetailPage: React.FC<AlbumDetailPageProps> = ({
           includeCover: true,
           includeIndex: true,
           includeNotes: includeSongNotes,
+          includeLooperSheet,
+          looperPedalProfile: 'rc20xl',
           columnLayout
         }
       });
@@ -601,6 +608,16 @@ export const AlbumDetailPage: React.FC<AlbumDetailPageProps> = ({
                       className="accent-[var(--accent-primary)] rounded"
                     />
                     <span>Notas de interpretación</span>
+                  </label>
+
+                  <label className="inline-flex items-center gap-2 cursor-pointer text-[var(--text-secondary)]">
+                    <input
+                      type="checkbox"
+                      checked={includeLooperSheet}
+                      onChange={(e) => setIncludeLooperSheet(e.target.checked)}
+                      className="accent-[var(--accent-primary)] rounded"
+                    />
+                    <span>Guía de Looper (RC-20XL)</span>
                   </label>
                 </div>
 

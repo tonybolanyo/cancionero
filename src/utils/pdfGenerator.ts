@@ -8,6 +8,7 @@ import {
   exportSongbookToPdfFile,
   generateSongbookHtml
 } from './songbookPdf';
+import type { LooperPedalProfile, LooperStrategyMode } from '../lib/music/looperArrangement';
 
 export interface PdfExportOptions {
   showChords?: boolean;
@@ -17,6 +18,9 @@ export interface PdfExportOptions {
   fontSize?: 'sm' | 'base' | 'lg';
   includeNotes?: boolean;
   columnLayout?: SongbookColumnLayout;
+  includeLooperSheet?: boolean;
+  looperPedalProfile?: LooperPedalProfile;
+  looperStrategyMode?: LooperStrategyMode;
 }
 
 /**
@@ -31,7 +35,10 @@ export async function exportSongToPdf(song: Song, options: PdfExportOptions = {}
     accidentalPreference = 'sharps',
     fontSize = 'base',
     includeNotes = true,
-    columnLayout = 'auto'
+    columnLayout = 'auto',
+    includeLooperSheet = false,
+    looperPedalProfile = 'rc20xl',
+    looperStrategyMode = 'auto'
   } = options;
 
   await exportSongbookToPdfFile([song], {
@@ -42,6 +49,9 @@ export async function exportSongToPdf(song: Song, options: PdfExportOptions = {}
     fontSize,
     includeNotes,
     columnLayout,
+    includeLooperSheet,
+    looperPedalProfile,
+    looperStrategyMode,
     includeCover: false,
     includeIndex: false
   });

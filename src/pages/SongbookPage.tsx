@@ -101,6 +101,7 @@ export const SongbookPage: React.FC<SongbookPageProps> = ({
   const [includeCover, setIncludeCover] = useState<boolean>(true);
   const [includeIndex, setIncludeIndex] = useState<boolean>(true);
   const [includeNotes, setIncludeNotes] = useState<boolean>(true);
+  const [includeLooperSheet, setIncludeLooperSheet] = useState<boolean>(false);
   const [columnLayout, setColumnLayout] = useState<SongbookColumnLayout>('auto');
 
   // Loading/feedback states
@@ -281,6 +282,8 @@ export const SongbookPage: React.FC<SongbookPageProps> = ({
         includeCover,
         includeIndex,
         includeNotes,
+        includeLooperSheet,
+        looperPedalProfile: 'rc20xl',
         showChords,
         chordPosition,
         accidentalPreference,
@@ -305,6 +308,8 @@ export const SongbookPage: React.FC<SongbookPageProps> = ({
         includeCover,
         includeIndex,
         includeNotes,
+        includeLooperSheet,
+        looperPedalProfile: 'rc20xl',
         showChords,
         chordPosition,
         accidentalPreference,
@@ -339,6 +344,8 @@ export const SongbookPage: React.FC<SongbookPageProps> = ({
           includeCover,
           includeIndex,
           includeNotes,
+          includeLooperSheet,
+          looperPedalProfile: 'rc20xl',
           showChords,
           chordPosition,
           accidentalPreference,
@@ -734,6 +741,16 @@ export const SongbookPage: React.FC<SongbookPageProps> = ({
                   type="checkbox"
                   checked={includeNotes}
                   onChange={(e) => setIncludeNotes(e.target.checked)}
+                  className="accent-[var(--accent-primary)]"
+                />
+              </label>
+
+              <label className="flex items-center justify-between cursor-pointer">
+                <span className="text-[var(--text-secondary)]">Guía de Looper (RC-20XL)</span>
+                <input
+                  type="checkbox"
+                  checked={includeLooperSheet}
+                  onChange={(e) => setIncludeLooperSheet(e.target.checked)}
                   className="accent-[var(--accent-primary)]"
                 />
               </label>

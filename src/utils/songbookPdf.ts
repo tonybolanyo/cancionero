@@ -27,6 +27,13 @@ import {
 } from '../lib/music/tabNotation';
 import { renderTabSvgMarkup } from '../lib/music/tabSvg';
 import { isFencedRhythmOrPercussionStartLine } from '../lib/music/rhythmNotation';
+import {
+  buildLooperArrangementPlan,
+  findLooperCueForHeading,
+  type LooperArrangementPlan,
+  type LooperPedalProfile,
+  type LooperStrategyMode
+} from '../lib/music/looperArrangement';
 import { siteMetadata } from './siteConfig';
 import {
   extractUniqueChordsFromLyrics,
@@ -62,6 +69,9 @@ export interface SongbookExportOptions {
   includeNotes?: boolean;
   includeDate?: boolean;
   includeChordDiagrams?: boolean;
+  includeLooperSheet?: boolean;
+  looperPedalProfile?: LooperPedalProfile;
+  looperStrategyMode?: LooperStrategyMode;
   columnLayout?: SongbookColumnLayout;
   album?: Album;
   trackNumbers?: Record<string, number>;
@@ -454,6 +464,9 @@ export function generateSongbookHtml(
     includeIndex = songs.length > 1,
     includeNotes = true,
     includeDate = true,
+    includeLooperSheet = false,
+    looperPedalProfile = 'rc20xl',
+    looperStrategyMode = 'auto',
     columnLayout = 'auto',
     trackNumbers = {}
   } = options;
@@ -663,14 +676,39 @@ export function generateSongbookHtml(
         }
       );
 
+      const songLooperPlan = includeLooperSheet
+        ? buildLooperArrangementPlan({
+            title: song.title,
+            lyrics: displayedLyrics,
+            tempo: song.tempo,
+            timeSignature: song.timeSignature,
+            pedalProfile: looperPedalProfile,
+            strategyMode: looperStrategyMode
+          })
+        : null;
+      const htmlHeadingSeen = new Map<string, number>();
+
       const sectionsHtml = sections
         .map((sec) => {
+          let looperTagHtml = '';
+          if (sec.title && songLooperPlan) {
+            const norm = sec.title.toLowerCase();
+            const occ = htmlHeadingSeen.get(norm) || 0;
+            htmlHeadingSeen.set(norm, occ + 1);
+            const cue = findLooperCueForHeading(songLooperPlan, sec.title, occ);
+            if (cue) {
+              const phrasePart = songLooperPlan.totalPhrases > 1 ? ` ${cue.phraseShortCode}` : '';
+              const extra = cue.layerAddedOrRemoved ? ` · ${escapeHtml(cue.layerAddedOrRemoved)}` : '';
+              looperTagHtml = `<span style="margin-left:6px;padding:1px 5px;border:1px solid #999;border-radius:3px;font-family:monospace;font-size:0.62rem;font-weight:700;letter-spacing:0.03em;color:#222;background:#f5f3ee;">${escapeHtml(cue.shortBadge + phrasePart)}${extra}</span>`;
+            }
+          }
           const headerHtml = sec.title
             ? `
             <div class="musician-print-section-header">
               <span class="musician-section-badge ${sec.isChorus ? 'is-chorus' : ''}">
                 ${sec.isChorus ? `[ ${escapeHtml(sec.title.toUpperCase())} ]` : escapeHtml(sec.title.toUpperCase())}
               </span>
+              ${looperTagHtml}
             </div>
           `
             : '';
@@ -705,6 +743,40 @@ export function generateSongbookHtml(
           </div>
         `
         : '';
+
+      const looperHtml =
+        songLooperPlan && songLooperPlan.cues.length > 0
+          ? `
+          <div class="musician-notes-box" style="margin-top:10px;border-left-color:#333;">
+            <h4 class="musician-notes-title">Guía de Looper en Directo · ${escapeHtml(songLooperPlan.pedalName)} (${songLooperPlan.totalPhrases} ${songLooperPlan.totalPhrases === 1 ? 'frase' : 'frases'} · ${songLooperPlan.totalLayers} capas)</h4>
+            <p class="musician-notes-text" style="margin-bottom:6px;font-size:0.72rem;">${escapeHtml(songLooperPlan.undoRuleSummary)}</p>
+            <table style="width:100%;border-collapse:collapse;font-size:0.68rem;font-family:sans-serif;">
+              <thead>
+                <tr style="border-bottom:1px solid #bbb;text-align:left;text-transform:uppercase;color:#555;">
+                  <th style="padding:3px 4px;">Sección</th>
+                  <th style="padding:3px 4px;">Acción</th>
+                  <th style="padding:3px 4px;">Qué pisar</th>
+                  <th style="padding:3px 4px;">En loop</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${songLooperPlan.cues
+                  .map(
+                    (cue) => `
+                  <tr style="border-bottom:0.5px solid #e0ddd7;">
+                    <td style="padding:3px 4px;font-weight:700;">${escapeHtml(cue.sectionTitle)}</td>
+                    <td style="padding:3px 4px;font-family:monospace;font-weight:700;">${escapeHtml(cue.shortBadge)}${songLooperPlan.totalPhrases > 1 ? ` ${escapeHtml(cue.phraseShortCode)}` : ''}</td>
+                    <td style="padding:3px 4px;">${escapeHtml(cue.pedalInstruction)}</td>
+                    <td style="padding:3px 4px;font-family:monospace;">${escapeHtml(cue.activeLayers.length > 0 ? cue.activeLayers.join(' + ') : 'Directo')}</td>
+                  </tr>
+                `
+                  )
+                  .join('')}
+              </tbody>
+            </table>
+          </div>
+        `
+          : '';
 
       const flowClasses = [
         'musician-lyrics-flow',
@@ -756,6 +828,7 @@ export function generateSongbookHtml(
           </div>
 
           ${notesHtml}
+          ${looperHtml}
 
           <!-- Song Page Footer -->
           <div class="musician-song-footer">
@@ -2109,6 +2182,9 @@ export async function buildSongbookPdfDocument(
     includeIndex = songs.length > 1 || Boolean(album),
     includeNotes = true,
     includeChordDiagrams = showChords,
+    includeLooperSheet = false,
+    looperPedalProfile = 'rc20xl',
+    looperStrategyMode = 'auto',
     columnLayout = 'auto',
     trackNumbers = {},
     editionLabel = 'EDICIÓN OFICIAL PARA ATRIL'
@@ -3228,6 +3304,17 @@ export async function buildSongbookPdfDocument(
       accidentalPreference,
       song.tuning
     );
+    const pdfLooperPlan: LooperArrangementPlan | null = includeLooperSheet
+      ? buildLooperArrangementPlan({
+          title: song.title,
+          lyrics: displayedLyrics,
+          tempo: song.tempo,
+          timeSignature: song.timeSignature,
+          pedalProfile: looperPedalProfile,
+          strategyMode: looperStrategyMode
+        })
+      : null;
+    const pdfHeadingSeen = new Map<string, number>();
 
     let cursorY = contentStartY;
 
@@ -3477,22 +3564,44 @@ export async function buildSongbookPdfDocument(
         ensureBoxSpace(11);
         y += 1.2;
         const secLabel = sanitizePdfText(block.title).toUpperCase();
+        let looperPdfBadge = '';
+        if (pdfLooperPlan) {
+          const normTitle = block.title.toLowerCase();
+          const occ = pdfHeadingSeen.get(normTitle) || 0;
+          pdfHeadingSeen.set(normTitle, occ + 1);
+          const cue = findLooperCueForHeading(pdfLooperPlan, block.title, occ);
+          if (cue) {
+            const pTag = pdfLooperPlan.totalPhrases > 1 ? ` ${cue.phraseShortCode}` : '';
+            looperPdfBadge = sanitizePdfText(`[${cue.shortBadge}${pTag}]`);
+          }
+        }
         doc.setFont('helvetica', 'bold');
         doc.setFontSize(typo.lyricFontPt <= 9.8 ? 7.8 : 8.2);
+        let headEndX = boxX;
         if (block.isChorus) {
+          const chorusText = `[ ${secLabel} ]`;
           doc.setTextColor(...PDF_COLORS.accent);
-          doc.text(`[ ${secLabel} ]`, boxX, y);
+          doc.text(chorusText, boxX, y);
+          headEndX = boxX + doc.getTextWidth(chorusText);
           y += 1.5;
           doc.setDrawColor(...PDF_COLORS.accent);
           doc.setLineWidth(0.4);
-          doc.line(boxX, y, boxX + doc.getTextWidth(`[ ${secLabel} ]`) + 3.5, y);
+          doc.line(boxX, y, headEndX + 3.5, y);
         } else {
           doc.setTextColor(...PDF_COLORS.slate);
           doc.text(secLabel, boxX, y);
+          headEndX = boxX + doc.getTextWidth(secLabel);
           y += 1.5;
           doc.setDrawColor(...PDF_COLORS.ruleLight);
           doc.setLineWidth(0.25);
-          doc.line(boxX, y, boxX + Math.max(22, doc.getTextWidth(secLabel) + 3.5), y);
+          doc.line(boxX, y, boxX + Math.max(22, headEndX - boxX + 3.5), y);
+        }
+        if (looperPdfBadge) {
+          doc.setFont('courier', 'bold');
+          doc.setFontSize(6.6);
+          doc.setTextColor(...PDF_COLORS.accent);
+          const badgeX = Math.min(boxRight - doc.getTextWidth(looperPdfBadge) - 1, headEndX + 2.8);
+          doc.text(looperPdfBadge, Math.max(boxX, badgeX), y - 1.5);
         }
         y += 4.5;
       }
@@ -3845,6 +3954,118 @@ export async function buildSongbookPdfDocument(
         }
         drawNotesBox(notesText, margin, contentWidth, cursorY);
       }
+    }
+
+    // Optional Looper Live Sheet table (Boss RC-20XL / multitrack)
+    if (pdfLooperPlan && pdfLooperPlan.cues.length > 0) {
+      const colSecW = 28;
+      const colActW = 20;
+      const colLoopW = 30;
+      const colInstW = contentWidth - colSecW - colActW - colLoopW - 6;
+
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(7.2);
+      const rowHeights = pdfLooperPlan.cues.map((cue) => {
+        const instLines = doc.splitTextToSize(sanitizePdfText(cue.pedalInstruction), colInstW);
+        const layerLines = doc.splitTextToSize(
+          sanitizePdfText(cue.activeLayers.length > 0 ? cue.activeLayers.join(' + ') : 'Directo'),
+          colLoopW - 2
+        );
+        return Math.max(instLines.length, layerLines.length, 1) * 3.4 + 2.4;
+      });
+      const ruleLines = doc.splitTextToSize(sanitizePdfText(pdfLooperPlan.undoRuleSummary), contentWidth - 8);
+      const headerH = 12 + ruleLines.length * 3.4;
+      const totalTableH = headerH + 5 + rowHeights.reduce((a, b) => a + b, 0) + 4;
+
+      let ly = useTwoColumns
+        ? bottomSafeY + 10 // force clean continuation page after 2-column lyric sheet
+        : cursorY + (notesText ? 26 : 8);
+
+      if (ly + totalTableH > bottomSafeY) {
+        doc.addPage();
+        drawContinuationHeader(song.title, trackNum);
+        ly = contentStartY + 2;
+      }
+
+      // Header Banner
+      doc.setFillColor(...PDF_COLORS.accentSoft);
+      doc.setDrawColor(...PDF_COLORS.ruleLight);
+      doc.setLineWidth(0.25);
+      doc.roundedRect(margin, ly, contentWidth, headerH, 1.2, 1.2, 'FD');
+      doc.setFillColor(...PDF_COLORS.accent);
+      doc.rect(margin, ly, 1.4, headerH, 'F');
+
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(7.8);
+      doc.setTextColor(...PDF_COLORS.ink);
+      doc.text(
+        sanitizePdfText(
+          `GUÍA DE LOOPER EN DIRECTO · ${pdfLooperPlan.pedalName.toUpperCase()} (${pdfLooperPlan.totalPhrases} ${pdfLooperPlan.totalPhrases === 1 ? 'FRASE' : 'FRASES'} · ${pdfLooperPlan.totalLayers} CAPAS)`
+        ),
+        margin + 4.5,
+        ly + 5.2
+      );
+      doc.setFont('times', 'italic');
+      doc.setFontSize(7.8);
+      doc.setTextColor(...PDF_COLORS.slate);
+      doc.text(ruleLines, margin + 4.5, ly + 9.4);
+      ly += headerH + 3.5;
+
+      // Table Column Headers
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(6.5);
+      doc.setTextColor(...PDF_COLORS.slate);
+      doc.text('SECCIÓN', margin + 2, ly + 3);
+      doc.text('ACCIÓN', margin + 2 + colSecW, ly + 3);
+      doc.text('QUÉ PISAR / INSTRUCCIÓN', margin + 2 + colSecW + colActW, ly + 3);
+      doc.text('CAPAS EN LOOP', margin + 2 + colSecW + colActW + colInstW + 2, ly + 3);
+      ly += 4.2;
+      doc.setDrawColor(...PDF_COLORS.ruleDark);
+      doc.setLineWidth(0.3);
+      doc.line(margin, ly, pageWidth - margin, ly);
+      ly += 1.2;
+
+      pdfLooperPlan.cues.forEach((cue, cIdx) => {
+        const rh = rowHeights[cIdx];
+        if (ly + rh > bottomSafeY) {
+          doc.addPage();
+          drawContinuationHeader(song.title, trackNum);
+          ly = contentStartY + 2;
+        }
+        if (cIdx % 2 === 1) {
+          doc.setFillColor(250, 248, 244);
+          doc.rect(margin, ly - 0.5, contentWidth, rh, 'F');
+        }
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(7);
+        doc.setTextColor(...PDF_COLORS.ink);
+        const secShort = doc.splitTextToSize(sanitizePdfText(cue.sectionTitle), colSecW - 2)[0] || cue.sectionTitle;
+        doc.text(secShort, margin + 2, ly + 3.3);
+
+        doc.setFont('courier', 'bold');
+        doc.setFontSize(6.8);
+        doc.setTextColor(...PDF_COLORS.accent);
+        const pTag = pdfLooperPlan.totalPhrases > 1 ? ` ${cue.phraseShortCode}` : '';
+        doc.text(sanitizePdfText(`${cue.shortBadge}${pTag}`), margin + 2 + colSecW, ly + 3.3);
+
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(7);
+        doc.setTextColor(...PDF_COLORS.ink);
+        const instLines = doc.splitTextToSize(sanitizePdfText(cue.pedalInstruction), colInstW);
+        doc.text(instLines, margin + 2 + colSecW + colActW, ly + 3.3);
+
+        doc.setFont('courier', 'normal');
+        doc.setFontSize(6.5);
+        doc.setTextColor(...PDF_COLORS.slate);
+        const layerText = cue.activeLayers.length > 0 ? cue.activeLayers.join(' + ') : 'Directo';
+        const layerLines = doc.splitTextToSize(sanitizePdfText(layerText), colLoopW - 2);
+        doc.text(layerLines, margin + 2 + colSecW + colActW + colInstW + 2, ly + 3.3);
+
+        ly += rh;
+        doc.setDrawColor(...PDF_COLORS.ruleLight);
+        doc.setLineWidth(0.15);
+        doc.line(margin, ly - 0.5, pageWidth - margin, ly - 0.5);
+      });
     }
   });
 

@@ -4,7 +4,7 @@ import { AccidentalPreference } from '../../utils/markdownParser';
 import { MetronomeWidget } from '../MetronomeWidget';
 import { SectionProgression } from '../../lib/music/midiExporter';
 
-export type SongDetailTab = 'lyrics' | 'synced_lyrics' | 'markdown' | 'notes';
+export type SongDetailTab = 'lyrics' | 'synced_lyrics' | 'looper' | 'markdown' | 'notes';
 
 export interface SongDetailToolbarProps {
   activeTab: SongDetailTab;
@@ -70,6 +70,7 @@ export const SongDetailToolbar: React.FC<SongDetailToolbarProps> = ({
           [
             { id: 'lyrics', label: 'Letra y Acordes' },
             { id: 'synced_lyrics', label: 'Letra Sincronizada' },
+            { id: 'looper', label: 'Looper' },
             { id: 'notes', label: 'Notas y Contexto' },
             ...(isAuthor ? ([{ id: 'markdown', label: 'Markdown' }] as const) : [])
           ] as const
