@@ -4,6 +4,7 @@ import {
   Check,
   Cpu,
   Feather,
+  Globe,
   Loader2,
   Plus,
   RefreshCw,
@@ -17,6 +18,7 @@ import { AccessibleModal } from '../modals/AccessibleModal';
 import {
   BROWSER_LLM_PROFILES,
   BrowserLlmProfileId,
+  ChromeAiSupport,
   LYRICS_GENRE_LABELS,
   LYRICS_MOOD_LABELS,
   LYRICS_RHYME_LABELS,
@@ -39,6 +41,10 @@ import {
   DEFAULT_OLLAMA_BASE_URL,
   listOllamaModels
 } from '../../services/ollamaLyricsService';
+import {
+  CHROME_AI_MODEL_LABEL,
+  checkChromeAiSupport
+} from '../../services/chromeAiLyricsService';
 
 const PREFS_STORAGE_KEY = 'cancionero_lyrics_generator_prefs_v1';
 
@@ -70,6 +76,13 @@ const DEFAULT_PREFS: StoredGeneratorPrefs = {
   ollamaModel: 'qwen2.5:3b'
 };
 
+const VALID_ENGINES = new Set<LyricsGenerationEngine>([
+  'templates',
+  'chrome_ai',
+  'browser_llm',
+  'ollama'
+]);
+
 function loadStoredPrefs(): StoredGeneratorPrefs {
   try {
     const raw = localStorage.getItem(PREFS_STORAGE_KEY);
@@ -78,6 +91,10 @@ function loadStoredPrefs(): StoredGeneratorPrefs {
     return {
       ...DEFAULT_PREFS,
       ...parsed,
+      engine:
+        parsed.engine && VALID_ENGINES.has(parsed.engine)
+          ? parsed.engine
+          : DEFAULT_PREFS.engine,
       browserModelProfile:
         parsed.browserModelProfile && parsed.browserModelProfile in BROWSER_LLM_PROFILES
           ? parsed.browserModelProfile
@@ -148,6 +165,13 @@ const ENGINE_CARDS: Array<{
     icon: Feather
   },
   {
+    id: 'chrome_ai',
+    title: 'Gemini Nano (Chrome)',
+    subtitle: 'IA integrada en Chrome de escritorio.',
+    badge: 'Chrome IA',
+    icon: Globe
+  },
+  {
     id: 'browser_llm',
     title: 'Modelo en navegador',
     subtitle: 'IA local (WebGPU / WASM) en caché.',
@@ -196,6 +220,10 @@ export const LyricsGeneratorModal: React.FC<LyricsGeneratorModalProps> = ({
     initialPrefs.allowWasmFallback
   );
   const localSupport = useMemo(() => LyricsGenerationService.getLocalSupport(), []);
+
+  // Chrome Built-in AI (Gemini Nano) state
+  const [chromeAiSupport, setChromeAiSupport] = useState<ChromeAiSupport | null>(null);
+  const [isCheckingChromeAi, setIsCheckingChromeAi] = useState(false);
 
   // Ollama state
   const [ollamaBaseUrl, setOllamaBaseUrl] = useState<string>(initialPrefs.ollamaBaseUrl);
@@ -254,6 +282,32 @@ export const LyricsGeneratorModal: React.FC<LyricsGeneratorModalProps> = ({
       setIsGenerating(false);
     }
   }, [isOpen, songTitle]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    let cancelled = false;
+    setIsCheckingChromeAi(true);
+    void checkChromeAiSupport(language)
+      .then((support) => {
+        if (!cancelled) setChromeAiSupport(support);
+      })
+      .finally(() => {
+        if (!cancelled) setIsCheckingChromeAi(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, language]);
+
+  const handleRefreshChromeAi = async () => {
+    setIsCheckingChromeAi(true);
+    try {
+      const support = await checkChromeAiSupport(language);
+      setChromeAiSupport(support);
+    } finally {
+      setIsCheckingChromeAi(false);
+    }
+  };
 
   useEffect(() => {
     return () => {
@@ -316,6 +370,8 @@ export const LyricsGeneratorModal: React.FC<LyricsGeneratorModalProps> = ({
       message:
         activeEngine === 'templates'
           ? 'Construyendo borrador local...'
+          : activeEngine === 'chrome_ai'
+          ? `Preparando ${CHROME_AI_MODEL_LABEL}...`
           : activeEngine === 'ollama'
           ? `Conectando con Ollama (${ollamaModel})...`
           : `Preparando ${BROWSER_LLM_PROFILES[browserModelProfile].shortTag}...`
@@ -388,6 +444,8 @@ export const LyricsGeneratorModal: React.FC<LyricsGeneratorModalProps> = ({
     const engineLabel =
       lastResult?.engine === 'templates'
         ? 'Plantillas locales'
+        : lastResult?.engine === 'chrome_ai'
+        ? lastResult.model || CHROME_AI_MODEL_LABEL
         : lastResult?.engine === 'ollama'
         ? `Ollama (${lastResult.model || ollamaModel})`
         : `Navegador (${lastResult?.model || BROWSER_LLM_PROFILES[browserModelProfile].shortTag})`;
@@ -434,7 +492,7 @@ export const LyricsGeneratorModal: React.FC<LyricsGeneratorModalProps> = ({
               <span>Generar letra local (sin IA externa)</span>
             </h2>
             <p className="text-xs text-[var(--text-muted)] mt-0.5">
-              Elige en cada ocasión cómo crear un borrador desde tu descripción: instantáneo por plantillas, modelo en el navegador o tu Ollama local.
+              Elige en cada ocasión cómo crear un borrador desde tu descripción: plantillas, Gemini Nano en Chrome, modelo en el navegador u Ollama local.
             </p>
           </div>
           <button
@@ -447,8 +505,8 @@ export const LyricsGeneratorModal: React.FC<LyricsGeneratorModalProps> = ({
           </button>
         </div>
 
-        {/* 3-Engine Selector */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+        {/* 4-Engine Selector */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
           {ENGINE_CARDS.map((card) => {
             const Icon = card.icon;
             const active = engine === card.id;
@@ -624,6 +682,63 @@ export const LyricsGeneratorModal: React.FC<LyricsGeneratorModalProps> = ({
               </div>
             )}
 
+            {engine === 'chrome_ai' && (
+              <div className="p-3 rounded-xl bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)] space-y-2 text-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-semibold text-[var(--text-primary)]">
+                    IA integrada en Chrome (LanguageModel)
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <span
+                      className={`px-1.5 py-0.5 rounded font-mono text-[10px] border ${
+                        isCheckingChromeAi
+                          ? 'bg-[var(--bg-surface)] border-[var(--border-subtle)] text-[var(--text-muted)]'
+                          : chromeAiSupport?.availability === 'available'
+                          ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-300'
+                          : chromeAiSupport?.availability === 'downloadable' ||
+                            chromeAiSupport?.availability === 'downloading'
+                          ? 'bg-amber-500/10 border-amber-500/30 text-amber-700 dark:text-amber-300'
+                          : 'bg-rose-500/10 border-rose-500/30 text-rose-700 dark:text-rose-300'
+                      }`}
+                    >
+                      {isCheckingChromeAi
+                        ? 'Comprobando...'
+                        : chromeAiSupport?.availability === 'available'
+                        ? 'Listo'
+                        : chromeAiSupport?.availability === 'downloadable'
+                        ? 'Descargable'
+                        : chromeAiSupport?.availability === 'downloading'
+                        ? 'Descargando'
+                        : 'No disponible'}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => void handleRefreshChromeAi()}
+                      disabled={isCheckingChromeAi}
+                      title="Volver a comprobar disponibilidad de Gemini Nano"
+                      aria-label="Volver a comprobar disponibilidad de Gemini Nano"
+                      className="p-1 rounded-md bg-[var(--bg-surface)] border border-[var(--border-subtle)] hover:border-[var(--accent-primary)] text-[var(--text-secondary)] cursor-pointer disabled:opacity-50"
+                    >
+                      {isCheckingChromeAi ? (
+                        <Loader2 className="w-3 h-3 animate-spin" />
+                      ) : (
+                        <RefreshCw className="w-3 h-3" />
+                      )}
+                    </button>
+                  </div>
+                </div>
+
+                <p className="text-[11px] text-[var(--text-secondary)] leading-snug">
+                  {chromeAiSupport?.message ||
+                    'Comprobando si tu navegador incluye Gemini Nano para generación local sin descargas adicionales.'}
+                </p>
+
+                <p className="text-[10px] text-[var(--text-muted)] leading-snug">
+                  Funciona en Chrome de escritorio reciente sin claves API ni servidor. Chrome gestiona y comparte el modelo localmente entre sitios.
+                </p>
+              </div>
+            )}
+
             {engine === 'browser_llm' && (
               <div className="p-3 rounded-xl bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)] space-y-2.5 text-xs">
                 <div className="flex items-center justify-between gap-2">
@@ -747,8 +862,9 @@ export const LyricsGeneratorModal: React.FC<LyricsGeneratorModalProps> = ({
               {!isGenerating ? (
                 <button
                   type="button"
+                  disabled={engine === 'chrome_ai' && !isCheckingChromeAi && Boolean(chromeAiSupport && !chromeAiSupport.canUse)}
                   onClick={() => void runGeneration()}
-                  className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[var(--accent-primary)] hover:bg-[var(--accent-hover)] text-[var(--accent-text)] text-xs sm:text-sm font-bold transition-colors cursor-pointer"
+                  className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[var(--accent-primary)] hover:bg-[var(--accent-hover)] text-[var(--accent-text)] text-xs sm:text-sm font-bold transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <Sparkles className="w-4 h-4" />
                   <span>Generar con {activeEngineLabel}</span>

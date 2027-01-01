@@ -1,4 +1,4 @@
-export type LyricsGenerationEngine = 'templates' | 'browser_llm' | 'ollama';
+export type LyricsGenerationEngine = 'templates' | 'chrome_ai' | 'browser_llm' | 'ollama';
 
 export type LyricsLanguage = 'es' | 'en';
 
@@ -164,6 +164,21 @@ export interface LocalTextGenSupport {
   canRunLocal: boolean;
   recommendedDevice?: LocalTextGenDevice;
   reason?: string;
+}
+
+export type ChromeAiAvailability =
+  | 'unsupported'
+  | 'unavailable'
+  | 'downloadable'
+  | 'downloading'
+  | 'available';
+
+export interface ChromeAiSupport {
+  supported: boolean;
+  availability: ChromeAiAvailability;
+  canUse: boolean;
+  message: string;
+  requiresUserActivation?: boolean;
 }
 
 export interface OllamaModelInfo {

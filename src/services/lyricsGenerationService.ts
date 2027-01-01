@@ -16,6 +16,7 @@ import {
 } from '../lib/lyrics/lyricsPromptBuilder';
 import { generateLyricsFromTemplates } from '../lib/lyrics/templateLyricsGenerator';
 import { generateLyricsWithOllama } from './ollamaLyricsService';
+import { generateLyricsWithChromeAi } from './chromeAiLyricsService';
 
 const DEFAULT_IDLE_TIMEOUT_MS = 90_000;
 
@@ -303,6 +304,10 @@ export class LyricsGenerationService {
         progress: 60
       });
       return generateLyricsFromTemplates(request);
+    }
+
+    if (request.engine === 'chrome_ai') {
+      return generateLyricsWithChromeAi(request, onProgress, signal);
     }
 
     if (request.engine === 'ollama') {
