@@ -46,8 +46,6 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
             {/* Quiet editorial kicker */}
             <div className="flex items-center gap-2 text-xs font-medium text-[var(--accent-primary)] tracking-wider uppercase mb-3">
               <span>{siteMetadata.subtitle}</span>
-              <span aria-hidden="true">·</span>
-              <span>Web Estática & Git</span>
             </div>
 
             {/* Display headline - Uses site title from metadata.json */}
