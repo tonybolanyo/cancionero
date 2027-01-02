@@ -24,33 +24,42 @@ function isValidAnalysisPayload(payload: unknown): payload is SavedAudioAnalysis
  * Loads per-song audio analysis emitted at `public/analysis/<id>.json` on demand.
  * Results are cached in memory for the session (and by Workbox CacheFirst offline).
  */
-export async function loadSongAudioAnalysis(songId: string): Promise<SavedAudioAnalysis | null> {
+export async function loadSongAudioAnalysis(
+  songId: string,
+  options: { forceRefresh?: boolean } = {}
+): Promise<SavedAudioAnalysis | null> {
   const safeId = typeof songId === 'string' ? songId.trim() : '';
   if (!safeId || !SAFE_SONG_ID_REGEX.test(safeId)) {
     return null;
   }
 
-  if (analysisCache.has(safeId)) {
+  if (options.forceRefresh) {
+    analysisCache.delete(safeId);
+  } else if (analysisCache.has(safeId)) {
     return analysisCache.get(safeId) ?? null;
   }
 
-  const existingPromise = inflightRequests.get(safeId);
-  if (existingPromise) {
-    return existingPromise;
+  if (!options.forceRefresh) {
+    const existingPromise = inflightRequests.get(safeId);
+    if (existingPromise) {
+      return existingPromise;
+    }
   }
 
   const request = (async (): Promise<SavedAudioAnalysis | null> => {
+    const bust = options.forceRefresh ? `?t=${Date.now()}` : '';
     const candidateUrls = Array.from(
       new Set([
-        resolveAppUrl(`analysis/${encodeURIComponent(safeId)}.json`),
-        `/analysis/${encodeURIComponent(safeId)}.json`
+        `${resolveAppUrl(`analysis/${encodeURIComponent(safeId)}.json`)}${bust}`,
+        `/analysis/${encodeURIComponent(safeId)}.json${bust}`
       ])
     );
 
     for (const url of candidateUrls) {
       try {
         const res = await fetch(url, {
-          headers: { Accept: 'application/json' }
+          headers: { Accept: 'application/json' },
+          ...(options.forceRefresh ? { cache: 'no-store' as RequestCache } : {})
         });
         if (!res.ok) continue;
         const contentType = res.headers?.get?.('content-type') || '';

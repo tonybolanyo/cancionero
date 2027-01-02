@@ -8,6 +8,7 @@ import {
   EyeOff,
   Footprints,
   Layers,
+  RefreshCw,
   Repeat,
   RotateCcw,
   RotateCw,
@@ -21,7 +22,8 @@ import {
   type LooperArrangementPlan,
   type LooperPedalProfile,
   type LooperSectionCue,
-  type LooperStrategyMode
+  type LooperStrategyMode,
+  type LooperStructureSourcePref
 } from '../lib/music/looperArrangement';
 import { buildLooperSongWalkthrough } from '../lib/music/looperTutorial';
 import type { SavedAudioAnalysis } from '../types/song';
@@ -225,11 +227,22 @@ export interface LooperPlanPanelProps {
   onPedalProfileChange: (next: LooperPedalProfile) => void;
   strategyMode: LooperStrategyMode;
   onStrategyModeChange: (next: LooperStrategyMode) => void;
+  structureSourcePreference?: LooperStructureSourcePref;
+  onStructureSourcePreferenceChange?: (next: LooperStructureSourcePref) => void;
+  onRefreshAnalysis?: () => Promise<void> | void;
+  isRefreshingAnalysis?: boolean;
   showInlineCues?: boolean;
   onToggleInlineCues?: () => void;
   onOpenStageMode?: () => void;
   onOpenAudioAnalyzer?: () => void;
   initialSubTab?: LooperPanelSubTab;
+}
+
+function formatSecShort(sec: number): string {
+  const safe = Math.max(0, Math.floor(sec));
+  const m = Math.floor(safe / 60);
+  const s = safe % 60;
+  return `${m}:${String(s).padStart(2, '0')}`;
 }
 
 export const LooperPlanPanel: React.FC<LooperPlanPanelProps> = ({
@@ -243,6 +256,10 @@ export const LooperPlanPanel: React.FC<LooperPlanPanelProps> = ({
   onPedalProfileChange,
   strategyMode,
   onStrategyModeChange,
+  structureSourcePreference = 'auto',
+  onStructureSourcePreferenceChange,
+  onRefreshAnalysis,
+  isRefreshingAnalysis = false,
   showInlineCues = false,
   onToggleInlineCues,
   onOpenStageMode,
@@ -294,6 +311,19 @@ export const LooperPlanPanel: React.FC<LooperPlanPanelProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-2 text-xs">
+          {onRefreshAnalysis && (
+            <button
+              type="button"
+              onClick={() => void onRefreshAnalysis()}
+              disabled={isRefreshingAnalysis}
+              title="Recargar el último análisis de audio guardado y recalcular las secciones"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-subtle)] hover:border-[var(--accent-border)] text-[var(--text-primary)] font-medium cursor-pointer whitespace-nowrap disabled:opacity-60"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${isRefreshingAnalysis ? 'animate-spin' : ''}`} />
+              <span>{isRefreshingAnalysis ? 'Actualizando…' : 'Actualizar'}</span>
+            </button>
+          )}
+
           {onToggleInlineCues && (
             <button
               type="button"
@@ -439,7 +469,63 @@ export const LooperPlanPanel: React.FC<LooperPlanPanelProps> = ({
             ))}
           </div>
         </div>
+        {onStructureSourcePreferenceChange && plan.analysisSectionCount > 0 && (
+          <div className="flex items-center gap-2">
+            <span className="font-mono text-[11px] uppercase tracking-wider text-[var(--text-muted)]">
+              Estructura:
+            </span>
+            <div className="inline-flex rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-subtle)] p-0.5">
+              {(
+                [
+                  { id: 'auto', label: 'Auto' },
+                  { id: 'analysis', label: `Análisis (${plan.analysisSectionCount})` },
+                  { id: 'lyrics', label: `Letra (${plan.lyricsSectionCount})` }
+                ] as const
+              ).map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => onStructureSourcePreferenceChange(opt.id)}
+                  className={`px-2.5 py-1 rounded-md cursor-pointer transition-colors ${
+                    structureSourcePreference === opt.id
+                      ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] font-semibold shadow-xs'
+                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
+      )}
+
+      {/* Active structure origin indicator */}
+      {subTab !== 'tutorial' && (
+        <div className="flex flex-wrap items-center gap-2 text-[11px] text-[var(--text-secondary)]">
+          <span
+            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border font-mono ${
+              plan.structureSource === 'analysis'
+                ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-300'
+                : 'bg-[var(--bg-surface-subtle)] border-[var(--border-subtle)] text-[var(--text-secondary)]'
+            }`}
+          >
+            {plan.structureSource === 'analysis'
+              ? `Estructura: Análisis de audio (${plan.cues.length} secciones)`
+              : `Estructura: Encabezados de la letra (${plan.cues.length} secciones)`}
+          </span>
+          {plan.analyzedAt && plan.structureSource === 'analysis' && (
+            <span className="text-[var(--text-muted)]">
+              Analizado: {new Date(plan.analyzedAt).toLocaleDateString('es-ES')}
+            </span>
+          )}
+          {plan.structureSource === 'lyrics' && plan.analysisSectionCount > plan.lyricsSectionCount && (
+            <span className="text-amber-700 dark:text-amber-300">
+              Hay {plan.analysisSectionCount} secciones en el análisis de audio; cambia a «Auto» o «Análisis» para usarlas.
+            </span>
+          )}
+        </div>
       )}
 
       {subTab === 'walkthrough' && (
@@ -592,6 +678,11 @@ export const LooperPlanPanel: React.FC<LooperPlanPanelProps> = ({
                     <span className="font-mono text-xs uppercase tracking-wider font-bold text-[var(--text-primary)]">
                       {cue.sectionTitle}
                     </span>
+                    {typeof cue.startTime === 'number' && typeof cue.endTime === 'number' && (
+                      <span className="font-mono text-[10px] text-[var(--text-muted)]">
+                        {formatSecShort(cue.startTime)}–{formatSecShort(cue.endTime)}
+                      </span>
+                    )}
                     <span
                       className={`inline-flex items-center gap-1 px-2 py-0.5 rounded border font-mono text-[10px] font-bold uppercase tracking-wide ${st.badge}`}
                     >

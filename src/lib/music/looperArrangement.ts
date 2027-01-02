@@ -22,10 +22,13 @@
 import { parseLyricsDocumentBlocks } from './tabNotation';
 import { extractSectionProgressions } from './midiExporter';
 import type { ParsedRhythmBlock } from './rhythmNotation';
+import type { SavedAudioAnalysis } from '../../types/song';
 
 export type LooperPedalProfile = 'rc20xl' | 'multitrack';
 
 export type LooperStrategyMode = 'auto' | 'groove_single' | 'harmonic_minimal';
+
+export type LooperStructureSourcePref = 'auto' | 'analysis' | 'lyrics';
 
 export type LooperActionType =
   | 'live'
@@ -81,6 +84,9 @@ export interface LooperSectionCue {
   energy: 1 | 2 | 3 | 4 | 5;
   /** Optional chord summary for this section */
   chordSummary?: string;
+  /** Optional audio time range (seconds) when derived from audioAnalysis.sections */
+  startTime?: number;
+  endTime?: number;
   /** Optional hint about detected tab / rhythm / percussion assets */
   hasRhythmAsset: boolean;
   hasPercussionAsset: boolean;
@@ -92,6 +98,10 @@ export interface LooperArrangementPlan {
   pedalName: string;
   strategyUsed: 'groove_single' | 'harmonic_minimal';
   strategyReason: string;
+  structureSource: 'lyrics' | 'analysis';
+  analyzedAt?: string;
+  lyricsSectionCount: number;
+  analysisSectionCount: number;
   tempo?: number;
   timeSignature?: string;
   totalPhrases: number;
@@ -109,8 +119,10 @@ export interface BuildLooperPlanInput {
   lyrics: string;
   tempo?: number;
   timeSignature?: string;
+  audioAnalysis?: SavedAudioAnalysis | null;
   pedalProfile?: LooperPedalProfile;
   strategyMode?: LooperStrategyMode;
+  structureSourcePreference?: LooperStructureSourcePref;
 }
 
 type SectionKind =
@@ -134,6 +146,8 @@ interface ParsedSongSection {
   percussionBlocks: ParsedRhythmBlock[];
   tabTitles: string[];
   hasLyrics: boolean;
+  startTime?: number;
+  endTime?: number;
 }
 
 const ACTION_META: Record<
@@ -472,19 +486,110 @@ function buildGrooveLayerPalette(
   return { base, mid, top };
 }
 
+function buildSectionsFromAudioAnalysis(
+  audioAnalysis: SavedAudioAnalysis,
+  lyricsSections: ParsedSongSection[]
+): ParsedSongSection[] {
+  const rawSections = (audioAnalysis.sections || [])
+    .filter((s) => s && (s.label || s.type))
+    .slice()
+    .sort((a, b) => (a.startTime ?? 0) - (b.startTime ?? 0));
+
+  if (rawSections.length === 0) return [];
+
+  const analysisChords = Array.isArray(audioAnalysis.chords) ? audioAnalysis.chords : [];
+  const lyricsByNorm = new Map<string, ParsedSongSection>();
+  for (const ls of lyricsSections) {
+    const k = normalizeText(ls.title);
+    if (k && !lyricsByNorm.has(k)) {
+      lyricsByNorm.set(k, ls);
+    }
+  }
+
+  return rawSections.map((sec, idx) => {
+    const title = (sec.label || sec.type || `Sección ${idx + 1}`).trim();
+    const startTime = typeof sec.startTime === 'number' ? sec.startTime : undefined;
+    const endTime = typeof sec.endTime === 'number' ? sec.endTime : undefined;
+
+    let chords: string[] = [];
+    if (typeof startTime === 'number' && typeof endTime === 'number' && analysisChords.length > 0) {
+      const segs = analysisChords.filter((c) => {
+        if (!c?.chord) return false;
+        const mid = (c.startTime + c.endTime) / 2;
+        return (mid >= startTime && mid < endTime) || (c.startTime < endTime && c.endTime > startTime && c.endTime - c.startTime >= 0.4);
+      });
+      chords = dedupeConsecutiveChords(segs.map((c) => c.chord));
+    }
+
+    const matchingLyricSec = lyricsByNorm.get(normalizeText(title));
+    if (chords.length === 0 && matchingLyricSec?.chords.length) {
+      chords = [...matchingLyricSec.chords];
+    }
+
+    return {
+      index: idx,
+      title,
+      kind: classifySectionKind(title) !== 'other' ? classifySectionKind(title) : classifySectionKind(sec.type || ''),
+      chords,
+      normalizedProgression: canonicalProgressionKey(chords),
+      rhythmBlocks: matchingLyricSec ? [...matchingLyricSec.rhythmBlocks] : [],
+      percussionBlocks: matchingLyricSec ? [...matchingLyricSec.percussionBlocks] : [],
+      tabTitles: matchingLyricSec ? [...matchingLyricSec.tabTitles] : [],
+      hasLyrics: matchingLyricSec ? matchingLyricSec.hasLyrics : true,
+      startTime,
+      endTime
+    };
+  });
+}
+
 /**
  * Computes the optimal minimal-bank progressive looper plan for any song.
  */
 export function buildLooperArrangementPlan(input: BuildLooperPlanInput): LooperArrangementPlan {
   const pedalProfile: LooperPedalProfile = input.pedalProfile || 'rc20xl';
   const strategyMode: LooperStrategyMode = input.strategyMode || 'auto';
+  const structureSourcePref: LooperStructureSourcePref = input.structureSourcePreference || 'auto';
   const isSingleTrack = pedalProfile === 'rc20xl';
+  const audioAnalysis = input.audioAnalysis || null;
 
-  const { sections, globalRhythm, globalPercussion, globalTabTitles } = parseSongSectionsForLooper(
-    input.lyrics
-  );
-  const hasPercussion = globalPercussion.length > 0;
-  const hasRhythm = globalRhythm.length > 0;
+  const {
+    sections: lyricsSections,
+    globalRhythm,
+    globalPercussion,
+    globalTabTitles
+  } = parseSongSectionsForLooper(input.lyrics);
+
+  const analysisSections = audioAnalysis?.sections?.length
+    ? buildSectionsFromAudioAnalysis(audioAnalysis, lyricsSections)
+    : [];
+
+  const lyricsSectionCount = lyricsSections.length;
+  const analysisSectionCount = analysisSections.length;
+
+  let sections: ParsedSongSection[];
+  let structureSource: 'lyrics' | 'analysis';
+
+  if (structureSourcePref === 'analysis' && analysisSectionCount > 0) {
+    sections = analysisSections;
+    structureSource = 'analysis';
+  } else if (structureSourcePref === 'lyrics') {
+    sections = lyricsSections;
+    structureSource = 'lyrics';
+  } else if (
+    analysisSectionCount > 0 &&
+    (analysisSectionCount > lyricsSectionCount || (lyricsSectionCount <= 1 && analysisSectionCount >= 2))
+  ) {
+    sections = analysisSections;
+    structureSource = 'analysis';
+  } else {
+    sections = lyricsSections;
+    structureSource = 'lyrics';
+  }
+
+  const hasPercussion =
+    globalPercussion.length > 0 || Boolean(audioAnalysis?.rhythmAnalysis?.mainPercussionPattern);
+  const hasRhythm =
+    globalRhythm.length > 0 || Boolean(audioAnalysis?.rhythmAnalysis?.mainStrumPattern);
   const hasTab = globalTabTitles.length > 0;
 
   // Inspect unique harmonic progressions across song sections
@@ -918,6 +1023,8 @@ export function buildLooperArrangementPlan(input: BuildLooperPlanInput): LooperA
       livePlayInstruction,
       energy,
       chordSummary: formatChordSummary(sec.chords),
+      startTime: sec.startTime,
+      endTime: sec.endTime,
       hasRhythmAsset: sec.rhythmBlocks.length > 0 || hasRhythm,
       hasPercussionAsset: sec.percussionBlocks.length > 0 || hasPercussion,
       hasTabAsset: sec.tabTitles.length > 0
@@ -939,8 +1046,12 @@ export function buildLooperArrangementPlan(input: BuildLooperPlanInput): LooperA
     pedalName: isSingleTrack ? 'Boss RC-20XL (1 pista)' : 'Looper multipista (ej. RC-50)',
     strategyUsed,
     strategyReason,
-    tempo: input.tempo,
-    timeSignature: input.timeSignature,
+    structureSource,
+    analyzedAt: audioAnalysis?.analyzedAt,
+    lyricsSectionCount,
+    analysisSectionCount,
+    tempo: input.tempo ?? audioAnalysis?.tempo,
+    timeSignature: input.timeSignature ?? audioAnalysis?.timeSignature,
     totalPhrases: phrases.length,
     totalLayers: Math.max(uniqueLayerCount, phrases[0]?.layers.length ?? 0),
     usesUndoRedo,

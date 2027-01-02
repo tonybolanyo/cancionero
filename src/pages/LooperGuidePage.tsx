@@ -1,6 +1,6 @@
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { BookOpen, Footprints, Music2, Waves } from 'lucide-react';
-import { Song } from '../types/song';
+import { SavedAudioAnalysis, Song } from '../types/song';
 import { useAppNavigation } from '../context/NavigationContext';
 import { PageBackNav } from '../components/routing/PageBackNav';
 import { LooperTutorialGuide } from '../components/LooperTutorialGuide';
@@ -9,9 +9,12 @@ import { LooperPlanPanel } from '../components/LooperPlanPanel';
 import {
   buildLooperArrangementPlan,
   type LooperPedalProfile,
-  type LooperStrategyMode
+  type LooperStrategyMode,
+  type LooperStructureSourcePref
 } from '../lib/music/looperArrangement';
 import { buildLooperSongWalkthrough } from '../lib/music/looperTutorial';
+import { loadSongAudioAnalysis } from '../services/songAnalysisService';
+import { resolveTakeSyncContext } from '../lib/audio/takeSync';
 
 export interface LooperGuidePageProps {
   songs: Song[];
@@ -40,11 +43,55 @@ export const LooperGuidePage: React.FC<LooperGuidePageProps> = ({
     }
   });
   const [strategyMode, setStrategyMode] = useState<LooperStrategyMode>('auto');
+  const [structurePref, setStructurePref] = useState<LooperStructureSourcePref>('auto');
+  const [lazyAnalysis, setLazyAnalysis] = useState<SavedAudioAnalysis | null>(null);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+
+  useEffect(() => {
+    if (initialSongId) {
+      setSelectedSongId(initialSongId);
+    }
+  }, [initialSongId]);
 
   const selectedSong = useMemo(
     () => songs.find((s) => s.id === selectedSongId) || songs[0] || null,
     [songs, selectedSongId]
   );
+
+  useEffect(() => {
+    let active = true;
+    setLazyAnalysis(null);
+    if (!selectedSong || selectedSong.audioAnalysis || !selectedSong.hasAudioAnalysis) {
+      return;
+    }
+    void loadSongAudioAnalysis(selectedSong.id).then((loaded) => {
+      if (active && loaded) {
+        setLazyAnalysis(loaded);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [selectedSong]);
+
+  const effectiveAudioAnalysis = useMemo(() => {
+    if (!selectedSong) return null;
+    return resolveTakeSyncContext(selectedSong, selectedSong.primaryAudioTakeId, lazyAnalysis ?? undefined)
+      .effectiveAnalysis;
+  }, [selectedSong, lazyAnalysis]);
+
+  const handleRefreshAnalysis = useCallback(async () => {
+    if (!selectedSong) return;
+    setIsRefreshing(true);
+    try {
+      const fresh = await loadSongAudioAnalysis(selectedSong.id, { forceRefresh: true });
+      if (fresh) {
+        setLazyAnalysis(fresh);
+      }
+    } finally {
+      setIsRefreshing(false);
+    }
+  }, [selectedSong]);
 
   const plan = useMemo(
     () =>
@@ -54,11 +101,13 @@ export const LooperGuidePage: React.FC<LooperGuidePageProps> = ({
             lyrics: selectedSong.lyrics,
             tempo: selectedSong.tempo,
             timeSignature: selectedSong.timeSignature,
+            audioAnalysis: effectiveAudioAnalysis,
             pedalProfile,
-            strategyMode
+            strategyMode,
+            structureSourcePreference: structurePref
           })
         : null,
-    [selectedSong, pedalProfile, strategyMode]
+    [selectedSong, effectiveAudioAnalysis, pedalProfile, strategyMode, structurePref]
   );
 
   const walkthrough = useMemo(
@@ -70,13 +119,13 @@ export const LooperGuidePage: React.FC<LooperGuidePageProps> = ({
             tempo: selectedSong.tempo,
             timeSignature: selectedSong.timeSignature,
             key: selectedSong.key,
-            audioAnalysis: selectedSong.audioAnalysis || null,
+            audioAnalysis: effectiveAudioAnalysis,
             pedalProfile,
             strategyMode,
             plan
           })
         : null,
-    [selectedSong, plan, pedalProfile, strategyMode]
+    [selectedSong, plan, effectiveAudioAnalysis, pedalProfile, strategyMode]
   );
 
   const handlePedalChange = (next: LooperPedalProfile) => {
@@ -209,11 +258,15 @@ export const LooperGuidePage: React.FC<LooperGuidePageProps> = ({
           songTitle={selectedSong.title}
           songKey={selectedSong.key}
           lyrics={selectedSong.lyrics}
-          audioAnalysis={selectedSong.audioAnalysis || null}
+          audioAnalysis={effectiveAudioAnalysis}
           pedalProfile={pedalProfile}
           onPedalProfileChange={handlePedalChange}
           strategyMode={strategyMode}
           onStrategyModeChange={setStrategyMode}
+          structureSourcePreference={structurePref}
+          onStructureSourcePreferenceChange={setStructurePref}
+          onRefreshAnalysis={handleRefreshAnalysis}
+          isRefreshingAnalysis={isRefreshing}
           onOpenStageMode={() => navigate({ name: 'song-detail', songId: selectedSong.id })}
           onOpenAudioAnalyzer={() =>
             navigate(

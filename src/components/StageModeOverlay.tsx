@@ -360,6 +360,7 @@ export const StageModeOverlay: React.FC<StageModeOverlayProps> = ({
             lyrics: transposedLyrics,
             tempo: song.tempo,
             timeSignature: song.timeSignature,
+            audioAnalysis: song.audioAnalysis || null,
             pedalProfile: looperProfile,
             strategyMode: 'auto'
           })

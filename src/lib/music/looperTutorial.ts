@@ -571,24 +571,52 @@ export function buildLooperSongWalkthrough(input: BuildWalkthroughInput): Looper
       lyrics: input.lyrics,
       tempo: bpm,
       timeSignature,
+      audioAnalysis: audio,
       pedalProfile,
       strategyMode
     });
 
-  // Group real chord progressions by section
+  const effectiveSectionNames =
+    plan.structureSource === 'analysis' && plan.cues.length > 0
+      ? plan.cues.map((c) => c.sectionTitle)
+      : sectionNames;
+
+  // Group real chord progressions by section (use analyzed section chords when structure comes from audio analysis)
   const rawProgressions = extractSectionProgressions(input.lyrics || '');
   const groupMap = new Map<string, { chords: string[]; sections: string[] }>();
-  for (const prog of rawProgressions) {
-    const k = shortProgKey(prog.chords);
-    if (!k) continue;
-    const existing = groupMap.get(k);
-    if (existing) {
-      existing.sections.push(prog.title);
-    } else {
-      groupMap.set(k, {
-        chords: k.split('-'),
-        sections: [prog.title]
-      });
+  if (plan.structureSource === 'analysis' && plan.cues.length > 0) {
+    for (const cue of plan.cues) {
+      const chords = (cue.chordSummary || '')
+        .replace(/…$/, '')
+        .split(' - ')
+        .map((s) => s.trim())
+        .filter(Boolean);
+      const k = shortProgKey(chords);
+      if (!k) continue;
+      const existing = groupMap.get(k);
+      if (existing) {
+        existing.sections.push(cue.sectionTitle);
+      } else {
+        groupMap.set(k, {
+          chords: k.split('-'),
+          sections: [cue.sectionTitle]
+        });
+      }
+    }
+  }
+  if (groupMap.size === 0) {
+    for (const prog of rawProgressions) {
+      const k = shortProgKey(prog.chords);
+      if (!k) continue;
+      const existing = groupMap.get(k);
+      if (existing) {
+        existing.sections.push(prog.title);
+      } else {
+        groupMap.set(k, {
+          chords: k.split('-'),
+          sections: [prog.title]
+        });
+      }
     }
   }
 
@@ -663,14 +691,14 @@ export function buildLooperSongWalkthrough(input: BuildWalkthroughInput): Looper
   const hasTabAssets = tabTitles.length > 0;
 
   const uniqueSectionsPreview =
-    sectionNames.length > 0
-      ? sectionNames.slice(0, 6).join(' → ') + (sectionNames.length > 6 ? '…' : '')
+    effectiveSectionNames.length > 0
+      ? effectiveSectionNames.slice(0, 8).join(' → ') + (effectiveSectionNames.length > 8 ? '…' : '')
       : 'Sin encabezados de sección detectados';
 
   // Step 1: Listen & Map Original Audio
   const step1Bullets: string[] = [
     `Pulso y compás de referencia: ${bpm} BPM en ${timeSignature}${key ? ` · Tonalidad: ${key}` : ''}.`,
-    `Mapa de secciones (${sectionNames.length}): ${uniqueSectionsPreview}.`
+    `Mapa de secciones (${effectiveSectionNames.length} · ${plan.structureSource === 'analysis' ? 'desde análisis de audio' : 'desde letra Markdown'}): ${uniqueSectionsPreview}.`
   ];
   if (hasBeatsData) {
     step1Bullets.push(
@@ -758,7 +786,7 @@ export function buildLooperSongWalkthrough(input: BuildWalkthroughInput): Looper
       title: 'Escucha activa y mapa del audio original',
       status: hasAudioAnalysis || hasBeatsData ? 'detected' : 'derived',
       statusLabel: hasAudioAnalysis ? 'Análisis detectado' : 'Leído de la letra',
-      summary: `Primero aislamos el pulso (${bpm} BPM, ${timeSignature}) y dividimos la canción en sus ${sectionNames.length || 1} bloques reales.`,
+      summary: `Primero aislamos el pulso (${bpm} BPM, ${timeSignature}) y dividimos la canción en sus ${effectiveSectionNames.length || 1} bloques reales.`,
       howFromAudio:
         'Reproduce la versión original y cuenta los compases en voz alta. En este paso decides dónde hay calma (para no grabar aún) y dónde explota la canción (para lanzar el loop).',
       bullets: step1Bullets,
@@ -932,8 +960,8 @@ export function buildLooperSongWalkthrough(input: BuildWalkthroughInput): Looper
     hasExtractedRhythm,
     hasExtractedPercussion,
     hasTabAssets,
-    sectionCount: sectionNames.length,
-    sectionNames,
+    sectionCount: effectiveSectionNames.length,
+    sectionNames: effectiveSectionNames,
     distinctProgressions,
     rhythmBlockSource,
     percussionBlockSource,

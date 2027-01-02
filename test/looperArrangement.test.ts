@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import test from 'node:test';
 import {
   buildLooperArrangementPlan,
@@ -6,6 +7,7 @@ import {
   formatLooperPlanAsText
 } from '../src/lib/music/looperArrangement';
 import { buildSongbookPdfDocument } from '../src/utils/songbookPdf';
+import { markdownToSong } from '../src/utils/markdownParser';
 import type { Song } from '../src/types/song';
 
 test('RC-20XL default starts live, builds progressively, and uses UNDO/REDO and STOP', () => {
@@ -250,4 +252,43 @@ test('buildSongbookPdfDocument renders looper cue sheet without errors and adds 
   assert.ok(docWith.getNumberOfPages() >= docWithout.getNumberOfPages());
   const pdfOutput = docWith.output('datauristring');
   assert.ok(pdfOutput.length > 1000, 'Generated PDF should contain content');
+});
+
+test('derrotado.md uses all 8 re-analyzed audioAnalysis sections instead of only 3 Markdown headings', () => {
+  const raw = fs.readFileSync('songs/derrotado.md', 'utf8');
+  const song = markdownToSong(raw);
+
+  const autoPlan = buildLooperArrangementPlan({
+    title: song.title,
+    lyrics: song.lyrics,
+    tempo: song.tempo,
+    timeSignature: song.timeSignature,
+    audioAnalysis: song.audioAnalysis || null,
+    pedalProfile: 'rc20xl',
+    structureSourcePreference: 'auto'
+  });
+
+  assert.equal(autoPlan.structureSource, 'analysis');
+  assert.equal(autoPlan.lyricsSectionCount, 3);
+  assert.equal(autoPlan.analysisSectionCount, 8);
+  assert.deepEqual(
+    autoPlan.cues.map((c) => c.sectionTitle),
+    ['Intro', 'Estrofa 1', 'Estribillo', 'Estribillo', 'Estrofa 2', 'Puente', 'Estribillo', 'Outro']
+  );
+  assert.ok(autoPlan.cues.some((c) => typeof c.startTime === 'number' && typeof c.endTime === 'number'));
+  assert.ok(autoPlan.cues.some((c) => c.chordSummary && c.chordSummary.length > 0));
+  assert.equal(autoPlan.usesUndoRedo, true);
+
+  const lyricsOnlyPlan = buildLooperArrangementPlan({
+    title: song.title,
+    lyrics: song.lyrics,
+    tempo: song.tempo,
+    timeSignature: song.timeSignature,
+    audioAnalysis: song.audioAnalysis || null,
+    pedalProfile: 'rc20xl',
+    structureSourcePreference: 'lyrics'
+  });
+
+  assert.equal(lyricsOnlyPlan.structureSource, 'lyrics');
+  assert.equal(lyricsOnlyPlan.cues.length, 3);
 });

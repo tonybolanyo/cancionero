@@ -73,7 +73,8 @@ import { LooperPlanPanel } from '../components/LooperPlanPanel';
 import {
   buildLooperArrangementPlan,
   type LooperPedalProfile,
-  type LooperStrategyMode
+  type LooperStrategyMode,
+  type LooperStructureSourcePref
 } from '../lib/music/looperArrangement';
 import {
   useKeyboardShortcuts,
@@ -190,6 +191,8 @@ export const SongDetailPage: React.FC<SongDetailPageProps> = ({
     return 'rc20xl';
   });
   const [looperStrategyMode, setLooperStrategyMode] = useState<LooperStrategyMode>('auto');
+  const [looperStructurePref, setLooperStructurePref] = useState<LooperStructureSourcePref>('auto');
+  const [isRefreshingLooper, setIsRefreshingLooper] = useState(false);
   const [showLooperCues, setShowLooperCues] = useState<boolean>(() => {
     try {
       return localStorage.getItem('cancionero_show_looper_cues') === '1';
@@ -977,11 +980,34 @@ export const SongDetailPage: React.FC<SongDetailPageProps> = ({
         lyrics: transposedLyrics,
         tempo: song.tempo,
         timeSignature: song.timeSignature,
+        audioAnalysis: effectiveAudioAnalysis,
         pedalProfile: looperPedalProfile,
-        strategyMode: looperStrategyMode
+        strategyMode: looperStrategyMode,
+        structureSourcePreference: looperStructurePref
       }),
-    [song.title, transposedLyrics, song.tempo, song.timeSignature, looperPedalProfile, looperStrategyMode]
+    [
+      song.title,
+      transposedLyrics,
+      song.tempo,
+      song.timeSignature,
+      effectiveAudioAnalysis,
+      looperPedalProfile,
+      looperStrategyMode,
+      looperStructurePref
+    ]
   );
+
+  const handleRefreshLooperAnalysis = useCallback(async () => {
+    setIsRefreshingLooper(true);
+    try {
+      const fresh = await loadSongAudioAnalysis(song.id, { forceRefresh: true });
+      if (fresh) {
+        setLazyAudioAnalysis(fresh);
+      }
+    } finally {
+      setIsRefreshingLooper(false);
+    }
+  }, [song.id]);
 
   const handleLooperProfileChange = (next: LooperPedalProfile) => {
     setLooperPedalProfile(next);
@@ -1872,6 +1898,10 @@ export const SongDetailPage: React.FC<SongDetailPageProps> = ({
             onPedalProfileChange={handleLooperProfileChange}
             strategyMode={looperStrategyMode}
             onStrategyModeChange={setLooperStrategyMode}
+            structureSourcePreference={looperStructurePref}
+            onStructureSourcePreferenceChange={setLooperStructurePref}
+            onRefreshAnalysis={handleRefreshLooperAnalysis}
+            isRefreshingAnalysis={isRefreshingLooper}
             showInlineCues={showLooperCues}
             onToggleInlineCues={handleToggleLooperCues}
             onOpenStageMode={() => setIsStageModeOpen(true)}

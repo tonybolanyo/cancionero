@@ -682,6 +682,7 @@ export function generateSongbookHtml(
             lyrics: displayedLyrics,
             tempo: song.tempo,
             timeSignature: song.timeSignature,
+            audioAnalysis: song.audioAnalysis || null,
             pedalProfile: looperPedalProfile,
             strategyMode: looperStrategyMode
           })
@@ -3310,6 +3311,7 @@ export async function buildSongbookPdfDocument(
           lyrics: displayedLyrics,
           tempo: song.tempo,
           timeSignature: song.timeSignature,
+          audioAnalysis: song.audioAnalysis || null,
           pedalProfile: looperPedalProfile,
           strategyMode: looperStrategyMode
         })
